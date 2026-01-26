@@ -1,0 +1,76 @@
+package com.lge.winx.biz.measure.shared.persistence.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "measure_task_history")
+@Getter
+@Setter
+@NoArgsConstructor
+public class MeasureTaskHistory {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    @Column(name = "measure_task_id")
+    private Long measureTaskId;
+
+    @Column(name = "name", length = 200)
+    private String name;
+
+    @Column(name = "task_status_code", length = 50)
+    private String taskStatusCode;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Lob
+    @Column(name = "comment")
+    private String comment;
+
+    @Column(name = "tracking_id")
+    private Integer trackingId;
+
+    @Column(name = "version")
+    private Integer version;
+
+    @Column(name = "task_change_type_code", length = 20)
+    private String taskChangeTypeCode;
+
+    @Column(name = "is_changed_name")
+    private Boolean isChangedName;
+
+    @Column(name = "is_changed_task_status_code")
+    private Boolean isChangedTaskStatusCode;
+
+    @Column(name = "is_changed_start_date")
+    private Boolean isChangedStartDate;
+
+    @Column(name = "is_changed_end_date")
+    private Boolean isChangedEndDate;
+
+    @Column(name = "is_changed_comment")
+    private Boolean isChangedComment;
+
+    @Column(name = "reg_id", length = 255)
+    private String regId;
+
+    @Column(name = "reg_dtm")
+    private LocalDateTime regDtm;
+}

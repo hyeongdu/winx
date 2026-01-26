@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 60초마다 설정 파일의 변경을 확인 하여 변경시 갱신 -->
+<configuration>
+
+    <!-- pattern -->
+    <property name="LOG_PATTERN" value="%-5level %d{yy-MM-dd HH:mm:ss,Asia/Seoul}[%thread] [%logger{0}:%line] - %msg%n"/>
+
+    <property name="CONSOLE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - trace=%X{traceId:-} span=%X{spanId:-} req=%X{requestId:-} %msg%n"/>
+
+    <property name="FILE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [%X{traceId:-},%X{spanId:-},%X{requestId:-}] %msg%n"/>
+
+
+    <!-- ====== Appender: Rolling File (DEV에서 사용) ====== -->
+    <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}.log</file>
+        <encoder>
+            <pattern>${FILE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- 날짜별 + 사이즈 분할 -->
+            <fileNamePattern>${LOG_PATH}/archive/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>5GB</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- ====== Appender: Console (UTF-8 고정) ====== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <springProfile name="local">
+
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
+        <!-- <logger name="org.springframework.web" level="DEBUG"/> -->
+
+        <!-- JPA/Hibernate SQL 로그 -->
+        <logger name="org.hibernate.SQL" level="DEBUG"/>
+
+        <!-- 바인딩 파라미터 (Hibernate 6 / Boot 3.x) -->
+        <logger name="org.hibernate.orm.jdbc.bind" level="TRACE"/>
+
+        <!-- 트랜잭션 흐름이 필요하면 -->
+        <!-- <logger name="org.springframework.transaction" level="DEBUG"/> -->
+
+        <!-- 너무 시끄러우면 낮추기 -->
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <!-- 내 패키지 로그는 좀 더 자세히 -->
+        <logger name="com.lge.winx" level="DEBUG"/>
+    </springProfile>
+
+    <springProfile name="dev">
+
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
+        <!-- <logger name="org.springframework.web" level="DEBUG"/> -->
+
+        <!-- JPA/Hibernate SQL 로그 -->
+        <logger name="org.hibernate.SQL" level="DEBUG"/>
+
+        <!-- 바인딩 파라미터 (Hibernate 6 / Boot 3.x) -->
+        <logger name="org.hibernate.orm.jdbc.bind" level="TRACE"/>
+
+        <!-- 트랜잭션 흐름이 필요하면 -->
+        <!-- <logger name="org.springframework.transaction" level="DEBUG"/> -->
+
+        <!-- 너무 시끄러우면 낮추기 -->
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <!-- 내 패키지 로그는 좀 더 자세히 -->
+        <logger name="com.lge.winx" level="DEBUG"/>
+    </springProfile>
+
+
+
+
+</configuration>

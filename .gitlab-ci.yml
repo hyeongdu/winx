@@ -1,0 +1,36 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
+stages:
+  - build
+  - deploy
+
+build_back:
+  stage: build
+  tags:
+    - ocube-pb-aws-13-runner
+  script:
+    - echo "Gradle Build Start"
+    - chmod +x gradlew
+    - ./gradlew clean build -x test
+  artifacts:
+    paths:
+      - build/libs/lg-winx-be.jar
+
+deploy_back:
+  stage: deploy
+  tags:
+    - ocube-pb-aws-13-runner
+  script:
+    - echo "기존 JAR 삭제"
+    - sudo rm -f /home/ubuntu/winx_be/jar/lg-winx-be.jar
+
+    - echo "새 JAR 복사"
+    - sudo cp build/libs/lg-winx-be.jar /home/ubuntu/winx_be/jar/lg-winx-be.jar
+
+    - echo "서비스 재시작"
+    - sudo systemctl restart winx-be.service
+
+    - echo "WINX Backend 배포 완료"

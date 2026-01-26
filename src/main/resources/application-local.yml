@@ -1,0 +1,35 @@
+# 개발 환경 설정
+spring:
+  datasource:
+    primary:
+      url: jdbc:mariadb://13.209.95.3:3306/winxdb_tmp?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      driver-class-name: org.mariadb.jdbc.Driver
+      username: lgwinx
+      password: lgwinxdbpw!!
+    old:
+      url: jdbc:mariadb://13.209.95.3:3306/winxdb?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      driver-class-name: org.mariadb.jdbc.Driver
+      username: lgwinx
+      password: lgwinxdbpw!!
+
+# JWT Configuration (로컬 개발 환경용)
+jwt:
+  secret: local-development-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security
+  expiration: 3600000 # milliseconds (60 minutes)
+
+# 로깅 설정 (개발 환경은 INFO 레벨)
+logging:
+  level:
+    com.lge.winx: INFO
+    org.springframework.web: INFO
+    root: INFO
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+
+app:
+  base-url: http://localhost:9001
+
+

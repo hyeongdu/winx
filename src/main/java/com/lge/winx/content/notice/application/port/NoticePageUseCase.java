@@ -1,0 +1,9 @@
+package com.lge.winx.content.notice.application.port;
+
+import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
+import org.springframework.data.domain.Page;
+
+public interface NoticePageUseCase {
+    Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort);
+    Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive);
+}

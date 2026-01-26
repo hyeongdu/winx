@@ -1,0 +1,99 @@
+# WinX Backend Project - Cursor Rules
+
+## 프로젝트 개요
+- 프레임워크: Spring Boot 3.5.8
+- 언어: Java 21 (LTS)
+- 빌드 도구: Gradle
+- 데이터베이스: MariaDB 버전 10.11.3
+- ORM: Spring Data JPA
+- 인증: JWT (jjwt 0.12.3)
+- 유틸리티: Lombok
+
+## 코딩 스타일 및 규칙
+
+### Java 코딩 컨벤션
+- Java 21 문법 사용
+- 패키지 구조: `com.lge.winx.{domain|dto|service|repository|controller}`
+- 클래스명: PascalCase
+- 메서드/변수명: camelCase
+- 상수: UPPER_SNAKE_CASE
+
+### Spring Boot 패턴
+- Controller: RESTful API 설계 원칙 준수
+- Service: 비즈니스 로직 처리
+- Repository: JPA Repository 인터페이스 사용
+- DTO: 요청/응답 데이터 전송 객체
+- Entity: JPA 엔티티 (도메인 모델)
+
+### 패키지 구조
+com.lge.winx
+├── controller/ # REST API 컨트롤러
+├── service/ # 비즈니스 로직
+├── repository/ # 데이터 접근 계층
+├── domain/ # 엔티티 도메인 모델
+├── dto/ # 데이터 전송 객체
+├── config/ # 설정 클래스
+├── filter/ # 필터 (JWT 인증 등)
+└── util/ # 유틸리티 클래스
+
+### Lombok 사용
+- `@Getter`, `@Setter` 대신 `@Data` 사용 (필요시)
+- `@Builder` 패턴 활용
+- `@AllArgsConstructor`, `@NoArgsConstructor` 적절히 사용
+- `@Slf4j` 로깅
+
+### JPA 엔티티
+- `@Entity` 클래스는 `domain` 패키지에 위치
+- `@Id`, `@GeneratedValue` 사용
+- `@CreatedDate`, `@LastModifiedDate` 활용 (Auditing)
+- 연관관계 매핑: `@OneToMany`, `@ManyToOne` 등 적절히 사용
+
+### 데이터 구조 및 용어 정의
+- Node 구조: `..root_folder/folder 1...folder n/module/workstream/project(옵션)/initiative/measure`
+  - (참고: `folder 1...folder n`은 폴더 계층이 가변적으로 중첩될 수 있음을 의미)
+- Measure Table: 윈도우의 file과 같은 정보를 담고 있 는 하위 table
+
+### API 설계
+- RESTful 원칙 준수
+- HTTP 메서드: GET(조회), POST(생성), PUT(수정), DELETE(삭제)
+- 응답 형식: 일관된 DTO 구조
+- 에러 처리: 적절한 HTTP 상태 코드 반환
+- 요청 검증: `@Valid`, `@NotNull` 등 사용
+
+### 데이터베이스
+- 마이그레이션: `src/main/resources/db/` 디렉토리
+- 스키마 파일: `schema.sql` 참조
+- 쿼리 최적화: 인덱스 활용, N+1 문제 방지
+- 트랜잭션: `@Transactional` 적절히 사용
+
+### 보안
+- JWT 인증 필터: `JwtAuthenticationFilter`
+- 비밀번호: 암호화 저장
+- 권한 검증: `@PreAuthorize` 또는 서비스 레이어에서 처리
+
+### 예외 처리
+- 커스텀 예외 클래스 생성
+- 전역 예외 핸들러 구현
+- 적절한 에러 메시지 반환
+
+### 로깅
+- SLF4J 사용
+- 로그 레벨: DEBUG(개발), INFO(운영), ERROR(에러)
+- 민감 정보 로깅 금지
+
+### 테스트
+- 단위 테스트 작성 권장
+- 통합 테스트: `@SpringBootTest` 사용
+- 테스트 데이터: H2 인메모리 DB 활용
+
+### 성능 최적화
+- 쿼리 최적화: `@Query` 또는 네이티브 쿼리 사용
+- 페이징: `Pageable` 사용
+- 지연 로딩: `@EntityGraph` 또는 `fetch join` 활용
+- 캐싱: 필요시 Spring Cache 사용
+
+### 주의사항
+- 하드코딩된 값 지양 (상수 클래스 또는 설정 파일 사용)
+- SQL 인젝션 방지: 파라미터 바인딩 사용
+- 트랜잭션 범위 최소화
+- 순환 참조 방지 (양방향 관계 주의)

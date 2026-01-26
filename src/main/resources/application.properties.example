@@ -1,0 +1,16 @@
+# JWT Configuration Example
+# 이 파일을 복사하여 application.properties로 만들고 실제 값을 설정하세요.
+# 또는 환경 변수 JWT_SECRET과 JWT_EXPIRATION을 설정하세요.
+#
+# 프로덕션 환경에서는 반드시 강력한 256비트 이상의 암호화 키를 사용하세요.
+# 예: export JWT_SECRET=$(openssl rand -base64 32)
+#
+# 이 파일은 버전 관리에 포함되지 않습니다.
+
+# JWT Secret (환경 변수 JWT_SECRET에서 읽거나 여기에 직접 설정)
+# 최소 32바이트(256비트) 이상의 랜덤 문자열이어야 합니다.
+jwt.secret=${JWT_SECRET:your-secret-key-change-this-in-production-minimum-256-bits-required-for-hmac-sha256-algorithm}
+
+# JWT Expiration (밀리초 단위, 기본값: 600000 = 10분)
+jwt.expiration=${JWT_EXPIRATION:600000}
+

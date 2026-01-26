@@ -1,0 +1,125 @@
+package com.lge.winx.content.notice.application;
+
+import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
+import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
+import com.lge.winx.content.notice.application.port.NoticePageUseCase;
+import com.lge.winx.content.notice.application.port.RoleQueryPort;
+import com.lge.winx.content.notice.persistence.entity.Notice;
+import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
+import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
+import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
+import com.lge.winx.shared.paging.PageSortUtil;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.Collections;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class NoticePageService implements NoticePageUseCase {
+
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm");
+
+    private final NoticeQueryPort noticeQueryPort;
+    private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
+    private final RoleQueryPort roleQueryPort;
+
+    @Override
+    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort) {
+        Pageable pageable = PageRequest.of(page, size, parseSort(sort));
+
+        PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
+
+        Page<Notice> notices = noticeQueryPort.findAll(pageable);
+        return mapWithRoles(notices);
+    }
+
+    @Override
+    public Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive) {
+        Pageable pageable = PageRequest.of(page, size, parseSort(sort));
+        PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
+
+        NoticeSearchCondition condition = NoticeSearchCondition.builder()
+                .title(title)
+                .isActive(isActive)
+                .build();
+        Page<Notice> notices = noticeQueryPort.findAll(condition, pageable);
+        return mapWithRoles(notices);
+    }
+
+    private Page<NoticeSummaryDto> mapWithRoles(Page<Notice> notices) {
+        if (notices.isEmpty()) {
+            return notices.map(this::toSummaryDto);
+        }
+
+        Map<Long, List<String>> roleCodesByNoticeId = findRoleCodesByNoticeId(notices.getContent());
+        Set<String> roleCodes = roleCodesByNoticeId.values().stream()
+                .flatMap(List::stream)
+                .collect(Collectors.toSet());
+
+        Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
+
+        return notices.map(notice ->
+                toSummaryDto(notice, toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)));
+    }
+
+    private Sort parseSort(String sort) {
+
+        if (sort == null || sort.isBlank()) {
+            return Sort.by(Sort.Direction.DESC, "regDtm");
+        }
+
+        String[] parts = sort.split(",", 2);
+        String property = parts[0].trim();
+        Sort.Direction direction =
+                (parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim()))
+                        ? Sort.Direction.ASC
+                        : Sort.Direction.DESC;
+        return Sort.by(direction, property);
+    }
+
+    private NoticeSummaryDto toSummaryDto(Notice notice) {
+        return toSummaryDto(notice, Collections.emptyList());
+    }
+
+    private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles) {
+        NoticeSummaryDto dto = new NoticeSummaryDto();
+        dto.setId(notice.getId());
+        dto.setTitle(notice.getTitle());
+        dto.setStartDate(notice.getStartDate());
+        dto.setEndDate(notice.getEndDate());
+        dto.setIsActive(notice.getIsActive());
+        dto.setRegDtm(notice.getRegDtm());
+        dto.setRoles(roles);
+        return dto;
+    }
+
+    private Map<Long, List<String>> findRoleCodesByNoticeId(List<Notice> notices) {
+        List<Long> noticeIds = notices.stream().map(Notice::getId).toList();
+        List<NoticeRolePermission> permissions = noticeRolePermissionQueryPort.findByNoticeIds(noticeIds);
+        return permissions.stream()
+                .collect(Collectors.groupingBy(
+                        permission -> permission.getNotice().getId(),
+                        Collectors.mapping(NoticeRolePermission::getRoleCode, Collectors.toList())
+                ));
+    }
+
+    private List<String> toRoleNames(List<String> roleCodes, Map<String, String> roleNamesByCode) {
+        if (roleCodes == null || roleCodes.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return roleCodes.stream()
+                .map(roleNamesByCode::get)
+                .filter(name -> name != null && !name.isBlank())
+                .toList();
+    }
+}
