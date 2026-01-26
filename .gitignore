@@ -8,12 +8,11 @@ target/
 
 ### Gradle ###
 .gradle/
-gradle/
-!gradlew
-!gradlew.bat
-!gradle/wrapper/
+# Gradle Wrapper (commit this jar)
 !gradle/wrapper/gradle-wrapper.jar
 !gradle/wrapper/gradle-wrapper.properties
+!gradlew
+!gradlew.bat
 
 ### Java ###
 *.class
