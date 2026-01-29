@@ -24,7 +24,7 @@ import java.util.HashMap;
 @RestController
 @RequestMapping("/v1/hierarchy")
 @RequiredArgsConstructor
-public class NodeController {
+public class LegacyNodeController {
 
     private final NodeService nodeService;
 

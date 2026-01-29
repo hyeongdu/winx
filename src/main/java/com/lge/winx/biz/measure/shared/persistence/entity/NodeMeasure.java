@@ -24,20 +24,23 @@ public class NodeMeasure {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "tracking_id", length = 50)
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
+    @Column(name = "tracking_id", length = 50, nullable = false)
     private String trackingId;
 
-    @Column(name = "name", length = 200)
+    @Column(name = "name", length = 200, nullable = false)
     private String name;
 
     @Lob
     @Column(name = "description")
     private String description;
 
-    @Column(name = "measure_level_code", length = 10)
+    @Column(name = "measure_level_code", length = 10, nullable = false)
     private String measureLevelCode;
 
-    @Column(name = "node_initiative_id")
+    @Column(name = "node_initiative_id", nullable = false)
     private Long nodeInitiativeId;
 
     @Column(name = "measure_type_code", length = 50)
@@ -86,13 +89,13 @@ public class NodeMeasure {
     @Column(name = "end_year")
     private Integer endYear;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", insertable = false, nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)

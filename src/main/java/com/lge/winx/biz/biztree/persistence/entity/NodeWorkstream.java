@@ -24,14 +24,14 @@ public class NodeWorkstream {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "name", length = 200)
+    @Column(name = "name", length = 200, nullable = false)
     private String name;
 
     @Lob
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_module_id")
+    @Column(name = "node_module_id", nullable = false)
     private Long nodeModuleId;
 
     @Column(name = "pmo_id")
@@ -43,13 +43,16 @@ public class NodeWorkstream {
     @Column(name = "module_controller_id")
     private Long moduleControllerId;
 
-    @Column(name = "is_active")
+    @Column(name = "board_coach_id")
+    private Long boardCoachId;
+
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false, insertable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
@@ -58,4 +61,3 @@ public class NodeWorkstream {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 }
-
