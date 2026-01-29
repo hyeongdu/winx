@@ -1,0 +1,7 @@
+package com.lge.winx.account.user.persistence.repository;
+
+import com.lge.winx.account.user.persistence.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface UserJpaRepository extends JpaRepository<User, Long> {
+}
