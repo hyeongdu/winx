@@ -24,20 +24,20 @@ public class NodeBusiness {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "name", length = 200)
+    @Column(name = "name", length = 200, nullable = false)
     private String name;
 
     @Lob
     @Column(name = "description")
     private String description;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", insertable = false, nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
@@ -46,4 +46,3 @@ public class NodeBusiness {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 }
-

@@ -24,7 +24,7 @@ public class NodeFolder {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "name", length = 200)
+    @Column(name = "name", length = 200, nullable = false)
     private String name;
 
     @Lob
@@ -33,9 +33,6 @@ public class NodeFolder {
 
     @Column(name = "node_business_id")
     private Long nodeBusinessId;
-
-    @Column(name = "parent_folder_id")
-    private Long parentFolderId;
 
     @Column(name = "pmo_id")
     private Long pmoId;
@@ -46,22 +43,19 @@ public class NodeFolder {
     @Column(name = "module_controller_id")
     private Long moduleControllerId;
 
-    @Column(name = "level")
+    @Column(name = "board_coach_id")
+    private Long boardCoachId;
+
+    @Column(name = "level", nullable = false)
     private Integer level;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "folder_path", length = 200)
-    private String folderPath;
-
-    @Column(name = "folder_path_hash")
-    private Long folderPathHash;
-
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false, insertable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
@@ -70,4 +64,3 @@ public class NodeFolder {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 }
-
