@@ -43,17 +43,14 @@ public class NodeMeasure {
     @Column(name = "measure_type_code", length = 50)
     private String measureTypeCode;
 
-    @Column(name = "implementation_risk", length = 50)
-    private String implementationRisk;
-
     @Column(name = "measure_legal_entity_code", length = 50)
     private String measureLegalEntityCode;
 
     @Column(name = "measure_cost_center_code", length = 50)
     private String measureCostCenterCode;
 
-    @Column(name = "measure_oh_account_code", length = 50)
-    private String measureOhAccountCode;
+    @Column(name = "measure_account_code", length = 50)
+    private String measureAccountCode;
 
     @Column(name = "measure_owner_id")
     private Long measureOwnerId;
@@ -70,36 +67,18 @@ public class NodeMeasure {
     @Column(name = "board_coach_id")
     private Long boardCoachId;
 
-    @Column(name = "incremental_measure", length = 50)
-    private String incrementalMeasure;
-
     @Column(name = "measure_status_code", length = 50)
     private String measureStatusCode;
 
     @Column(name = "measure_frequency_code", length = 50)
     private String measureFrequencyCode;
 
-    @Column(name = "measure_recognition_code", length = 50)
-    private String measureRecognitionCode;
-
-    @Column(name = "included_in_bp")
-    private Boolean includedInBp;
-
-    @Column(name = "yoy_profit_effect")
-    private Boolean yoyProfitEffect;
+    @Column(name = "measure_customized_code", length = 50)
+    private String measureCustomizedCode;
 
     @Lob
     @Column(name = "assumption_of_measure")
     private String assumptionOfMeasure;
-
-    @Column(name = "hierarchy_path", length = 300)
-    private String hierarchyPath;
-
-    @Column(name = "hierarchy_path_hash")
-    private Long hierarchyPathHash;
-
-    @Column(name = "folder_depth")
-    private Integer folderDepth;
 
     @Column(name = "start_year")
     private Integer startYear;
