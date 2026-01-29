@@ -1,0 +1,20 @@
+com.lge.winx.common
+├── api/
+│   ├── dto/
+│   │   ├── ComCodeItemDto.java        # groupCode, code, name, nameEn, description, sortOrder
+│   │   └── ComGroupCodeItemDto.java   # groupCode, name, nameEn, description
+│   └── CommonQueryController.java     # GET /v2/common/codes?groupCode=, GET /v2/common/group-codes
+├── application/
+│   ├── port/
+│   │   └── CommonQueryUseCase.java    # getCodesByGroupCode, getGroupCodes
+│   └── CommonQueryService.java        # UseCase 구현, Port 호출 후 DTO 매핑
+├── enums/                              # 기존 유지 (변경 없음)
+└── persistence/
+    ├── entity/                         # 기존 유지 (ComCode, ComCodeId, ComGroupCode)
+    ├── port/
+    │   └── CommonQueryPort.java       # findActiveCodesByGroupCode, findAllActiveGroupCodes
+    ├── adapter/
+    │   └── CommonQueryAdapter.java    # Port 구현
+    └── repository/
+        ├── ComCodeJpaRepository.java       # composite key (ComCodeId)
+        └── ComGroupCodeJpaRepository.java
