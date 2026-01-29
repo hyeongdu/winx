@@ -12,24 +12,15 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "공통 코드 항목 (com_code)")
-public class ComCodeItemDto {
+@Schema(description = "공통 그룹 코드 (com_group_code)")
+public class ComGroupCodeDto {
 
     @Schema(description = "그룹 코드")
     private String groupCode;
 
-    @Schema(description = "코드")
-    private String code;
-
-    @Schema(description = "명칭 (한글)")
+    @Schema(description = "명칭 (lang 파라미터에 따라 한글 또는 영문)")
     private String name;
-
-    @Schema(description = "명칭 (영문)")
-    private String nameEn;
 
     @Schema(description = "설명")
     private String description;
-
-    @Schema(description = "정렬 순서")
-    private Integer sortOrder;
 }

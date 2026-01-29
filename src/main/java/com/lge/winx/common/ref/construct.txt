@@ -1,20 +1,22 @@
 com.lge.winx.common
 ├── api/
 │   ├── dto/
-│   │   ├── ComCodeItemDto.java        # groupCode, code, name, nameEn, description, sortOrder
-│   │   └── ComGroupCodeItemDto.java   # groupCode, name, nameEn, description
-│   └── CommonQueryController.java     # GET /v2/common/codes?groupCode=, GET /v2/common/group-codes
+│   │   ├── ComCodeDto.java            # code, name (codes / legal-entity / cost-center 공통)
+│   │   └── ComGroupCodeDto.java       # groupCode, name, description
+│   └── CommonCodeController.java    # GET /v2/common/codes, group-codes, legal-entity, cost-center (lang 지원)
 ├── application/
 │   ├── port/
-│   │   └── CommonQueryUseCase.java    # getCodesByGroupCode, getGroupCodes
-│   └── CommonQueryService.java        # UseCase 구현, Port 호출 후 DTO 매핑
-├── enums/                              # 기존 유지 (변경 없음)
+│   │   └── CommonCodeUseCase.java    # getCodesByGroupCode(groupCode,lang), getGroupCodes(lang), getLegalEntity(lang), getCostCenter(lang)
+│   └── CommonCodeService.java       # UseCase 구현, resolveName으로 다국어(name/nameEn) 처리
+├── enums/                             # 기존 유지 (변경 없음)
 └── persistence/
-    ├── entity/                         # 기존 유지 (ComCode, ComCodeId, ComGroupCode)
+    ├── entity/                        # ComCode, ComCodeId, ComGroupCode, CostCenter, LegalEntity
     ├── port/
-    │   └── CommonQueryPort.java       # findActiveCodesByGroupCode, findAllActiveGroupCodes
+    │   └── CommonCodePort.java       # findActiveCodesByGroupCode, findAllActiveGroupCodes, findActiveLegalEntities, findActiveCostCenters
     ├── adapter/
-    │   └── CommonQueryAdapter.java    # Port 구현
+    │   └── CommonCodeAdapter.java    # Port 구현
     └── repository/
-        ├── ComCodeJpaRepository.java       # composite key (ComCodeId)
-        └── ComGroupCodeJpaRepository.java
+        ├── ComCodeJpaRepository.java
+        ├── ComGroupCodeJpaRepository.java
+        ├── LegalEntityJpaRepository.java
+        └── CostCenterJpaRepository.java

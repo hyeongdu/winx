@@ -1,11 +1,14 @@
 package com.lge.winx.biz.lookup.api;
 
 import com.lge.winx.biz.lookup.api.dto.LookupCodeDto;
+import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeDto;
 import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemDto;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = " V2 Lookup Code", description = "V2 메저 Lookup 코드 조회 API (Measure Type, Frequency, Account, Period 등)")
 @RestController
 @RequestMapping("/v2/lookup")
 @RequiredArgsConstructor
@@ -20,6 +24,7 @@ public class LookUpCodeController {
 
     private final LookUpCodeUseCase lookUpCodeUseCase;
 
+    @Operation(summary = "Measure Type 목록 조회", description = "Measure Type(과제유형) 코드 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
     @GetMapping("/measure-type")
     public BaseResDto<List<LookupCodeDto>> getMeasureType(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
@@ -28,8 +33,8 @@ public class LookUpCodeController {
         return BaseResDto.success(result);
     }
 
+    @Operation(summary = "Measure Frequency 목록 조회", description = "Measure Frequency(빈도) 코드 목록을 반환합니다.")
     @GetMapping("/measure-frequency")
-    @Hidden
     public BaseResDto<List<LookupCodeDto>> getMeasureFrequency(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
@@ -37,8 +42,8 @@ public class LookUpCodeController {
         return BaseResDto.success(result);
     }
 
+    @Operation(summary = "Measure Customized 목록 조회", description = "Measure Customized(특화구분) 코드 목록을 반환합니다.")
     @GetMapping("/measure-customized")
-    @Hidden
     public BaseResDto<List<LookupCodeDto>> getMeasureCustomized(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
@@ -46,15 +51,16 @@ public class LookUpCodeController {
         return BaseResDto.success(result);
     }
 
+    @Operation(summary = "Measure Account 계층 목록 조회", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. 최상위 노드의 children에 하위 노드가 재귀적으로 포함됩니다.")
     @GetMapping("/measure-account")
-    @Hidden
-    public BaseResDto<List<LookupCodeDto>> getMeasureAccount(
+    public BaseResDto<List<LookupCodeTreeNodeDto>> getMeasureAccount(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<LookupCodeDto> result = lookUpCodeUseCase.getMeasureAccount(lang);
+        List<LookupCodeTreeNodeDto> result = lookUpCodeUseCase.getMeasureAccount(lang);
         return BaseResDto.success(result);
     }
 
+    @Operation(summary = "Measure Period 목록 조회", description = "Measure Period(기간) 목록을 반환합니다. 연도·시작/종료 연도 여부를 포함합니다.")
     @GetMapping("/measure-period")
     public BaseResDto<List<MeasurePeriodItemDto>> getMeasurePeriod() {
         List<MeasurePeriodItemDto> result = lookUpCodeUseCase.getMeasurePeriod();

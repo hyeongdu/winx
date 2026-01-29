@@ -2,11 +2,17 @@ package com.lge.winx.common.persistence.port;
 
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
+import com.lge.winx.common.persistence.entity.CostCenter;
+import com.lge.winx.common.persistence.entity.LegalEntity;
 import java.util.List;
 
-public interface CommonQueryPort {
+public interface CommonCodePort {
 
     List<ComCode> findActiveCodesByGroupCode(String groupCode);
 
     List<ComGroupCode> findAllActiveGroupCodes();
+
+    List<LegalEntity> findActiveLegalEntities();
+
+    List<CostCenter> findActiveCostCenters();
 }
