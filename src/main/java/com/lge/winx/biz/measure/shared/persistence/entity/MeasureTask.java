@@ -28,8 +28,8 @@ public class MeasureTask {
     @Column(name = "node_measure_id")
     private Long nodeMeasureId;
 
-    @Column(name = "name", length = 200)
-    private String name;
+    @Column(name = "action", length = 200)
+    private String action;
 
     @Column(name = "task_status_code", length = 50)
     private String taskStatusCode;
@@ -41,8 +41,8 @@ public class MeasureTask {
     private LocalDate endDate;
 
     @Lob
-    @Column(name = "comment")
-    private String comment;
+    @Column(name = "remarks")
+    private String remarks;
 
     @Column(name = "tracking_id")
     private Integer trackingId;
