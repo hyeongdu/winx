@@ -53,6 +53,12 @@ dependencies {
     testCompileOnly 'org.projectlombok:lombok'
     testAnnotationProcessor 'org.projectlombok:lombok'
     testAnnotationProcessor 'com.querydsl:querydsl-apt:5.1.0:jakarta'
+    testAnnotationProcessor 'jakarta.annotation:jakarta.annotation-api'
+    testAnnotationProcessor 'jakarta.persistence:jakarta.persistence-api'
+
+
+    //security
+    implementation 'org.springframework.boot:spring-boot-starter-security'
 
     //Monitoring
     implementation "org.springframework.boot:spring-boot-starter-actuator"

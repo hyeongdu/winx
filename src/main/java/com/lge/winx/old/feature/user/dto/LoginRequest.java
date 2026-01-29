@@ -8,6 +8,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LoginRequest {
+
+
+    //새로운 아이디
+    private Long tmpId;
+
     private String id;
     private String password;
 }
