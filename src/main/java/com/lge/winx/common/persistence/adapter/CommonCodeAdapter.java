@@ -1,0 +1,44 @@
+package com.lge.winx.common.persistence.adapter;
+
+import com.lge.winx.common.persistence.entity.ComCode;
+import com.lge.winx.common.persistence.entity.ComGroupCode;
+import com.lge.winx.common.persistence.entity.CostCenter;
+import com.lge.winx.common.persistence.entity.LegalEntity;
+import com.lge.winx.common.persistence.port.CommonCodePort;
+import com.lge.winx.common.persistence.repository.ComCodeJpaRepository;
+import com.lge.winx.common.persistence.repository.ComGroupCodeJpaRepository;
+import com.lge.winx.common.persistence.repository.CostCenterJpaRepository;
+import com.lge.winx.common.persistence.repository.LegalEntityJpaRepository;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class CommonCodeAdapter implements CommonCodePort {
+
+    private final ComCodeJpaRepository comCodeJpaRepository;
+    private final ComGroupCodeJpaRepository comGroupCodeJpaRepository;
+    private final LegalEntityJpaRepository legalEntityJpaRepository;
+    private final CostCenterJpaRepository costCenterJpaRepository;
+
+    @Override
+    public List<ComCode> findActiveCodesByGroupCode(String groupCode) {
+        return comCodeJpaRepository.findByGroupCodeAndIsActiveTrueOrderBySortOrderAsc(groupCode);
+    }
+
+    @Override
+    public List<ComGroupCode> findAllActiveGroupCodes() {
+        return comGroupCodeJpaRepository.findByIsActiveTrueOrderByGroupCodeAsc();
+    }
+
+    @Override
+    public List<LegalEntity> findActiveLegalEntities() {
+        return legalEntityJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+
+    @Override
+    public List<CostCenter> findActiveCostCenters() {
+        return costCenterJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+}

@@ -1,0 +1,127 @@
+================================================================================
+com.lge.winx.biz.lookup - 코드 조회 구조 (Query Only)
+================================================================================
+
+[1] 패키지 구조
+================================================================================
+
+com.lge.winx.biz.lookup
+├── api/
+│   ├── dto/
+│   │   ├── LookupCodeDto.java          # code, name (lang에 따라 한글/영문)
+│   │   └── MeasurePeriodItemDto.java   # cd, year, isStartYear
+│   └── LookUpCodeController.java       # GET /v2/lookup/*
+├── application/
+│   ├── port/
+│   │   └── LookUpCodeUseCase.java      # 조회 UseCase 인터페이스
+│   └── LookUpCodeService.java          # UseCase 구현 (lang → name/nameEn 선택)
+├── persistence/
+│   ├── entity/
+│   │   ├── MeasureType.java            # measure_type
+│   │   ├── MeasureFrequency.java      # measure_frequency
+│   │   ├── MeasureCustomized.java     # measure_customized
+│   │   ├── MeasureAccount.java        # measure_account
+│   │   └── MeasurePeriod.java         # measure_period
+│   ├── port/
+│   │   └── LookUpCodePort.java        # 조회 Port 인터페이스
+│   ├── adapter/
+│   │   └── LookUpCodeAdapter.java     # Port 구현 → JpaRepository 호출
+│   └── repository/
+│       ├── MeasureTypeJpaRepository.java
+│       ├── MeasureFrequencyJpaRepository.java
+│       ├── MeasureCustomizedJpaRepository.java
+│       ├── MeasureAccountJpaRepository.java
+│       └── MeasurePeriodJpaRepository.java
+└── ref/
+    └── construct.txt                   # 본 문서
+
+
+[2] 조회 흐름 (레이어별)
+================================================================================
+
+  HTTP GET (lang 파라미터)
+         │
+         ▼
+  ┌──────────────────────────────────┐
+  │  API Layer                       │
+  │  LookUpCodeController            │
+  │  - getMeasureType(lang)          │
+  │  - getMeasureFrequency(lang)     │
+  │  - getMeasureCustomized(lang)    │
+  │  - getMeasureAccount(lang)       │
+  │  - getMeasurePeriod()            │
+  └──────────────┬───────────────────┘
+                 │ LookUpCodeUseCase 호출
+                 ▼
+  ┌──────────────────────────────────┐
+  │  Application Layer               │
+  │  LookUpCodeService                │
+  │  (LookUpCodeUseCase 구현)         │
+  │  - lang에 따라 name / nameEn 선택 │
+  │  - Entity → DTO 매핑              │
+  └──────────────┬───────────────────┘
+                 │ LookUpCodePort 호출
+                 ▼
+  ┌──────────────────────────────────┐
+  │  Persistence Port (인터페이스)    │
+  │  LookUpCodePort                   │
+  │  - getActiveMeasureType()         │
+  │  - getActiveMeasureFrequency()    │
+  │  - getActiveMeasureCustomized()   │
+  │  - getActiveMeasureAccount()      │
+  │  - getActiveMeasurePeriod()       │
+  └──────────────┬───────────────────┘
+                 │ 구현체 호출
+                 ▼
+  ┌──────────────────────────────────┐
+  │  Persistence Adapter             │
+  │  LookUpCodeAdapter                │
+  │  - *JpaRepository 주입            │
+  │  - findByIsActiveTrueOrderBy...   │
+  └──────────────┬───────────────────┘
+                 │
+                 ▼
+  ┌──────────────────────────────────┐
+  │  Repository (Spring Data JPA)    │
+  │  MeasureTypeJpaRepository 등      │
+  └──────────────┬───────────────────┘
+                 │
+                 ▼
+  ┌──────────────────────────────────┐
+  │  Entity → DB 테이블               │
+  │  MeasureType, MeasureFrequency... │
+  └──────────────────────────────────┘
+
+
+[3] API 엔드포인트
+================================================================================
+
+  Base Path: /v2/lookup
+
+  GET /measure-type       ?lang=ko|en  → List<LookupCodeDto>
+  GET /measure-frequency  ?lang=ko|en  → List<LookupCodeDto>
+  GET /measure-customized  ?lang=ko|en  → List<LookupCodeDto>
+  GET /measure-account    ?lang=ko|en  → List<LookupCodeDto>
+  GET /measure-period                  → List<MeasurePeriodItemDto>
+
+
+[4] 의존성 방향
+================================================================================
+
+  Controller   → UseCase (interface)
+  Service      → UseCase (implements), Port (interface)
+  Adapter      → Port (implements), JpaRepository, Entity
+  Controller   → DTO (api.dto)
+  Service      → DTO (api.dto), Entity (persistence.entity)
+
+  ※ Application은 Persistence의 Port만 의존, Adapter/Entity는 Persistence 내부 구현.
+
+
+[5] 다국어 (lang) 처리
+================================================================================
+
+  - Controller: @RequestParam(name = "lang", defaultValue = "ko") String lang
+  - Service: resolveName(name, nameEn, lang)
+    - lang이 "en" 또는 "en-*" 이고 nameEn 있음 → nameEn 반환
+    - 그 외 → name (한글) 반환
+  - MeasureCustomized: nameEn 컬럼 없음 → 항상 name 사용
