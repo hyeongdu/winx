@@ -54,15 +54,21 @@
 
   엔드포인트:
     POST /requests/drop                    → CreateMeasureDropApprovalRequest         → createMeasureDropApprovalRequest()
-    POST /requests/level-up                → CreateMeasureLevelUpApprovalRequest      → createMeasureLevelUpApprovalRequest()
+    POST /requests/level-up/il1            → CreateMeasureLevelUpIL1Request           → createMeasureLevelUpIL1ApprovalRequest() → BaseResDto<NodeMeasureResponse>
+    POST /requests/level-up/il2            → CreateMeasureLevelUpIL2Request           → createMeasureLevelUpIL2ApprovalRequest()
+    POST /requests/level-up/il3            → CreateMeasureLevelUpIL3Request           → createMeasureLevelUpIL3ApprovalRequest()
+    POST /requests/level-up/il4            → CreateMeasureLevelUpIL4Request           → createMeasureLevelUpIL4ApprovalRequest()
     POST /requests/measure-owner-transfer  → CreateMeasureOwnerTransferApprovalRequest → createMeasureOwnerTransferApprovalRequest()
+
+  IL1 응답 DTO: NodeMeasureResponse (NodeMeasure 엔티티를 DTO로 치환. measure 등록은 다른 개발자 measure usecase 호출 예정, 반환값으로 이 DTO 형태 수신 가정)
 
 
 ■ Application 레이어
 ────────────────────────────────────────────────────────────────────────────────
   [인터페이스] MeasureApprovalRequestCommandUseCase
     - createMeasureDropApprovalRequest(CreateMeasureDropApprovalRequest)
-    - createMeasureLevelUpApprovalRequest(CreateMeasureLevelUpApprovalRequest)
+    - createMeasureLevelUpIL1ApprovalRequest(CreateMeasureLevelUpIL1Request) → NodeMeasureResponse  # 플로우: 승인 요청 → measure 등록(measure usecase) → 승인 요청 처리
+    - createMeasureLevelUpIL2ApprovalRequest(CreateMeasureLevelUpIL2Request) … IL4 동일
     - createMeasureOwnerTransferApprovalRequest(CreateMeasureOwnerTransferApprovalRequest)
 
   [구현체] MeasureApprovalRequestCommandService
@@ -131,6 +137,15 @@
 [3-4] Persistence 레이어 (공통 사용)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+  ■ Entity / Repository 위치: measure shared
+  ────────────────────────────────────────────────────────────────────────────────
+    패키지: com.lge.winx.biz.measure.shared.persistence
+    - entity/   : MeasureApproval, MeasureLevelApproval, MeasureApprover, MeasureApprovalHistory,
+                  MeasureDropApproval, MeasureOwnerTransferApproval, NodeMeasure, ...
+    - repository/: MeasureApprovalJpaRepository, MeasureLevelApprovalJpaRepository,
+                  NodeMeasureJpaRepository, (TODO) MeasureApproverJpaRepository
+    approval 모듈은 위 shared 엔티티·리포지토리를 사용하며, persistence에는 port·adapter만 둠.
+
   [Port] MeasureApprovalCommandPort
     - Long save(MeasureApprovalSaveCommand command)           → measure_approval INSERT/UPDATE
     - void saveLevelApprovalDetail(measureApprovalId, fromCode, toCode) → measure_level_approval INSERT
@@ -138,28 +153,50 @@
   [Adapter] MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
     - save(): MeasureApprovalSaveCommand → MeasureApproval 엔티티 매핑 후 MeasureApprovalJpaRepository.save()
     - saveLevelApprovalDetail(): MeasureLevelApproval 엔티티 생성 후 MeasureLevelApprovalJpaRepository.save()
-    - 의존: MeasureApprovalJpaRepository, MeasureLevelApprovalJpaRepository
+    - 의존: MeasureApprovalJpaRepository, MeasureLevelApprovalJpaRepository (shared.persistence.repository)
 
   [Port] GetMeasureLevelCodePort
     - Optional<String> getMeasureLevelCodeByNodeMeasureId(Long nodeMeasureId)
+    - Optional<Long> getNodeMeasureIdByInitiativeId(Long initiativeId)   // IL1 요청용
+    - Optional<NodeMeasureResponse> getNodeMeasureById(Long nodeMeasureId)  // IL1 응답용 (NodeMeasure → DTO)
 
   [Adapter] GetMeasureLevelCodeAdapter implements GetMeasureLevelCodePort
     - NodeMeasureJpaRepository.findById(nodeMeasureId) → NodeMeasure.getMeasureLevelCode()
-    - 의존: NodeMeasureJpaRepository (엔티티: shared.persistence.entity.NodeMeasure)
-
-  [Repository] JPA
-    - MeasureApprovalJpaRepository          → MeasureApproval (measure_approval)
-    - MeasureLevelApprovalJpaRepository     → MeasureLevelApproval (measure_level_approval)
-    - NodeMeasureJpaRepository               → NodeMeasure (node_measure, shared)
-    - (TODO) MeasureApproverJpaRepository   → MeasureApprover (measure_approver)
+    - NodeMeasureJpaRepository.findFirstByNodeInitiativeIdOrderByIdAsc(initiativeId) → nodeMeasureId
+    - 의존: NodeMeasureJpaRepository (엔티티·리포지토리: shared.persistence)
 
 
 ================================================================================
-[4] Level Up 요청 흐름 (createMeasureLevelUpApprovalRequest) — 구현됨
+[4] Level Up 요청 흐름
 ================================================================================
 
-  HTTP POST /v2/measures/approvals/requests/level-up
-    Body: CreateMeasureLevelUpApprovalRequest (measureId, levelCode, comment)
+  ■ IL1 (createMeasureLevelUpIL1ApprovalRequest)
+  ────────────────────────────────────────────────────────────────────────────
+  플로우 (목표 순서):
+    1. 승인 요청 수신
+    2. measure 최초 등록 (measure usecase 호출)
+    3. measure usecase 반환값 수신
+    4. 승인 요청 처리:
+       - measure_approval INSERT
+       - measure_level_approval INSERT
+       - measure_approver INSERT (PMO에게 요청)
+       - measure_approval_history 등록
+       - measure_log 등록
+    5. measure usecase에서 반환받은 값 중 필요한 데이터만 뽑아서 반환
+  반환: NodeMeasureResponse
+
+  HTTP POST /v2/measures/approvals/requests/level-up/il1
+    Body: CreateMeasureLevelUpIL1Request (nodeInitiativeId, name, measureTypeCode, …)
+    Response: BaseResDto<NodeMeasureResponse>
+
+  IL1 처리 단계 (현재 구현 vs 목표):
+    - 현재: nodeInitiativeId로 기존 measure 조회 → 승인 요청(measure_approval, measure_level_approval) → 조회 measure를 NodeMeasureResponse로 반환
+    - 목표: measure usecase 호출(최초 등록) → 반환값 수신 → 승인 요청 처리(measure_approval, measure_level_approval, measure_approver, measure_approval_history, measure_log) → measure usecase 반환값에서 필요한 데이터만 NodeMeasureResponse로 반환
+
+  ■ IL2~IL4 (measureId 기반) — 구현됨
+  ────────────────────────────────────────────────────────────────────────────
+  HTTP POST /v2/measures/approvals/requests/level-up/il2 (또는 /il3, /il4)
+    Body: CreateMeasureLevelUpILxRequest (measureId, comment)
 
   1. MeasureApprovalRequestCommandController
        → measureApprovalRequestCommandUseCase.createMeasureLevelUpApprovalRequest(request)

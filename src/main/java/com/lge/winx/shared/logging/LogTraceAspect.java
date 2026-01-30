@@ -25,7 +25,7 @@ public class LogTraceAspect {
     private final LogTrace logTrace;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Around("com.lg.ifos.logging.LogPointCuts.logTracePointcut()")
+    @Around("com.lge.winx.shared.logging.LogPointCuts.logTracePointcut()")
     public Object execute(ProceedingJoinPoint joinPoint) throws Throwable { // advice 로직
 
         // 시그니쳐 정보

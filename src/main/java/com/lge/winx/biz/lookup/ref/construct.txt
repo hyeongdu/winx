@@ -11,11 +11,11 @@ com.lge.winx.biz.lookup
 │   │   ├── LookupCodeResponse.java       # code, name (lang에 따라 한글/영문)
 │   │   ├── LookupCodeTreeNodeResponse.java  # 계층 노드 (measure-account)
 │   │   └── MeasurePeriodItemResponse.java   # cd, year, isStartYear
-│   └── LookUpCodeController.java       # GET /v2/lookup/*
+│   └── LookUpCodeQueryController.java  # GET /v2/lookup/* (조회 Query)
 ├── application/
 │   ├── port/
-│   │   └── LookUpCodeUseCase.java      # 조회 UseCase 인터페이스
-│   └── LookUpCodeService.java          # UseCase 구현 (lang → name/nameEn 선택)
+│   │   └── LookUpCodeQueryUseCase.java # 조회 Query UseCase 인터페이스
+│   └── LookUpCodeQueryService.java    # Query UseCase 구현 (lang → name/nameEn 선택)
 ├── persistence/
 │   ├── entity/
 │   │   ├── MeasureType.java            # measure_type
@@ -24,9 +24,9 @@ com.lge.winx.biz.lookup
 │   │   ├── MeasureAccount.java        # measure_account
 │   │   └── MeasurePeriod.java         # measure_period
 │   ├── port/
-│   │   └── LookUpCodePort.java        # 조회 Port 인터페이스
+│   │   └── LookUpCodeQueryPort.java   # 조회 Query Port 인터페이스
 │   ├── adapter/
-│   │   └── LookUpCodeAdapter.java     # Port 구현 → JpaRepository 호출
+│   │   └── LookUpCodeQueryAdapter.java # Query Port 구현 → JpaRepository 호출
 │   └── repository/
 │       ├── MeasureTypeJpaRepository.java
 │       ├── MeasureFrequencyJpaRepository.java
@@ -45,27 +45,27 @@ com.lge.winx.biz.lookup
          ▼
   ┌──────────────────────────────────┐
   │  API Layer                       │
-  │  LookUpCodeController            │
-  │  - getMeasureType(lang)          │
-  │  - getMeasureFrequency(lang)     │
-  │  - getMeasureCustomized(lang)    │
-  │  - getMeasureAccount(lang)       │
-  │  - getMeasurePeriod()            │
+  │  LookUpCodeQueryController        │
+  │  - getMeasureType(lang)           │
+  │  - getMeasureFrequency(lang)      │
+  │  - getMeasureCustomized(lang)     │
+  │  - getMeasureAccount(lang)        │
+  │  - getMeasurePeriod()             │
   └──────────────┬───────────────────┘
-                 │ LookUpCodeUseCase 호출
+                 │ LookUpCodeQueryUseCase 호출
                  ▼
   ┌──────────────────────────────────┐
   │  Application Layer               │
-  │  LookUpCodeService                │
-  │  (LookUpCodeUseCase 구현)         │
+  │  LookUpCodeQueryService           │
+  │  (LookUpCodeQueryUseCase 구현)    │
   │  - lang에 따라 name / nameEn 선택 │
   │  - Entity → DTO 매핑              │
   └──────────────┬───────────────────┘
-                 │ LookUpCodePort 호출
+                 │ LookUpCodeQueryPort 호출
                  ▼
   ┌──────────────────────────────────┐
   │  Persistence Port (인터페이스)    │
-  │  LookUpCodePort                   │
+  │  LookUpCodeQueryPort              │
   │  - getActiveMeasureType()         │
   │  - getActiveMeasureFrequency()    │
   │  - getActiveMeasureCustomized()   │
@@ -76,7 +76,7 @@ com.lge.winx.biz.lookup
                  ▼
   ┌──────────────────────────────────┐
   │  Persistence Adapter             │
-  │  LookUpCodeAdapter                │
+  │  LookUpCodeQueryAdapter           │
   │  - *JpaRepository 주입            │
   │  - findByIsActiveTrueOrderBy...   │
   └──────────────┬───────────────────┘

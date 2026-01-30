@@ -5,7 +5,7 @@ import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
 import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
 import java.util.List;
 
-public interface LookUpCodeUseCase {
+public interface LookUpCodeQueryUseCase {
 
     List<LookupCodeResponse> getMeasureType(String lang);
 

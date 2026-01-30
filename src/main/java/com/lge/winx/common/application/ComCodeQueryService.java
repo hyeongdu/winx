@@ -2,10 +2,10 @@ package com.lge.winx.common.application;
 
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
-import com.lge.winx.common.application.port.ComCodeUseCase;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
-import com.lge.winx.common.persistence.port.CommonCodePort;
+import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,36 +14,36 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class ComCodeService implements ComCodeUseCase {
+public class ComCodeQueryService implements ComCodeQueryUseCase {
 
     private static final String LANG_EN = "en";
 
-    private final CommonCodePort commonCodePort;
+    private final ComCodeQueryPort comCodeQueryPort;
 
     @Override
     public List<ComCodeResponse> getCodesByGroupCode(String groupCode, String lang) {
-        return commonCodePort.findActiveCodesByGroupCode(groupCode).stream()
+        return comCodeQueryPort.findActiveCodesByGroupCode(groupCode).stream()
                 .map(e -> toComCodeResponse(e, lang))
                 .toList();
     }
 
     @Override
     public List<ComGroupCodeResponse> getGroupCodes(String lang) {
-        return commonCodePort.findAllActiveGroupCodes().stream()
+        return comCodeQueryPort.findAllActiveGroupCodes().stream()
                 .map(e -> toComGroupCodeResponse(e, lang))
                 .toList();
     }
 
     @Override
     public List<ComCodeResponse> getLegalEntity(String lang) {
-        return commonCodePort.findActiveLegalEntities().stream()
+        return comCodeQueryPort.findActiveLegalEntities().stream()
                 .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
                 .toList();
     }
 
     @Override
     public List<ComCodeResponse> getCostCenter(String lang) {
-        return commonCodePort.findActiveCostCenters().stream()
+        return comCodeQueryPort.findActiveCostCenters().stream()
                 .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
                 .toList();
     }

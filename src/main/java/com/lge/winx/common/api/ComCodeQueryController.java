@@ -2,7 +2,7 @@ package com.lge.winx.common.api;
 
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
-import com.lge.winx.common.application.port.ComCodeUseCase;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,9 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/v2/common")
 @RequiredArgsConstructor
-public class ComCodeController {
+public class ComCodeQueryController {
 
-    private final ComCodeUseCase comCodeUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Operation(summary = "공통코드 목록 조회", description = "groupCode에 해당하는 com_code 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
     @GetMapping("/code")
@@ -29,7 +29,7 @@ public class ComCodeController {
             @RequestParam("groupCode") String groupCode,
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<ComCodeResponse> result = comCodeUseCase.getCodesByGroupCode(groupCode, lang);
+        List<ComCodeResponse> result = comCodeQueryUseCase.getCodesByGroupCode(groupCode, lang);
         return BaseResDto.success(result);
     }
 
@@ -38,7 +38,7 @@ public class ComCodeController {
     public BaseResDto<List<ComGroupCodeResponse>> getGroupCodes(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<ComGroupCodeResponse> result = comCodeUseCase.getGroupCodes(lang);
+        List<ComGroupCodeResponse> result = comCodeQueryUseCase.getGroupCodes(lang);
         return BaseResDto.success(result);
     }
 
@@ -47,7 +47,7 @@ public class ComCodeController {
     public BaseResDto<List<ComCodeResponse>> getLegalEntity(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<ComCodeResponse> result = comCodeUseCase.getLegalEntity(lang);
+        List<ComCodeResponse> result = comCodeQueryUseCase.getLegalEntity(lang);
         return BaseResDto.success(result);
     }
 
@@ -56,7 +56,7 @@ public class ComCodeController {
     public BaseResDto<List<ComCodeResponse>> getCostCenter(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<ComCodeResponse> result = comCodeUseCase.getCostCenter(lang);
+        List<ComCodeResponse> result = comCodeQueryUseCase.getCostCenter(lang);
         return BaseResDto.success(result);
     }
 }

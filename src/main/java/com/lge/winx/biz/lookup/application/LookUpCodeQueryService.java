@@ -3,18 +3,20 @@ package com.lge.winx.biz.lookup.application;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
 import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
-import com.lge.winx.biz.lookup.application.port.LookUpCodeUseCase;
+import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
-import com.lge.winx.biz.lookup.persistence.port.LookUpCodePort;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import com.lge.winx.shared.logging.LogTraceAop;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +24,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class LookUpCodeService implements LookUpCodeUseCase {
+@LogTraceAop(printParam = true)
+public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
 
     private static final String LANG_EN = "ko";
 
-    private final LookUpCodePort lookUpCodePort;
+    private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @Override
     public List<LookupCodeResponse> getMeasureType(String lang) {
-        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureType().stream()
+        List<LookupCodeResponse> result = lookUpCodeQueryPort.getActiveMeasureType().stream()
                 .map(e -> toLookupCodeResponse(e, lang))
                 .toList();
         return result;
@@ -38,7 +41,7 @@ public class LookUpCodeService implements LookUpCodeUseCase {
 
     @Override
     public List<LookupCodeResponse> getMeasureFrequency(String lang) {
-        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureFrequency().stream()
+        List<LookupCodeResponse> result = lookUpCodeQueryPort.getActiveMeasureFrequency().stream()
                 .map(e -> toLookupCodeResponse(e, lang))
                 .toList();
         return result;
@@ -46,7 +49,7 @@ public class LookUpCodeService implements LookUpCodeUseCase {
 
     @Override
     public List<LookupCodeResponse> getMeasureCustomized(String lang) {
-        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureCustomized().stream()
+        List<LookupCodeResponse> result = lookUpCodeQueryPort.getActiveMeasureCustomized().stream()
                 .map(e -> toLookupCodeResponseFromCustomized(e, lang))
                 .toList();
         return result;
@@ -54,7 +57,7 @@ public class LookUpCodeService implements LookUpCodeUseCase {
 
     @Override
     public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang) {
-        List<MeasureAccount> flat = lookUpCodePort.getActiveMeasureAccount();
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getActiveMeasureAccount();
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
@@ -91,7 +94,7 @@ public class LookUpCodeService implements LookUpCodeUseCase {
 
     @Override
     public List<MeasurePeriodItemResponse> getMeasurePeriod() {
-        List<MeasurePeriodItemResponse> result = lookUpCodePort.getActiveMeasurePeriod().stream()
+        List<MeasurePeriodItemResponse> result = lookUpCodeQueryPort.getActiveMeasurePeriod().stream()
                 .map(this::toMeasurePeriodItemResponse)
                 .toList();
         return result;

@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.approval.persistence.entity;
+package com.lge.winx.biz.measure.shared.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

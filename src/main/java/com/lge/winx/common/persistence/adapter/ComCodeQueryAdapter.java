@@ -4,7 +4,7 @@ import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
 import com.lge.winx.common.persistence.entity.CostCenter;
 import com.lge.winx.common.persistence.entity.LegalEntity;
-import com.lge.winx.common.persistence.port.CommonCodePort;
+import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import com.lge.winx.common.persistence.repository.ComCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.ComGroupCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.CostCenterJpaRepository;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class CommonCodeAdapter implements CommonCodePort {
+public class ComCodeQueryAdapter implements ComCodeQueryPort {
 
     private final ComCodeJpaRepository comCodeJpaRepository;
     private final ComGroupCodeJpaRepository comGroupCodeJpaRepository;

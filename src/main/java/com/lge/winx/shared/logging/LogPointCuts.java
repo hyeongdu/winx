@@ -9,13 +9,13 @@ public class LogPointCuts {
     /**
      * LogTraceAop 어노테이션 class 타켓
      * */
-    @Pointcut("@within(com.lg.ifos.logging.LogTraceAop)")
+    @Pointcut("@within(com.lge.winx.shared.logging.LogTraceAop)")
     public void withinLogTraceAop() {}
 
     /**
      * LogTraceAop 어노테이션 method 타켓
      * */
-    @Pointcut("@annotation(com.lg.ifos.logging.LogTraceAop)")
+    @Pointcut("@annotation(com.lge.winx.shared.logging.LogTraceAop)")
     public void annotatedWithLogTraceAop() {}
 
     /**
