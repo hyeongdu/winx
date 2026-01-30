@@ -15,26 +15,24 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
-@RestControllerAdvice(
-        basePackages = {
-                "com.lge.winx.account",
-                "com.lge.winx.biz",
-                "com.lge.winx.attachment",
-                "com.lge.winx.common",
-                "com.lge.winx.content"
-        }
-)
+@RestControllerAdvice(basePackages = {
+        "com.lge.winx.account",
+        "com.lge.winx.biz",
+        "com.lge.winx.attachment",
+        "com.lge.winx.common",
+        "com.lge.winx.content"
+})
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(CustomApiException.class)
     public ResponseEntity<Object> handleCustomApiException(CustomApiException e, HttpServletRequest req) {
         logException(req, e.getErrorCode(), e);
         BaseErrorCode errorCode = e.getErrorCode();
-        return new ResponseEntity<>(BaseResDto.error(errorCode), errorCode.getHttpStatus());
+        return new ResponseEntity<>(BaseResDto.error(errorCode, e.getMessage()), errorCode.getHttpStatus());
     }
 
-    @ExceptionHandler({RuntimeException.class})
-    public ResponseEntity<Object> handleRuntimeException(Exception e, HttpServletRequest req){
+    @ExceptionHandler({ RuntimeException.class })
+    public ResponseEntity<Object> handleRuntimeException(Exception e, HttpServletRequest req) {
         logException(req, BaseErrorCode.ETC_ERROR, e);
         return new ResponseEntity<>(BaseResDto.error(BaseErrorCode.ETC_ERROR),
                 BaseErrorCode.ETC_ERROR.getHttpStatus());
@@ -49,8 +47,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e,
-                                                                  HttpHeaders headers, HttpStatusCode status,
-                                                                  WebRequest request) {
+            HttpHeaders headers, HttpStatusCode status,
+            WebRequest request) {
 
         BaseErrorCode errorCode = BaseErrorCode.INVALID_REQUEST;
         HttpServletRequest servletRequest = (HttpServletRequest) request.resolveReference(WebRequest.REFERENCE_REQUEST);

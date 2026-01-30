@@ -1,4 +1,4 @@
-package com.lge.winx.biz.biznodes.application.port;
+package com.lge.winx.biz.biznodes.application.port.shared;
 
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 

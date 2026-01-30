@@ -1,7 +1,7 @@
 package com.lge.winx.biz.biznodes.application.port;
 
-import com.lge.winx.biz.biznodes.api.dto.NodeTreeDto;
+import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
 
 public interface NodeTreeQueryUseCase {
-    NodeTreeDto getTree(Long businessId);
+    NodeTreeResponse getTree(Long businessId);
 }
