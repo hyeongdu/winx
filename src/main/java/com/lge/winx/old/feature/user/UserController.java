@@ -3,17 +3,21 @@ package com.lge.winx.old.feature.user;
 import com.lge.winx.old.feature.user.dto.LoginRequest;
 import com.lge.winx.old.feature.user.dto.UserDto;
 import com.lge.winx.old.feature.user.dto.UserSimpleDto;
+import com.lge.winx.old.feature.user.dto.LoginResponse;
 
 import com.lge.winx.old.feature.common.jwt.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
 
 @Slf4j
 @RestController
@@ -32,7 +36,11 @@ public class UserController {
         log.info("[UserController] Login request received for ID: {}", request.getId());
         UserDto user = userService.login(request, false);
         log.info("[UserController] Login successful for ID: {}", user.getId());
-        return ResponseEntity.ok(user);
+        ResponseCookie accessTokenCookie = buildCookie("accessToken", user.getAccessToken(), user.getExpirationTime());
+        ResponseCookie refreshTokenCookie = buildCookie("refreshToken", user.getRefreshToken(), user.getExpirationTime());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, accessTokenCookie.toString(), refreshTokenCookie.toString())
+                .body(new LoginResponse(user));
     }
 
     @PostMapping("/login/force")
@@ -111,6 +119,21 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
+    private ResponseCookie buildCookie(String name, String value, Long expirationTimeMs) {
+        if (value == null) {
+            return ResponseCookie.from(name, "")
+                    .path("/")
+                    .maxAge(0)
+                    .build();
+        }
+        long maxAgeSeconds = (expirationTimeMs == null) ? 0 : Duration.ofMillis(expirationTimeMs).getSeconds();
+        return ResponseCookie.from(name, value)
+                .httpOnly(true)
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .build();
+    }
+
     /**
      * 권한 코드로 사용자 목록 조회
      */
@@ -143,5 +166,7 @@ public class UserController {
 
         return ResponseEntity.ok(response);
     }
+
+
 
 }
