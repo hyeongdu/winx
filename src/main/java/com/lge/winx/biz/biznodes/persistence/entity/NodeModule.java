@@ -1,4 +1,4 @@
-package com.lge.winx.biz.biztree.persistence.entity;
+package com.lge.winx.biz.biznodes.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,11 +13,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "node_initiative")
+@Table(name = "node_module")
 @Getter
 @Setter
 @NoArgsConstructor
-public class NodeInitiative {
+public class NodeModule {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,23 +31,23 @@ public class NodeInitiative {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_workstream_id")
-    private Long nodeWorkstreamId;
+    @Column(name = "node_business_id")
+    private Long nodeBusinessId;
 
-    @Column(name = "node_project_id")
-    private Long nodeProjectId;
+    @Column(name = "node_folder_id")
+    private Long nodeFolderId;
 
     @Column(name = "pmo_id")
     private Long pmoId;
+
+    @Column(name = "module_leader_id")
+    private Long moduleLeaderId;
 
     @Column(name = "module_controller_id")
     private Long moduleControllerId;
 
     @Column(name = "board_coach_id")
     private Long boardCoachId;
-
-    @Column(name = "module_leader_id")
-    private Long moduleLeaderId;
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;

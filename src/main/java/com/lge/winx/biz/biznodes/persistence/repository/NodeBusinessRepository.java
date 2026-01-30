@@ -1,8 +1,9 @@
-package com.lge.winx.biz.biztree.persistence.repository;
+package com.lge.winx.biz.biznodes.persistence.repository;
 
-import com.lge.winx.biz.biztree.persistence.entity.NodeBusiness;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 
 public interface NodeBusinessRepository extends JpaRepository<NodeBusiness, Long> {
     Optional<NodeBusiness> findByIdAndIsActiveTrue(Long id);

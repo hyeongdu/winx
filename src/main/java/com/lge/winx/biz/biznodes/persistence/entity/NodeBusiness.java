@@ -1,4 +1,4 @@
-package com.lge.winx.biz.biztree.persistence.entity;
+package com.lge.winx.biz.biznodes.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,11 +13,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "node_module")
+@Table(name = "node_business")
 @Getter
 @Setter
 @NoArgsConstructor
-public class NodeModule {
+public class NodeBusiness {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,31 +31,13 @@ public class NodeModule {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_business_id")
-    private Long nodeBusinessId;
-
-    @Column(name = "node_folder_id")
-    private Long nodeFolderId;
-
-    @Column(name = "pmo_id")
-    private Long pmoId;
-
-    @Column(name = "module_leader_id")
-    private Long moduleLeaderId;
-
-    @Column(name = "module_controller_id")
-    private Long moduleControllerId;
-
-    @Column(name = "board_coach_id")
-    private Long boardCoachId;
-
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
     @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm", nullable = false, insertable = false)
+    @Column(name = "reg_dtm", insertable = false, nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
