@@ -48,7 +48,9 @@ public class WebConfig {
             config.addAllowedOriginPattern("*");
             config.setAllowCredentials(false);
         }
-        
+
+        config.addAllowedOriginPattern("*");
+        config.setAllowCredentials(false);
         config.addAllowedHeader("*");
         config.addAllowedMethod("*");
         source.registerCorsConfiguration("/**", config);
