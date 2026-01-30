@@ -1,0 +1,62 @@
+package com.lge.winx.common.api;
+
+import com.lge.winx.common.api.dto.ComCodeDto;
+import com.lge.winx.common.api.dto.ComGroupCodeDto;
+import com.lge.winx.common.application.port.ComCodeUseCase;
+import com.lge.winx.shared.res.BaseResDto;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "V2 Common Code", description = "V2 공통코드 조회 API (com_code, group-code, Legal Entity, Cost Center)")
+@RestController
+@RequestMapping("/v2/common")
+@RequiredArgsConstructor
+public class ComCodeController {
+
+    private final ComCodeUseCase comCodeUseCase;
+
+    @Operation(summary = "공통코드 목록 조회", description = "groupCode에 해당하는 com_code 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @GetMapping("/code")
+    public BaseResDto<List<ComCodeDto>> getCodes(
+            @Parameter(description = "그룹 코드 (com_group_code)", example = "measure_status_code")
+            @RequestParam("groupCode") String groupCode,
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        List<ComCodeDto> result = comCodeUseCase.getCodesByGroupCode(groupCode, lang);
+        return BaseResDto.success(result);
+    }
+
+    @Operation(summary = "그룹코드 목록 조회", description = "com_group_code 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @GetMapping("/group-code")
+    public BaseResDto<List<ComGroupCodeDto>> getGroupCodes(
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        List<ComGroupCodeDto> result = comCodeUseCase.getGroupCodes(lang);
+        return BaseResDto.success(result);
+    }
+
+    @Operation(summary = "Legal Entity 목록 조회", description = "Legal Entity(법인) 코드 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @GetMapping("/legal-entity")
+    public BaseResDto<List<ComCodeDto>> getLegalEntity(
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        List<ComCodeDto> result = comCodeUseCase.getLegalEntity(lang);
+        return BaseResDto.success(result);
+    }
+
+    @Operation(summary = "Cost Center 목록 조회", description = "Cost Center(코스트센터) 코드 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @GetMapping("/cost-center")
+    public BaseResDto<List<ComCodeDto>> getCostCenter(
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        List<ComCodeDto> result = comCodeUseCase.getCostCenter(lang);
+        return BaseResDto.success(result);
+    }
+}

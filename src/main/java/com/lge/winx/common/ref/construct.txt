@@ -1,0 +1,22 @@
+com.lge.winx.common
+├── api/
+│   ├── dto/
+│   │   ├── ComCodeDto.java            # code, name (codes / legal-entity / cost-center 공통)
+│   │   └── ComGroupCodeDto.java       # groupCode, name, description
+│   └── CommonCodeController.java    # GET /v2/common/codes, group-codes, legal-entity, cost-center (lang 지원)
+├── application/
+│   ├── port/
+│   │   └── CommonCodeUseCase.java    # getCodesByGroupCode(groupCode,lang), getGroupCodes(lang), getLegalEntity(lang), getCostCenter(lang)
+│   └── CommonCodeService.java       # UseCase 구현, resolveName으로 다국어(name/nameEn) 처리
+├── enums/                             # 기존 유지 (변경 없음)
+└── persistence/
+    ├── entity/                        # ComCode, ComCodeId, ComGroupCode, CostCenter, LegalEntity
+    ├── port/
+    │   └── CommonCodePort.java       # findActiveCodesByGroupCode, findAllActiveGroupCodes, findActiveLegalEntities, findActiveCostCenters
+    ├── adapter/
+    │   └── CommonCodeAdapter.java    # Port 구현
+    └── repository/
+        ├── ComCodeJpaRepository.java
+        ├── ComGroupCodeJpaRepository.java
+        ├── LegalEntityJpaRepository.java
+        └── CostCenterJpaRepository.java

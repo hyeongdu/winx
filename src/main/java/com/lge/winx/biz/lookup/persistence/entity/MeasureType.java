@@ -17,10 +17,10 @@ import lombok.Setter;
 public class MeasureType {
 
     @Id
-    @Column(name = "code", length = 50)
+    @Column(name = "code", length = 50, nullable = false)
     private String code;
 
-    @Column(name = "name", length = 200)
+    @Column(name = "name", length = 200, nullable = false)
     private String name;
 
     @Column(name = "name_en", length = 200)
@@ -29,16 +29,16 @@ public class MeasureType {
     @Column(name = "description", length = 500)
     private String description;
 
-    @Column(name = "sort_order")
+    @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", insertable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)

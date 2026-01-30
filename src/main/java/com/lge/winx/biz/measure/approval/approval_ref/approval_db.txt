@@ -1,0 +1,387 @@
+content/notice/
+├── api/                    # HTTP 입출력
+│   ├── dto/
+│   └── *Controller
+├── application/            # 유스케이스
+│   ├── dto/                # Command, SearchCondition
+│   ├── port/               # UseCase 인터페이스, Port 인터페이스
+│   └── *Service            # UseCase 구현체
+└── persistence/            # DB 접근
+    ├── adapter/            # Port 구현체
+    ├── entity/
+    ├── port/               # CommandPort, QueryPort
+    ├── query/
+    └── repository/
+
+
+
+biz.measure.approval/
+├── api/
+│   ├── dto/
+│   │   └── CreateMeasureApprovalRequest.java
+│   └── MeasureApprovalCommandController.java
+├── application/
+│   ├── dto/
+│   │   └── MeasureApprovalSaveCommand.java
+│   ├── port/
+│   │   └── MeasureApprovalCommandUseCase.java
+│   └── MeasureApprovalCommandService.java
+└── persistence/
+    ├── adapter/
+    │   └── MeasureApprovalCommandAdapter.java
+    ├── port/
+    │   └── MeasureApprovalCommandPort.java
+    └── repository/
+        └── MeasureApprovalJpaRepository.java
+
+
+
+권한이관
+drop요청
+레벨상승요청
+- lv1
+- lv2
+- lv3
+- lv4
+
+
+createMeasureApp
+
+
+
+CREATE TABLE IF NOT EXISTS `measure_approval` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'approval 일련번호',
+  `node_measure_id` bigint(20) NOT NULL COMMENT 'Measure ID',
+  `approval_type_code` varchar(50) NOT NULL COMMENT '승인 유형 코드 (com_code.group_code=''approval_type_code'' 참조: 00-레벨상향, 01-DROP, 02-권한이관)',
+  `approval_status_code` varchar(50) NOT NULL COMMENT '승인 상태 코드 (com_code.group_code=''approval_status_code'' 참조)',
+  `requester_id` varchar(255) NOT NULL COMMENT '승인 요청자 ID (원래 요청자, 히스토리 추적용 - 권한 이관 발생 시에도 변경되지 않음)',
+  `request_date` datetime NOT NULL COMMENT '승인 요청 날짜',
+  `approved_date` datetime DEFAULT NULL COMMENT '승인 완료 날짜(순차 승인일 경우, 마지막 승인 완료 날짜)',
+  `rejected_date` datetime DEFAULT NULL COMMENT '반려 날짜',
+  `request_cancelled_date` datetime DEFAULT NULL COMMENT '요청 취소 날짜',
+  `approval_cancelled_date` datetime DEFAULT NULL COMMENT '승인 취소 날짜',
+  `comment` text DEFAULT NULL COMMENT '요청 코멘트',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성 날짜',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정 날짜',
+  PRIMARY KEY (`id`),
+  KEY `idx_node_measure_id` (`node_measure_id`),
+  KEY `idx_approval_type` (`approval_type_code`),
+  KEY `idx_approval_status` (`approval_status_code`),
+  KEY `idx_requester_id` (`requester_id`),
+  KEY `idx_request_date` (`request_date`),
+  KEY `idx_measure_approval_status` (`node_measure_id`,`approval_type_code`,`approval_status_code`),
+  CONSTRAINT `measure_approvals_ibfk_1` FOREIGN KEY (`node_measure_id`) REFERENCES `node_measure` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure approval (공통 승인 정보 - 같은 measure의 같은 레벨 상향 요청이 여러 개 존재 가능, 하나 승인 시 나머지 자동 취소)';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_approval_history 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_approval_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'history 일련번호',
+  `node_measure_id` bigint(20) NOT NULL COMMENT 'Measure ID',
+  `measure_approval_id` bigint(20) DEFAULT NULL COMMENT 'Approval ID (이벤트가 발생한 승인 요청 참조 - 업데이트 가능한 테이블이므로 참조용)',
+  `measure_approver_id` bigint(20) DEFAULT NULL COMMENT 'Approver ID (이벤트가 발생한 승인자 참조 - 업데이트 가능한 테이블이므로 참조용)',
+  `approval_type_code` varchar(50) NOT NULL COMMENT '승인 유형 코드 (스냅샷 - com_code.group_code=''approval_type_code'' 참조)',
+  `approval_log_type_code` varchar(50) NOT NULL COMMENT '승인 로그 유형 코드 (com_code.group_code=''approval_log_type_code'' 참조)',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  PRIMARY KEY (`id`),
+  KEY `idx_node_measure_id` (`node_measure_id`),
+  KEY `idx_measure_approval_id` (`measure_approval_id`),
+  KEY `idx_measure_approver_id` (`measure_approver_id`),
+  KEY `idx_approval_type` (`approval_type_code`),
+  KEY `idx_approval_log_type_code` (`approval_log_type_code`),
+  KEY `idx_reg_dtm` (`reg_dtm`),
+  CONSTRAINT `measure_approval_history_ibfk_1` FOREIGN KEY (`node_measure_id`) REFERENCES `node_measure` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `measure_approval_history_ibfk_2` FOREIGN KEY (`measure_approval_id`) REFERENCES `measure_approval` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `measure_approval_history_ibfk_3` FOREIGN KEY (`measure_approver_id`) REFERENCES `measure_approver` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure approval history (이벤트 로그 - ID는 참조용, 실제 상태는 approval_log_type_code, actor_id, comment 등으로 추적)';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_approver 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_approver` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'approver 일련번호',
+  `measure_approval_id` bigint(20) NOT NULL COMMENT 'Approval ID (공통 승인 정보 참조)',
+  `approver_id` bigint(20) NOT NULL COMMENT '승인자 ID (user 테이블 참조, 역할 정보는 user 테이블에서 JOIN 조회)',
+  `actual_approver_id` bigint(20) DEFAULT NULL COMMENT '실승인자 ID (실제 승인 행위를 수행한 사용자)',
+  `approval_approver_status_code` varchar(50) NOT NULL DEFAULT '00' COMMENT '승인 상태 (com_code.group_code=''approval_approver_status_code'' 참조: 00-PENDING, 01-APPROVED, 02-REJECTED, 03-CANCELLED)',
+  `approval_order` int(11) NOT NULL DEFAULT 1 COMMENT '승인 순서 (순차 승인 시 사용, DROP/권한이관은 1로 고정)',
+  `requested_date` datetime DEFAULT NULL COMMENT '승인 요청 받은 날짜(순차 승인일 경우 선승인 완료 날짜, 단일 승인일 경우 승인 요청 날짜)',
+  `approved_date` datetime DEFAULT NULL COMMENT '승인 완료 날짜',
+  `rejected_date` datetime DEFAULT NULL COMMENT '반려 날짜',
+  `approval_cancelled_date` datetime DEFAULT NULL COMMENT '승인 취소 날짜',
+  `comment` text DEFAULT NULL COMMENT '승인/반려 코멘트',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성 날짜',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정 날짜',
+  PRIMARY KEY (`id`),
+  KEY `idx_measure_approval_id` (`measure_approval_id`),
+  KEY `idx_approver_id` (`approver_id`),
+  KEY `idx_approval_status` (`approval_approver_status_code`),
+  KEY `idx_approval_order` (`approval_order`),
+  KEY `idx_approver_approval_status` (`measure_approval_id`,`approval_approver_status_code`),
+  KEY `idx_approver_pending` (`approver_id`,`approval_approver_status_code`,`requested_date`),
+  KEY `idx_approver_approval_order` (`measure_approval_id`,`approval_order`),
+  CONSTRAINT `measure_approvers_ibfk_1` FOREIGN KEY (`measure_approval_id`) REFERENCES `measure_approval` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure approver (순차 승인 지원: approval_order 순서대로 승인 진행)';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_customized 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_customized` (
+  `code` varchar(50) NOT NULL COMMENT 'Measure Customized 코드(명명규칙 MCZ+숫자2자리)',
+  `name` varchar(200) NOT NULL COMMENT 'Measure Customized명 (한글)',
+  `description` varchar(500) DEFAULT NULL COMMENT '설명',
+  `sort_order` int(11) NOT NULL DEFAULT 0 COMMENT '정렬 순서',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1 COMMENT '사용여부(TRUE:1 / FALSE:0)',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정일시',
+  PRIMARY KEY (`code`) USING BTREE,
+  KEY `idx_is_active_sort` (`is_active`,`sort_order`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='메저 특화 관리';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_drop_approval 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_drop_approval` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'drop approval 일련번호',
+  `measure_approval_id` bigint(20) NOT NULL COMMENT 'Approval ID (공통 승인 정보 참조)',
+  `drop_reason` text DEFAULT NULL COMMENT 'DROP 사유',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성 날짜',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정 날짜',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_drop_approval` (`measure_approval_id`),
+  CONSTRAINT `measure_drop_approvals_ibfk_1` FOREIGN KEY (`measure_approval_id`) REFERENCES `measure_approval` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure drop approval (DROP 승인 상세)';
+
+
+
+-- 테이블 winxdb_tmp.measure_level_approval 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_level_approval` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'level approval 일련번호',
+  `measure_approval_id` bigint(20) NOT NULL COMMENT 'Approval ID (공통 승인 정보 참조)',
+  `from_measure_level_code` varchar(10) NOT NULL COMMENT '시작 Level 코드 (measure_level.code 참조)',
+  `to_measure_level_code` varchar(10) NOT NULL COMMENT '목표 Level 코드 (measure_level.code 참조)',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성 날짜',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정 날짜',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_level_approval` (`measure_approval_id`),
+  KEY `idx_from_level_code` (`from_measure_level_code`),
+  KEY `idx_to_level_code` (`to_measure_level_code`),
+  CONSTRAINT `measure_level_approvals_ibfk_1` FOREIGN KEY (`measure_approval_id`) REFERENCES `measure_approval` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `measure_level_approvals_ibfk_2` FOREIGN KEY (`from_measure_level_code`) REFERENCES `measure_level` (`code`),
+  CONSTRAINT `measure_level_approvals_ibfk_3` FOREIGN KEY (`to_measure_level_code`) REFERENCES `measure_level` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure level approval (레벨 상향 승인 상세)';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_log 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_log` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '로그 일련번호',
+  `node_measure_id` bigint(20) NOT NULL COMMENT '메저 일련번호 (node_measure.id 참조)',
+  `measure_level_code` varchar(10) NOT NULL COMMENT 'Level 단계 (measure_level.code 참조 - 로그 기록 시점의 레벨)',
+  `measure_log_target_code` varchar(50) NOT NULL COMMENT '대상 유형 코드 (com_code.group_code=''measure_log_target_code'' 참조: 00-Measure, 01-Task, 02-Potential, 03-Approval, 04-Submission)',
+  `measure_log_type_code` varchar(50) NOT NULL COMMENT '로그 유형 코드 (com_code.group_code=''measure_log_type_code'' 참조)',
+  `ref_history_id` bigint(20) NOT NULL COMMENT '참고 테이블의 history ID (상세 정보는 참고 테이블에서 조회 - measure_log_target_code로 테이블 매핑)',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  PRIMARY KEY (`id`),
+  KEY `idx_node_measure_id` (`node_measure_id`),
+  KEY `idx_measure_level_code` (`measure_level_code`),
+  KEY `idx_measure_log_target_code` (`measure_log_target_code`),
+  KEY `idx_measure_log_type_code` (`measure_log_type_code`),
+  KEY `idx_ref_history_id` (`ref_history_id`),
+  KEY `idx_reg_dtm` (`reg_dtm`),
+  CONSTRAINT `fk_measure_log_level` FOREIGN KEY (`measure_level_code`) REFERENCES `measure_level` (`code`),
+  CONSTRAINT `fk_measure_log_measure` FOREIGN KEY (`node_measure_id`) REFERENCES `node_measure` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='메저 로그 테이블 (행위 기록, 상세 정보는 참고 테이블에서 조회)';
+
+-- 내보낼 데이터가 선택되어 있지 않습니다.
+
+-- 테이블 winxdb_tmp.measure_owner_transfer_approval 구조 내보내기
+CREATE TABLE IF NOT EXISTS `measure_owner_transfer_approval` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'owner transfer approval 일련번호',
+  `measure_approval_id` bigint(20) NOT NULL COMMENT 'Approval ID (공통 승인 정보 참조)',
+  `from_owner_id` bigint(20) NOT NULL COMMENT '이전 Owner ID',
+  `to_owner_id` bigint(20) NOT NULL COMMENT '새 Owner ID',
+  `transfer_reason` text DEFAULT NULL COMMENT '권한 이관 사유',
+  `reg_id` varchar(255) NOT NULL DEFAULT 'SYSTEM' COMMENT '등록자 ID (숫자 또는 SYSTEM)',
+  `reg_dtm` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성 날짜',
+  `upd_id` varchar(255) DEFAULT NULL COMMENT '수정자 ID',
+  `upd_dtm` datetime DEFAULT NULL COMMENT '수정 날짜',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_owner_transfer_approval` (`measure_approval_id`),
+  KEY `idx_from_owner_id` (`from_owner_id`),
+  KEY `idx_to_owner_id` (`to_owner_id`),
+  CONSTRAINT `measure_owner_transfer_approvals_ibfk_1` FOREIGN KEY (`measure_approval_id`) REFERENCES `measure_approval` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='measure owner transfer approval (권한 이관 승인 상세)';
+
+
+
+
+
+
+-- 테이블 역할 구분:
+--
+-- 1. measure_approval : 요청 테이블 >> 현재 상태 관리 테이블 (업데이트됨)
+--    measure_approver : 승인 테이블 >> 현재 상태 관리 테이블 (업데이트됨) 
+--
+-- 2. measure_level_approval / measure_drop_approval / measure_owner_transfer_approval : 상세 정보 테이블 (1:1 관계, 생성 후 변경 없음)
+--    - measure_level_approval: 레벨 상향 승인 상세 (from_measure_level_code, to_measure_level_code)
+--    - measure_drop_approval: DROP 승인 상세 (drop_reason)
+--    - measure_owner_transfer_approval: 권한 이관 승인 상세 (from_owner_id, to_owner_id, transfer_reason)
+--    각 테이블은 measure_approval과 1:1 관계 (UNIQUE 제약)
+--
+-- 3. 히스토리 테이블 (추가만, 업데이트 없음)
+--    - measure_approval_history: 모든 이력 기록 (승인 요청, 각 승인자의 승인/반려, 재검토, 취소 등)
+--                                measure_approval_id와 measure_approver_id로 연결
+--                                순차 승인 시 각 승인자의 개별 승인/반려 이력도 기록
+
+
+-- =====================================================
+-- measure_level 테이블 설명
+-- =====================================================
+-- 레벨 단계를 나타내는 코드 
+-- node_measure / measure_log / approvlmeasure_level_approval / node_measure_history 등의 테이블에서 참고
+
+
+
+-- =====================================================
+-- measure_approval 테이블 설명
+-- =====================================================
+-- 모든 승인 요청의 공통 정보를 관리 (drop / levelup / owner_transfer)
+-- 로직:
+-- - 같은 measure에 대해 요청이 여러 개 존재할 수 있음
+-- - approval_type_code에 따라 다른 테이블에 상세 정보가 저장됨 (measure_level_approval / measure_drop_approval / measure_owner_transfer_approval)
+-- - approval_status_code에 따라 요청, 승인, 재검토(반려), 승인 취소 등의 상태를 관리
+-- - 승인 상태가 요청 → 승인 / 재검토 / 승인 취소 / 요청 취소 등의 상태로 변경 
+
+
+-- =====================================================
+-- measure_level_approval 테이블 설명
+-- =====================================================
+
+-- 테이블 measure_level_approval (레벨 상향 승인 상세)
+-- 레벨 상향 승인 요청의 상세 정보
+-- from_measure_level_code : 시작 Level 코드 (measure_level.code 참조)
+-- to_measure_level_code : 목표 Level 코드 (measure_level.code 참조)
+
+
+-- =====================================================
+-- measure_level_approval 테이블 설명
+-- =====================================================
+
+-- 테이블 measure_drop_approval (DROP 승인 상세)
+-- DROP 승인 요청의 상세 정보
+-- drop_reason : DROP 사유 입력 가능 
+
+
+-- =====================================================
+-- measure_owner_transfer_approval 테이블 설명
+-- =====================================================
+-- 테이블 measure_owner_transfer_approval (권한 이관 승인 상세)
+-- 권한 이관 승인 요청의 상세 정보
+-- from_owner_id : 이전 Owner ID
+-- to_owner_id : 새 Owner ID
+-- transfer_reason : 권한 이관 사유 입력 가능
+
+
+
+-- =====================================================
+-- measure_approver 테이블 설명
+-- =====================================================
+-- 테이블 measure_approver (승인자 정보 - 공통)
+-- 순차 승인: approval_order 순서대로 승인 진행
+--   - 첫 번째 승인자만 먼저 등록 
+--   - 이전 승인자 승인 완료 시 다음 승인자 등록 
+-- 단일 승인: approval_order=1, DROP/권한이관은 단일 승인 (승인자 1명만 등록)
+-- levelup 승인: 각 레벨 승인 절차에 따라 순차 승인 / 단일 승인 등록 
+-- requested_date: 승인 요청 받은 날짜(순차 승인일 경우 선승인 완료 날짜, 단일 승인일 경우 승인 요청 날짜)
+-- approved_date: 승인 완료 날짜
+-- rejected_date: 반려 날짜
+-- approval_approver_status_code : 승인 상태 
+-- 승인 상태가 요청 -> 승인, 재검토(반려), 승인 취소 등의 상태로 변경 
+
+
+
+
+-- =====================================================
+-- measure_approval_history 테이블 설명
+-- =====================================================
+-- 테이블 measure_approval_history (Approval 승인 이력 - 요청, 승인, 재검토, 요청 취소, 승인 취소 추적)
+-- 순차 승인의 경우 각 승인자의 개별 승인/반려 이력도 기록
+-- 이벤트 로그 성격: measure_approval과 measure_approver는 업데이트 가능하므로, ID 참조는 "어떤 승인 요청/승인자에 대한 이벤트인지"를 나타내는 용도로만 사용
+-- 실제 상태 정보는 이벤트 발생 시점에 기록된 approval_log_type_code, actor_id, comment 등으로 추적
+
+-- 데이터 흐름 예시 (One Action, One History Record 원칙):
+-- CASE 1. 순차 승인 (Sequential Approval) - 예: 레벨 상향
+-- 1. 승인 요청 생성 (Action: REQUEST)
+--    - measure_approval INSERT (상태: 요청)
+--    - measure_level_approval INSERT (상세 정보)
+--    - measure_approver INSERT (1번째 승인자 등록, 상태: 요청)
+--    - measure_approval_history INSERT (로그 유형: 요청, measure_approval_id / measure_approver_id(1번째) 모두 기록)
+--
+
+-- 2. 1번째 승인자 승인 (Action: APPROVE)
+--    - measure_approver UPDATE (1번째 승인자 상태: 승인, approved_date 설정)
+--    - measure_approval UPDATE (상태: 요청 유지)
+--    - measure_approver INSERT (2번째 승인자 등록, 상태: 요청, requested_date = 1번째 승인 완료 날짜)
+--    - measure_approval_history INSERT (로그 유형: 승인, measure_approval_id와 measure_approver_id(1번째) 모두 기록)
+--
+
+-- 3. 마지막 승인자 승인 (Action: FINAL_APPROVE)
+--    - measure_approver UPDATE (마지막 승인자 상태: 승인, approved_date 설정)
+--    - measure_approval UPDATE (상태: 승인, approved_date 설정)
+--    - measure_approval_history INSERT (로그 유형: 승인, measure_approval_id와 measure_approver_id(마지막) 모두 기록)
+
+-- CASE 2. 단일 승인 (Single Approval) - 예: DROP 요청, 권한 이관
+-- 1. 승인 요청 생성 (Action: REQUEST)
+--    - measure_approval INSERT (상태: 요청)
+--    - measure_drop_approval/measure_owner_transfer_approval INSERT (상세 정보)
+--    - measure_approver INSERT (승인자 등록, 상태: 요청)
+--    - measure_approval_history INSERT (로그 유형: 요청, measure_approval_id / measure_approver_id 모두 기록)
+--
+-- 2. 승인자 승인 (Action: APPROVE)
+--    - measure_approver UPDATE (승인자 상태: 승인, approved_date 설정)
+--    - measure_approval UPDATE (상태: 승인, approved_date 설정)
+--    - measure_approval_history INSERT (로그 유형: 승인, measure_approval_id와 measure_approver_id 모두 기록)
+
+
+
+-- 공통 예외 케이스:
+-- 4. 요청 취소 (Action: CANCEL_REQUEST)
+--    - measure_approval UPDATE (상태: 요청 취소, request_cancelled_date 설정)
+--    - measure_approval_history INSERT (로그 유형: 요청 취소, measure_approval_id만 기록)
+
+
+-- 5. 승인 재검토 요청 (Action: RE-REVIEW)
+--    - measure_approver UPDATE (해당 승인자 상태: 재검토, rejected_date 설정)
+--    - measure_approval UPDATE (상태: 재검토 )
+--    - measure_approval_history INSERT (로그 유형: 재검토, measure_approval_id와 measure_approver_id 모두 기록)
+
+-- 6. 승인 취소 (Action: CANCEL_APPROVAL)
+--    - measure_approver UPDATE (해당 승인자 상태: 승인 취소, approval_cancelled_date 설정)
+--    - measure_approval UPDATE (상태: 승인 취소, approval_cancelled_date 설정)
+--    - measure_approval_history INSERT (로그 유형: 승인 취소, measure_approval_id와 measure_approver_id 모두 기록)
+
+
+
+
+-- approval 화면에서는 history 테이블은 insert만 하지 조회는 하지 않을 것으로 예상됩니다. 
+-- measure history 에서는 history 테이블을 참조하여 approval 기록을 화면에 표시할 것으로 예상됩니다. 
+-- measure 화면에서 승인 요청이 발생하면 history 테이블에도 insert가 필요합니다. 
+
+
+
+
+
