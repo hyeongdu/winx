@@ -48,7 +48,9 @@ public class WebConfig {
             config.addAllowedOriginPattern("*");
             config.setAllowCredentials(false);
         }
-        
+
+        config.addAllowedOriginPattern("http://localhost:3000");
+        config.setAllowCredentials(true);
         config.addAllowedHeader("*");
         config.addAllowedMethod("*");
         source.registerCorsConfiguration("/**", config);
