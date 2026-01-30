@@ -55,7 +55,7 @@ public class NodeInitiative {
     @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm", nullable = false, insertable = false)
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)

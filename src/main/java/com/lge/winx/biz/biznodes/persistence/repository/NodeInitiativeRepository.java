@@ -7,6 +7,8 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 
 public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, Long> {
     List<NodeInitiative> findByNodeWorkstreamIdInAndIsActiveTrue(List<Long> nodeWorkstreamIds);
+    List<NodeInitiative> findByNodeWorkstreamIdAndIsActiveTrue(Long nodeWorkstreamId);
 
     List<NodeInitiative> findByNodeProjectIdInAndIsActiveTrue(List<Long> nodeProjectIds);
+    List<NodeInitiative> findByNodeProjectIdAndIsActiveTrue(Long nodeProjectId);
 }

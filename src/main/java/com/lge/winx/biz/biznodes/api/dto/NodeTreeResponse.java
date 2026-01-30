@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Schema(description = "노드 트리 응답")
-public class NodeTreeDto {
+public class NodeTreeResponse {
     @Schema(description = "루트 노드")
     private NodeTreeNodeDto root;
 }

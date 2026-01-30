@@ -7,4 +7,5 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 
 public interface NodeWorkstreamRepository extends JpaRepository<NodeWorkstream, Long> {
     List<NodeWorkstream> findByNodeModuleIdInAndIsActiveTrue(List<Long> nodeModuleIds);
+    List<NodeWorkstream> findByNodeModuleIdAndIsActiveTrue(Long nodeModuleId);
 }

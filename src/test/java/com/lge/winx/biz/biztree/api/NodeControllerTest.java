@@ -16,7 +16,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.lge.winx.biz.biznodes.api.NodeController;
-import com.lge.winx.biz.biznodes.api.dto.NodeTreeDto;
+import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeNodeDto;
 import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
 
@@ -36,7 +36,7 @@ class NodeControllerTest {
         NodeTreeNodeDto child = NodeTreeNodeDto.of(10L, "folder", "Folder A");
         root.getChildren().add(child);
 
-        NodeTreeDto dto = new NodeTreeDto();
+        NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
 
         when(nodeTreeQueryUseCase.getTree(eq(1L))).thenReturn(dto);

@@ -1,6 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.biz.biznodes.api.dto.NodeTreeDto;
+import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeNodeDto;
 import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
@@ -11,6 +11,8 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -35,10 +37,12 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
     private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
-    public NodeTreeDto getTree(Long businessId) {
+    public NodeTreeResponse getTree(Long businessId) {
         // business
         NodeBusiness business = nodeTreeQueryPort.findBusinessById(businessId)
-                .orElseThrow(() -> new IllegalArgumentException("Business not found: " + businessId));
+                .orElseThrow(() -> new CustomApiException(
+                        BaseErrorCode.NODE_BUSINESS_NOT_FOUND,
+                        "Business not found: " + businessId));
 
         NodeTreeNodeDto root = NodeTreeNodeDto.of(business.getId(), TYPE_BUSINESS, business.getName());
 
@@ -74,7 +78,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 // folder 하위 module
                 NodeTreeNodeDto folderNode = folderNodeById.get(folderId);
                 if (folderNode == null) {
-                    throw new IllegalStateException("Module has no folder: " + module.getId());
+                    throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                            "Module has no folder: " + module.getId());
                 }
                 folderNode.getChildren().add(moduleNode);
             } else {
@@ -96,7 +101,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             Long moduleId = workstream.getNodeModuleId();
             NodeTreeNodeDto moduleNode = moduleNodeById.get(moduleId);
             if (moduleNode == null) {
-                throw new IllegalStateException("Workstream has no module: " + workstream.getId());
+                throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                        "Workstream has no module: " + workstream.getId());
             }
             moduleNode.getChildren().add(workstreamNode);
         }
@@ -113,7 +119,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             Long workstreamId = project.getNodeWorkstreamId();
             NodeTreeNodeDto workstreamNode = workstreamNodeById.get(workstreamId);
             if (workstreamNode == null) {
-                throw new IllegalStateException("Project has no workstream: " + project.getId());
+                throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                        "Project has no workstream: " + project.getId());
             }
             workstreamNode.getChildren().add(projectNode);
         }
@@ -140,7 +147,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 // project 하위 initiative
                 NodeTreeNodeDto projectNode = projectNodeById.get(projectId);
                 if (projectNode == null) {
-                    throw new IllegalStateException("Initiative has no project: " + initiative.getId());
+                    throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                            "Initiative has no project: " + initiative.getId());
                 }
                 projectNode.getChildren().add(initiativeNode);
                 continue;
@@ -148,7 +156,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             // workstream 하위 initiative
             NodeTreeNodeDto workstreamNode = workstreamNodeById.get(initiative.getNodeWorkstreamId());
             if (workstreamNode == null) {
-                throw new IllegalStateException("Initiative has no workstream: " + initiative.getId());
+                throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                        "Initiative has no workstream: " + initiative.getId());
             }
             workstreamNode.getChildren().add(initiativeNode);
         }
@@ -162,12 +171,13 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             NodeTreeNodeDto measureNode = NodeTreeNodeDto.of(measure.getId(), TYPE_MEASURE, measure.getName());
             NodeTreeNodeDto initiativeNode = initiativeNodeById.get(measure.getNodeInitiativeId());
             if (initiativeNode == null) {
-                throw new IllegalStateException("Measure has no initiative: " + measure.getId());
+                throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
+                        "Measure has no initiative: " + measure.getId());
             }
             initiativeNode.getChildren().add(measureNode);
         }
 
-        NodeTreeDto dto = new NodeTreeDto();
+        NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
         sortChildrenById(root);
         return dto;
