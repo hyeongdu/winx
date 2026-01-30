@@ -40,7 +40,7 @@ public class WebConfig {
         if (allowedOrigins != null && !allowedOrigins.trim().isEmpty()) {
             // 쉼표로 구분된 origin 리스트 파싱
             List<String> origins = Arrays.asList(allowedOrigins.split(","));
-            origins.forEach(origin -> config.addAllowedOrigin(origin.trim()));
+            origins.forEach(origin -> config.addAllowedOrigin("http://localhost:3000"));
             config.setAllowCredentials(true);
         } else {
             // allowed-origins가 설정되지 않은 경우 (개발 환경)
@@ -48,7 +48,9 @@ public class WebConfig {
             config.addAllowedOriginPattern("*");
             config.setAllowCredentials(false);
         }
-        
+
+        config.addAllowedOriginPattern("http://localhost:3000");
+        config.setAllowCredentials(true);
         config.addAllowedHeader("*");
         config.addAllowedMethod("*");
         source.registerCorsConfiguration("/**", config);
