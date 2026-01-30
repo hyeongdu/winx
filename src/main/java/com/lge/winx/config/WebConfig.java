@@ -40,7 +40,7 @@ public class WebConfig {
         if (allowedOrigins != null && !allowedOrigins.trim().isEmpty()) {
             // 쉼표로 구분된 origin 리스트 파싱
             List<String> origins = Arrays.asList(allowedOrigins.split(","));
-            origins.forEach(origin -> config.addAllowedOrigin("http://localhost:3000"));
+            origins.forEach(origin -> config.addAllowedOrigin(origin.trim()));
             config.setAllowCredentials(true);
         } else {
             // allowed-origins가 설정되지 않은 경우 (개발 환경)
