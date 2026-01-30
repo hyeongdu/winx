@@ -6,23 +6,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.lge.winx.biz.biztree.persistence.entity.NodeBusiness;
-import com.lge.winx.biz.biztree.persistence.entity.NodeFolder;
-import com.lge.winx.biz.biztree.persistence.entity.NodeInitiative;
-import com.lge.winx.biz.biztree.persistence.entity.NodeModule;
-import com.lge.winx.biz.biztree.persistence.entity.NodeProject;
-import com.lge.winx.biz.biztree.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biztree.persistence.repository.NodeBusinessRepository;
-import com.lge.winx.biz.biztree.persistence.repository.NodeFolderRepository;
-import com.lge.winx.biz.biztree.persistence.repository.NodeInitiativeRepository;
-import com.lge.winx.biz.biztree.persistence.repository.NodeModuleRepository;
-import com.lge.winx.biz.biztree.persistence.repository.NodeProjectRepository;
-import com.lge.winx.biz.biztree.persistence.repository.NodeWorkstreamRepository;
+import com.lge.winx.biz.biznodes.api.dto.NodeTreeNodeDto;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeBusinessRepository;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeFolderRepository;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeInitiativeRepository;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeModuleRepository;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeProjectRepository;
+import com.lge.winx.biz.biznodes.persistence.repository.NodeWorkstreamRepository;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lge.winx.biz.biztree.api.dto.NodeTreeNodeDto;
+
 import java.util.HashMap;
 import java.util.Map;
 import jakarta.persistence.EntityManager;

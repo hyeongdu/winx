@@ -1,4 +1,4 @@
-package com.lge.winx.biz.biztree.persistence.entity;
+package com.lge.winx.biz.biznodes.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
