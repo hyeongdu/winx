@@ -1,7 +1,7 @@
 package com.lge.winx.common.application;
 
-import com.lge.winx.common.api.dto.ComCodeDto;
-import com.lge.winx.common.api.dto.ComGroupCodeDto;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.api.dto.ComGroupCodeResponse;
 import com.lge.winx.common.application.port.ComCodeUseCase;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
@@ -21,30 +21,30 @@ public class ComCodeService implements ComCodeUseCase {
     private final CommonCodePort commonCodePort;
 
     @Override
-    public List<ComCodeDto> getCodesByGroupCode(String groupCode, String lang) {
+    public List<ComCodeResponse> getCodesByGroupCode(String groupCode, String lang) {
         return commonCodePort.findActiveCodesByGroupCode(groupCode).stream()
-                .map(e -> toComCodeDto(e, lang))
+                .map(e -> toComCodeResponse(e, lang))
                 .toList();
     }
 
     @Override
-    public List<ComGroupCodeDto> getGroupCodes(String lang) {
+    public List<ComGroupCodeResponse> getGroupCodes(String lang) {
         return commonCodePort.findAllActiveGroupCodes().stream()
-                .map(e -> toComGroupCodeDto(e, lang))
+                .map(e -> toComGroupCodeResponse(e, lang))
                 .toList();
     }
 
     @Override
-    public List<ComCodeDto> getLegalEntity(String lang) {
+    public List<ComCodeResponse> getLegalEntity(String lang) {
         return commonCodePort.findActiveLegalEntities().stream()
-                .map(e -> toComCodeDto(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
                 .toList();
     }
 
     @Override
-    public List<ComCodeDto> getCostCenter(String lang) {
+    public List<ComCodeResponse> getCostCenter(String lang) {
         return commonCodePort.findActiveCostCenters().stream()
-                .map(e -> toComCodeDto(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
                 .toList();
     }
 
@@ -59,23 +59,23 @@ public class ComCodeService implements ComCodeUseCase {
         return name != null ? name : "";
     }
 
-    private ComCodeDto toComCodeDto(ComCode e, String lang) {
-        return ComCodeDto.builder()
+    private ComCodeResponse toComCodeResponse(ComCode e, String lang) {
+        return ComCodeResponse.builder()
                 .code(e.getCode())
                 .name(resolveName(e.getName(), e.getNameEn(), lang))
                 .build();
     }
 
-    private ComGroupCodeDto toComGroupCodeDto(ComGroupCode e, String lang) {
-        return ComGroupCodeDto.builder()
+    private ComGroupCodeResponse toComGroupCodeResponse(ComGroupCode e, String lang) {
+        return ComGroupCodeResponse.builder()
                 .groupCode(e.getGroupCode())
                 .name(resolveName(e.getName(), e.getNameEn(), lang))
                 .description(e.getDescription())
                 .build();
     }
 
-    private ComCodeDto toComCodeDto(String code, String name, String nameEn, String lang) {
-        return ComCodeDto.builder()
+    private ComCodeResponse toComCodeResponse(String code, String name, String nameEn, String lang) {
+        return ComCodeResponse.builder()
                 .code(code)
                 .name(resolveName(name, nameEn, lang))
                 .build();

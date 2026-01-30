@@ -1,16 +1,16 @@
 package com.lge.winx.common.application.port;
 
-import com.lge.winx.common.api.dto.ComCodeDto;
-import com.lge.winx.common.api.dto.ComGroupCodeDto;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.api.dto.ComGroupCodeResponse;
 import java.util.List;
 
 public interface ComCodeUseCase {
 
-    List<ComCodeDto> getCodesByGroupCode(String groupCode, String lang);
+    List<ComCodeResponse> getCodesByGroupCode(String groupCode, String lang);
 
-    List<ComGroupCodeDto> getGroupCodes(String lang);
+    List<ComGroupCodeResponse> getGroupCodes(String lang);
 
-    List<ComCodeDto> getLegalEntity(String lang);
+    List<ComCodeResponse> getLegalEntity(String lang);
 
-    List<ComCodeDto> getCostCenter(String lang);
+    List<ComCodeResponse> getCostCenter(String lang);
 }

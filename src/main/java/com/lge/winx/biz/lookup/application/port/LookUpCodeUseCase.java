@@ -1,19 +1,19 @@
 package com.lge.winx.biz.lookup.application.port;
 
-import com.lge.winx.biz.lookup.api.dto.LookupCodeDto;
-import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeDto;
-import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemDto;
+import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
+import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
+import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
 import java.util.List;
 
 public interface LookUpCodeUseCase {
 
-    List<LookupCodeDto> getMeasureType(String lang);
+    List<LookupCodeResponse> getMeasureType(String lang);
 
-    List<LookupCodeDto> getMeasureFrequency(String lang);
+    List<LookupCodeResponse> getMeasureFrequency(String lang);
 
-    List<LookupCodeDto> getMeasureCustomized(String lang);
+    List<LookupCodeResponse> getMeasureCustomized(String lang);
 
-    List<LookupCodeTreeNodeDto> getMeasureAccount(String lang);
+    List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang);
 
-    List<MeasurePeriodItemDto> getMeasurePeriod();
+    List<MeasurePeriodItemResponse> getMeasurePeriod();
 }

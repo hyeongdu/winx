@@ -13,7 +13,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "공통 그룹 코드 (com_group_code)")
-public class ComGroupCodeDto {
+public class ComGroupCodeResponse {
 
     @Schema(description = "그룹 코드")
     private String groupCode;

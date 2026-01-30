@@ -41,7 +41,9 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
 
     @Override
     public void createMeasureLevelUpIL1ApprovalRequest(CreateMeasureLevelUpIL1Request request) {
-        createLevelUpApprovalRequest(request.getMeasureId(), MeasureLevelCode.IDENTIFICATION.getCode(), request.getComment());
+        Long nodeMeasureId = getMeasureLevelCodePort.getNodeMeasureIdByInitiativeId(request.getNodeInitiativeId())
+                .orElseThrow(() -> new IllegalArgumentException("No measure found for nodeInitiativeId: " + request.getNodeInitiativeId()));
+        createLevelUpApprovalRequest(nodeMeasureId, MeasureLevelCode.IDENTIFICATION.getCode(), request.getComment());
     }
 
     @Override

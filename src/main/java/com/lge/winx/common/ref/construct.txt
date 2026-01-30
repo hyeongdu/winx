@@ -1,8 +1,8 @@
 com.lge.winx.common
 ├── api/
 │   ├── dto/
-│   │   ├── ComCodeDto.java            # code, name (codes / legal-entity / cost-center 공통)
-│   │   └── ComGroupCodeDto.java       # groupCode, name, description
+│   │   ├── ComCodeResponse.java       # code, name (codes / legal-entity / cost-center 공통)
+│   │   └── ComGroupCodeResponse.java  # groupCode, name, description
 │   └── CommonCodeController.java    # GET /v2/common/codes, group-codes, legal-entity, cost-center (lang 지원)
 ├── application/
 │   ├── port/

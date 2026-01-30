@@ -15,7 +15,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "Lookup 코드 계층 노드 (Measure Account 등 parent_code 구조)")
-public class LookupCodeTreeNodeDto {
+public class LookupCodeTreeNodeResponse {
 
     @Schema(description = "코드")
     private String code;
@@ -34,5 +34,5 @@ public class LookupCodeTreeNodeDto {
 
     @Schema(description = "하위 노드 목록")
     @Builder.Default
-    private List<LookupCodeTreeNodeDto> children = new ArrayList<>();
+    private List<LookupCodeTreeNodeResponse> children = new ArrayList<>();
 }

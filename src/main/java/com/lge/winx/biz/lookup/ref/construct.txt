@@ -8,8 +8,9 @@ com.lge.winx.biz.lookup - 코드 조회 구조 (Query Only)
 com.lge.winx.biz.lookup
 ├── api/
 │   ├── dto/
-│   │   ├── LookupCodeDto.java          # code, name (lang에 따라 한글/영문)
-│   │   └── MeasurePeriodItemDto.java   # cd, year, isStartYear
+│   │   ├── LookupCodeResponse.java       # code, name (lang에 따라 한글/영문)
+│   │   ├── LookupCodeTreeNodeResponse.java  # 계층 노드 (measure-account)
+│   │   └── MeasurePeriodItemResponse.java   # cd, year, isStartYear
 │   └── LookUpCodeController.java       # GET /v2/lookup/*
 ├── application/
 │   ├── port/
@@ -98,11 +99,11 @@ com.lge.winx.biz.lookup
 
   Base Path: /v2/lookup
 
-  GET /measure-type       ?lang=ko|en  → List<LookupCodeDto>
-  GET /measure-frequency  ?lang=ko|en  → List<LookupCodeDto>
-  GET /measure-customized  ?lang=ko|en  → List<LookupCodeDto>
-  GET /measure-account    ?lang=ko|en  → List<LookupCodeDto>
-  GET /measure-period                  → List<MeasurePeriodItemDto>
+  GET /measure-type       ?lang=ko|en  → List<LookupCodeResponse>
+  GET /measure-frequency  ?lang=ko|en  → List<LookupCodeResponse>
+  GET /measure-customized  ?lang=ko|en  → List<LookupCodeResponse>
+  GET /measure-account    ?lang=ko|en  → List<LookupCodeTreeNodeResponse>
+  GET /measure-period                  → List<MeasurePeriodItemResponse>
 
 
 [4] 의존성 방향

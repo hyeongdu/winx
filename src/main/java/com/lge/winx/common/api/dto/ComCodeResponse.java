@@ -1,4 +1,4 @@
-package com.lge.winx.biz.lookup.api.dto;
+package com.lge.winx.common.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -12,8 +12,8 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Lookup 코드 DTO")
-public class LookupCodeDto {
+@Schema(description = "공통 코드 (com_code)")
+public class ComCodeResponse {
 
     @Schema(description = "코드")
     private String code;

@@ -1,8 +1,8 @@
 package com.lge.winx.biz.lookup.application;
 
-import com.lge.winx.biz.lookup.api.dto.LookupCodeDto;
-import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeDto;
-import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemDto;
+import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
+import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
+import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
@@ -29,57 +29,57 @@ public class LookUpCodeService implements LookUpCodeUseCase {
     private final LookUpCodePort lookUpCodePort;
 
     @Override
-    public List<LookupCodeDto> getMeasureType(String lang) {
-        List<LookupCodeDto> result = lookUpCodePort.getActiveMeasureType().stream()
-                .map(e -> toLookupItemDto(e, lang))
+    public List<LookupCodeResponse> getMeasureType(String lang) {
+        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureType().stream()
+                .map(e -> toLookupCodeResponse(e, lang))
                 .toList();
         return result;
     }
 
     @Override
-    public List<LookupCodeDto> getMeasureFrequency(String lang) {
-        List<LookupCodeDto> result = lookUpCodePort.getActiveMeasureFrequency().stream()
-                .map(e -> toLookupItemDto(e, lang))
+    public List<LookupCodeResponse> getMeasureFrequency(String lang) {
+        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureFrequency().stream()
+                .map(e -> toLookupCodeResponse(e, lang))
                 .toList();
         return result;
     }
 
     @Override
-    public List<LookupCodeDto> getMeasureCustomized(String lang) {
-        List<LookupCodeDto> result = lookUpCodePort.getActiveMeasureCustomized().stream()
-                .map(e -> toLookupItemDtoFromCustomized(e, lang))
+    public List<LookupCodeResponse> getMeasureCustomized(String lang) {
+        List<LookupCodeResponse> result = lookUpCodePort.getActiveMeasureCustomized().stream()
+                .map(e -> toLookupCodeResponseFromCustomized(e, lang))
                 .toList();
         return result;
     }
 
     @Override
-    public List<LookupCodeTreeNodeDto> getMeasureAccount(String lang) {
+    public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang) {
         List<MeasureAccount> flat = lookUpCodePort.getActiveMeasureAccount();
-        List<LookupCodeTreeNodeDto> nodes = flat.stream()
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
-        List<LookupCodeTreeNodeDto> result = buildAccountTree(nodes);
+        List<LookupCodeTreeNodeResponse> result = buildAccountTree(nodes);
         return result;
     }
 
-    private List<LookupCodeTreeNodeDto> buildAccountTree(List<LookupCodeTreeNodeDto> nodes) {
-        Map<String, List<LookupCodeTreeNodeDto>> byParent = nodes.stream()
+    private List<LookupCodeTreeNodeResponse> buildAccountTree(List<LookupCodeTreeNodeResponse> nodes) {
+        Map<String, List<LookupCodeTreeNodeResponse>> byParent = nodes.stream()
                 .collect(Collectors.groupingBy(n -> n.getParentCode() != null ? n.getParentCode() : ""));
 
-        for (LookupCodeTreeNodeDto node : nodes) {
-            List<LookupCodeTreeNodeDto> children = byParent.getOrDefault(node.getCode(), new ArrayList<>());
-            children.sort(Comparator.comparing(LookupCodeTreeNodeDto::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())));
+        for (LookupCodeTreeNodeResponse node : nodes) {
+            List<LookupCodeTreeNodeResponse> children = byParent.getOrDefault(node.getCode(), new ArrayList<>());
+            children.sort(Comparator.comparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())));
             node.setChildren(children);
         }
 
         return nodes.stream()
                 .filter(n -> n.getParentCode() == null || n.getParentCode().isBlank())
-                .sorted(Comparator.comparing(LookupCodeTreeNodeDto::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Comparator.comparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
-    private LookupCodeTreeNodeDto toTreeNode(MeasureAccount e, String lang) {
-        return LookupCodeTreeNodeDto.builder()
+    private LookupCodeTreeNodeResponse toTreeNode(MeasureAccount e, String lang) {
+        return LookupCodeTreeNodeResponse.builder()
                 .code(e.getCode())
                 .name(resolveName(e.getName(), e.getNameEn(), lang))
                 .level(e.getLevel())
@@ -90,9 +90,9 @@ public class LookUpCodeService implements LookUpCodeUseCase {
     }
 
     @Override
-    public List<MeasurePeriodItemDto> getMeasurePeriod() {
-        List<MeasurePeriodItemDto> result = lookUpCodePort.getActiveMeasurePeriod().stream()
-                .map(this::toMeasurePeriodItemDto)
+    public List<MeasurePeriodItemResponse> getMeasurePeriod() {
+        List<MeasurePeriodItemResponse> result = lookUpCodePort.getActiveMeasurePeriod().stream()
+                .map(this::toMeasurePeriodItemResponse)
                 .toList();
         return result;
     }
@@ -101,22 +101,22 @@ public class LookUpCodeService implements LookUpCodeUseCase {
         return lang != null && lang.toLowerCase().startsWith(LANG_EN);
     }
 
-    private LookupCodeDto toLookupItemDto(MeasureType e, String lang) {
-        return LookupCodeDto.builder()
+    private LookupCodeResponse toLookupCodeResponse(MeasureType e, String lang) {
+        return LookupCodeResponse.builder()
                 .code(e.getCode())
                 .name(resolveName(e.getName(), e.getNameEn(), lang))
                 .build();
     }
 
-    private LookupCodeDto toLookupItemDto(MeasureFrequency e, String lang) {
-        return LookupCodeDto.builder()
+    private LookupCodeResponse toLookupCodeResponse(MeasureFrequency e, String lang) {
+        return LookupCodeResponse.builder()
                 .code(e.getCode())
                 .name(resolveName(e.getName(), e.getNameEn(), lang))
                 .build();
     }
 
-    private LookupCodeDto toLookupItemDtoFromCustomized(MeasureCustomized e, String lang) {
-        return LookupCodeDto.builder()
+    private LookupCodeResponse toLookupCodeResponseFromCustomized(MeasureCustomized e, String lang) {
+        return LookupCodeResponse.builder()
                 .code(e.getCode())
                 .name(e.getName())
                 .build();
@@ -129,8 +129,8 @@ public class LookUpCodeService implements LookUpCodeUseCase {
         return name != null ? name : "";
     }
 
-    private MeasurePeriodItemDto toMeasurePeriodItemDto(MeasurePeriod e) {
-        return MeasurePeriodItemDto.builder()
+    private MeasurePeriodItemResponse toMeasurePeriodItemResponse(MeasurePeriod e) {
+        return MeasurePeriodItemResponse.builder()
                 .cd(e.getCd())
                 .year(e.getYear())
                 .isStartYear(e.getIsStartYear())
