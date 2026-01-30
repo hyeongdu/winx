@@ -13,7 +13,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "Measure 기간 Lookup 항목")
-public class MeasurePeriodItemDto {
+public class MeasurePeriodItemResponse {
 
     @Schema(description = "기간 코드")
     private String cd;

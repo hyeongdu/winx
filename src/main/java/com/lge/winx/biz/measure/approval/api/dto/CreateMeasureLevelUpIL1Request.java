@@ -10,9 +10,6 @@ import lombok.ToString;
 @Schema(description = "Measure Level Up IL1 승인 요청")
 public class CreateMeasureLevelUpIL1Request {
 
-    @NotNull
-    @Schema(description = "승인 대상 Measure ID", example = "1")
-    private Long measureId;
 
     @NotNull
     @Schema(description = "Initiative ID", example = "1")
