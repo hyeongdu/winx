@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.approval.persistence.repository;
+package com.lge.winx.biz.measure.shared.persistence.repository;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.util.Optional;

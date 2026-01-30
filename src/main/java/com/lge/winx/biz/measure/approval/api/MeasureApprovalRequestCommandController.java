@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL2Request;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL3Request;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL4Request;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
+import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 
@@ -38,13 +39,14 @@ public class MeasureApprovalRequestCommandController {
 
     /**
      * Measure Level Up IL1 승인 요청
+     * 반환: 해당 measure에 대한 NodeMeasureResponse (현재는 기존 measure 조회 결과, 추후 measure usecase 반환값으로 대체 예정)
      */
     @PostMapping("/level-up/il1")
-    public BaseResDto<Object> createMeasureLevelUpIL1ApprovalRequest(
+    public BaseResDto<NodeMeasureResponse> createMeasureLevelUpIL1ApprovalRequest(
             @Valid @RequestBody CreateMeasureLevelUpIL1Request request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureLevelUpIL1ApprovalRequest(request);
-        return BaseResDto.success();
+        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createMeasureLevelUpIL1ApprovalRequest(request);
+        return BaseResDto.success(result);
     }
 
     /**

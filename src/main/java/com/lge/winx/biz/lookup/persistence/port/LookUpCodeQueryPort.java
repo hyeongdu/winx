@@ -7,7 +7,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import java.util.List;
 
-public interface LookUpCodePort {
+public interface LookUpCodeQueryPort {
 
     List<MeasureType> getActiveMeasureType();
 

@@ -6,7 +6,7 @@ import com.lge.winx.common.persistence.entity.CostCenter;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import java.util.List;
 
-public interface CommonCodePort {
+public interface ComCodeQueryPort {
 
     List<ComCode> findActiveCodesByGroupCode(String groupCode);
 

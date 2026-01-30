@@ -5,7 +5,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
-import com.lge.winx.biz.lookup.persistence.port.LookUpCodePort;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureAccountJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureCustomizedJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureFrequencyJpaRepository;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class LookUpCodeAdapter implements LookUpCodePort {
+public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
 
     private final MeasureTypeJpaRepository measureTypeJpaRepository;
     private final MeasureFrequencyJpaRepository measureFrequencyJpaRepository;

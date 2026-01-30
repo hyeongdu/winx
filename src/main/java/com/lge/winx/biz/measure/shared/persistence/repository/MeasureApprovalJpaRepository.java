@@ -1,6 +1,6 @@
-package com.lge.winx.biz.measure.approval.persistence.repository;
+package com.lge.winx.biz.measure.shared.persistence.repository;
 
-import com.lge.winx.biz.measure.approval.persistence.entity.MeasureApproval;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

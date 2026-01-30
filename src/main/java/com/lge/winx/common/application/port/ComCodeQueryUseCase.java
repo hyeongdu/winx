@@ -4,7 +4,7 @@ import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
 import java.util.List;
 
-public interface ComCodeUseCase {
+public interface ComCodeQueryUseCase {
 
     List<ComCodeResponse> getCodesByGroupCode(String groupCode, String lang);
 
