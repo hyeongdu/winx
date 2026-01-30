@@ -37,16 +37,16 @@ public class NodeInitiative {
     @Column(name = "node_project_id")
     private Long nodeProjectId;
 
-    @Column(name = "pmo_id")
+    @Column(name = "pmo_id", nullable = false)
     private Long pmoId;
 
-    @Column(name = "module_controller_id")
+    @Column(name = "module_controller_id", nullable = false)
     private Long moduleControllerId;
 
-    @Column(name = "board_coach_id")
+    @Column(name = "board_coach_id", nullable = false)
     private Long boardCoachId;
 
-    @Column(name = "module_leader_id")
+    @Column(name = "module_leader_id", nullable = false)
     private Long moduleLeaderId;
 
     @Column(name = "is_active", nullable = false)
