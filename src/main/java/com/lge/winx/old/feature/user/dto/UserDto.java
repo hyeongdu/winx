@@ -11,11 +11,9 @@ public class UserDto {
     private String id;
     private String name;
     private String email;
-    private String company;
-    private String department;
-    private String permissionCode;
-    private String permissionName;
-    private String token;
+    private String accessToken;
+    private String refreshToken;
     private Long expirationTime; // milliseconds
-    private Boolean hasExistingSession; // 기존 세션 존재 여부
+    private TmpUserDto oldUser;
+
 }

@@ -1,5 +1,6 @@
 package com.lge.winx.old.feature.common.jwt;
 
+import com.lge.winx.account.user.persistence.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -61,6 +62,14 @@ public class JwtUtil {
         Map<String, Object> claims = new HashMap<>();
         claims.put("sessionId", sessionId);
         return createToken(claims, userId);
+    }
+
+    public String generateToken(User user, String sessionId) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sessionId", sessionId);
+        claims.put("name", user.getName());
+        claims.put("email", user.getEmail());
+        return createToken(claims, String.valueOf(user.getId()));
     }
 
     private String createToken(Map<String, Object> claims, String subject) {

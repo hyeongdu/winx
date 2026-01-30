@@ -1,7 +1,9 @@
 package com.lge.winx.old.feature.user;
 
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.old.domain.user.User;
 import com.lge.winx.old.feature.user.dto.LoginRequest;
+import com.lge.winx.old.feature.user.dto.TmpUserDto;
 import com.lge.winx.old.feature.user.dto.UserDto;
 import com.lge.winx.old.feature.user.dto.UserSimpleDto;
 
@@ -27,6 +29,8 @@ public class UserService {
 
     private final SessionService sessionService;
 
+    private final UserQueryPort userQueryPort;
+
     public UserDto login(LoginRequest request) {
         return login(request, false);
     }
@@ -49,6 +53,15 @@ public class UserService {
             throw new RuntimeException("사용할 수 없는 계정입니다. 관리자에게 문의하세요.");
         }
 
+        Optional<com.lge.winx.account.user.persistence.entity.User> tmpUserInfoOpt = userQueryPort.findById(request.getTmpId());
+        if (tmpUserInfoOpt.isEmpty()) {
+            log.warn("[UserService] Temporary user info not found for tmpId: {}", request.getTmpId());
+            throw new RuntimeException("임시 사용자 정보를 찾을 수 없습니다.");
+        }
+
+        com.lge.winx.account.user.persistence.entity.User tmpUserInfo = tmpUserInfoOpt.get();
+
+
         // Check if user has existing session
         boolean hasExistingSession = sessionService.hasActiveSession(user.getId());
 
@@ -60,9 +73,10 @@ public class UserService {
 
             // Generate JWT token
             String token = jwtUtil.generateToken(user.getId(), sessionId);
+            String tmpToken = jwtUtil.generateToken(tmpUserInfo, sessionId);
             log.debug("[UserService] Token generated, length: {}, userId: {}", token.length(), user.getId());
 
-            UserDto dto = new UserDto();
+            TmpUserDto dto = new TmpUserDto();
             dto.setId(user.getId());
             dto.setName(user.getName());
             dto.setEmail(user.getEmail());
@@ -75,10 +89,20 @@ public class UserService {
             dto.setExpirationTime(jwtUtil.getExpirationTime());
             dto.setHasExistingSession(false);
 
-            return dto;
+            UserDto userDto = new UserDto();
+            userDto.setId(String.valueOf(tmpUserInfo.getId()));
+            userDto.setName(tmpUserInfo.getName());
+            userDto.setEmail(tmpUserInfo.getEmail());
+            userDto.setAccessToken(tmpToken);
+            userDto.setRefreshToken(tmpToken);
+            userDto.setExpirationTime(jwtUtil.getExpirationTime());
+            userDto.setOldUser(dto);
+            return userDto;
+
+
         } else {
             // Return user info without token (existing session detected)
-            UserDto dto = new UserDto();
+            TmpUserDto dto = new TmpUserDto();
             dto.setId(user.getId());
             dto.setName(user.getName());
             dto.setEmail(user.getEmail());
@@ -89,7 +113,12 @@ public class UserService {
             dto.setPermissionName(user.getPermission().getPermissionName());
             dto.setHasExistingSession(true);
 
-            return dto;
+            UserDto userDto = new UserDto();
+            userDto.setId(String.valueOf(tmpUserInfo.getId()));
+            userDto.setName(tmpUserInfo.getName());
+            userDto.setEmail(tmpUserInfo.getEmail());
+            userDto.setOldUser(dto);
+            return userDto;
         }
     }
 
