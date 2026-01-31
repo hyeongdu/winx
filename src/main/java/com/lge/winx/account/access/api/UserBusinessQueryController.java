@@ -1,0 +1,55 @@
+package com.lge.winx.account.access.api;
+
+import com.lge.winx.account.access.api.dto.UserBusinessContextResponse;
+import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
+import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
+import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.shared.res.BaseResDto;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "V2 Account Access", description = "사용자-사업 권한 조회 API")
+@RestController
+@RequestMapping("/v2/account/access")
+@RequiredArgsConstructor
+public class UserBusinessQueryController {
+
+    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
+
+    @Operation(summary = "roleCode 조회", description = "userId와 businessId로 roleCode를 조회합니다.")
+    @GetMapping("/role-code")
+    public BaseResDto<UserBusinessRoleResponse> getRoleCode(
+            @Parameter(description = "사용자 ID", example = "1") @RequestParam Long userId,
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        Optional<String> roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId);
+        return BaseResDto.success(new UserBusinessRoleResponse(roleCode.orElse(null)));
+    }
+
+    @Operation(summary = "사용자-사업 권한 컨텍스트 조회", description = "userId와 businessId로 사용자/사업/권한 정보를 조회합니다.")
+    @GetMapping("/context")
+    public BaseResDto<UserBusinessContextResponse> getContext(
+            @Parameter(description = "사용자 ID", example = "1") @RequestParam Long userId,
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        UserBusinessContextDto context = userBusinessContextQueryUseCase.getContext(userId, businessId);
+        return BaseResDto.success(toResponse(context));
+    }
+
+    private UserBusinessContextResponse toResponse(UserBusinessContextDto dto) {
+        return new UserBusinessContextResponse(
+                dto.getUserId(),
+                dto.getUserName(),
+                dto.getBusinessId(),
+                dto.getBusinessName(),
+                dto.getRoleCode(),
+                dto.getRoleName());
+    }
+}
