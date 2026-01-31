@@ -1,0 +1,16 @@
+시퀀스 다이어그램 작성 규칙 (요약)
+참여자(participant)는 단순하게
+Client, Approval, Measure처럼 역할 단위 3~4개 수준으로만 둔다.
+내부 클래스/메서드 단위로 나누지 않는다.
+Note에는 “내가 수행하는 행동”만
+테이블 INSERT/UPDATE: 1. measure_approval 테이블 반영, 2. measure_level_approval 테이블 반영 처럼 번호 + 테이블명 + “테이블 반영” 형식.
+그 외 행위: 검증, measure 존재 확인, measure 등록 요청, 현재 measure 레벨 조회, 재검토 처리 등 하는 일(행위)만 적는다.
+번호 매기기
+Note 안 내용은 1. ~ 반영, 2. ~ 반영 형태로 번호를 붙인다.
+메서드명은 쓰지 않는다
+findExistingMeasureByInitiativeId, registerMeasureForIdentification 같은 메서드명은 쓰지 않고,
+“measure 존재 유무 확인”, “measure 등록 요청 반영”, “기존 measure 조회로 대체”, “현재 measure 레벨 조회 반영”처럼 행위만 적는다.
+테이블명은 그대로
+measure_approval, measure_level_approval, measure_approver, measure_approval_history, measure_log 등 테이블 이름은 그대로 사용한다.
+Mermaid 파싱 오류 방지
+화살표 라벨에 <> 같은 꺾쇠괄호는 피하고, Note 안에 :, =, () 등이 많으면 문장을 짧게 나누거나 단순한 표현으로 바꾼다.

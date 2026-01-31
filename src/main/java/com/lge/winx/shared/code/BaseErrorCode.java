@@ -17,7 +17,13 @@ public enum BaseErrorCode {
 
     // 100 형두
 
-    // 200 승현
+    // 200 승현 (approval)
+    APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    APPROVAL_APPROVER_REQUIRED(202, "승인자 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_NOT_IN_REQUEST_STATUS(203, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_UNAUTHORIZED_APPROVER(205, "승인 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_NOT_FOUND(206, "승인 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

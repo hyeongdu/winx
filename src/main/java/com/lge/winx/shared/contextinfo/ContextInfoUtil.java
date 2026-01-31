@@ -11,20 +11,32 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class ContextInfoUtil {
 
     // 요청 로그인 아이디
-    public static String getContextMemberNoToString(){
+    public static String getContextMemberNoToString() {
         return (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 
+    // 요청 로그인 아이디 - long 타입
+    public static Long getContextMemberNoToLong() {
+        String userId = getContextMemberNoToString();
+        if (userId == null || userId.isBlank()) return null;
+        try {
+            return Long.parseLong(userId);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     // 요청 로그인 정보
-    public static ContextUser getContextUser(){
+    public static ContextUser getContextUser() {
 
         String id = SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString();
 
         return new ContextUser(id);
     }
 
+
     // 컨텍스트 헤더 정보
-    public static HttpHeaders getContextHeader(){
+    public static HttpHeaders getContextHeader() {
         HttpServletRequest servletRequest =
                 ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
         String authHeader = servletRequest.getHeader(HttpHeaders.AUTHORIZATION);

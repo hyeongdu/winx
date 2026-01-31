@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -37,6 +38,10 @@ public class MeasureApprovalHistory {
 
     @Column(name = "approval_log_type_code", length = 50)
     private String approvalLogTypeCode;
+
+    @Lob
+    @Column(name = "comment", columnDefinition = "TEXT")
+    private String comment;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

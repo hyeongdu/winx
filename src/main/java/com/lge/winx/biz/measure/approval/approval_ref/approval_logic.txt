@@ -15,9 +15,37 @@
     ├─ IL3 승인 요청
     │   └─→ [Controller] 승인/반려
     │
-    └─ IL4 승인 요청 (자동)
+    └─ IL4 승인 요청
         └─→ [Controller] 승인/반려
 
+**승인 요청 취소 정책**:
+- IL 레벨 승인 요청, Drop 요청, 권한 이관 요청 취소 가능
+- 승인 완료 후에는 취소 불가
+- 취소 시 요청 상태 초기화 및 버튼 복원
+
+### 6.2 승인 상태 관리
+
+**상태 종류**:
+- `Pending`: 승인 대기 중
+- `Approved`: 승인 완료
+- `Rejected`: 승인 반려
+
+**상태 전이**:
+
+```
+Pending → Approved → 다음 단계 활성화
+Pending → Rejected → 수정 후 재요청 필요
+Pending → Recheck Requested → 재검토 후 재승인
+```
+### 6.4 승인 이력 관리
+
+**이력 정보**:
+- 승인 요청 일시
+- 승인자별 승인/반려 일시
+- 승인/반려 사유
+- 승인 순서
+- 승인자
+- 승인 일시
 
 ================================================================================
 [2] Level 상승 요청 시 DB 액션 (참고)
@@ -54,10 +82,10 @@
 
   엔드포인트:
     POST /requests/drop                    → CreateMeasureDropApprovalRequest         → createMeasureDropApprovalRequest()
-    POST /requests/level-up/il1            → CreateMeasureLevelUpIL1Request           → createMeasureLevelUpIL1ApprovalRequest() → BaseResDto<NodeMeasureResponse>
-    POST /requests/level-up/il2            → CreateMeasureLevelUpIL2Request           → createMeasureLevelUpIL2ApprovalRequest()
-    POST /requests/level-up/il3            → CreateMeasureLevelUpIL3Request           → createMeasureLevelUpIL3ApprovalRequest()
-    POST /requests/level-up/il4            → CreateMeasureLevelUpIL4Request           → createMeasureLevelUpIL4ApprovalRequest()
+    POST /requests/level-up/il1  (IDENTIFICATION) → CreateIdentificationApprovalRequest → createIdentificationApprovalRequest() → BaseResDto<NodeMeasureResponse>
+    POST /requests/level-up/il2  (PLAN)            → CreatePlanApprovalRequest → createPlanApprovalRequest()
+    POST /requests/level-up/il3  (IMPLEMENTATION)   → CreateImplementationApprovalRequest → createImplementationApprovalRequest()
+    POST /requests/level-up/il4  (REALIZATION)     → CreateRealizationApprovalRequest → createRealizationApprovalRequest()
     POST /requests/measure-owner-transfer  → CreateMeasureOwnerTransferApprovalRequest → createMeasureOwnerTransferApprovalRequest()
 
   IL1 응답 DTO: NodeMeasureResponse (NodeMeasure 엔티티를 DTO로 치환. measure 등록은 다른 개발자 measure usecase 호출 예정, 반환값으로 이 DTO 형태 수신 가정)
@@ -67,13 +95,15 @@
 ────────────────────────────────────────────────────────────────────────────────
   [인터페이스] MeasureApprovalRequestCommandUseCase
     - createMeasureDropApprovalRequest(CreateMeasureDropApprovalRequest)
-    - createMeasureLevelUpIL1ApprovalRequest(CreateMeasureLevelUpIL1Request) → NodeMeasureResponse  # 플로우: 승인 요청 → measure 등록(measure usecase) → 승인 요청 처리
-    - createMeasureLevelUpIL2ApprovalRequest(CreateMeasureLevelUpIL2Request) … IL4 동일
+    - createIdentificationApprovalRequest(CreateIdentificationApprovalRequest) → NodeMeasureResponse  # IDENTIFICATION(IL1)
+    - createPlanApprovalRequest(CreatePlanApprovalRequest)  # PLAN(IL2)
+    - createImplementationApprovalRequest(CreateImplementationApprovalRequest)  # IMPLEMENTATION(IL3)
+    - createRealizationApprovalRequest(CreateRealizationApprovalRequest)  # REALIZATION(IL4)
     - createMeasureOwnerTransferApprovalRequest(CreateMeasureOwnerTransferApprovalRequest)
 
   [구현체] MeasureApprovalRequestCommandService
     - 역할: 승인 요청 생성 비즈니스 로직, Port 호출
-    - 의존: MeasureApprovalCommandPort, GetMeasureLevelCodePort
+    - 의존: MeasureApprovalCommandPort, MeasureLevelCodeQueryPort
     - 사용 enum: ComApprovalTypeCode, ComApprovalStatusCode, MeasureLevelCode
 
   [DTO] MeasureApprovalSaveCommand (application.dto)
@@ -148,19 +178,18 @@
 
   [Port] MeasureApprovalCommandPort
     - Long save(MeasureApprovalSaveCommand command)           → measure_approval INSERT/UPDATE
-    - void saveLevelApprovalDetail(measureApprovalId, fromCode, toCode) → measure_level_approval INSERT
+    - void createLevelApprovalDetail(measureApprovalId, fromCode, toCode) → measure_level_approval INSERT
 
   [Adapter] MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
     - save(): MeasureApprovalSaveCommand → MeasureApproval 엔티티 매핑 후 MeasureApprovalJpaRepository.save()
-    - saveLevelApprovalDetail(): MeasureLevelApproval 엔티티 생성 후 MeasureLevelApprovalJpaRepository.save()
+    - createLevelApprovalDetail(): MeasureLevelApproval 엔티티 생성 후 MeasureLevelApprovalJpaRepository.save()
     - 의존: MeasureApprovalJpaRepository, MeasureLevelApprovalJpaRepository (shared.persistence.repository)
 
-  [Port] GetMeasureLevelCodePort
-    - Optional<String> getMeasureLevelCodeByNodeMeasureId(Long nodeMeasureId)
+  [Port] MeasureLevelCodeQueryPort
     - Optional<Long> getNodeMeasureIdByInitiativeId(Long initiativeId)   // IL1 요청용
-    - Optional<NodeMeasureResponse> getNodeMeasureById(Long nodeMeasureId)  // IL1 응답용 (NodeMeasure → DTO)
+    - Optional<NodeMeasureDto> getNodeMeasureById(Long nodeMeasureId)     // IL1 fallback용 (NodeMeasure → NodeMeasureDto)
 
-  [Adapter] GetMeasureLevelCodeAdapter implements GetMeasureLevelCodePort
+  [Adapter] MeasureLevelCodeQueryAdapter implements MeasureLevelCodeQueryPort
     - NodeMeasureJpaRepository.findById(nodeMeasureId) → NodeMeasure.getMeasureLevelCode()
     - NodeMeasureJpaRepository.findFirstByNodeInitiativeIdOrderByIdAsc(initiativeId) → nodeMeasureId
     - 의존: NodeMeasureJpaRepository (엔티티·리포지토리: shared.persistence)
@@ -170,7 +199,7 @@
 [4] Level Up 요청 흐름
 ================================================================================
 
-  ■ IL1 (createMeasureLevelUpIL1ApprovalRequest)
+  ■ IDENTIFICATION/IL1 (createIdentificationApprovalRequest)
   ────────────────────────────────────────────────────────────────────────────
   플로우 (목표 순서):
     1. 승인 요청 수신
@@ -186,7 +215,7 @@
   반환: NodeMeasureResponse
 
   HTTP POST /v2/measures/approvals/requests/level-up/il1
-    Body: CreateMeasureLevelUpIL1Request (nodeInitiativeId, name, measureTypeCode, …)
+    Body: CreateIdentificationApprovalRequest (nodeInitiativeId, name, measureTypeCode, …)
     Response: BaseResDto<NodeMeasureResponse>
 
   IL1 처리 단계 (현재 구현 vs 목표):
@@ -203,18 +232,18 @@
 
   2. MeasureApprovalRequestCommandService
        → MeasureLevelCode.fromCode(request.getLevelCode()) 로 목표 레벨 검증
-       → getMeasureLevelCodePort.getMeasureLevelCodeByNodeMeasureId(measureId) 로 현재 레벨 조회 (없으면 "00")
+       → measureLevelCodeQueryPort.getNodeMeasureById(measureId) 로 measure 조회 후 measureLevelCode 사용 (없으면 "00")
        → MeasureApprovalSaveCommand 빌드 (approvalTypeCode=LEVEL_UP "00", approvalStatusCode=REQUEST "00")
-       → measureApprovalCommandPort.save(command) → measureApprovalId 수신
-       → measureApprovalCommandPort.saveLevelApprovalDetail(measureApprovalId, fromCode, toCode)
+       → measureApprovalCommandPort.create(command) → measureApprovalId 수신
+       → measureApprovalCommandPort.createLevelApprovalDetail(measureApprovalId, fromCode, toCode)
 
-  3. GetMeasureLevelCodeAdapter (현재 레벨 조회)
+  3. MeasureLevelCodeQueryAdapter (현재 레벨 조회)
        → NodeMeasureJpaRepository.findById(nodeMeasureId)
        → Optional.of(nodeMeasure.getMeasureLevelCode())
 
   4. MeasureApprovalCommandAdapter
        → save(command): MeasureApproval 엔티티 세팅 후 MeasureApprovalJpaRepository.save() → id 반환
-       → saveLevelApprovalDetail(): MeasureLevelApproval 엔티티 세팅 후 MeasureLevelApprovalJpaRepository.save()
+       → createLevelApprovalDetail(): MeasureLevelApproval 엔티티 세팅 후 MeasureLevelApprovalJpaRepository.save()
 
 
 ================================================================================

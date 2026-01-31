@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.approval.persistence.adapter;
 
 import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
-import com.lge.winx.biz.measure.approval.persistence.port.GetMeasureLevelCodePort;
+import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelCodeQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureJpaRepository;
 import java.util.Optional;
@@ -10,15 +10,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class GetMeasureLevelCodeAdapter implements GetMeasureLevelCodePort {
+public class MeasureLevelCodeQueryAdapter implements MeasureLevelCodeQueryPort {
 
     private final NodeMeasureJpaRepository nodeMeasureJpaRepository;
-
-    @Override
-    public Optional<String> getMeasureLevelCodeByNodeMeasureId(Long nodeMeasureId) {
-        return nodeMeasureJpaRepository.findById(nodeMeasureId)
-                .map(NodeMeasure::getMeasureLevelCode);
-    }
 
     @Override
     public Optional<Long> getNodeMeasureIdByInitiativeId(Long initiativeId) {
@@ -64,4 +58,3 @@ public class GetMeasureLevelCodeAdapter implements GetMeasureLevelCodePort {
                 .build();
     }
 }
-
