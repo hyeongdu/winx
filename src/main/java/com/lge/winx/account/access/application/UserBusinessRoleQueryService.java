@@ -1,0 +1,21 @@
+package com.lge.winx.account.access.application;
+
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCase {
+
+    private final UserBusinessQueryPort userBusinessQueryPort;
+
+    @Override
+    public Optional<String> findRoleCode(Long userId, Long businessId) {
+        return userBusinessQueryPort.findRoleCode(userId, businessId);
+    }
+}
