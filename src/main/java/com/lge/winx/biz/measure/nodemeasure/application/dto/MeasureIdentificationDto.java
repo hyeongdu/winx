@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.nodemeasure.api.dto;
+package com.lge.winx.biz.measure.nodemeasure.application.dto;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -7,6 +7,6 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class MeasureSpecificationDto {
+public class MeasureIdentificationDto {
 
 }
