@@ -3,12 +3,14 @@ package com.lge.winx.account.access.api;
 import com.lge.winx.account.access.api.dto.UserBusinessContextResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
+import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ public class UserBusinessQueryController {
 
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
+    private final MeasureOwnerCandidateQueryUseCase measureOwnerCandidateQueryUseCase;
 
     @Operation(summary = "roleCode 조회", description = "userId와 businessId로 roleCode를 조회합니다.")
     @GetMapping("/role-code")
@@ -41,6 +44,15 @@ public class UserBusinessQueryController {
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
         UserBusinessContextDto context = userBusinessContextQueryUseCase.getContext(userId, businessId);
         return BaseResDto.success(toResponse(context));
+    }
+
+    @Operation(summary = "Measure Owner 후보 조회", description = "initiativeId와 userId로 Measure Owner 후보 목록을 조회합니다.")
+    @GetMapping("/measure-owner-candidates")
+    public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
+            @Parameter(description = "이니셔티브 ID", example = "1") @RequestParam Long initiativeId,
+            @Parameter(description = "사용자 ID (임시 - jwt 토큰 변경 예정)", example = "1") @RequestParam Long userId) {
+        List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(initiativeId, userId);
+        return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
     private UserBusinessContextResponse toResponse(UserBusinessContextDto dto) {
