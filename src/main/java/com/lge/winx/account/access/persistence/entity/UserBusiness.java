@@ -23,22 +23,22 @@ public class UserBusiness {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "user_id")
+    @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "node_business_id")
+    @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
     @Column(name = "role_code", length = 50)
     private String roleCode;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
