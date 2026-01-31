@@ -12,7 +12,7 @@ public enum MeasureLevelCode {
 
     STARTED("00", "STARTED", "IL0", "시작됨 - Measure 생성 시 자동 설정"),
     IDENTIFICATION("01", "IDENTIFICATION", "IL1", "식별 - GATE 단계"),
-    DETAILING("02", "DETAILING", "IL2", "상세화 - GATE 단계"),
+    PLAN("02", "PLAN", "IL2", "상세화 - GATE 단계"),
     IMPLEMENTATION("03", "IMPLEMENTATION", "IL3", "구현 - GATE 단계"),
     REALIZATION("04", "REALIZATION", "IL4", "실현 - GATE 단계"),
     ;

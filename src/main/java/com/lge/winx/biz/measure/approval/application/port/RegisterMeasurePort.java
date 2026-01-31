@@ -1,14 +1,23 @@
 package com.lge.winx.biz.measure.approval.application.port;
 
-import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL1Request;
+import com.lge.winx.biz.measure.approval.api.dto.CreateIdentificationApprovalRequest;
 import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import java.util.Optional;
 
 /**
- * Measure 최초 등록(measure usecase 호출) Port.
- * IL1 플로우 2단계: measure usecase 호출 후 반환값 수신.
+ * Measure 존재 확인 / 최초 등록(measure usecase 호출) Port.
+ * 시퀀스: 1) measure 존재 유무 확인 → 2) 없으면 measure 등록 요청.
  * Adapter는 다른 개발자(measure 팀)가 measure usecase를 호출하도록 구현 예정.
  */
 public interface RegisterMeasurePort {
+
+    /**
+     * measure 존재 유무 확인 (nodeInitiativeId 기준).
+     * 다른 팀(measure)에서 구현 예정. 임시로 Optional.empty() 반환 가능.
+     *
+     * @return 존재 시 NodeMeasureDto, 없으면 Optional.empty()
+     */
+    Optional<NodeMeasureDto> findExistingMeasureByInitiativeId(Long nodeInitiativeId);
 
     /**
      * IL1 승인 요청용 measure 최초 등록.
@@ -16,5 +25,5 @@ public interface RegisterMeasurePort {
      *
      * @return 등록된 measure 정보(NodeMeasureDto), 미구현 시 null
      */
-    NodeMeasureDto registerMeasureForIL1(CreateMeasureLevelUpIL1Request request);
+    NodeMeasureDto registerMeasureForIdentification(CreateIdentificationApprovalRequest request);
 }

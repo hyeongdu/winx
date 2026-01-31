@@ -1,16 +1,17 @@
 package com.lge.winx.biz.measure.approval.api;
 
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureDropApprovalRequest;
-import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL1Request;
-import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL2Request;
-import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL3Request;
-import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureLevelUpIL4Request;
+import com.lge.winx.biz.measure.approval.api.dto.CreateIdentificationApprovalRequest;
+import com.lge.winx.biz.measure.approval.api.dto.CreatePlanApprovalRequest;
+import com.lge.winx.biz.measure.approval.api.dto.CreateImplementationApprovalRequest;
+import com.lge.winx.biz.measure.approval.api.dto.CreateRealizationApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
 import com.lge.winx.shared.res.BaseResDto;
-
 import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,16 +19,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 승인 요청 생성 (RequestCommand) — drop / 권한이관 / level-up(IL1~IL4) 별 API
+ */
 @RestController
 @RequestMapping("/v2/measures/approvals/requests")
 @RequiredArgsConstructor
+@Tag(name = "V2 Measure Approval Request", description = "승인 요청 생성 API (drop, 권한이관, 레벨상향)")
 public class MeasureApprovalRequestCommandController {
 
     private final MeasureApprovalRequestCommandUseCase measureApprovalRequestCommandUseCase;
 
-    /**
-     * Measure 폐기(drop) 요청
-     */
+    @Operation(summary = "Measure 폐기(drop) 요청")
     @Hidden
     @PostMapping("/drop")
     public BaseResDto<Object> createMeasureDropApprovalRequest(
@@ -37,54 +40,43 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success();
     }
 
-    /**
-     * Measure Level Up IL1 승인 요청
-     * 반환: 해당 measure에 대한 NodeMeasureResponse (현재는 기존 measure 조회 결과, 추후 measure usecase 반환값으로 대체 예정)
-     */
-    @PostMapping("/level-up/il1")
-    public BaseResDto<NodeMeasureResponse> createMeasureLevelUpIL1ApprovalRequest(
-            @Valid @RequestBody CreateMeasureLevelUpIL1Request request
+    @Operation(summary = "레벨상향 IDENTIFICATION(IL1) 승인 요청 — 식별 GATE, 반환: measureId")
+    @PostMapping("/level-up/identification")
+    public BaseResDto<NodeMeasureResponse> createIdentificationApprovalRequest(
+            @Valid @RequestBody CreateIdentificationApprovalRequest request
     ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createMeasureLevelUpIL1ApprovalRequest(request);
+        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createIdentificationApprovalRequest(request);
         return BaseResDto.success(result);
     }
 
-    /**
-     * Measure Level Up IL2 승인 요청
-     */
-    @PostMapping("/level-up/il2")
-    public BaseResDto<Object> createMeasureLevelUpIL2ApprovalRequest(
-            @Valid @RequestBody CreateMeasureLevelUpIL2Request request
+    @Operation(summary = "레벨상향 PLAN(IL2) 승인 요청 — 상세 계획 GATE")
+    @PostMapping("/level-up/plan")
+    public BaseResDto<Object> createPlanApprovalRequest(
+            @Valid @RequestBody CreatePlanApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureLevelUpIL2ApprovalRequest(request);
+        measureApprovalRequestCommandUseCase.createPlanApprovalRequest(request);
         return BaseResDto.success();
     }
 
-    /**
-     * Measure Level Up IL3 승인 요청
-     */
-    @PostMapping("/level-up/il3")
-    public BaseResDto<Object> createMeasureLevelUpIL3ApprovalRequest(
-            @Valid @RequestBody CreateMeasureLevelUpIL3Request request
+    @Operation(summary = "레벨상향 IMPLEMENTATION(IL3) 승인 요청 — 구현 GATE")
+    @PostMapping("/level-up/implementation")
+    public BaseResDto<Object> createImplementationApprovalRequest(
+            @Valid @RequestBody CreateImplementationApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureLevelUpIL3ApprovalRequest(request);
+        measureApprovalRequestCommandUseCase.createImplementationApprovalRequest(request);
         return BaseResDto.success();
     }
 
-    /**
-     * Measure Level Up IL4 승인 요청 (자동)
-     */
-    @PostMapping("/level-up/il4")
-    public BaseResDto<Object> createMeasureLevelUpIL4ApprovalRequest(
-            @Valid @RequestBody CreateMeasureLevelUpIL4Request request
+    @Operation(summary = "레벨상향 REALIZATION(IL4) 승인 요청 — 실현 GATE")
+    @PostMapping("/level-up/realization")
+    public BaseResDto<Object> createRealizationApprovalRequest(
+            @Valid @RequestBody CreateRealizationApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureLevelUpIL4ApprovalRequest(request);
+        measureApprovalRequestCommandUseCase.createRealizationApprovalRequest(request);
         return BaseResDto.success();
     }
 
-    /**
-     * Measure 권한(Owner) 이관 요청
-     */
+    @Operation(summary = "Measure 권한(Owner) 이관 요청")
     @Hidden
     @PostMapping("/measure-owner-transfer")
     public BaseResDto<Object> createMeasureOwnerTransferApprovalRequest(

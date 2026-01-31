@@ -1,34 +1,44 @@
 package com.lge.winx.biz.measure.approval.persistence.port;
 
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
-import java.time.LocalDateTime;
 
 public interface MeasureApprovalCommandPort {
-    Long save(MeasureApprovalSaveCommand command);
 
     /**
-     * 레벨 상향 승인 상세 저장 (measure_level_approval)
+     * 승인 요청 생성 (measure_approval INSERT)
+     *
+     * @return measure_approval.id
      */
-    void saveLevelApprovalDetail(Long measureApprovalId, String fromMeasureLevelCode, String toMeasureLevelCode);
+    Long create(MeasureApprovalSaveCommand command);
 
     /**
-     * 승인자 등록 (measure_approver) — IL1 단일 승인: PMO에게 요청
+     * 레벨 상향 승인 상세 생성 (measure_level_approval INSERT)
+     */
+    void createLevelApprovalDetail(Long measureApprovalId, String fromMeasureLevelCode, String toMeasureLevelCode);
+
+    /**
+     * 승인자 등록 (measure_approver) 
      *
      * @return measure_approver.id
      */
-    Long saveApproverForRequest(Long measureApprovalId, Long approverId, int approvalOrder, LocalDateTime requestedDate);
+    Long saveApproverForRequest(Long measureApprovalId, Long approverId, int approvalOrder);
 
     /**
      * 승인 요청 이력 등록 (measure_approval_history)
      *
+     * @param comment approval/approver 관련 코멘트 (nullable)
      * @return measure_approval_history.id
      */
     Long saveApprovalHistoryForRequest(Long measureApprovalId, Long measureApproverId, Long nodeMeasureId,
-            String approvalTypeCode, String approvalLogTypeCode);
+            String approvalTypeCode, String approvalLogTypeCode, String comment);
 
     /**
-     * measure 로그 등록 (measure_log) — 레벨상향 승인 요청 등
+     * 승인자 승인 처리 (measure_approver update: status=APPROVED, approved_date, actual_approver_id)
      */
-    void saveMeasureLogForApprovalRequest(Long nodeMeasureId, String measureLevelCode, String measureLogTargetCode,
-            String measureLogTypeCode, Long refHistoryId);
+    void updateApproverAsApproved(Long measureApproverId, Long actualApproverId);
+
+    /**
+     * 승인 요청 최종 승인 처리 (measure_approval update: approval_status_code=APPROVED, approved_date)
+     */
+    void updateApprovalAsApproved(Long measureApprovalId);
 }

@@ -1,0 +1,69 @@
+%% ============================================================
+%% 레벨 상향(Level-up) 승인 요청에 대한 승인 처리 시퀀스
+%% (ApproverCommand - 승인 API: 승인만 다룸. 반려는 별도 반려 API에서 처리)
+%% ============================================================
+
+sequenceDiagram
+    participant Client as 승인자(Client)
+    participant Approval as Approval<br/>(ApproverCommand Service)
+    participant MeasurePort as MeasurePort<br/>(measure 리스트/레벨 조회)
+    participant UserRole as UserBusinessRole<br/>(역할 조회)
+    participant Persistence as Persistence<br/>(DB 반영)
+    participant LevelUpPort as MeasureLevelUpPort<br/>(레벨 상승, 개발 예정)
+
+    %% 1. 요청 리스트 수신
+    Client ->> Approval: approveLevelUp(approvalIds)
+    Note right of Approval: 1. 레벨과 상관없이 요청 리스트(approvalIds) 받음
+
+    %% 2.1 approval status 검증
+    Approval ->> Approval: approval status = 요청(REQUEST) 검증
+    alt 승인 불가 건 포함
+        Approval -->> Client: BaseError return
+    end
+
+    %% 2. measure 리스트 조회 및 활성화된 measure인지 확인
+    Approval ->> MeasurePort: measure 리스트 조회 (is_active만, adapter 개발 예정)
+    MeasurePort -->> Approval: measure 리스트
+    Approval ->> Approval: 사용중인 measure에 속한 approval인지 확인
+    alt 승인 불가 건 포함
+        Approval -->> Client: BaseError return
+    end
+
+    %% 3. measure 현재 레벨 vs approval from 레벨 일치 검증
+    Approval ->> Approval: measure_level_approval(from) vs measure 레벨 일치 검증
+    alt 레벨 불일치
+        Approval -->> Client: BaseError return
+    end
+
+    %% 4. 승인 권한 확인 (PMO 대리 승인 가능)
+    Approval ->> UserRole: findRoleCode(userId, businessId)
+    UserRole -->> Approval: roleCode
+    Note right of Approval: PMO면 모두 대리 승인 가능<br/>나머지는 measure의 role 보유자만 승인 가능
+
+    %% 4. 레벨별 승인 절차 (IL1: PMO / IL2: Controller→ML→PMO 순차 / IL3,IL4: Controller)
+    Approval ->> Persistence: measure_approver update
+    alt IL2 순차 승인 & 마지막 승인 아님
+        Approval ->> Persistence: measure_approver insert (다음 승인자)
+        Approval ->> Persistence: measure_approval_history insert
+        Approval ->> Persistence: measure_log insert
+        Approval ->> Persistence: node_measure_update_time insert
+    else 최종 승인 (단일 또는 IL2 마지막)
+        Approval ->> Persistence: measure_approval update
+        Approval ->> Persistence: measure_approval_history insert
+        Approval ->> Persistence: measure_log insert
+    end
+
+    %% 5. 마지막 승인 시 measure 레벨 상승 요청
+    alt 마지막 승인 완료 (순차 승인 중간 단계는 제외)
+        Approval ->> LevelUpPort: measure 레벨 상승 요청
+        LevelUpPort -->> Approval: 처리 완료
+    end
+
+    %% 6. 응답
+    Approval -->> Client: BaseResDto (승인 처리 완료 true)
+
+%% ============================================================
+%% 참고: 레벨별 승인자 (IL1: PMO / IL2: Controller→Module Leader→PMO 순차 / IL3,IL4: Controller)
+%% IL2는 순차 승인 → 마지막 승인 아니면 다음 승인자 등록 후 재요청
+%% Persistence 순서: measure_approver update → (순차 시) measure_approver insert → measure_approval_history insert → measure_log insert → (최종 시) measure_approval update
+%% ============================================================
