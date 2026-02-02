@@ -40,6 +40,9 @@ public class MeasureTask {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "diff_end_day")
+    private Integer diffEndDay;
+
     @Lob
     @Column(name = "remarks")
     private String remarks;

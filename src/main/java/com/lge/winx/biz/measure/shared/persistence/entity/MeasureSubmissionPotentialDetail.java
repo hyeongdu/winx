@@ -69,6 +69,9 @@ public class MeasureSubmissionPotentialDetail {
     @Column(name = "amount_dec", precision = 15, scale = 2)
     private BigDecimal amountDec;
 
+    @Column(name = "total_amount", precision = 15, scale = 2)
+    private BigDecimal totalAmount;
+
     @Column(name = "reg_id", length = 255)
     private String regId;
 
