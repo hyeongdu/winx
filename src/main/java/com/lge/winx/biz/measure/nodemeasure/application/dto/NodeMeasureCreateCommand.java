@@ -11,7 +11,6 @@ public class NodeMeasureCreateCommand {
     private String trackingId;
     private String measureLevelCode;
     private String measureStatusCode;
-    private String regId;
     private Long businessId;
     private String name;
     private Long initiativeId;

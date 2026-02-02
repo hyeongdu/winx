@@ -2,12 +2,13 @@ package com.lge.winx.biz.measure.shared.persistence.mapper;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.shared.AppClock;
 import org.springframework.stereotype.Component;
 
 @Component
 public class NodeMeasureMapper {
 
-    public NodeMeasure toEntity(NodeMeasureCreateCommand command) {
+    public NodeMeasure toEntity(NodeMeasureCreateCommand command, String regId) {
         NodeMeasure nodeMeasure = new NodeMeasure();
         nodeMeasure.setNodeBusinessId(command.getBusinessId());
         nodeMeasure.setTrackingId(command.getTrackingId());
@@ -20,7 +21,8 @@ public class NodeMeasureMapper {
         nodeMeasure.setModuleControllerId(command.getModuleControllerId());
         nodeMeasure.setBoardCoachId(command.getBoardCoachId());
         nodeMeasure.setMeasureStatusCode(command.getMeasureStatusCode());
-        nodeMeasure.setRegId(command.getRegId());
+        nodeMeasure.setRegId(regId);
+        nodeMeasure.setRegDtm(AppClock.nowDateTime());
         return nodeMeasure;
     }
 }

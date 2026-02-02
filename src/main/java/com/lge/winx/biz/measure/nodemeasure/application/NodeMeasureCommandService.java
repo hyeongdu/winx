@@ -1,74 +1,70 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
-import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
-import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
+import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
+import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
+import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryCreateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.biz.measure.nodemeasure.domain.TrackingIdGenerator;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
+import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.ComMeasureLogTypeCode;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.Objects;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
-    private final UserBusinessRoleQueryUseCase userBusinessRoleUseCase;
+    private static final MeasureLevelCode INIT_MEASURE_LEVEL_CODE = MeasureLevelCode.IDENTIFICATION;
+    private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.START;
+    private static final ComMeasureChangeTypeCode INIT_MEASURE_CHANGE_TYPE_CODE = ComMeasureChangeTypeCode.CREATE;
+    private static final ComMeasureLogTargetCode INIT_MEASURE_LOG_TARGET_CODE = ComMeasureLogTargetCode.MEASURE;
+    private static final ComMeasureLogTypeCode INIT_MEASURE_LOG_TYPE_CODE = ComMeasureLogTypeCode.MEASURE_CREATE;
+
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
+    private final InitiativeContextQueryPort initiativeContextQueryPort;
+    private final MeasureLogCommandPort measureLogCommandPort;
     private final TrackingIdGenerator trackingIdGenerator;
-    private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
+        String creatorId = ContextInfoUtil.getContextMemberNoToString();
+
         Long businessId = request.getBusinessId();
-
-        String registerId = ContextInfoUtil.getContextMemberNoToString();
-
-        //비즈니스 존재 여부 확인
-        Optional<NodeBusiness> optNodeBusiness = nodeTreeQueryPort.findBusinessById(businessId);
-        if (optNodeBusiness.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.NODE_BUSINESS_NOT_FOUND);
-        }
-
-
-        // 메저명 중복 확인
         if (nodeMeasureQueryPort.existsByBusinessIdAndName(businessId, request.getName())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
 
-        Optional<String> roleCode = userBusinessRoleUseCase.findRoleCode(request.getMeasureOwnerId(), businessId);
-
-        if (roleCode.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
+        if (request.getInitiativeId() == null) {
+            prepareContextWhenInitiativeNull(request);
+        } else {
+            validateContextWhenInitiativePresent(request);
         }
 
-        Role role = Role.fromCode(roleCode.get());
-
-//        if (!role.equals(Role.MEASURE_OWNER)) {
-//            throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
-//        }
-
-
-        //TODO: 할당
+        String trackingId = trackingIdGenerator.generate();
 
         NodeMeasureCreateCommand command = new NodeMeasureCreateCommand();
-        command.setTrackingId(trackingIdGenerator.generate());
-        command.setRegId(registerId);
+        command.setTrackingId(trackingId);
         command.setBusinessId(businessId);
-        command.setMeasureLevelCode("00");
-        command.setMeasureStatusCode("00");
+        command.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
+        command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
         command.setName(request.getName());
         command.setInitiativeId(request.getInitiativeId());
         command.setOwnerId(request.getMeasureOwnerId());
@@ -76,6 +72,55 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         command.setModuleLeaderId(request.getModuleLeaderId());
         command.setModuleControllerId(request.getModuleControllerId());
         command.setBoardCoachId(request.getBoardCoachId());
-        return nodeMeasureCommandPort.save(command);
+
+        Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
+
+        NodeMeasureHistoryCreateCommand historyCommand = new NodeMeasureHistoryCreateCommand();
+        historyCommand.setNodeMeasureId(nodeMeasureId);
+        historyCommand.setNodeBusinessId(request.getBusinessId());
+        historyCommand.setTrackingId(trackingId);
+        historyCommand.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
+        historyCommand.setMeasureOwnerId(request.getMeasureOwnerId());
+        historyCommand.setPmoId(request.getPmoId());
+        historyCommand.setModuleControllerId(request.getModuleControllerId());
+        historyCommand.setModuleLeaderId(request.getModuleLeaderId());
+        historyCommand.setBoardCoachId(request.getBoardCoachId());
+        historyCommand.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
+        historyCommand.setMeasureChangeTypeCode(INIT_MEASURE_CHANGE_TYPE_CODE.getCode());
+
+        Long historyId = nodeMeasureHistoryCommandPort.save(historyCommand, creatorId);
+
+        measureLogCommandPort.save(nodeMeasureId,
+                INIT_MEASURE_LEVEL_CODE.getCode(),
+                INIT_MEASURE_LOG_TARGET_CODE.getCode(),
+                INIT_MEASURE_LOG_TYPE_CODE.getCode(),
+                historyId
+        );
+
+        return nodeMeasureId;
+    }
+
+    private void prepareContextWhenInitiativeNull(CreateNodeMeasureRequest request) {
+        // TODO: implement when initiativeId is null
+    }
+
+    private void validateContextWhenInitiativePresent(CreateNodeMeasureRequest request) {
+        Optional<InitiativeContextDto> optionalInitiativeContextDto = initiativeContextQueryPort
+                .findContextByInitiativeId(request.getInitiativeId());
+
+        InitiativeContextDto context = optionalInitiativeContextDto
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+
+        validateSame(context.getBusinessId(), request.getBusinessId());
+        validateSame(context.getModuleId(), request.getModuleId());
+        validateSame(context.getWorkstreamId(), request.getWorkstreamId());
+        validateSame(context.getProjectId(), request.getProjectId());
+        validateSame(context.getInitiativeId(), request.getInitiativeId());
+    }
+
+    private void validateSame(Long expected, Long actual) {
+        if (!Objects.equals(expected, actual)) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
     }
 }

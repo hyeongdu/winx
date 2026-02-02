@@ -7,18 +7,21 @@ import com.lge.winx.biz.measure.shared.persistence.dto.MeasureSubmissionBriefDto
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.paging.PageSortUtil;
 
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -31,6 +34,8 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
         // TODO: validate moduleId, workstream, project, initiative, owner, department
+
+        log.info("request:{}", request);
 
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
@@ -57,8 +62,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
+        response.setStatus("In Progress");
+        response.setDepartment(new ComCodeResponse("01", "IT 전략 부서"));
         response.setApprovalInfo(toApprovalInfo(dto));
-        response.setMeasureOwnerId(dto.getMeasureOwnerId());
+        response.setMeasureOwner("테스터");
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
         response.setTasks(dto.getTasks() == null
                 ? null
@@ -68,8 +75,8 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private NodeMeasureListResponse.ApprovalInfo toApprovalInfo(NodeMeasureListItemDto dto) {
         NodeMeasureListResponse.ApprovalInfo approvalInfo = new NodeMeasureListResponse.ApprovalInfo();
-        approvalInfo.setMeasureLevelCode(toGateLevel(dto.getMeasureLevelCode()));
-        approvalInfo.setApprovedDate(LocalDate.now());
+        approvalInfo.setLevelCode(toGateLevel(dto.getMeasureLevelCode()));
+        approvalInfo.setDate(LocalDate.now());
         return approvalInfo;
     }
 
@@ -85,7 +92,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
             return null;
         }
         NodeMeasureListResponse.SubmissionResponse response = new NodeMeasureListResponse.SubmissionResponse();
-        response.setSubmittedDate(dto.getSubmittedDate());
+        response.setDate(dto.getSubmittedDate().toLocalDate());
         return response;
     }
 

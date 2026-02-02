@@ -15,7 +15,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     private final NodeMeasureMapper nodeMeasureMapper;
 
     @Override
-    public Long save(NodeMeasureCreateCommand command) {
-        return nodeMeasureRepository.save(nodeMeasureMapper.toEntity(command)).getId();
+    public Long save(NodeMeasureCreateCommand command, String regId) {
+        return nodeMeasureRepository.save(nodeMeasureMapper.toEntity(command, regId)).getId();
     }
 }

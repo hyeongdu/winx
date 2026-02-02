@@ -20,8 +20,7 @@ public class NodeMeasureCommandController {
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
-    public ResponseEntity<Long> create(@RequestBody CreateNodeMeasureRequest request) {
+    public void create(@RequestBody CreateNodeMeasureRequest request) {
         Long id = nodeMeasureCommandUseCase.create(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(id);
     }
 }
