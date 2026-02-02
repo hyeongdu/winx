@@ -34,16 +34,16 @@ public class NodeFolder {
     @Column(name = "node_business_id")
     private Long nodeBusinessId;
 
-    @Column(name = "pmo_id", nullable = false)
+    @Column(name = "pmo_id")
     private Long pmoId;
 
-    @Column(name = "module_leader_id", nullable = false)
+    @Column(name = "module_leader_id")
     private Long moduleLeaderId;
 
-    @Column(name = "module_controller_id", nullable = false)
+    @Column(name = "module_controller_id")
     private Long moduleControllerId;
 
-    @Column(name = "board_coach_id", nullable = false)
+    @Column(name = "board_coach_id")
     private Long boardCoachId;
 
     @Column(name = "level", nullable = false)

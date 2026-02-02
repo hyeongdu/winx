@@ -70,7 +70,7 @@ public class NodeMeasure {
     @Column(name = "board_coach_id")
     private Long boardCoachId;
 
-    @Column(name = "measure_status_code", length = 50)
+    @Column(name = "measure_status_code", length = 50, nullable = false)
     private String measureStatusCode;
 
     @Column(name = "measure_frequency_code", length = 50)

@@ -37,20 +37,23 @@ public class NodeModule {
     @Column(name = "node_folder_id")
     private Long nodeFolderId;
 
-    @Column(name = "pmo_id", nullable = false)
+    @Column(name = "pmo_id")
     private Long pmoId;
 
-    @Column(name = "module_leader_id", nullable = false)
+    @Column(name = "module_leader_id")
     private Long moduleLeaderId;
 
-    @Column(name = "module_controller_id", nullable = false)
+    @Column(name = "module_controller_id")
     private Long moduleControllerId;
 
-    @Column(name = "board_coach_id", nullable = false)
+    @Column(name = "board_coach_id")
     private Long boardCoachId;
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
+
+    @Column(name = "is_tmp", nullable = false)
+    private Boolean isTmp;
 
     @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
