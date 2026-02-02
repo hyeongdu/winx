@@ -10,6 +10,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApprovalJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApproverJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureLevelApprovalJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -42,5 +43,20 @@ public class MeasureApprovalLevelUpQueryAdapter implements MeasureApprovalLevelU
     public boolean existsRequestApprovalByMeasureId(Long nodeMeasureId) {
         return measureApprovalJpaRepository.existsByNodeMeasureIdAndApprovalTypeCodeAndApprovalStatusCode(
                 nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode(), ComApprovalStatusCode.REQUEST.getCode());
+    }
+
+    @Override
+    public int countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(Long nodeMeasureId, String fromMeasureLevelCode) {
+        List<Long> approvalIds = measureApprovalJpaRepository
+                .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode())
+                .stream()
+                .map(MeasureApproval::getId)
+                .toList();
+        if (approvalIds.isEmpty()) {
+            return 0;
+        }
+        return measureLevelApprovalJpaRepository
+                .findByFromMeasureLevelCodeAndMeasureApprovalIdIn(fromMeasureLevelCode, approvalIds)
+                .size();
     }
 }

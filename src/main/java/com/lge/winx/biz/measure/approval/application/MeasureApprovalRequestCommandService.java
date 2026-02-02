@@ -165,6 +165,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
                                               String toMeasureLevelCode, String comment) {
         log.info("승인요청 로그: requesterId={} nodeMeasureId={}, fromMeasureLevelCode={}, toMeasureLevelCode={}", requester,
                  measureId, fromMeasureLevelCode, toMeasureLevelCode);
+        // 재승인 요청 횟수: 동일 measure·from 레벨 기준 기존 요청 건수 (0=첫 요청, 1=첫 재요청, …)
+        int requestCount = levelUpQueryPort.countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(measureId, fromMeasureLevelCode);
         // measure_approval INSERT (레벨상향 요청)
         MeasureApprovalSaveCommand command = MeasureApprovalSaveCommand.builder()
                 .nodeMeasureId(measureId)
@@ -173,6 +175,7 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
                 .requesterId(requester)
                 .requestDate(AppClock.nowDateTime())
                 .comment(comment)
+                .requestCount(requestCount)
                 .regId(requester)
                 .build();
         // measure_approval insert

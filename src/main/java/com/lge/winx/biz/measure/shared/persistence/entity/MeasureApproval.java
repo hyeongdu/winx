@@ -55,6 +55,10 @@ public class MeasureApproval {
     @Column(name = "comment")
     private String comment;
 
+    /** 재승인 요청 횟수 */
+    @Column(name = "request_count", nullable = false)
+    private Integer requestCount = 0;
+
     @Column(name = "reg_id", length = 255)
     private String regId;
 

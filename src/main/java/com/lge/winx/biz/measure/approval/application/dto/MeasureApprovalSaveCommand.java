@@ -14,6 +14,8 @@ public class MeasureApprovalSaveCommand {
     private final String requesterId;
     private final LocalDateTime requestDate;
     private final String comment;
+    /** 재승인 요청 횟수 (동일 measure·from 레벨 기준 기존 요청 건수, 0부터) */
+    private final Integer requestCount;
     private final String regId;
     private final LocalDateTime regDtm;
     private final String updId;
