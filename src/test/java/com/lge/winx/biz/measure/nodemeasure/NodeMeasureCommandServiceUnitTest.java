@@ -41,4 +41,5 @@ class NodeMeasureCommandServiceUnitTest {
 
         assertThrows(CustomApiException.class, () -> nodeMeasureCommandService.create(request));
     }
+
 }
