@@ -7,21 +7,23 @@ import com.lge.winx.biz.measure.approval.api.dto.CreateImplementationApprovalReq
 import com.lge.winx.biz.measure.approval.api.dto.CreateRealizationApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
+import java.util.List;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface MeasureApprovalRequestCommandUseCase {
 
     void createMeasureDropApprovalRequest(CreateMeasureDropApprovalRequest request);
 
-    /** IDENTIFICATION(IL1) 승인 요청: 승인 요청 → (measure 등록) → 승인 요청 처리. 반환: 해당 measure DTO(NodeMeasureResponse) */
+    /** IDENTIFICATION→PLAN(IL1): 00→01 승인 요청. 승인 요청 → (measure 등록) → 승인 요청 처리. 반환: 해당 measure DTO(NodeMeasureResponse) */
     NodeMeasureResponse createIdentificationApprovalRequest(CreateIdentificationApprovalRequest request);
 
-    /** PLAN(IL2) 승인 요청 — 상세 계획 GATE */
-    void createPlanApprovalRequest(CreatePlanApprovalRequest request);
+    /** PLAN→IMPLEMENTATION(IL2): 01→02 승인 요청 — 상세 계획 GATE (multipart: request + 첨부파일 docList) */
+    void createPlanApprovalRequest(CreatePlanApprovalRequest request, List<MultipartFile> docList);
 
-    /** IMPLEMENTATION(IL3) 승인 요청 — 구현 GATE */
+    /** IMPLEMENTATION→REALIZATION(IL3): 02→03 승인 요청 — 구현 GATE */
     void createImplementationApprovalRequest(CreateImplementationApprovalRequest request);
 
-    /** REALIZATION(IL4) 승인 요청 — 실현 GATE */
+    /** REALIZATION→REALIZATION_APPROVED(IL4): 03→04 승인 요청 — 실현 GATE */
     void createRealizationApprovalRequest(CreateRealizationApprovalRequest request);
 
     void createMeasureOwnerTransferApprovalRequest(CreateMeasureOwnerTransferApprovalRequest request);

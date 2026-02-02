@@ -24,6 +24,9 @@ public enum BaseErrorCode {
     APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_UNAUTHORIZED_APPROVER(205, "승인 권한이 없습니다.", HttpStatus.FORBIDDEN),
     APPROVAL_NOT_FOUND(206, "승인 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "승인 요청 레벨과 measure의 단계가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_DUPLICATE_REQUEST(208, "이미 진행 중인 승인 요청이 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_ALREADY_DECIDED(209, "이미 처리된 승인 건입니다.", HttpStatus.BAD_REQUEST),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

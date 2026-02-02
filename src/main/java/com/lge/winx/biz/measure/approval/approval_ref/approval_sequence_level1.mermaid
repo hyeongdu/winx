@@ -1,0 +1,67 @@
+%% ============================================================
+%% IL0(IDENTIFICATION) → IL1(PLAN) 레벨 승인 요청·승인·재승인 시퀀스
+%% - measure_level: 00=IDENTIFICATION(식별), 01=PLAN(상세화), 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
+%% - 승인 요청 시 → 00(IDENTIFICATION), 승인 완료 시 → 01(PLAN)
+%% - 요청 req: CreateIdentificationApprovalRequest (measure 등록/기존 조회)
+%% - 승인: IL1 단일 (PMO)
+%% - 최초 승인 요청(1)과 재승인 요청(4)은 동일 API 호출 (nodeMeasureId 유무로 구분)
+%% ============================================================
+sequenceDiagram
+    participant Client as 승인요청자(Client)
+    participant Request as RequestCommand<br/>(승인 요청 API)
+    participant Approver as ApproverCommand<br/>(승인 처리 API)
+    participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회/등록 등 · port 또는 adapter)
+    participant Persistence as Persistence<br/>(DB 반영)
+
+    %% ========== 1. 최초 승인 요청 (IL1) ==========
+    Client ->> Request: 최초 승인 요청 (CreateIdentificationApprovalRequest)
+    Note right of Request: 1. 검증 반영<br/>2. measure 존재 유무 확인
+    Request ->> MeasurePortOrAdapter: measure 존재 유무 확인 요청
+    MeasurePortOrAdapter -->> Request: measure(null) 반환
+    Note right of Request: 최초 요청이므로 measure=null → measure 등록 요청<br/>(재승인 시에는 nodeMeasureId로 기존 measure 조회)
+    Request ->> MeasurePortOrAdapter: measure 등록 요청
+    MeasurePortOrAdapter -->> Request: measure(엔티티/dto) 반환
+    Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+    alt 동일 measure에 REQUEST 상태 승인 건 있음
+        Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+    else REQUEST 상태 건 없음
+        Request ->> Persistence: 승인 요청 데이터 반영
+        Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
+        Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
+    end
+
+    %% ========== 2. 승인 처리 (IL1 단일: PMO) ==========
+    Client ->> Approver: 승인 처리 요청
+    Note right of Approver: approval status = REQUEST 검증 (이중 결정 방지)<br/>이후 measure_approver·history·log·measure_approval 반영
+    Approver ->> Approver: measure_approval 조회 및 status = REQUEST 검증 (이중 결정 방지)
+    alt status != REQUEST (이미 승인/취소/재검토 등 처리됨)
+        Approver -->> Client: error (APPROVAL_ALREADY_DECIDED)
+    else status = REQUEST
+        Approver ->> Persistence: 승인 처리 데이터 반영
+        Note right of Persistence: measure_approver UPDATE (PMO 승인),<br/>measure_approval_history·measure_log INSERT, measure_approval UPDATE (완료)
+        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (승인 완료 시 → 01 PLAN)
+        MeasurePortOrAdapter -->> Approver: 처리 완료
+        Approver -->> Client: 승인 완료
+    end
+
+    %% ========== 3. 재검토 처리 (미구현) ==========
+    Client ->> Approver: 재검토 요청
+    Note right of Approver: 1. 재검토 처리 반영 (미구현)
+    Approver ->> Approver: 재검토 처리
+    Approver -->> Client: 재검토 완료
+
+    
+
+    %% ========== 4. 재승인 요청 (1번과 동일 API) ==========
+    Client ->> Request: 재승인 요청 (measureId, comment) (CreateIdentificationApprovalRequest)
+    Note right of Request: 1번 최초 승인 요청과 동일 API<br/>nodeMeasureId(measureId) 있음 → 재승인
+    Request ->> MeasurePortOrAdapter: measure 존재 여부 확인
+    MeasurePortOrAdapter -->> Request: 존재함
+    Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+    alt 동일 measure에 REQUEST 상태 승인 건 있음
+        Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+    else REQUEST 상태 건 없음
+        Request ->> Persistence: 승인 요청 데이터 반영
+        Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
+        Request -->> Client: 승인요청 접수
+    end

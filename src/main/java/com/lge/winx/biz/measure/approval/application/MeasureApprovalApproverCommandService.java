@@ -18,6 +18,7 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -98,15 +99,15 @@ public class MeasureApprovalApproverCommandService implements MeasureApprovalApp
     }
 
     private void processApproveLevelUp(Long approvalId, String userId, Long actualApproverIdLong, String comment) {
-        // 1. approval 조회 및 status = REQUEST 검증
+        // 1. approval 조회 및 status = REQUEST 검증 (이중 결정 방지: 이미 승인/취소/재검토 등 처리된 건은 재처리 불가)
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
                 .orElseThrow(() -> {
                     log.error("승인 불가: approval 없음 userId={} approvalId={}", userId, approvalId);
-                    return new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
+                    return new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND);
                 });
         if (!ComApprovalStatusCode.REQUEST.getCode().equals(approval.getApprovalStatusCode())) {
-            log.error("승인 불가: 상태가 요청이 아님 userId={} approvalId={} status={}", userId, approvalId, approval.getApprovalStatusCode());
-            throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
+            log.error("승인 불가: 이미 처리된 건(이중 결정 방지) userId={} approvalId={} status={}", userId, approvalId, approval.getApprovalStatusCode());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_ALREADY_DECIDED);
         }
 
         // 2. measure_level_approval 조회
@@ -195,10 +196,14 @@ public class MeasureApprovalApproverCommandService implements MeasureApprovalApp
         }
     }
 
-    /** 레벨 상향 최종 승인: measure_approval 완료 + measure 레벨 상승 요청 */
+    /** 레벨 상향 최종 승인: measure_approval 완료 + measure 레벨 상승 요청. PLAN→02 승인 시 IMPLEMENTATION 데이터 입력 요청 추가. */
     private void doFinalApprovalForLevelUp(Long approvalId, Long nodeMeasureId, MeasureLevelApproval levelApproval) {
         measureApprovalCommandPort.updateApprovalAsApproved(approvalId);
-        measureLevelUpPort.requestLevelUp(nodeMeasureId, levelApproval.getToMeasureLevelCode());
+        String toMeasureLevelCode = levelApproval.getToMeasureLevelCode();
+        measureLevelUpPort.requestLevelUp(nodeMeasureId, toMeasureLevelCode);
+        if (MeasureLevelCode.IMPLEMENTATION.getCode().equals(toMeasureLevelCode)) {
+            measureLevelUpPort.requestImplementationDataInput(nodeMeasureId);
+        }
     }
 
     private void processApprove(Long approvalId, String userId, String approvalType) {
@@ -212,7 +217,14 @@ public class MeasureApprovalApproverCommandService implements MeasureApprovalApp
     }
 
     private void processRejectLevelUp(Long approvalId, String approverId) {
-        // TODO: 레벨별 분기 후 반려 처리 (별도 반려 API에서 처리 예정)
+        // approval 조회 및 status = REQUEST 검증 (이중 결정 방지)
+        MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        if (!ComApprovalStatusCode.REQUEST.getCode().equals(approval.getApprovalStatusCode())) {
+            log.error("반려 불가: 이미 처리된 건(이중 결정 방지) approvalId={} status={}", approvalId, approval.getApprovalStatusCode());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_ALREADY_DECIDED);
+        }
+        // TODO: 레벨별 분기 후 반려 처리 (measure_approver/measure_approval 상태 변경, history/log 등)
         log.debug("rejectLevelUp approvalId={} approverId={}", approvalId, approverId);
     }
 }

@@ -1,16 +1,55 @@
-시퀀스 다이어그램 작성 규칙 (요약)
-참여자(participant)는 단순하게
-Client, Approval, Measure처럼 역할 단위 3~4개 수준으로만 둔다.
-내부 클래스/메서드 단위로 나누지 않는다.
-Note에는 “내가 수행하는 행동”만
-테이블 INSERT/UPDATE: 1. measure_approval 테이블 반영, 2. measure_level_approval 테이블 반영 처럼 번호 + 테이블명 + “테이블 반영” 형식.
-그 외 행위: 검증, measure 존재 확인, measure 등록 요청, 현재 measure 레벨 조회, 재검토 처리 등 하는 일(행위)만 적는다.
-번호 매기기
-Note 안 내용은 1. ~ 반영, 2. ~ 반영 형태로 번호를 붙인다.
-메서드명은 쓰지 않는다
-findExistingMeasureByInitiativeId, registerMeasureForIdentification 같은 메서드명은 쓰지 않고,
-“measure 존재 유무 확인”, “measure 등록 요청 반영”, “기존 measure 조회로 대체”, “현재 measure 레벨 조회 반영”처럼 행위만 적는다.
-테이블명은 그대로
-measure_approval, measure_level_approval, measure_approver, measure_approval_history, measure_log 등 테이블 이름은 그대로 사용한다.
-Mermaid 파싱 오류 방지
-화살표 라벨에 <> 같은 꺾쇠괄호는 피하고, Note 안에 :, =, () 등이 많으면 문장을 짧게 나누거나 단순한 표현으로 바꾼다.
+================================================================================
+approval 시퀀스 다이어그램 작성 시 적용 규칙 (level1 기준 정리)
+================================================================================
+
+1. Participant 포맷 (level2·level3와 동일)
+   - participant Client as 승인요청자(Client)
+   - participant Request as RequestCommand<br/>(승인 요청 API)
+   - participant Approver as ApproverCommand<br/>(승인 처리 API)
+   - participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회/등록 등 · port 또는 adapter)
+   - participant Persistence as Persistence<br/>(DB 반영)
+   - measure 관련이 port일 수도 adapter일 수도 있으면 이름은 MeasurePortOrAdapter 사용.
+   - measure 관련 DB(레벨 상승, plan, execution 등) 반영은 Persistence가 아닌 MeasurePortOrAdapter 호출로 표현.
+
+2. Client → Request/Approver 호출 문구
+   - "req" 같은 축약 대신 구체적 이름 사용.
+   - 예: "최초 승인 요청", "승인 처리 요청", "재검토 요청", "재승인 요청"
+
+3. 최초 승인 요청 / 재승인 요청 동일 API
+   - 최초 승인 요청(1번)과 재승인 요청(4번)은 동일 API 호출 (nodeMeasureId 유무로 구분).
+   - 상단 주석(%% 블록)에 "최초 승인 요청(1)과 재승인 요청(4)은 동일 API 호출 (nodeMeasureId 유무로 구분)" 명시.
+   - 재승인 섹션 제목: "4. 재승인 요청 (1번과 동일 API)".
+   - 재승인 시 Client 호출 직후 Note: "1번 최초 승인 요청과 동일 API, nodeMeasureId(measureId) 있음 → 재승인".
+
+4. measure 관련 데이터 입력
+   - plan, measure 기본 입력, execution 데이터, node_measure 레벨 상승 → 모두 MeasurePortOrAdapter 호출로만 표현.
+   - Persistence는 승인 쪽 테이블(measure_approval, measure_approver, measure_approval_history, measure_log 등) 반영용.
+
+5. DB(Persistence) 반영 표현
+   - INSERT/UPDATE를 여러 줄로 나열하지 않고, 한 줄로 요약 후 Note로 상세 기술.
+   - 예: Request ->> Persistence: 승인 요청 데이터 반영
+         Note right of Persistence: measure_approval, measure_level_approval, measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
+   - 승인 처리도 동일: Approver ->> Persistence: 승인 처리 데이터 반영 + Note (measure_approver UPDATE, history·log INSERT, measure_approval UPDATE 등).
+
+6. 이중 요청 방지 (승인 요청 시)
+   - 새 승인 요청 전에 "REQUEST 상태 승인 건 존재 여부 확인" (existsRequestApprovalByMeasureId) 필수.
+   - 동일 measure에 REQUEST 상태 건이 있으면 error (APPROVAL_DUPLICATE_REQUEST), 없을 때만 INSERT 진행.
+   - 이 검증은 measure/plan 등록(또는 수정) 요청보다 먼저 수행 (level2: plan 등록 요청 전, 재승인에서도 plan 수정 요청 전).
+
+7. 이중 결정 방지 (승인 처리 시)
+   - 승인 처리 시 measure_approval 조회 후 status = REQUEST 검증.
+   - status != REQUEST (이미 승인/취소/재검토 등 처리됨)이면 error (APPROVAL_ALREADY_DECIDED).
+
+8. 최초 vs 재승인 Note 구분
+   - 최초 요청 흐름: "최초 요청이므로 measure=null → measure 등록 요청. (재승인 시에는 nodeMeasureId로 기존 measure 조회)".
+   - "null이면 기존 measure 조회"는 재승인 쪽 설명이므로, 최초 요청 Note에는 넣지 않음 (혼동 방지).
+
+9. 섹션·주석 형식
+   - 섹션: %% ========== N. 제목 ==========
+   - 상단에 레벨 설명 주석 블록 (%% ===== ... =====) 으로 요청 req, 승인 구조, 동일 API 여부 등 요약.
+
+10. Mermaid 파일 작성 시
+   - 한 .mermaid 파일에는 sequenceDiagram 하나만 두면 뷰어에서 안정적으로 열림.
+   - 메시지 라벨에 "//" 사용 자제 (일부 환경에서 주석으로 해석됨). "(INSERT)" 또는 "INSERT" 등으로 표현.
+
+================================================================================

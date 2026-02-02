@@ -10,17 +10,17 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 레벨별 승인 프로세스 (IL1~IL4).
+ * 목표 레벨(toMeasureLevelCode) 기준: measure_level.code 01=PLAN, 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED.
  * IL1: PMO 단일 / IL2: Controller → Module Leader → PMO 순차 / IL3, IL4: Controller 단일.
- * measure_level.code(01~04)와 매핑.
  */
 @Getter
 @RequiredArgsConstructor
 public enum LevelApprovalProcess {
 
-    IL1("01", "IDENTIFICATION", Collections.singletonList(MeasureApproverRole.PMO)),
-    IL2("02", "PLAN", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER, MeasureApproverRole.PMO)),
-    IL3("03", "IMPLEMENTATION", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
-    IL4("04", "REALIZATION", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
+    IL1("01", "PLAN", Collections.singletonList(MeasureApproverRole.PMO)),
+    IL2("02", "IMPLEMENTATION", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER, MeasureApproverRole.PMO)),
+    IL3("03", "REALIZATION", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
+    IL4("04", "REALIZATION_APPROVED", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
     ;
 
     private final String levelCode;
@@ -28,7 +28,7 @@ public enum LevelApprovalProcess {
     private final List<MeasureApproverRole> sequence;
 
     /**
-     * measure_level.code(01~04)로 프로세스 조회
+     * 목표 레벨(toMeasureLevelCode) measure_level.code(01~04)로 프로세스 조회
      */
     public static LevelApprovalProcess fromLevelCode(String levelCode) {
         if (levelCode == null) return null;
