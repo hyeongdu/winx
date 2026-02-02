@@ -6,9 +6,9 @@ import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseC
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.persistence.port.UserBusinessCandidateQueryPort;
 import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryUseCase;
+import com.lge.winx.biz.biznodes.application.port.shared.InitiativeOwnerContextQueryUseCase;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
-import com.lge.winx.biz.biznodes.persistence.repository.NodeInitiativeRepository;
+import com.lge.winx.biz.biznodes.application.dto.InitiativeOwnerContextDto;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ public class MeasureOwnerCandidateQueryService implements MeasureOwnerCandidateQ
     private static final String ROLE_MEASURE_OWNER = "02";
 
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
-    private final NodeInitiativeRepository nodeInitiativeRepository;
+    private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final UserBusinessCandidateQueryPort userBusinessCandidateQueryPort;
@@ -35,25 +35,20 @@ public class MeasureOwnerCandidateQueryService implements MeasureOwnerCandidateQ
     @Override
     public List<UserBusinessContextDto> getCandidates(Long initiativeId, Long userId) {
         InitiativeContextDto context = initiativeContextQueryUseCase.getContext(initiativeId);
+        InitiativeOwnerContextDto ownerContext = initiativeOwnerContextQueryUseCase.getOwnerContext(initiativeId);
         Long businessId = context.getBusinessId();
-
-        NodeInitiative initiative = nodeInitiativeRepository.findById(initiativeId)
-                .orElseThrow(() -> new CustomApiException(
-                        BaseErrorCode.NODE_INITIATIVE_NOT_FOUND,
-                        "Initiative not found: " + initiativeId));
-
         List<Long> excludedUserIds = new ArrayList<>();
-        if (initiative.getPmoId() != null) {
-            excludedUserIds.add(initiative.getPmoId());
+        if (ownerContext.getPmoId() != null) {
+            excludedUserIds.add(ownerContext.getPmoId());
         }
-        if (initiative.getModuleControllerId() != null) {
-            excludedUserIds.add(initiative.getModuleControllerId());
+        if (ownerContext.getModuleControllerId() != null) {
+            excludedUserIds.add(ownerContext.getModuleControllerId());
         }
-        if (initiative.getBoardCoachId() != null) {
-            excludedUserIds.add(initiative.getBoardCoachId());
+        if (ownerContext.getBoardCoachId() != null) {
+            excludedUserIds.add(ownerContext.getBoardCoachId());
         }
-        if (initiative.getModuleLeaderId() != null) {
-            excludedUserIds.add(initiative.getModuleLeaderId());
+        if (ownerContext.getModuleLeaderId() != null) {
+            excludedUserIds.add(ownerContext.getModuleLeaderId());
         }
 
         Optional<String> roleCodeOpt = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId);
