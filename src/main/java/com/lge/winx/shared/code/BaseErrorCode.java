@@ -27,6 +27,7 @@ public enum BaseErrorCode {
     APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "승인 요청 레벨과 measure의 단계가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_DUPLICATE_REQUEST(208, "이미 진행 중인 승인 요청이 있습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_ALREADY_DECIDED(209, "이미 처리된 승인 건입니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "레벨 상승에 필요한 정보값이 충족되지 않았습니다.", HttpStatus.BAD_REQUEST),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

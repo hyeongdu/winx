@@ -2,7 +2,8 @@
 %% IL0(IDENTIFICATION) → IL1(PLAN) 레벨 승인 요청·승인·재승인 시퀀스
 %% - measure_level: 00=IDENTIFICATION(식별), 01=PLAN(상세화), 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
 %% - 승인 요청 시 → 00(IDENTIFICATION), 승인 완료 시 → 01(PLAN)
-%% - 요청 req: CreateIdentificationApprovalRequest (measure 등록/기존 조회)
+%% - 요청 req: CreateIdentificationApprovalRequest (Front에서 measure_id, comment만 전달)
+%% - 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=00 검증, 예외는 Port에서 발생) 3) 승인 요청 데이터 반영
 %% - 승인: IL1 단일 (PMO)
 %% - 최초 승인 요청(1)과 재승인 요청(4)은 동일 API 호출 (nodeMeasureId 유무로 구분)
 %% ============================================================
@@ -10,21 +11,19 @@ sequenceDiagram
     participant Client as 승인요청자(Client)
     participant Request as RequestCommand<br/>(승인 요청 API)
     participant Approver as ApproverCommand<br/>(승인 처리 API)
-    participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회/등록 등 · port 또는 adapter)
+    participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회·레벨 상승 정보값 확인 등 · port 또는 adapter)
     participant Persistence as Persistence<br/>(DB 반영)
 
     %% ========== 1. 최초 승인 요청 (IL1) ==========
     Client ->> Request: 최초 승인 요청 (CreateIdentificationApprovalRequest)
-    Note right of Request: 1. 검증 반영<br/>2. measure 존재 유무 확인
-    Request ->> MeasurePortOrAdapter: measure 존재 유무 확인 요청
-    MeasurePortOrAdapter -->> Request: measure(null) 반환
-    Note right of Request: 최초 요청이므로 measure=null → measure 등록 요청<br/>(재승인 시에는 nodeMeasureId로 기존 measure 조회)
-    Request ->> MeasurePortOrAdapter: measure 등록 요청
-    MeasurePortOrAdapter -->> Request: measure(엔티티/dto) 반환
+    Note right of Request: req: measure_id, comment만 전달<br/>1. 이중 요청 방지
     Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
     alt 동일 measure에 REQUEST 상태 승인 건 있음
         Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
     else REQUEST 상태 건 없음
+        Request ->> MeasurePortOrAdapter: 레벨 상승해도 되는 정보값을 다 받아왔는지 확인 요청 (measure 조회·정보값·MEASURE LEVEL=00 검증 포함)
+        Note right of MeasurePortOrAdapter: measure 없음 → APPROVAL_MEASURE_NOT_FOUND<br/>정보값 미비/레벨 불일치 → APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET 등 해당 Port에서 예외 발생
+        MeasurePortOrAdapter -->> Request: 해당 measure entity
         Request ->> Persistence: 승인 요청 데이터 반영
         Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
         Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
@@ -54,13 +53,14 @@ sequenceDiagram
 
     %% ========== 4. 재승인 요청 (1번과 동일 API) ==========
     Client ->> Request: 재승인 요청 (measureId, comment) (CreateIdentificationApprovalRequest)
-    Note right of Request: 1번 최초 승인 요청과 동일 API<br/>nodeMeasureId(measureId) 있음 → 재승인
-    Request ->> MeasurePortOrAdapter: measure 존재 여부 확인
-    MeasurePortOrAdapter -->> Request: 존재함
+    Note right of Request: 1번 최초 승인 요청과 동일 API<br/>measure_id, comment만 전달
     Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
     alt 동일 measure에 REQUEST 상태 승인 건 있음
         Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
     else REQUEST 상태 건 없음
+        Request ->> MeasurePortOrAdapter: 레벨 상승해도 되는 정보값을 다 받아왔는지 확인 요청 (measure 조회·정보값·MEASURE LEVEL=00 검증 포함)
+        Note right of MeasurePortOrAdapter: 예외 시 해당 Port에서 발생
+        MeasurePortOrAdapter -->> Request: 해당 measure entity
         Request ->> Persistence: 승인 요청 데이터 반영
         Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
         Request -->> Client: 승인요청 접수
