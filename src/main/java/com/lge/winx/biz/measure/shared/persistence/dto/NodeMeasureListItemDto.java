@@ -1,0 +1,20 @@
+package com.lge.winx.biz.measure.shared.persistence.dto;
+
+import java.util.List;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+@Getter
+@Setter
+@ToString
+public class NodeMeasureListItemDto {
+    private Long id;
+    private String trackingId;
+    private String name;
+    private String measureLevelCode;
+    private Long measureOwnerId;
+    private MeasureSubmissionBriefDto submission;
+    private List<MeasureTaskBriefDto> tasks;
+}

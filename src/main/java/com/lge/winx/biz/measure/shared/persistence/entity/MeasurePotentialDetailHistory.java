@@ -72,6 +72,9 @@ public class MeasurePotentialDetailHistory {
     @Column(name = "amount_dec", precision = 15, scale = 2)
     private BigDecimal amountDec;
 
+    @Column(name = "total_amount", precision = 15, scale = 2)
+    private BigDecimal totalAmount;
+
     @Column(name = "is_changed_jan")
     private Boolean isChangedJan;
 

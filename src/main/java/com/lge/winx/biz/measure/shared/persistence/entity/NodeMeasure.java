@@ -11,12 +11,14 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicInsert;
 
 @Entity
 @Table(name = "node_measure")
 @Getter
 @Setter
 @NoArgsConstructor
+@DynamicInsert
 public class NodeMeasure {
 
     @Id
