@@ -2,6 +2,10 @@ package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.common.enums.ComApprovalLogTypeCode;
+import com.lge.winx.common.enums.ComApprovalTypeCode;
+import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.MeasureLogTypeCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,12 +21,31 @@ public class MeasureApprovalHistoryLogCommandService {
     private final MeasureLogCommandPort measureLogCommandPort;
 
     /**
+     * 레벨 상향 승인 요청(REQUEST) 시 이력 및 로그 기록.
+     * measure_log에는 로그가 쌓일 때의 measure 레벨(measureLevelCodeAtLog)을 기록.
+     *
+     * @param measureLevelCodeAtLog 로그 시점 measure의 레벨 상태 (measure_level_code)
+     */
+    public void recordLevelUpRequestHistoryAndLog(
+            Long measureApprovalId,
+            Long measureApproverId,
+            Long nodeMeasureId,
+            String measureLevelCodeAtLog,
+            String comment) {
+        recordHistoryAndLog(
+                measureApprovalId, measureApproverId, nodeMeasureId,
+                ComApprovalTypeCode.LEVEL_UP.getCode(), ComApprovalLogTypeCode.REQUEST.getCode(),
+                measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
+                MeasureLogTypeCode.LEVEL_UP_REQUEST.getCode(), comment);
+    }
+
+    /**
      * 승인 이력 및 measure 로그 기록.
      *
      * @param measureApproverId measure_approver.id (nullable, 취소 등 approver 없을 수 있음)
      * @param approvalTypeCode  승인 유형 (LEVEL_UP, DROP, PERMISSION_TRANSFER 등)
      * @param approvalLogTypeCode 이력 유형 (REQUEST, APPROVED, REJECTED, CANCELLED 등)
-     * @param measureLevelCode  measure_log용 레벨 코드 (예: toMeasureLevelCode)
+     * @param measureLevelCode  measure_log용 — 로그 시점 measure의 레벨 상태 (measure_level_code)
      * @param measureLogTargetCode measure_log 대상 (예: APPROVAL)
      * @param measureLogTypeCode measure_log 유형 (LEVEL_UP_REQUEST, LEVEL_UP_APPROVED 등)
      */

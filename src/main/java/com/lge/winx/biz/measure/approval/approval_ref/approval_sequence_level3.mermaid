@@ -1,0 +1,75 @@
+%% ============================================================
+%% IL2(IMPLEMENTATION) → IL3(REALIZATION) 레벨 승인 요청·승인·재승인 시퀀스
+%% - measure_level: 00=IDENTIFICATION, 01=PLAN, 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
+%% - 요청 req: measureId, comment (measure가 02 IMPLEMENTATION일 때만 요청 가능)
+%% - 승인 완료 시 → 03(REALIZATION). 승인: IL3 단일 (Controller)
+%% ============================================================
+sequenceDiagram
+    participant Client as 승인요청자(Client)
+    participant Request as RequestCommand<br/>(승인 요청 API)
+    participant Approver as ApproverCommand<br/>(승인 처리 API)
+    participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회·execution 등 · port 또는 adapter)
+    participant Persistence as Persistence<br/>(DB 반영)
+
+    %% ========== 1. IL3(IMPLEMENTATION) 승인 요청 ==========
+    Client ->> Request: POST /requests/level-up/implementation (req)
+    Note right of Request: req: measureId, comment
+    Request ->> MeasurePortOrAdapter: measure 조회 (measureId)
+    MeasurePortOrAdapter -->> Request: measure (또는 empty)
+    alt measure 없음
+        Request -->> Client: error (APPROVAL_MEASURE_NOT_FOUND)
+    else measure 존재
+        Request ->> Request: from 레벨 = measure.measureLevelCode
+        alt measure 레벨 != 02 IMPLEMENTATION
+            Request -->> Client: error (APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH)
+        else measure 레벨 = 02 IMPLEMENTATION
+            Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+            alt 동일 measure에 REQUEST 상태 승인 건 있음
+                Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+            else REQUEST 상태 건 없음
+                Request ->> Persistence: measure_approval INSERT
+                Request ->> Persistence: measure_level_approval INSERT (from 02 IMPLEMENTATION → to 03 REALIZATION)
+                Note right of Request: measure_approver / history / log<br/>는 확장 시 반영 (현재 미반영)
+                Request -->> Client: 승인요청 접수 (BaseResDto)
+            end
+        end
+    end
+
+    %% ========== 2. 승인 처리 (IL3 단일: Controller) ==========
+    Client ->> Approver: POST /level-up/approve (approvalIdList, approverId)
+    Note right of Approver: approval 상태·measure·권한 검증
+    Approver ->> Approver: measure_approval 조회 및 status = REQUEST 검증 (이중 결정 방지)
+    alt status != REQUEST (이미 승인/취소/재검토 등 처리됨)
+        Approver -->> Client: error (APPROVAL_ALREADY_DECIDED)
+    else status = REQUEST
+        Approver ->> Persistence: 승인 처리 데이터 반영
+        Note right of Persistence: measure_approver UPDATE (현재 승인자), measure_approval_history·measure_log INSERT,<br/>measure_approval UPDATE (완료)
+        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (→ 03 REALIZATION)
+        MeasurePortOrAdapter -->> Approver: 처리 완료
+        Approver -->> Client: BaseResDto(true)
+    end
+
+    %% ========== 3. 재검토 처리 (미구현) ==========
+    Client ->> Approver: 재검토 요청
+    Note right of Approver: 재검토 처리 (미구현)
+    Approver -->> Client: 재검토 완료
+
+    %% ========== 4. 재승인 요청 (1번과 동일 API) ==========
+    Client ->> Request: 재승인 요청 (measureId, comment)
+    Note right of Request: 1번 IL3 승인 요청과 동일 API<br/>measureId 있음 → 재승인
+    Request ->> MeasurePortOrAdapter: measure 조회 (measureId)
+    MeasurePortOrAdapter -->> Request: measure 존재
+    Request ->> Request: from 레벨 = measure.measureLevelCode (02 IMPLEMENTATION 검증)
+    Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+    alt 동일 measure에 REQUEST 상태 승인 건 있음
+        Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+    else REQUEST 상태 건 없음
+        Request ->> Persistence: 승인 요청 데이터 반영
+        Note right of Persistence: measure_approval, measure_level_approval INSERT (from 02 → to 03 REALIZATION)
+        Request -->> Client: 승인요청 접수
+    end
+
+%% ============================================================
+%% 참고: IL3는 단일 승인(Controller). createImplementationApprovalRequest는 measure_approval + measure_level_approval만 반영.
+%% measure_approver / history / log 는 ApproverCommand(승인 처리) 또는 요청 API 확장 시 반영.
+%% ============================================================

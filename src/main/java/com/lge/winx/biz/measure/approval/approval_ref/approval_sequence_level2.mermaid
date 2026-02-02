@@ -1,0 +1,84 @@
+%% ============================================================
+%% IL1(PLAN) → IL2(IMPLEMENTATION) 레벨 승인 요청·승인·재승인 시퀀스
+%% - measure_level: 00=IDENTIFICATION, 01=PLAN, 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
+%% - 승인 요청 시 from 01(PLAN), 승인 완료 시 → 02(IMPLEMENTATION)
+%% - 요청 req: measureId(NodeMeasure 참조), MeasureTaskPlan, MeasurePotentialPlan,
+%%   MeasurePotentialPlanDetail, comment (및 measure 관련 데이터)
+%% - 승인: IL2 순차 (Controller → Module Leader → PMO)
+%% ============================================================
+sequenceDiagram
+    participant Client as 승인요청자(Client)
+    participant Request as RequestCommand<br/>(승인 요청 API)
+    participant Approver as ApproverCommand<br/>(승인 처리 API)
+    participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회/plan 등록 등 · port 또는 adapter)
+    participant Persistence as Persistence<br/>(DB 반영)
+
+    %% ========== 1. IL2(PLAN) 승인 요청 ==========
+    Client ->> Request: POST /requests/level-up/plan (req)
+    Note right of Request: req: measureId, MeasureTaskPlan,<br/>MeasurePotentialPlan, MeasurePotentialPlanDetail,<br/>comment (NodeMeasure 참조·measure 관련 데이터)
+    Request ->> MeasurePortOrAdapter: measure 조회 (measureId)
+    MeasurePortOrAdapter -->> Request: measure (또는 empty)
+    alt measure 없음
+        Request -->> Client: error (APPROVAL_MEASURE_NOT_FOUND)
+    else measure 존재
+        Request ->> Request: from 레벨 = measure.measureLevelCode
+        Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+        alt 동일 measure에 REQUEST 상태 승인 건 있음
+            Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+        else REQUEST 상태 건 없음
+            Request ->> MeasurePortOrAdapter: task plan, measure plan, potential plan 등록 요청 (client에서 받은 데이터)
+            MeasurePortOrAdapter -->> Request: 등록 완료
+            Request ->> Persistence: 승인 요청 데이터 반영
+            Note right of Persistence: measure_approval, measure_level_approval INSERT (from 01 PLAN → to 02 IMPLEMENTATION)<br/>measure_approver / history / log는 IL2 요청 확장 시 반영 (현재 미반영)
+            Request -->> Client: 승인요청 접수 (BaseResDto)
+        end
+    end
+
+    %% ========== 2. 승인 처리 (IL2 순차: Controller → ML → PMO) ==========
+    Client ->> Approver: POST /level-up/approve (approvalIdList, approverId)
+    Note right of Approver: approval 상태·measure·권한 검증
+    Approver ->> Approver: measure_approval 조회 및 status = REQUEST 검증 (이중 결정 방지)
+    alt status != REQUEST (이미 승인/취소/재검토 등 처리됨)
+        Approver -->> Client: error (APPROVAL_ALREADY_DECIDED)
+    else status = REQUEST
+        Approver ->> Persistence: 승인 처리 데이터 반영
+        Note right of Persistence: measure_approver UPDATE (현재 승인자 승인 처리)
+    alt IL2 순차 & 마지막 승인 아님
+        Approver ->> Persistence: 승인 진행 데이터 반영
+        Note right of Persistence: measure_approver INSERT (다음 승인자),<br/>measure_approval_history·measure_log INSERT, node_measure_update_time UPDATE
+        Approver -->> Client: BaseResDto(true)
+    else 최종 승인 (단일 또는 IL2 마지막)
+        Approver ->> Persistence: 승인 완료 데이터 반영
+        Note right of Persistence: measure_approval_history·measure_log INSERT, measure_approval UPDATE (완료)
+        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (승인 완료 시 → 02 IMPLEMENTATION) 및 IMPLEMENTATION 데이터 입력 요청
+        MeasurePortOrAdapter -->> Approver: 처리 완료
+        Approver -->> Client: BaseResDto(true)
+    end
+    end
+
+    %% ========== 3. 재검토 처리 (미구현) ==========
+    Client ->> Approver: 재검토 req
+    Note right of Approver: 재검토 처리 (미구현)
+    Approver -->> Client: 재검토 완료
+
+    %% ========== 4. 재승인 요청 (동일 measure, PLAN 다시 요청) ==========
+    Client ->> Request: POST /requests/level-up/plan (req)
+    Note right of Request: req: measureId, MeasureTaskPlan,<br/>MeasurePotentialPlan, MeasurePotentialPlanDetail, comment
+    Request ->> MeasurePortOrAdapter: measure 조회 (measureId)
+    MeasurePortOrAdapter -->> Request: measure 존재
+    Request ->> Request: from 레벨 = measure.measureLevelCode
+    Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
+    alt 동일 measure에 REQUEST 상태 승인 건 있음
+        Request -->> Client: error (APPROVAL_DUPLICATE_REQUEST)
+    else REQUEST 상태 건 없음
+        Request ->> MeasurePortOrAdapter: measure plan 존재 확인 및 수정이 필요하다면 수정 요청
+        MeasurePortOrAdapter -->> Request: 완료 return
+        Request ->> Persistence: 승인 요청 데이터 반영
+        Note right of Persistence: measure_approval, measure_level_approval INSERT (from 01 PLAN → to 02 IMPLEMENTATION)<br/>measure_approver / history / log는 IL2 요청 확장 시 반영 (현재 미반영)
+        Request -->> Client: 승인요청 접수 (BaseResDto)
+    end
+
+%% ============================================================
+%% 참고: IL2는 순차 승인. createPlanApprovalRequest는 현재 measure_approval + measure_level_approval만 반영.
+%% measure_approver / history / log 는 ApproverCommand(승인 처리) 또는 요청 API 확장 시 반영.
+%% ============================================================

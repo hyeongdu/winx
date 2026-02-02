@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.approval.persistence.adapter;
 
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
+import com.lge.winx.common.enums.ComApprovalStatusCode;
+import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
@@ -34,5 +36,11 @@ public class MeasureApprovalLevelUpQueryAdapter implements MeasureApprovalLevelU
     public Optional<MeasureApprover> findCurrentRequestApproverByMeasureApprovalId(Long measureApprovalId) {
         return measureApproverJpaRepository.findFirstByMeasureApprovalIdAndApprovalApproverStatusCodeOrderByApprovalOrderAsc(
                 measureApprovalId, ComApprovalApproverStatusCode.REQUEST.getCode());
+    }
+
+    @Override
+    public boolean existsRequestApprovalByMeasureId(Long nodeMeasureId) {
+        return measureApprovalJpaRepository.existsByNodeMeasureIdAndApprovalTypeCodeAndApprovalStatusCode(
+                nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode(), ComApprovalStatusCode.REQUEST.getCode());
     }
 }

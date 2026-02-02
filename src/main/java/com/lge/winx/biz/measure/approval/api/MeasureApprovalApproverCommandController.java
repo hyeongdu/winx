@@ -59,9 +59,9 @@ public class MeasureApprovalApproverCommandController {
 
     @Operation(summary = "레벨상향 승인 일괄 처리 (레벨별 분기는 백엔드에서 처리)")
     @PostMapping("/level-up/approve")
-    public BaseResDto<Object> approveLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
+    public BaseResDto<Boolean> approveLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
         measureApprovalApproverCommandUseCase.approveLevelUp(request);
-        return BaseResDto.success();
+        return BaseResDto.success(true);
     }
 
     @Operation(summary = "레벨상향 반려 일괄 처리")

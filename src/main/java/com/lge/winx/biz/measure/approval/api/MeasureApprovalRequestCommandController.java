@@ -13,11 +13,15 @@ import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 승인 요청 생성 (RequestCommand) — drop / 권한이관 / level-up(IL1~IL4) 별 API
@@ -40,7 +44,7 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success();
     }
 
-    @Operation(summary = "레벨상향 IDENTIFICATION(IL1) 승인 요청 — 식별 GATE, 반환: measureId")
+    @Operation(summary = "레벨상향 00→01(IDENTIFICATION→PLAN) 승인 요청 — 식별 GATE, 반환: measureId")
     @PostMapping("/level-up/identification")
     public BaseResDto<NodeMeasureResponse> createIdentificationApprovalRequest(
             @Valid @RequestBody CreateIdentificationApprovalRequest request
@@ -49,16 +53,17 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "레벨상향 PLAN(IL2) 승인 요청 — 상세 계획 GATE")
-    @PostMapping("/level-up/plan")
+    @Operation(summary = "레벨상향 PLAN(IL2) 승인 요청 — 상세 계획 GATE (multipart: request + 첨부파일)")
+    @PostMapping(value = "/level-up/plan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public BaseResDto<Object> createPlanApprovalRequest(
-            @Valid @RequestBody CreatePlanApprovalRequest request
+            @RequestPart(value = "request", required = true) @Valid CreatePlanApprovalRequest request,
+            @RequestPart(required = false) List<MultipartFile> docList
     ) {
-        measureApprovalRequestCommandUseCase.createPlanApprovalRequest(request);
+        measureApprovalRequestCommandUseCase.createPlanApprovalRequest(request, docList);
         return BaseResDto.success();
     }
 
-    @Operation(summary = "레벨상향 IMPLEMENTATION(IL3) 승인 요청 — 구현 GATE")
+    @Operation(summary = "레벨상향 02→03(IMPLEMENTATION→REALIZATION) 승인 요청 — 구현 GATE")
     @PostMapping("/level-up/implementation")
     public BaseResDto<Object> createImplementationApprovalRequest(
             @Valid @RequestBody CreateImplementationApprovalRequest request
@@ -67,7 +72,7 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success();
     }
 
-    @Operation(summary = "레벨상향 REALIZATION(IL4) 승인 요청 — 실현 GATE")
+    @Operation(summary = "레벨상향 03→04(REALIZATION→REALIZATION_APPROVED) 승인 요청 — 실현 GATE")
     @PostMapping("/level-up/realization")
     public BaseResDto<Object> createRealizationApprovalRequest(
             @Valid @RequestBody CreateRealizationApprovalRequest request
