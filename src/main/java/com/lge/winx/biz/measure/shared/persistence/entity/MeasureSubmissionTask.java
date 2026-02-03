@@ -43,6 +43,9 @@ public class MeasureSubmissionTask {
     @Column(name = "end_date")
     private LocalDate endDate;
 
+    @Column(name = "diff_end_day")
+    private Integer diffEndDay;
+
     @Lob
     @Column(name = "comment")
     private String comment;

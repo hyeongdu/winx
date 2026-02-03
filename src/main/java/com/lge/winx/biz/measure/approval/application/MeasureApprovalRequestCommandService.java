@@ -11,11 +11,9 @@ import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveComm
 import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
-import com.lge.winx.biz.measure.approval.application.port.RegisterMeasurePort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelCodeQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasurePlanCommandPort;
+import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelUpEligibilityQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
@@ -25,16 +23,16 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 승인 요청 생성 (RequestCommand)
- * approval_type_code: 00-레벨상향, 01-DROP, 02-권한이관 (com_code)
+ * 승인 요청 생성 (RequestCommand).
+ * approval_type_code: 00-레벨상향, 01-DROP, 02-권한이관 (com_code).
+ * 레벨 상향(00→01, 01→02, 02→03, 03→04) 흐름: approval_sequence_level1~4.mermaid 기준,
+ * 1) 이중 요청 방지 2) Port getMeasureIfEligibleForLevelUp(measureId, fromLevel) 호출(레벨·정보값 검증) 3) Persistence(measure_approval, measure_level_approval 등).
  */
 @Slf4j
 @Service
@@ -44,12 +42,9 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
-    private final MeasureLevelCodeQueryPort measureLevelCodeQueryPort;
-    private final MeasurePlanCommandPort measurePlanCommandPort;
+    private final MeasureLevelUpEligibilityQueryPort levelUpEligibilityQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
-    // TODO : 추후 형두 선임님 PORT 호출 예정
-    private final RegisterMeasurePort registerMeasurePort;
 
     /** Measure 폐기(drop) 승인 요청 — 추후 구현 */
     @Override
@@ -58,53 +53,23 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     }
 
     /**
-     * IDENTIFICATION→PLAN(IL1) 승인 요청: 승인 요청 → (measure 등록) → 승인 요청 처리. from 00(IDENTIFICATION) → to 01(PLAN).
+     * IDENTIFICATION→PLAN(IL1) 승인 요청. approval_sequence_level1.mermaid 기준.
+     * 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=00 검증) 3) 승인 요청 데이터 반영.
+     * req: measure_id, comment만 전달. 반환: measureId(NodeMeasureResponse).
      */
     @Override
     public NodeMeasureResponse createIdentificationApprovalRequest(CreateIdentificationApprovalRequest request) {
-        NodeMeasureDto measureDto;
-        // 1.1 기존 존재
-        if (request.getNodeMeasureId() != null) {
-            measureDto = measureLevelCodeQueryPort.getNodeMeasureById(request.getNodeMeasureId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-        } else {
-            // 1.2 신규존재
-            measureDto = registerMeasurePort.registerMeasureForIdentification(request);
-        }
-        // 3. 승인 요청 처리
-        Long nodeMeasureId = measureDto.getId();
-        if (levelUpQueryPort.existsRequestApprovalByMeasureId(nodeMeasureId)) {
-            log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 nodeMeasureId={}", nodeMeasureId);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
-        }
-        String fromMeasureLevelCode = measureDto.getMeasureLevelCode() != null ? measureDto.getMeasureLevelCode() :
-                                      MeasureLevelCode.IDENTIFICATION.getCode();
-        String toMeasureLevelCode = MeasureLevelCode.PLAN.getCode();
-        String userId = ContextInfoUtil.getContextUser().id();
-
-        // 4. 승인 요청 기록 처리: measure_approval, measure_level_approval INSERT
-        Long measureApprovalId = createLevelUpApprovalRequest(userId, nodeMeasureId, fromMeasureLevelCode,
-                                                              toMeasureLevelCode, request.getComment());
-
-        // 5. 승인자에게 요청 처리:measure_approver INSERT (PMO에게 요청)
-        Long pmoId = measureDto.getPmoId();
-        if (pmoId == null) {
-            throw new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED);
-        }
-        // 승인자 등록 measure_approver
-        Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, pmoId, 1);
-
-
-        // 6. 승인 히스토리 && 로그 기록 (measure_approval_history, measure_log), node_measure_update_time
-        approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
-                measureApprovalId, measureApproverId, nodeMeasureId, fromMeasureLevelCode, request.getComment());
-        measureUpdateTimePort.updateTime(nodeMeasureId);
-
-        return toNodeMeasureResponse(measureDto);
+        Long measureId = request.getNodeMeasureId();
+        NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
+                MeasureLevelCode.IDENTIFICATION.getCode(),
+                MeasureLevelCode.PLAN.getCode(),
+                LevelApprovalProcess.IL1,
+                request.getComment());
+        return toNodeMeasureResponse(measure);
     }
 
     /**
-     * application/port 레이어 DTO → API 레이어 Response
+     * application 레이어 NodeMeasureDto → API 레이어 NodeMeasureResponse (measureId 반환용)
      */
     private NodeMeasureResponse toNodeMeasureResponse(NodeMeasureDto dto) {
         return NodeMeasureResponse.builder()
@@ -113,105 +78,95 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     }
 
     /**
-     * PLAN→IMPLEMENTATION(IL2) 승인 요청 — 상세 계획 GATE. from 01(PLAN) → to 02(IMPLEMENTATION).
-     * measure 존재 확인 → plan/첨부파일 MEASURE 쪽 저장 → measure_approval/measure_level_approval → measure_approver(1차=Controller) → history/log/update_time.
+     * PLAN→IMPLEMENTATION(IL2) 승인 요청 — 상세 계획 GATE. approval_sequence_level2.mermaid 기준.
+     * 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=01 검증) 3) 승인 요청 데이터 반영.
+     * req: measure_id, comment만 전달. from 01(PLAN) → to 02(IMPLEMENTATION). 반환: measureId(NodeMeasureResponse).
      */
     @Override
-    public void createPlanApprovalRequest(CreatePlanApprovalRequest request, List<MultipartFile> docList) {
+    public NodeMeasureResponse createPlanApprovalRequest(CreatePlanApprovalRequest request) {
         Long measureId = request.getMeasureId();
-        // 1. measure 존재 확인
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-
-        // 2. measure의 레벨 확인 후 해당 승인 단계에 있는 measure인지 검증
-        String fromMeasureLevelCode = measure.getMeasureLevelCode() != null
-                ? measure.getMeasureLevelCode()
-                : MeasureLevelCode.IDENTIFICATION.getCode();
-        String toMeasureLevelCode = MeasureLevelCode.IMPLEMENTATION.getCode();
-        // PLAN→IMPLEMENTATION(IL2) 승인 요청은 measure가 01(PLAN)일 때만 가능
-        if (!MeasureLevelCode.PLAN.getCode().equals(fromMeasureLevelCode)) {
-            log.error("PLAN→IMPLEMENTATION 승인 요청 불가: measure 레벨 불일치 measureId={} fromLevel={} (01 PLAN 필요)", measureId, fromMeasureLevelCode);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH);
-        }
-        if (levelUpQueryPort.existsRequestApprovalByMeasureId(measureId)) {
-            log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
-        }
-
-        // 2. measure plan, task plan, potential plan, 첨부파일 저장 → MEASURE 쪽 위임
-        measurePlanCommandPort.savePlanForApprovalRequest(measureId, request, docList);
-
-
-        String userId = ContextInfoUtil.getContextUser().id();
-
-        // 3. measure_approval, measure_level_approval INSERT
-        Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, fromMeasureLevelCode,
-                toMeasureLevelCode, request.getComment());
-
-        // 4. measure_approver INSERT (IL2 1차 승인자 = Controller)
-        Long firstApproverId = LevelApprovalProcess.IL2.getNextApproverId(measure, 0)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED));
-        Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, firstApproverId, 1);
-
-        // 5. measure_approval_history, measure_log, node_measure_update_time
-        approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
-                measureApprovalId, measureApproverId, measureId, fromMeasureLevelCode, request.getComment());
-        measureUpdateTimePort.updateTime(measureId);
-    }
-
-    /** IMPLEMENTATION→REALIZATION(IL3) 승인 요청 — 구현 GATE. measure가 02(IMPLEMENTATION)일 때만 요청 가능. */
-    @Override
-    public void createImplementationApprovalRequest(CreateImplementationApprovalRequest request) {
-        Long measureId = request.getMeasureId();
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-        String fromMeasureLevelCode = measure.getMeasureLevelCode() != null
-                ? measure.getMeasureLevelCode()
-                : MeasureLevelCode.IDENTIFICATION.getCode();
-        if (!MeasureLevelCode.IMPLEMENTATION.getCode().equals(fromMeasureLevelCode)) {
-            log.error("IMPLEMENTATION→REALIZATION 승인 요청 불가: measure 레벨 불일치 measureId={} fromLevel={} (02 IMPLEMENTATION 필요)", measureId, fromMeasureLevelCode);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH);
-        }
-        if (levelUpQueryPort.existsRequestApprovalByMeasureId(measureId)) {
-            log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
-        }
-        String userId = ContextInfoUtil.getContextUser().id();
-        createLevelUpApprovalRequest(userId, measureId, fromMeasureLevelCode,
-                MeasureLevelCode.REALIZATION.getCode(), request.getComment());
-    }
-
-    /** REALIZATION→REALIZATION_APPROVED(IL4) 승인 요청 — 실현 GATE. measure가 03(REALIZATION)일 때만 요청 가능. */
-    @Override
-    public void createRealizationApprovalRequest(CreateRealizationApprovalRequest request) {
-        Long measureId = request.getMeasureId();
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-        String fromMeasureLevelCode = measure.getMeasureLevelCode() != null
-                ? measure.getMeasureLevelCode()
-                : MeasureLevelCode.IDENTIFICATION.getCode();
-        if (!MeasureLevelCode.REALIZATION.getCode().equals(fromMeasureLevelCode)) {
-            log.error("REALIZATION→REALIZATION_APPROVED 승인 요청 불가: measure 레벨 불일치 measureId={} fromLevel={} (03 REALIZATION 필요)", measureId, fromMeasureLevelCode);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH);
-        }
-        if (levelUpQueryPort.existsRequestApprovalByMeasureId(measureId)) {
-            log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
-            throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
-        }
-        String userId = ContextInfoUtil.getContextUser().id();
-        createLevelUpApprovalRequest(userId, measureId, fromMeasureLevelCode,
-                MeasureLevelCode.REALIZATION_APPROVED.getCode(), request.getComment());
+        NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
+                MeasureLevelCode.PLAN.getCode(),
+                MeasureLevelCode.IMPLEMENTATION.getCode(),
+                LevelApprovalProcess.IL2,
+                request.getComment());
+        return toNodeMeasureResponse(measure);
     }
 
     /**
-     * 레벨 상향 승인 요청: measure_approval, measure_level_approval INSERT.
+     * IMPLEMENTATION→REALIZATION(IL3) 승인 요청 — 구현 GATE. approval_sequence_level3.mermaid 기준.
+     * 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=02 검증) 3) 승인 요청 데이터 반영.
+     * req: measure_id, comment만 전달. from 02(IMPLEMENTATION) → to 03(REALIZATION). 반환: measureId(NodeMeasureResponse).
+     */
+    @Override
+    public NodeMeasureResponse createImplementationApprovalRequest(CreateImplementationApprovalRequest request) {
+        Long measureId = request.getMeasureId();
+        NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
+                MeasureLevelCode.IMPLEMENTATION.getCode(),
+                MeasureLevelCode.REALIZATION.getCode(),
+                LevelApprovalProcess.IL3,
+                request.getComment());
+        return toNodeMeasureResponse(measure);
+    }
+
+    /**
+     * REALIZATION→REALIZATION_APPROVED(IL4) 승인 요청 — 실현 GATE. approval_sequence_level4.mermaid 기준.
+     * 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=03 검증) 3) 승인 요청 데이터 반영.
+     * req: measure_id, comment만 전달. from 03(REALIZATION) → to 04(REALIZATION_APPROVED).
+     */
+    @Override
+    public void createRealizationApprovalRequest(CreateRealizationApprovalRequest request) {
+        Long measureId = request.getMeasureId();
+        executeLevelUpApprovalRequest(measureId,
+                MeasureLevelCode.REALIZATION.getCode(),
+                MeasureLevelCode.REALIZATION_APPROVED.getCode(),
+                LevelApprovalProcess.IL4,
+                request.getComment());
+    }
+
+    /**
+     * 레벨 상향 승인 요청 공통 처리. approval_sequence_level1~4.mermaid 기준.
+     * 1) 이중 요청 방지 2) Port getMeasureIfEligibleForLevelUp(measureId, fromLevel) 3) measure_approval·measure_level_approval INSERT
+     * 4) measure_approver INSERT 5) history·log·updateTime 반영.
+     * 각 레벨별 API 메서드에서 from/to/approvalProcess만 넘겨 호출. 레벨별 분기·추가 로직은 API 메서드에 둠.
      *
-     * @return measure_approval.id (IL1/IL2에서 measure_approver, measure_approval_history, measure_log 연계용)
+     * @return eligibility 검증 통과한 measure (응답·추가 로직용)
+     */
+    private NodeMeasureDto executeLevelUpApprovalRequest(Long measureId, String fromMeasureLevelCode,
+                                                         String toMeasureLevelCode, LevelApprovalProcess approvalProcess,
+                                                         String comment) {
+        if (levelUpQueryPort.existsRequestApprovalByMeasureId(measureId)) {
+            log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
+            throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
+        }
+        // TODO : 형두선임님 쪽 METHOD 호출
+        NodeMeasureDto measure = levelUpEligibilityQueryPort.getMeasureIfEligibleForLevelUp(measureId, fromMeasureLevelCode);
+        String userId = ContextInfoUtil.getContextUser().id();
+        // 승인요청 / 승인자 테이블 등록
+        Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, measure.getMeasureLevelCode(),
+                toMeasureLevelCode, comment);
+        Long firstApproverId = approvalProcess.getNextApproverId(measure, 0)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED));
+        Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, firstApproverId, 1);
+        // 로그 찍기
+        approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
+                measureApprovalId, measureApproverId, measureId, measure.getMeasureLevelCode(), comment);
+        measureUpdateTimePort.updateTime(measureId);
+        return measure;
+    }
+
+    /**
+     * 레벨 상향 승인 요청 공통: measure_approval INSERT 후 measure_level_approval INSERT (from/to 레벨).
+     * IL1/IL2에서는 반환 measure_approval.id 로 measure_approver, measure_approval_history, measure_log 연계.
+     *
+     * @return measure_approval.id
      */
     private Long createLevelUpApprovalRequest(String requester, Long measureId, String fromMeasureLevelCode,
                                               String toMeasureLevelCode, String comment) {
         log.info("승인요청 로그: requesterId={} nodeMeasureId={}, fromMeasureLevelCode={}, toMeasureLevelCode={}", requester,
                  measureId, fromMeasureLevelCode, toMeasureLevelCode);
+        // 재승인 요청 횟수: 동일 measure·from 레벨 기준 기존 요청 건수 (0=첫 요청, 1=첫 재요청, …)
+        int requestCount = levelUpQueryPort.countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(measureId, fromMeasureLevelCode);
         // measure_approval INSERT (레벨상향 요청)
         MeasureApprovalSaveCommand command = MeasureApprovalSaveCommand.builder()
                 .nodeMeasureId(measureId)
@@ -220,6 +175,7 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
                 .requesterId(requester)
                 .requestDate(AppClock.nowDateTime())
                 .comment(comment)
+                .requestCount(requestCount)
                 .regId(requester)
                 .build();
         // measure_approval insert

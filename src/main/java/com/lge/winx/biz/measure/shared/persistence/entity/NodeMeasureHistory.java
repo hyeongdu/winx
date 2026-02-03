@@ -11,12 +11,14 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicInsert;
 
 @Entity
 @Table(name = "node_measure_history")
 @Getter
 @Setter
 @NoArgsConstructor
+@DynamicInsert
 public class NodeMeasureHistory {
 
     @Id
@@ -27,6 +29,9 @@ public class NodeMeasureHistory {
     @Column(name = "node_measure_id")
     private Long nodeMeasureId;
 
+    @Column(name = "node_business_id")
+    private Long nodeBusinessId;
+
     @Column(name = "tracking_id", length = 50)
     private String trackingId;
 
@@ -36,6 +41,9 @@ public class NodeMeasureHistory {
 
     @Column(name = "measure_level_code", length = 10)
     private String measureLevelCode;
+
+    @Column(name = "measure_type_code", length = 50)
+    private String measureTypeCode;
 
     @Column(name = "measure_owner_id")
     private Long measureOwnerId;
@@ -55,14 +63,24 @@ public class NodeMeasureHistory {
     @Column(name = "measure_status_code", length = 50)
     private String measureStatusCode;
 
+    @Column(name = "measure_frequency_code", length = 50)
+    private String measureFrequencyCode;
+
+    @Column(name = "measure_customized_code", length = 50)
+    private String measureCustomizedCode;
+
+    @Lob
+    @Column(name = "assumption_of_measure")
+    private String assumptionOfMeasure;
+
+    @Column(name = "is_active")
+    private Boolean isActive;
+
     @Column(name = "version")
     private Integer version;
 
     @Column(name = "measure_change_type_code", length = 20)
     private String measureChangeTypeCode;
-
-    @Column(name = "is_active")
-    private Boolean isActive;
 
     @Column(name = "is_changed_description")
     private Boolean isChangedDescription;
@@ -90,6 +108,18 @@ public class NodeMeasureHistory {
 
     @Column(name = "is_changed_measure_status_code")
     private Boolean isChangedMeasureStatusCode;
+
+    @Column(name = "is_changed_measure_type_code")
+    private Boolean isChangedMeasureTypeCode;
+
+    @Column(name = "is_changed_measure_frequency_code")
+    private Boolean isChangedMeasureFrequencyCode;
+
+    @Column(name = "is_changed_measure_customized_code")
+    private Boolean isChangedMeasureCustomizedCode;
+
+    @Column(name = "is_changed_assumption_of_measure")
+    private Boolean isChangedAssumptionOfMeasure;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

@@ -3,6 +3,7 @@ package com.lge.winx.account.user.persistence.adapter;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.account.user.persistence.repository.UserJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -16,5 +17,10 @@ public class UserQueryAdapter implements UserQueryPort {
     @Override
     public Optional<User> findById(Long id) {
         return userJpaRepository.findById(id);
+    }
+
+    @Override
+    public List<User> findAllById(Iterable<Long> ids) {
+        return userJpaRepository.findAllById(ids);
     }
 }

@@ -1,0 +1,28 @@
+package com.lge.winx.biz.measure.shared.persistence.mapper;
+
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.shared.AppClock;
+import org.springframework.stereotype.Component;
+
+@Component
+public class NodeMeasureMapper {
+
+    public NodeMeasure toEntity(NodeMeasureCreateCommand command, String regId) {
+        NodeMeasure nodeMeasure = new NodeMeasure();
+        nodeMeasure.setNodeBusinessId(command.getBusinessId());
+        nodeMeasure.setTrackingId(command.getTrackingId());
+        nodeMeasure.setName(command.getName());
+        nodeMeasure.setMeasureLevelCode(command.getMeasureLevelCode());
+        nodeMeasure.setNodeInitiativeId(command.getInitiativeId());
+        nodeMeasure.setMeasureOwnerId(command.getOwnerId());
+        nodeMeasure.setPmoId(command.getPmoId());
+        nodeMeasure.setModuleLeaderId(command.getModuleLeaderId());
+        nodeMeasure.setModuleControllerId(command.getModuleControllerId());
+        nodeMeasure.setBoardCoachId(command.getBoardCoachId());
+        nodeMeasure.setMeasureStatusCode(command.getMeasureStatusCode());
+        nodeMeasure.setRegId(regId);
+        nodeMeasure.setRegDtm(AppClock.nowDateTime());
+        return nodeMeasure;
+    }
+}
