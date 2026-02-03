@@ -25,4 +25,14 @@ public interface MeasureApprovalLevelUpQueryPort {
      * 이중 요청 방지 검증용.
      */
     boolean existsRequestApprovalByMeasureId(Long nodeMeasureId);
+
+    /**
+     * 해당 measure + from 레벨 기준 기존 레벨상향(LEVEL_UP) 승인 요청 건수.
+     * 재승인 요청 횟수(request_count) 설정용. 0 = 첫 요청, 1 = 첫 재요청, ...
+     *
+     * @param nodeMeasureId       node_measure.id
+     * @param fromMeasureLevelCode measure_level_approval.from_measure_level_code
+     * @return 기존 요청 건수
+     */
+    int countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(Long nodeMeasureId, String fromMeasureLevelCode);
 }

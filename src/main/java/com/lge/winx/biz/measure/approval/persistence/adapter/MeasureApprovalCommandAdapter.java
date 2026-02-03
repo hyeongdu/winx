@@ -38,6 +38,7 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
         entity.setRequesterId(command.getRequesterId());
         entity.setRequestDate(command.getRequestDate());
         entity.setComment(command.getComment());
+        entity.setRequestCount(command.getRequestCount() != null ? command.getRequestCount() : 0);
         entity.setRegId(command.getRegId());
         entity.setRegDtm(AppClock.nowDateTime());
 
