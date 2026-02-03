@@ -26,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -58,7 +57,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         if (request.getInitiativeId() == null) {
             prepareContextWhenInitiativeNull(request);
         } else {
-//            validateContextWhenInitiativePresent(request);
+            // validateContextWhenInitiativePresent(request);
         }
 
         String trackingId = trackingIdGenerator.generate();
@@ -69,6 +68,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         command.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
         command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
         command.setName(request.getName());
+        command.setDescription(request.getDescription());
         command.setInitiativeId(request.getInitiativeId());
         command.setOwnerId(request.getMeasureOwnerId());
         command.setPmoId(request.getPmoId());
@@ -97,8 +97,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_LEVEL_CODE.getCode(),
                 INIT_MEASURE_LOG_TARGET_CODE.getCode(),
                 INIT_MEASURE_LOG_TYPE_CODE.getCode(),
-                historyId
-        );
+                historyId);
 
         return nodeMeasureId;
     }
