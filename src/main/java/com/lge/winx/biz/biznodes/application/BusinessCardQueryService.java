@@ -1,0 +1,67 @@
+package com.lge.winx.biz.biznodes.application;
+
+import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
+import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BusinessCardQueryService implements BusinessCardQueryUseCase {
+
+    private final BusinessCardQueryPort businessCardQueryPort;
+    private final UserBusinessQueryUseCase userBusinessQueryUseCase;
+    private final UserExistenceUseCase userExistenceUseCase;
+
+    @Override
+    public List<BusinessCardResponse> getBusinessCards() {
+        // TODO: Spring Security 권한 매핑 완료 후 @PreAuthorize 기반으로 권한 분기하도록 변경.
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+        if (userId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
+        }
+
+        User user = userExistenceUseCase.findById(userId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
+        boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin());
+
+        List<NodeBusiness> businesses;
+        if (isAdmin) {
+            businesses = businessCardQueryPort.findActiveBusinessesOrderByName();
+        } else {
+            List<Long> businessIds = userBusinessQueryUseCase.getActiveBusinessIdsByUserId(userId);
+            if (businessIds.isEmpty()) {
+                return List.of();
+            }
+            businesses = businessCardQueryPort.findActiveBusinessesByIdsOrderByName(businessIds);
+        }
+
+        // TODO: 파일 정보 추가.
+
+        return businesses.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private BusinessCardResponse toResponse(NodeBusiness business) {
+        BusinessCardResponse response = new BusinessCardResponse();
+        response.setBusinessId(business.getId());
+        response.setBusinessName(business.getName());
+        response.setDescription(business.getDescription());
+        response.setFile(null);
+        response.setRegDtm(business.getRegDtm());
+        response.setUpdDtm(business.getUpdDtm());
+        return response;
+    }
+}
