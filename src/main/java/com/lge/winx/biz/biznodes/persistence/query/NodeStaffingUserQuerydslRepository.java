@@ -22,8 +22,7 @@ public class NodeStaffingUserQuerydslRepository {
         BooleanBuilder where = new BooleanBuilder()
                 .and(userBusiness.nodeBusinessId.eq(businessId))
                 .and(userBusiness.isActive.isTrue())
-                .and(userBusiness.roleCode.isNotNull())
-                .and(userBusiness.roleCode.ne("01"));
+                .and(userBusiness.roleCode.isNotNull());
 
         return queryFactory
                 .select(Projections.constructor(

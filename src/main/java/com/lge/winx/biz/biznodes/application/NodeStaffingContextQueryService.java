@@ -1,306 +1,155 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.biz.biznodes.api.dto.CodeNameResponse;
-import com.lge.winx.biz.biznodes.api.dto.NodePathItemResponse;
-import com.lge.winx.biz.biznodes.api.dto.NodePathResponse;
-import com.lge.winx.biz.biznodes.api.dto.NodeStaffingCandidatesResponse;
-import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
-import com.lge.winx.biz.biznodes.api.dto.NodeStaffingResponse;
-import com.lge.winx.biz.biznodes.api.dto.StaffingUserResponse;
+import com.lge.winx.biz.biznodes.application.dto.CodeNameDto;
+import com.lge.winx.biz.biznodes.application.dto.NodePathDto;
+import com.lge.winx.biz.biznodes.application.dto.NodePathItemDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingCandidatesDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingContextDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingDto;
+import com.lge.winx.biz.biznodes.application.dto.StaffingUserDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingNodeQueryPort;
+import com.lge.winx.biz.biznodes.domain.NodeType;
+import com.lge.winx.biz.biznodes.persistence.port.NodeContextQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUserQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.common.persistence.entity.ComCode;
-import com.lge.winx.common.persistence.port.ComCodeQueryPort;
+import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class NodeStaffingContextQueryService implements NodeStaffingContextQueryUseCase {
 
-    private static final String TYPE_MODULE = "module";
-    private static final String TYPE_WORKSTREAM = "workstream";
-    private static final String TYPE_PROJECT = "project";
-    private static final String TYPE_INITIATIVE = "initiative";
-    private static final String TYPE_MEASURE = "measure";
     private static final String GROUP_DEPARTMENT = "department_code";
     private static final String GROUP_POSITION = "position_code";
+    // 역할 최소 등급
+    private static final int MIN_BOARD_COACH = 1;
+    private static final int MIN_MEASURE_OWNER = 2;
+    private static final int MIN_MEASURE_CONTROLLER = 3;
+    private static final int MIN_MODULE_LEADER = 4;
+    private static final int MIN_PMO = 5;
 
-    private final NodeStaffingNodeQueryPort nodeStaffingNodeQueryPort;
+    private final NodeContextQueryPort nodeContextQueryPort;
     private final NodeStaffingUserQueryPort nodeStaffingUserQueryPort;
-    private final ComCodeQueryPort comCodeQueryPort;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
-    public NodeStaffingContextResponse getContext(String nodeType, Long nodeId, String lang) {
-        String type = normalizeType(nodeType);
-        if (type == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "nodeType is required.");
-        }
+    public NodeStaffingContextDto getContext(String nodeType, Long nodeId, String lang) {
+        NodeType type = NodeType.from(nodeType);
         if (nodeId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "nodeId is required.");
         }
 
-        NodeContext context = loadNodeContext(type, nodeId);
-        Long businessId = context.business != null ? context.business.getId() : null;
+        log.info("===> [StaffingContext] type={}, id={}, lang={}", nodeType, nodeId, lang);
+
+        // 요청한 노드의 전체 경로와, 담당자 id를 조회
+        NodeContextDto context = loadNodeContext(type, nodeId);
+
+        // 요청한 노드의 business id를 조회 (사업범위로 제한하여 담당 후보자 조회를 위해)
+        Long businessId = context.getBusinessId();
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
                     "Business not found for node: " + nodeId);
         }
 
+        log.info("===> [StaffingContext] businessId={}, path={}",
+                businessId,
+                String.format("b=%s f=%s m=%s w=%s p=%s i=%s m=%s",
+                        context.getBusinessId(),
+                        context.getFolderId(),
+                        context.getModuleId(),
+                        context.getWorkstreamId(),
+                        context.getProjectId(),
+                        context.getInitiativeId(),
+                        context.getMeasureId()));
+
+        // 요청한 노드의 담당자의 user 상세정보 DB에서 가지고 오기 (사업범위 + is_active 검사)
         List<Long> staffingUserIds = context.getStaffingUserIds();
         Map<Long, UserStaffingDto> staffingUserById = toUserMap(
                 nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(businessId, staffingUserIds));
 
+        // 요청한 노드의 담당 후보자 user 상세정보 목록 DB에서 가지고 오기 (해당 사업, isActive, roleCode가 null이 아닌
+        // 것)
         List<UserStaffingDto> candidates = nodeStaffingUserQueryPort.findCandidatesByBusinessId(businessId);
 
-        CodeMaps codeMaps = resolveCodeMaps(staffingUserById.values(), candidates, lang);
+        log.info("===> [StaffingContext] staffingIds={}, candidates={}",
+                staffingUserIds.size(), candidates.size());
 
-        NodeStaffingResponse staffing = buildStaffingResponse(context, staffingUserById, codeMaps);
-        List<StaffingUserResponse> candidateResponses = candidates.stream()
+        // come_code 부서/직급 코드를 DB에서 가져와서 map으로 만들기
+        CodeMaps codeMaps = loadCodeMaps(lang);
+
+        // 노드의 담당자 정보를 응답으로 변환
+        NodeStaffingDto staffing = buildStaffingResponse(context, staffingUserById, codeMaps);
+
+        // 후보자 정보를 1회 변환한 뒤 역할별로 필터링
+        Map<Long, StaffingUserDto> candidateById = candidates.stream()
                 .map(dto -> toStaffingUserResponse(dto, codeMaps))
-                .toList();
-        NodeStaffingCandidatesResponse candidateWrapper = new NodeStaffingCandidatesResponse();
-        candidateWrapper.setPmo(candidateResponses);
-        candidateWrapper.setModuleLeader(candidateResponses);
-        candidateWrapper.setModuleController(candidateResponses);
-        candidateWrapper.setBoardCoach(candidateResponses);
-        candidateWrapper.setMeasureOwner(candidateResponses);
+                .collect(Collectors.toMap(StaffingUserDto::getId, v -> v, (a, b) -> a));
 
-        return new NodeStaffingContextResponse(
-                context.nodeType,
-                context.nodeId,
-                context.nodeName,
+        List<StaffingUserDto> boardCoachCandidates =
+                filterCandidatesByMinRank(candidates, candidateById, MIN_BOARD_COACH);
+        List<StaffingUserDto> measureOwnerCandidates =
+                filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_OWNER);
+        List<StaffingUserDto> measureControllerCandidates =
+                filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_CONTROLLER);
+        List<StaffingUserDto> moduleLeaderCandidates =
+                filterCandidatesByMinRank(candidates, candidateById, MIN_MODULE_LEADER);
+        List<StaffingUserDto> pmoCandidates =
+                filterCandidatesByMinRank(candidates, candidateById, MIN_PMO);
+        NodeStaffingCandidatesDto candidateWrapper = new NodeStaffingCandidatesDto();
+        candidateWrapper.setPmo(pmoCandidates);
+        candidateWrapper.setModuleLeader(moduleLeaderCandidates);
+        candidateWrapper.setModuleController(measureControllerCandidates);
+        candidateWrapper.setBoardCoach(boardCoachCandidates);
+        candidateWrapper.setMeasureOwner(measureOwnerCandidates);
+
+        log.info("===> [StaffingContext] counts pmo={}, leader={}, controller={}, coach={}, owner={}",
+                pmoCandidates.size(),
+                moduleLeaderCandidates.size(),
+                measureControllerCandidates.size(),
+                boardCoachCandidates.size(),
+                measureOwnerCandidates.size());
+
+        return new NodeStaffingContextDto(
+                type.value(),
+                nodeId,
+                resolveNodeName(type, context),
                 buildPathResponse(context),
                 staffing,
                 candidateWrapper);
     }
 
-    private String normalizeType(String nodeType) {
-        if (nodeType == null || nodeType.isBlank()) {
-            return null;
-        }
-        return nodeType.toLowerCase(Locale.ROOT);
-    }
-
-    private NodeContext loadNodeContext(String nodeType, Long nodeId) {
-        return switch (nodeType) {
-            case TYPE_MODULE -> loadModuleContext(nodeId);
-            case TYPE_WORKSTREAM -> loadWorkstreamContext(nodeId);
-            case TYPE_PROJECT -> loadProjectContext(nodeId);
-            case TYPE_INITIATIVE -> loadInitiativeContext(nodeId);
-            case TYPE_MEASURE -> loadMeasureContext(nodeId);
+    private NodeContextDto loadNodeContext(NodeType nodeType, Long nodeId) {
+        Optional<NodeContextDto> context = switch (nodeType) {
+            case MODULE -> nodeContextQueryPort.findModuleContext(nodeId);
+            case WORKSTREAM -> nodeContextQueryPort.findWorkstreamContext(nodeId);
+            case PROJECT -> nodeContextQueryPort.findProjectContext(nodeId);
+            case INITIATIVE -> nodeContextQueryPort.findInitiativeContext(nodeId);
+            case MEASURE -> nodeContextQueryPort.findMeasureContext(nodeId);
             default -> throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                    "Unsupported nodeType: " + nodeType);
+                    "Unsupported nodeType: " + nodeType.value());
         };
-    }
-
-    private NodeContext loadModuleContext(Long moduleId) {
-        NodeModule module = nodeStaffingNodeQueryPort.findModuleById(moduleId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Module not found: " + moduleId));
-        NodeFolder folder = null;
-        if (module.getNodeFolderId() != null) {
-            folder = nodeStaffingNodeQueryPort.findFolderById(module.getNodeFolderId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Folder not found: " + module.getNodeFolderId()));
+        if (context.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                    nodeType.value() + " not found: " + nodeId);
         }
-        Long businessId = module.getNodeBusinessId() != null
-                ? module.getNodeBusinessId()
-                : (folder != null ? folder.getNodeBusinessId() : null);
-        NodeBusiness business = businessId != null
-                ? nodeStaffingNodeQueryPort.findBusinessById(businessId).orElse(null)
-                : null;
-        return NodeContext.builder(TYPE_MODULE, module.getId(), module.getName())
-                .business(business)
-                .folder(folder)
-                .module(module)
-                .staffing(module.getPmoId(), module.getModuleLeaderId(),
-                        module.getModuleControllerId(), module.getBoardCoachId(), null)
-                .build();
-    }
-
-    private NodeContext loadWorkstreamContext(Long workstreamId) {
-        NodeWorkstream workstream = nodeStaffingNodeQueryPort.findWorkstreamById(workstreamId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Workstream not found: " + workstreamId));
-        NodeModule module = nodeStaffingNodeQueryPort.findModuleById(workstream.getNodeModuleId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Module not found: " + workstream.getNodeModuleId()));
-        NodeFolder folder = null;
-        if (module.getNodeFolderId() != null) {
-            folder = nodeStaffingNodeQueryPort.findFolderById(module.getNodeFolderId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Folder not found: " + module.getNodeFolderId()));
-        }
-        Long businessId = module.getNodeBusinessId() != null
-                ? module.getNodeBusinessId()
-                : (folder != null ? folder.getNodeBusinessId() : null);
-        NodeBusiness business = businessId != null
-                ? nodeStaffingNodeQueryPort.findBusinessById(businessId).orElse(null)
-                : null;
-        return NodeContext.builder(TYPE_WORKSTREAM, workstream.getId(), workstream.getName())
-                .business(business)
-                .folder(folder)
-                .module(module)
-                .workstream(workstream)
-                .staffing(workstream.getPmoId(), workstream.getModuleLeaderId(),
-                        workstream.getModuleControllerId(), workstream.getBoardCoachId(), null)
-                .build();
-    }
-
-    private NodeContext loadProjectContext(Long projectId) {
-        NodeProject project = nodeStaffingNodeQueryPort.findProjectById(projectId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Project not found: " + projectId));
-        NodeWorkstream workstream = nodeStaffingNodeQueryPort.findWorkstreamById(project.getNodeWorkstreamId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Workstream not found: " + project.getNodeWorkstreamId()));
-        NodeModule module = nodeStaffingNodeQueryPort.findModuleById(workstream.getNodeModuleId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Module not found: " + workstream.getNodeModuleId()));
-        NodeFolder folder = null;
-        if (module.getNodeFolderId() != null) {
-            folder = nodeStaffingNodeQueryPort.findFolderById(module.getNodeFolderId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Folder not found: " + module.getNodeFolderId()));
-        }
-        Long businessId = module.getNodeBusinessId() != null
-                ? module.getNodeBusinessId()
-                : (folder != null ? folder.getNodeBusinessId() : null);
-        NodeBusiness business = businessId != null
-                ? nodeStaffingNodeQueryPort.findBusinessById(businessId).orElse(null)
-                : null;
-        return NodeContext.builder(TYPE_PROJECT, project.getId(), project.getName())
-                .business(business)
-                .folder(folder)
-                .module(module)
-                .workstream(workstream)
-                .project(project)
-                .staffing(project.getPmoId(), project.getModuleLeaderId(),
-                        project.getModuleControllerId(), project.getBoardCoachId(), null)
-                .build();
-    }
-
-    private NodeContext loadInitiativeContext(Long initiativeId) {
-        NodeInitiative initiative = nodeStaffingNodeQueryPort.findInitiativeById(initiativeId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Initiative not found: " + initiativeId));
-        NodeProject project = null;
-        NodeWorkstream workstream;
-        if (initiative.getNodeProjectId() != null) {
-            project = nodeStaffingNodeQueryPort.findProjectById(initiative.getNodeProjectId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Project not found: " + initiative.getNodeProjectId()));
-            workstream = nodeStaffingNodeQueryPort.findWorkstreamById(project.getNodeWorkstreamId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Workstream not found: " + project.getNodeWorkstreamId()));
-        } else if (initiative.getNodeWorkstreamId() != null) {
-            workstream = nodeStaffingNodeQueryPort.findWorkstreamById(initiative.getNodeWorkstreamId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Workstream not found: " + initiative.getNodeWorkstreamId()));
-        } else {
-            throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                    "Initiative has no workstream or project: " + initiativeId);
-        }
-        NodeModule module = nodeStaffingNodeQueryPort.findModuleById(workstream.getNodeModuleId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Module not found: " + workstream.getNodeModuleId()));
-        NodeFolder folder = null;
-        if (module.getNodeFolderId() != null) {
-            folder = nodeStaffingNodeQueryPort.findFolderById(module.getNodeFolderId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Folder not found: " + module.getNodeFolderId()));
-        }
-        Long businessId = module.getNodeBusinessId() != null
-                ? module.getNodeBusinessId()
-                : (folder != null ? folder.getNodeBusinessId() : null);
-        NodeBusiness business = businessId != null
-                ? nodeStaffingNodeQueryPort.findBusinessById(businessId).orElse(null)
-                : null;
-        return NodeContext.builder(TYPE_INITIATIVE, initiative.getId(), initiative.getName())
-                .business(business)
-                .folder(folder)
-                .module(module)
-                .workstream(workstream)
-                .project(project)
-                .initiative(initiative)
-                .staffing(initiative.getPmoId(), initiative.getModuleLeaderId(),
-                        initiative.getModuleControllerId(), initiative.getBoardCoachId(), null)
-                .build();
-    }
-
-    private NodeContext loadMeasureContext(Long measureId) {
-        NodeMeasure measure = nodeStaffingNodeQueryPort.findMeasureById(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Measure not found: " + measureId));
-        NodeInitiative initiative = nodeStaffingNodeQueryPort.findInitiativeById(measure.getNodeInitiativeId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Initiative not found: " + measure.getNodeInitiativeId()));
-
-        NodeProject project = null;
-        NodeWorkstream workstream;
-        if (initiative.getNodeProjectId() != null) {
-            project = nodeStaffingNodeQueryPort.findProjectById(initiative.getNodeProjectId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Project not found: " + initiative.getNodeProjectId()));
-            workstream = nodeStaffingNodeQueryPort.findWorkstreamById(project.getNodeWorkstreamId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Workstream not found: " + project.getNodeWorkstreamId()));
-        } else if (initiative.getNodeWorkstreamId() != null) {
-            workstream = nodeStaffingNodeQueryPort.findWorkstreamById(initiative.getNodeWorkstreamId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Workstream not found: " + initiative.getNodeWorkstreamId()));
-        } else {
-            throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                    "Initiative has no workstream or project: " + initiative.getId());
-        }
-        NodeModule module = nodeStaffingNodeQueryPort.findModuleById(workstream.getNodeModuleId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                        "Module not found: " + workstream.getNodeModuleId()));
-        NodeFolder folder = null;
-        if (module.getNodeFolderId() != null) {
-            folder = nodeStaffingNodeQueryPort.findFolderById(module.getNodeFolderId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
-                            "Folder not found: " + module.getNodeFolderId()));
-        }
-        Long businessId = module.getNodeBusinessId() != null
-                ? module.getNodeBusinessId()
-                : (folder != null ? folder.getNodeBusinessId() : null);
-        NodeBusiness business = businessId != null
-                ? nodeStaffingNodeQueryPort.findBusinessById(businessId).orElse(null)
-                : null;
-        return NodeContext.builder(TYPE_MEASURE, measure.getId(), measure.getName())
-                .business(business)
-                .folder(folder)
-                .module(module)
-                .workstream(workstream)
-                .project(project)
-                .initiative(initiative)
-                .measure(measure)
-                .staffing(measure.getPmoId(), measure.getModuleLeaderId(),
-                        measure.getModuleControllerId(), measure.getBoardCoachId(), measure.getMeasureOwnerId())
-                .build();
+        return context.get();
     }
 
     private Map<Long, UserStaffingDto> toUserMap(List<UserStaffingDto> users) {
@@ -311,205 +160,113 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         return map;
     }
 
-    private CodeMaps resolveCodeMaps(Iterable<UserStaffingDto> staffingUsers, List<UserStaffingDto> candidates,
-            String lang) {
-        Set<String> departmentCodes = new HashSet<>();
-        Set<String> positionCodes = new HashSet<>();
-        for (UserStaffingDto dto : staffingUsers) {
-            if (dto.getDepartmentCode() != null) {
-                departmentCodes.add(dto.getDepartmentCode());
-            }
-            if (dto.getPositionCode() != null) {
-                positionCodes.add(dto.getPositionCode());
-            }
-        }
-        for (UserStaffingDto dto : candidates) {
-            if (dto.getDepartmentCode() != null) {
-                departmentCodes.add(dto.getDepartmentCode());
-            }
-            if (dto.getPositionCode() != null) {
-                positionCodes.add(dto.getPositionCode());
-            }
-        }
-        Map<String, CodeNameResponse> departmentMap = loadComCodeMap(GROUP_DEPARTMENT, departmentCodes, lang);
-        Map<String, CodeNameResponse> positionMap = loadComCodeMap(GROUP_POSITION, positionCodes, lang);
+    private CodeMaps loadCodeMaps(String lang) {
+        Map<String, CodeNameDto> departmentMap = loadComCodeMap(GROUP_DEPARTMENT, lang);
+        Map<String, CodeNameDto> positionMap = loadComCodeMap(GROUP_POSITION, lang);
         return new CodeMaps(departmentMap, positionMap);
     }
 
-    private Map<String, CodeNameResponse> loadComCodeMap(String groupCode, Set<String> codes, String lang) {
-        if (codes == null || codes.isEmpty()) {
-            return Map.of();
-        }
-        List<ComCode> comCodes = comCodeQueryPort.findActiveCodesByGroupCodeAndCodeIn(groupCode,
-                new ArrayList<>(codes));
-        Map<String, CodeNameResponse> map = new HashMap<>();
-        for (ComCode code : comCodes) {
-            String name = resolveName(code.getName(), code.getNameEn(), lang);
-            map.put(code.getCode(), new CodeNameResponse(code.getCode(), name));
+    private Map<String, CodeNameDto> loadComCodeMap(String groupCode, String lang) {
+        List<ComCodeResponse> comCodes = comCodeQueryUseCase.getCodesByGroupCode(groupCode, lang);
+        Map<String, CodeNameDto> map = new HashMap<>();
+        for (ComCodeResponse code : comCodes) {
+            map.put(code.getCode(), CodeNameDto.of(code.getCode(), code.getName()));
         }
         return map;
     }
 
-    private String resolveName(String name, String nameEn, String lang) {
-        if (lang != null && lang.toLowerCase(Locale.ROOT).startsWith("en")
-                && nameEn != null && !nameEn.isBlank()) {
-            return nameEn;
+    private NodePathDto buildPathResponse(NodeContextDto context) {
+        NodePathDto response = new NodePathDto();
+        if (context.getBusinessId() != null) {
+            response.setBusiness(NodePathItemDto.of(context.getBusinessId(), context.getBusinessName()));
         }
-        return name != null ? name : "";
-    }
-
-    private NodePathResponse buildPathResponse(NodeContext context) {
-        NodePathResponse response = new NodePathResponse();
-        if (context.business != null) {
-            response.setBusiness(new NodePathItemResponse(context.business.getId(), context.business.getName()));
+        if (context.getFolderId() != null) {
+            response.setFolder(NodePathItemDto.of(context.getFolderId(), context.getFolderName()));
         }
-        if (context.folder != null) {
-            response.setFolder(new NodePathItemResponse(context.folder.getId(), context.folder.getName()));
+        if (context.getModuleId() != null) {
+            response.setModule(NodePathItemDto.of(context.getModuleId(), context.getModuleName()));
         }
-        if (context.module != null) {
-            response.setModule(new NodePathItemResponse(context.module.getId(), context.module.getName()));
+        if (context.getWorkstreamId() != null) {
+            response.setWorkstream(NodePathItemDto.of(
+                    context.getWorkstreamId(), context.getWorkstreamName()));
         }
-        if (context.workstream != null) {
-            response.setWorkstream(new NodePathItemResponse(context.workstream.getId(), context.workstream.getName()));
+        if (context.getProjectId() != null) {
+            response.setProject(NodePathItemDto.of(context.getProjectId(), context.getProjectName()));
         }
-        if (context.project != null) {
-            response.setProject(new NodePathItemResponse(context.project.getId(), context.project.getName()));
+        if (context.getInitiativeId() != null) {
+            response.setInitiative(NodePathItemDto.of(
+                    context.getInitiativeId(), context.getInitiativeName()));
         }
-        if (context.initiative != null) {
-            response.setInitiative(new NodePathItemResponse(context.initiative.getId(), context.initiative.getName()));
-        }
-        if (context.measure != null) {
-            response.setMeasure(new NodePathItemResponse(context.measure.getId(), context.measure.getName()));
+        if (context.getMeasureId() != null) {
+            response.setMeasure(NodePathItemDto.of(context.getMeasureId(), context.getMeasureName()));
         }
         return response;
     }
 
-    private NodeStaffingResponse buildStaffingResponse(NodeContext context,
+    private String resolveNodeName(NodeType nodeType, NodeContextDto context) {
+        return switch (nodeType) {
+            case MODULE -> context.getModuleName();
+            case WORKSTREAM -> context.getWorkstreamName();
+            case PROJECT -> context.getProjectName();
+            case INITIATIVE -> context.getInitiativeName();
+            case MEASURE -> context.getMeasureName();
+            default -> null;
+        };
+    }
+
+    private NodeStaffingDto buildStaffingResponse(NodeContextDto context,
             Map<Long, UserStaffingDto> staffingUserById, CodeMaps codeMaps) {
-        NodeStaffingResponse staffing = new NodeStaffingResponse();
-        staffing.setPmo(toStaffingUserResponse(staffingUserById.get(context.pmoId), codeMaps));
-        staffing.setModuleLeader(toStaffingUserResponse(staffingUserById.get(context.moduleLeaderId), codeMaps));
+        NodeStaffingDto staffing = new NodeStaffingDto();
+        staffing.setPmo(toStaffingUserResponse(staffingUserById.get(context.getPmoId()), codeMaps));
+        staffing.setModuleLeader(toStaffingUserResponse(
+                staffingUserById.get(context.getModuleLeaderId()), codeMaps));
         staffing.setModuleController(toStaffingUserResponse(
-                staffingUserById.get(context.moduleControllerId), codeMaps));
-        staffing.setBoardCoach(toStaffingUserResponse(staffingUserById.get(context.boardCoachId), codeMaps));
-        staffing.setMeasureOwner(toStaffingUserResponse(staffingUserById.get(context.measureOwnerId), codeMaps));
+                staffingUserById.get(context.getModuleControllerId()), codeMaps));
+        staffing.setBoardCoach(toStaffingUserResponse(staffingUserById.get(context.getBoardCoachId()), codeMaps));
+        staffing.setMeasureOwner(toStaffingUserResponse(staffingUserById.get(context.getMeasureOwnerId()), codeMaps));
         return staffing;
     }
 
-    private StaffingUserResponse toStaffingUserResponse(UserStaffingDto dto, CodeMaps codeMaps) {
+    private StaffingUserDto toStaffingUserResponse(UserStaffingDto dto, CodeMaps codeMaps) {
         if (dto == null) {
             return null;
         }
-        CodeNameResponse department = dto.getDepartmentCode() != null
+        CodeNameDto department = dto.getDepartmentCode() != null
                 ? codeMaps.departmentMap.get(dto.getDepartmentCode())
                 : null;
-        CodeNameResponse position = dto.getPositionCode() != null
+        CodeNameDto position = dto.getPositionCode() != null
                 ? codeMaps.positionMap.get(dto.getPositionCode())
                 : null;
-        CodeNameResponse role = dto.getRoleCode() != null
-                ? new CodeNameResponse(dto.getRoleCode(), dto.getRoleName())
+        CodeNameDto role = dto.getRoleCode() != null
+                ? CodeNameDto.of(dto.getRoleCode(), dto.getRoleName())
                 : null;
-        return new StaffingUserResponse(dto.getUserId(), dto.getUserName(), dto.getEmail(),
+        return StaffingUserDto.of(dto.getUserId(), dto.getUserName(), dto.getEmail(),
                 department, position, role);
     }
 
-    private static class CodeMaps {
-        private final Map<String, CodeNameResponse> departmentMap;
-        private final Map<String, CodeNameResponse> positionMap;
+    private List<StaffingUserDto> filterCandidatesByMinRank(List<UserStaffingDto> candidates,
+            Map<Long, StaffingUserDto> candidateById, int minRank) {
+        return candidates.stream()
+                .filter(dto -> roleRank(dto.getRoleCode()) >= minRank)
+                .map(dto -> candidateById.get(dto.getUserId()))
+                .filter(Objects::nonNull)
+                .toList();
+    }
 
-        private CodeMaps(Map<String, CodeNameResponse> departmentMap,
-                Map<String, CodeNameResponse> positionMap) {
+    private int roleRank(String roleCode) {
+        Role role = Role.fromCode(roleCode);
+        return role != null ? role.getLevel() : 0;
+    }
+
+    private static class CodeMaps {
+        private final Map<String, CodeNameDto> departmentMap;
+        private final Map<String, CodeNameDto> positionMap;
+
+        private CodeMaps(Map<String, CodeNameDto> departmentMap,
+                Map<String, CodeNameDto> positionMap) {
             this.departmentMap = departmentMap;
             this.positionMap = positionMap;
         }
     }
 
-    private static class NodeContext {
-        private final String nodeType;
-        private final Long nodeId;
-        private final String nodeName;
-        private NodeBusiness business;
-        private NodeFolder folder;
-        private NodeModule module;
-        private NodeWorkstream workstream;
-        private NodeProject project;
-        private NodeInitiative initiative;
-        private NodeMeasure measure;
-        private Long pmoId;
-        private Long moduleLeaderId;
-        private Long moduleControllerId;
-        private Long boardCoachId;
-        private Long measureOwnerId;
-
-        private NodeContext(String nodeType, Long nodeId, String nodeName) {
-            this.nodeType = nodeType;
-            this.nodeId = nodeId;
-            this.nodeName = nodeName;
-        }
-
-        private static NodeContext builder(String nodeType, Long nodeId, String nodeName) {
-            return new NodeContext(nodeType, nodeId, nodeName);
-        }
-
-        private NodeContext business(NodeBusiness business) {
-            this.business = business;
-            return this;
-        }
-
-        private NodeContext folder(NodeFolder folder) {
-            this.folder = folder;
-            return this;
-        }
-
-        private NodeContext module(NodeModule module) {
-            this.module = module;
-            return this;
-        }
-
-        private NodeContext workstream(NodeWorkstream workstream) {
-            this.workstream = workstream;
-            return this;
-        }
-
-        private NodeContext project(NodeProject project) {
-            this.project = project;
-            return this;
-        }
-
-        private NodeContext initiative(NodeInitiative initiative) {
-            this.initiative = initiative;
-            return this;
-        }
-
-        private NodeContext measure(NodeMeasure measure) {
-            this.measure = measure;
-            return this;
-        }
-
-        private NodeContext staffing(Long pmoId, Long moduleLeaderId, Long moduleControllerId,
-                Long boardCoachId, Long measureOwnerId) {
-            this.pmoId = pmoId;
-            this.moduleLeaderId = moduleLeaderId;
-            this.moduleControllerId = moduleControllerId;
-            this.boardCoachId = boardCoachId;
-            this.measureOwnerId = measureOwnerId;
-            return this;
-        }
-
-        private List<Long> getStaffingUserIds() {
-            List<Long> ids = new ArrayList<>();
-            addIfNotNull(ids, pmoId);
-            addIfNotNull(ids, moduleLeaderId);
-            addIfNotNull(ids, moduleControllerId);
-            addIfNotNull(ids, boardCoachId);
-            addIfNotNull(ids, measureOwnerId);
-            return ids;
-        }
-
-        private void addIfNotNull(List<Long> ids, Long value) {
-            if (value != null) {
-                ids.add(value);
-            }
-        }
-    }
 }

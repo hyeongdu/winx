@@ -1,7 +1,7 @@
 package com.lge.winx.biz.biznodes.application.port;
 
-import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingContextDto;
 
 public interface NodeStaffingContextQueryUseCase {
-    NodeStaffingContextResponse getContext(String nodeType, Long nodeId, String lang);
+    NodeStaffingContextDto getContext(String nodeType, Long nodeId, String lang);
 }
