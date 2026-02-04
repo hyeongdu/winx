@@ -14,7 +14,7 @@ public class UserBusinessCandidateQueryAdapter implements UserBusinessCandidateQ
     private final UserBusinessCandidateQuerydslRepository userBusinessCandidateQuerydslRepository;
 
     @Override
-    public List<UserBusinessContextDto> findCandidates(Long businessId, List<Long> excludedUserIds) {
-        return userBusinessCandidateQuerydslRepository.findCandidates(businessId, excludedUserIds);
+    public List<UserBusinessContextDto> findCandidates(Long businessId) {
+        return userBusinessCandidateQuerydslRepository.findCandidates(businessId);
     }
 }

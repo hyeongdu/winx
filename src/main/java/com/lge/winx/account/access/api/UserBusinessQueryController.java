@@ -6,6 +6,9 @@ import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,12 +49,16 @@ public class UserBusinessQueryController {
         return BaseResDto.success(toResponse(context));
     }
 
-    @Operation(summary = "Measure Owner 후보 조회", description = "initiativeId와 userId로 Measure Owner 후보 목록을 조회합니다.")
+    @Operation(summary = "Measure Owner 후보 조회", description = "businessId로 Measure Owner 후보 목록을 조회합니다.")
     @GetMapping("/measure-owner-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
-            @Parameter(description = "이니셔티브 ID", example = "1") @RequestParam Long initiativeId,
-            @Parameter(description = "사용자 ID (임시 - jwt 토큰 변경 예정)", example = "1") @RequestParam Long userId) {
-        List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(initiativeId, userId);
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        // TODO: Spring Security 적용 후 토큰에서 사용자/권한 확인
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+        if (userId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
+        }
+        List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(businessId, userId);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
