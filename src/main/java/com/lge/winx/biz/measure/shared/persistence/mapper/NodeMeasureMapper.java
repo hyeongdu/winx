@@ -13,6 +13,7 @@ public class NodeMeasureMapper {
         nodeMeasure.setNodeBusinessId(command.getBusinessId());
         nodeMeasure.setTrackingId(command.getTrackingId());
         nodeMeasure.setName(command.getName());
+        nodeMeasure.setDescription(command.getDescription());
         nodeMeasure.setMeasureLevelCode(command.getMeasureLevelCode());
         nodeMeasure.setNodeInitiativeId(command.getInitiativeId());
         nodeMeasure.setMeasureOwnerId(command.getOwnerId());

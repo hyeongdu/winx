@@ -13,6 +13,7 @@ public class NodeMeasureCreateCommand {
     private String measureStatusCode;
     private Long businessId;
     private String name;
+    private String description;
     private Long initiativeId;
     private Long ownerId;
     private Long pmoId;

@@ -1,0 +1,25 @@
+package com.lge.winx.biz.measure.approval.persistence.repository;
+
+import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+/**
+ * 승인 목록 동적 조회 Repository.
+ * <p>
+ * MeasureApproval을 NodeMeasure, MeasureLevelApproval과 조인하여 필터(사업·본인 Measure·상태·타입 등) 조건으로 페이징 조회.
+ * 요청취소(approval_status_code=02) 건은 항상 WHERE 조건으로 제외.
+ * </p>
+ */
+public interface MeasureApprovalListQueryRepository {
+
+    /**
+     * 필터·페이징·정렬에 맞는 MeasureApproval 엔티티 페이지 조회.
+     *
+     * @param pageable 페이징·정렬 (지원: a.requestDate 등)
+     * @param filter   businessIds, restrictToMyMeasures, contextUserId, measureIds, approvalStatusCodes 등
+     * @return 승인 엔티티 페이지 (요청취소 제외)
+     */
+    Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter);
+}
