@@ -1,4 +1,3 @@
-# 개발 환경 설정
 spring:
   datasource:
     primary:
@@ -16,13 +15,6 @@ spring:
 jwt:
   secret: local-development-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security
   expiration: 3600000 # milliseconds (60 minutes)
-
-# 로깅 설정 (개발 환경은 INFO 레벨)
-logging:
-  level:
-    com.lge.winx: INFO
-    org.springframework.web: INFO
-    root: INFO
 
 management:
   tracing:

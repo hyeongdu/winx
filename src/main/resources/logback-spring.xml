@@ -61,7 +61,7 @@
         <logger name="org.hibernate.stat" level="OFF"/>
 
         <!-- 내 패키지 로그는 좀 더 자세히 -->
-        <logger name="com.lge.winx" level="DEBUG"/>
+        <logger name="com.lge.winx" level="debug"/>
     </springProfile>
 
     <springProfile name="dev">

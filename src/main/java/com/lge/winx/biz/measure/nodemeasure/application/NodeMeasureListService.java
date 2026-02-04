@@ -33,7 +33,8 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
-        // TODO: validate moduleId, workstream, project, initiative, owner, department
+        //TODO: 테스트를 위해 임시 주석 처리
+        //        validateFilters(request);
 
         log.info("request:{}", request);
 
@@ -42,6 +43,23 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
         return nodeMeasureQueryPort.findAll(pageable, request)
                 .map(this::toResponse);
+    }
+
+    private void validateFilters(NodeMeasureListRequest request) {
+        if (request.getWorkstreamId() != null && request.getModuleId() == null) {
+            throw new IllegalArgumentException("moduleId is required when workstreamId is provided.");
+        }
+        if (request.getProjectId() != null && request.getModuleId() == null) {
+            throw new IllegalArgumentException("moduleId is required when projectId is provided.");
+        }
+        if (request.getInitiativeId() != null) {
+            if (request.getModuleId() == null) {
+                throw new IllegalArgumentException("moduleId is required when initiativeId is provided.");
+            }
+            if (request.getWorkstreamId() == null && request.getProjectId() == null) {
+                throw new IllegalArgumentException("workstreamId or projectId is required when initiativeId is provided.");
+            }
+        }
     }
 
     private Sort parseSort(String sort) {
