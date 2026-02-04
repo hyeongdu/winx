@@ -7,4 +7,8 @@ public interface BusinessCardQueryPort {
     List<NodeBusiness> findActiveBusinessesOrderByName();
 
     List<NodeBusiness> findActiveBusinessesByIdsOrderByName(List<Long> ids);
+
+    List<NodeBusiness> findActiveVisibleBusinessesOrderByName();
+
+    List<NodeBusiness> findActiveVisibleBusinessesByIdsOrderByName(List<Long> ids);
 }

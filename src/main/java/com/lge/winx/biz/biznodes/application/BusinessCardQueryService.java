@@ -10,7 +10,9 @@ import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,29 +38,29 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
         boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin());
 
+        Set<Long> myBusinessIds = new HashSet<>(userBusinessQueryUseCase.getActiveBusinessIdsByUserId(userId));
+
         List<NodeBusiness> businesses;
         if (isAdmin) {
             businesses = businessCardQueryPort.findActiveBusinessesOrderByName();
         } else {
-            List<Long> businessIds = userBusinessQueryUseCase.getActiveBusinessIdsByUserId(userId);
-            if (businessIds.isEmpty()) {
-                return List.of();
-            }
-            businesses = businessCardQueryPort.findActiveBusinessesByIdsOrderByName(businessIds);
+            businesses = businessCardQueryPort.findActiveVisibleBusinessesOrderByName();
         }
 
         // TODO: 파일 정보 추가.
 
         return businesses.stream()
-                .map(this::toResponse)
+                .map(business -> toResponse(business, myBusinessIds))
                 .toList();
     }
 
-    private BusinessCardResponse toResponse(NodeBusiness business) {
+    private BusinessCardResponse toResponse(NodeBusiness business, Set<Long> myBusinessIds) {
         BusinessCardResponse response = new BusinessCardResponse();
         response.setBusinessId(business.getId());
         response.setBusinessName(business.getName());
         response.setDescription(business.getDescription());
+        response.setIsHidden(business.getIsHidden());
+        response.setIsMyBusiness(myBusinessIds.contains(business.getId()));
         response.setFile(null);
         response.setRegDtm(business.getRegDtm());
         response.setUpdDtm(business.getUpdDtm());

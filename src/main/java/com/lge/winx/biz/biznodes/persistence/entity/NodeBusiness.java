@@ -34,6 +34,9 @@ public class NodeBusiness {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
+    @Column(name = "is_hidden", nullable = false)
+    private Boolean isHidden;
+
     @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 

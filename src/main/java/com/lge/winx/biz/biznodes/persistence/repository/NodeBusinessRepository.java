@@ -12,4 +12,8 @@ public interface NodeBusinessRepository extends JpaRepository<NodeBusiness, Long
     List<NodeBusiness> findByIsActiveTrueOrderByNameAsc();
 
     List<NodeBusiness> findByIdInAndIsActiveTrueOrderByNameAsc(List<Long> ids);
+
+    List<NodeBusiness> findByIsActiveTrueAndIsHiddenFalseOrderByNameAsc();
+
+    List<NodeBusiness> findByIdInAndIsActiveTrueAndIsHiddenFalseOrderByNameAsc(List<Long> ids);
 }
