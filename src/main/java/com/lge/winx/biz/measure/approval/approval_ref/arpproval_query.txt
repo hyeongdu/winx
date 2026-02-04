@@ -120,13 +120,14 @@ measure owner 부서
 
 === MeasureApprovalListQueryRepositoryImpl 쿼리 구성 방식 ===
 
-1. 기본 JPQL 구조
-   - select distinct a from MeasureApproval a
-   - NodeMeasure 조인 (businessId 유무에 따라 분기)
-     · businessId 있음: inner join NodeMeasure m on a.nodeMeasureId = m.id and m.nodeBusinessId = :businessId
-       → node_measure를 businessId로 먼저 제한한 집합과만 조인 (조인 대상 축소, 스캔 완화)
-     · businessId 없음: left join NodeMeasure m on a.nodeMeasureId = m.id
-   - m: 승인 건이 속한 메저 정보(m.name, m.measureOwnerId 등) 필터/표시용
+1. 기본 JPQL 구조 (businessId 유무에 따라 From 기준 분기)
+   - businessId 있음: 기준을 measure로 둠
+     · select distinct a from NodeMeasure m inner join MeasureApproval a on a.nodeMeasureId = m.id left join MeasureLevelApproval la ...
+     · where m.nodeBusinessId = :businessId
+     · → measure 1 : approval n 이므로, 드라이빙을 measure로 두고 approval을 조인 (서브쿼리 없이 실행 순서 명확)
+   - businessId 없음: 기존처럼 approval 기준
+     · select distinct a from MeasureApproval a left join NodeMeasure m on a.nodeMeasureId = m.id left join MeasureLevelApproval la ...
+     · where 1=1
    - left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00'
      → 조회 대상은 모든 승인 타입(00 레벨상향, 01 DROP, 02 권한이관). 레벨 테이블은 "레벨상향(00)일 때만" 조인.
        이유: MeasureLevelApproval에는 from/to 레벨만 있음. DROP·권한이관은 해당 없어서 la는 null로 두고, 요청 레벨/레벨 필터는 00인 건에만 적용.
@@ -134,7 +135,7 @@ measure owner 부서
      → 이후 필터는 모두 " and ..." 로만 붙이기 위해 사용
 
 2. 필터 조건 (filter != null 일 때만, 각 항목은 값이 있을 때만 조건 추가)
-   - businessId 있음 → 조인 단계에서 처리 (inner join ... and m.nodeBusinessId = :businessId), WHERE에는 미추가
+   - businessId 있음 → From/Where에서 처리 (NodeMeasure m 기준 + where m.nodeBusinessId = :businessId), 별도 AND 없음
    - restrictToMyMeasures && contextUserId 있음 → and (m.measureOwnerId = :contextUserId or m.moduleLeaderId = :contextUserId or m.moduleControllerId = :contextUserId)
    - measureIds 비어있지 않음 → and m.id in :measureIds
    - measureNames 비어있지 않음 → and ( lower(m.name) like lower(concat('%', :measureName0, '%')) or ... )  (OR 조건, 부분 일치)

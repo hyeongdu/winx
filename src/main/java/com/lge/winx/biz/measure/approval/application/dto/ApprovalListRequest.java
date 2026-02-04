@@ -23,8 +23,6 @@ public class ApprovalListRequest {
     private Long businessId;
     /** Measure ID 목록 (node_measure.id). 복수 선택 시 해당 메저들의 승인 건만 조회 */
     private List<Long> measureIds;
-    /** Measure 명 (부분 일치, OR 조건). 복수 선택 가능 */
-    private List<String> measureNames;
     /** Measure Owner 사용자 ID 목록. 복수 선택 시 해당 Owner의 메저 승인 건만 */
     private List<Long> measureOwnerIds;
     /** 승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 시 해당 승인자에게 온 건만 */

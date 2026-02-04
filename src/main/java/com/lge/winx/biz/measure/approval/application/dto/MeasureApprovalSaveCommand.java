@@ -11,6 +11,8 @@ public class MeasureApprovalSaveCommand {
     private final Long nodeMeasureId;
     private final String approvalTypeCode;
     private final String approvalStatusCode;
+    /** 승인 요청 당시 Level 코드 (measure_level.code) */
+    private final String measureLevelCode;
     private final String requesterId;
     private final LocalDateTime requestDate;
     private final String comment;

@@ -31,8 +31,6 @@ public class ApprovalListQueryFilter {
     private Long contextUserId;
     /** Measure ID 목록 필터 (node_measure.id) */
     private List<Long> measureIds;
-    /** Measure 명 부분 일치 필터 (OR) */
-    private List<String> measureNames;
     /** Measure Owner 사용자 ID 목록 필터 */
     private List<Long> measureOwnerIds;
     /** 현재 차례 승인자 ID 목록 필터 (measure_approver.approver_id, status=요청) */

@@ -44,7 +44,6 @@ public class MeasureApprovalApprovalQueryController {
             @Parameter(description = "비즈니스 ID (필수). context user가 속한 비즈니스만 허용", required = true) @RequestParam Long businessId,
             @Parameter(description = "페이징·정렬 (page, size, sort). 예: page=0&size=20&sort=requestDate,desc") @PageableDefault(size = 20, sort = "requestDate", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(description = "Measure ID 목록 (node_measure.id). 복수 선택 가능") @RequestParam(required = false) List<Long> measureIds,
-            @Parameter(description = "Measure 명 목록 (부분 일치, OR 조건). 복수 선택 가능") @RequestParam(required = false) List<String> measureNames,
             @Parameter(description = "Measure Owner ID 목록. 복수 선택 가능") @RequestParam(required = false) List<Long> measureOwnerIds,
             @Parameter(description = "승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 가능") @RequestParam(required = false) List<Long> approverIds,
             @Parameter(description = "요청구분코드 목록 (00:레벨상향, 01:DROP, 02:권한이관). 복수 선택 가능", example = "00") @RequestParam(required = false) List<String> approvalTypeCodes,
@@ -54,7 +53,6 @@ public class MeasureApprovalApprovalQueryController {
         ApprovalListRequest request = new ApprovalListRequest();
         request.setBusinessId(businessId);
         request.setMeasureIds(measureIds);
-        request.setMeasureNames(measureNames);
         request.setMeasureOwnerIds(measureOwnerIds);
         request.setApproverIds(approverIds);
         request.setApprovalTypeCodes(approvalTypeCodes);

@@ -91,7 +91,7 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
      * API 요청 DTO와 권한 분기 결과를 조회용 필터로 변환.
      * <ul>
      *   <li>businessId는 단일 값으로 전달.</li>
-     *   <li>approvalStatusCodes 제외한 필터(measureIds, measureNames 등)는 전체 선택 시 클라이언트가 null로 보내므로 그대로 null 전달.</li>
+     *   <li>approvalStatusCodes 제외한 필터(measureIds 등)는 전체 선택 시 클라이언트가 null로 보내므로 그대로 null 전달.</li>
      *   <li>approvalStatusCodes는 항상 배열에 값이 들어온 상태로 전달된다.</li>
      * </ul>
      */
@@ -102,7 +102,6 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
                 .contextUserId(contextUserId)
                 .restrictToMyMeasures(restrictToMyMeasures)
                 .measureIds(request.getMeasureIds())
-                .measureNames(request.getMeasureNames())
                 .measureOwnerIds(request.getMeasureOwnerIds())
                 .approverIds(request.getApproverIds())
                 .approvalTypeCodes(request.getApprovalTypeCodes())
