@@ -1,0 +1,42 @@
+package com.lge.winx.biz.measure.approval.application.dto;
+
+import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * 승인 목록 한 행의 원시 데이터 (Persistence → Application 전달용).
+ * <p>
+ * Adapter에서 조회한 ID·코드·일시만 담고, 한글명·사용자 이름 등은 Application에서 보강한다.
+ * </p>
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ApprovalListRawItem {
+
+    private Long requestId;
+    private Long approvalId;
+    private Long businessId;
+    private Long measureId;
+    private String measureTrackingId;
+    private String measureName;
+    private String comment;
+    private String approverComment;
+    private Long measureOwnerId;
+    /** 레벨상향 시 from 레벨 코드 (요청 레벨 표시용) */
+    private String fromMeasureLevelCode;
+    /** 레벨상향 시 to 레벨 코드 (요청 레벨 표시용) */
+    private String toMeasureLevelCode;
+    private String approvalTypeCode;
+    private String approvalStatusCode;
+    /** 화면 표시용 승인자 사용자 ID (이름/직급은 Application에서 User 조회 후 보강) */
+    private Long displayApproverUserId;
+    private LocalDateTime requestDate;
+    private LocalDateTime approvedDate;
+}

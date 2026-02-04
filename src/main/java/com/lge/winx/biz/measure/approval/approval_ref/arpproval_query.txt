@@ -1,0 +1,160 @@
+승인 조회 페이지
+1. 사업에 속한 user인지 확인
+2. 해당 사업에서 role에 따라 분기
+- admin / pmo -> 
+전체 해당 사업의 승인 건을 가져옴 
+
+
+
+- 승차 승인 경우 해당 단계에 따라 1~4 중에 하나로 가져와야함 
+
+1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
+						
+3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
+						
+4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
+
+
+- 단일 승인의 경우 요청 / 승인 단계로 만 가져옴 
+1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	승인	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	Controller가 승인한 날짜
+
+
+
+물론 하나의 요청에 대해 한줄의 데이터로 묶여야하고  요청 / 승인취소 / 승인요청취소 / 재검토 / 승인이라는 상태값을 가져야함
+
+drop / 권한이관 / 레벨상승 모두 가져와야함 
+승인자(승인대기자)의 경우 최종 승인이 나면 실제로 승인한 사람의 이름이 되어야함 요청 대상이 아닌 
+
+
+승차 승인은 아래와 같은 예시 대로 구현해줘. 
+
+화면기준	자신이 MEASURE OWNER 역할인 MEASURE에 대해서					
+순차승인	C->L->P					
+1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
+						
+3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
+						
+4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
+						
+						
+						
+						
+화면기준	자신이 Controller 역할인 MEASURE에 대해서 					
+순차승인	C->L->P					
+1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	승인	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	Controller가 승인한 날짜
+						
+이후 단계는 승인 상태 노출 x 						
+						
+						
+						
+						
+						
+화면기준	자신이 Leader 역할인 MEASURE에 대해서					
+순차승인	C->L->P					
+1. 최초 승인 요청 (미노출 -> 자신의 승인으로 넘어오지 않았음으로)	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
+						
+3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Leader가 승인한 날짜
+						
+이후 단계는 승인 상태 노출 x 						
+						
+						
+						
+화면기준	사업 pmo / admin 의 경우 measure role에 상관없이					
+순차승인	C->L->P					
+1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
+	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
+						
+2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
+						
+3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
+						
+4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
+	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
+
+
+
+
+전달해야하는 필드는 
+메저 id
+메저 tracking id
+메저 Name
+승인 테이블 일련번호
+승인자 테이블 일련번호
+승인 comment 
+승인자 comment 
+요청 레벨 
+measure owner 이름 
+measure owner 부서 
+승인자 이름 
+승인자 직급
+요청일 
+승인일 
+
+
+=== MeasureApprovalListQueryRepositoryImpl 쿼리 구성 방식 ===
+
+1. 기본 JPQL 구조
+   - select distinct a from MeasureApproval a
+   - NodeMeasure 조인 (businessId 유무에 따라 분기)
+     · businessId 있음: inner join NodeMeasure m on a.nodeMeasureId = m.id and m.nodeBusinessId = :businessId
+       → node_measure를 businessId로 먼저 제한한 집합과만 조인 (조인 대상 축소, 스캔 완화)
+     · businessId 없음: left join NodeMeasure m on a.nodeMeasureId = m.id
+   - m: 승인 건이 속한 메저 정보(m.name, m.measureOwnerId 등) 필터/표시용
+   - left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00'
+     → 조회 대상은 모든 승인 타입(00 레벨상향, 01 DROP, 02 권한이관). 레벨 테이블은 "레벨상향(00)일 때만" 조인.
+       이유: MeasureLevelApproval에는 from/to 레벨만 있음. DROP·권한이관은 해당 없어서 la는 null로 두고, 요청 레벨/레벨 필터는 00인 건에만 적용.
+   - where 1=1
+     → 이후 필터는 모두 " and ..." 로만 붙이기 위해 사용
+
+2. 필터 조건 (filter != null 일 때만, 각 항목은 값이 있을 때만 조건 추가)
+   - businessId 있음 → 조인 단계에서 처리 (inner join ... and m.nodeBusinessId = :businessId), WHERE에는 미추가
+   - restrictToMyMeasures && contextUserId 있음 → and (m.measureOwnerId = :contextUserId or m.moduleLeaderId = :contextUserId or m.moduleControllerId = :contextUserId)
+   - measureIds 비어있지 않음 → and m.id in :measureIds
+   - measureNames 비어있지 않음 → and ( lower(m.name) like lower(concat('%', :measureName0, '%')) or ... )  (OR 조건, 부분 일치)
+   - measureOwnerIds 비어있지 않음 → and m.measureOwnerId in :measureOwnerIds
+   - approverIds 비어있지 않음 → and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' and ap.approverId in :approverIds)
+     → 현재 차례 승인자(요청 상태 00)가 해당 ID 목록에 있는 건만
+   - approvalTypeCodes 비어있지 않음 → and a.approvalTypeCode in :approvalTypeCodes
+   - approvalStatusCodes 비어있지 않음 → and a.approvalStatusCode in :approvalStatusCodes
+   - measureLevelCodes 비어있지 않음 → and (la.fromMeasureLevelCode in :measureLevelCodes or la.toMeasureLevelCode in :measureLevelCodes)
+
+3. 정렬
+   - pageable.getSort() 가 있으면: order by a.{property} {direction}, ... (여러 개면 콤마 구분)
+   - 없으면: order by a.requestDate desc
+
+4. 페이징
+   - query.setFirstResult((int) pageable.getOffset())
+   - query.setMaxResults(pageable.getPageSize())
+   - 위 JPQL + 파라미터로 목록 조회 후, 동일 조건으로 전체 건수만 따로 조회
+
+5. 전체 건수 (countByFilter)
+   - 동일 JPQL에서 "from" 부터 " order by" 직전까지 잘라서 사용
+   - select count(distinct a) + (from ... where ... ) 로 count 쿼리 실행
+   - 동일 params 로 바인딩 → 페이징용 total 반환

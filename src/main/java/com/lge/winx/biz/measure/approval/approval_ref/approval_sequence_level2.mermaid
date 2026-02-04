@@ -3,7 +3,7 @@
 %% - measure_level: 00=IDENTIFICATION, 01=PLAN, 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
 %% - 승인 요청 시 from 01(PLAN), 승인 완료 시 → 02(IMPLEMENTATION)
 %% - 요청 req: CreatePlanApprovalRequest (Front에서 measure_id, comment만 전달 · level1과 동일)
-%% - 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=01 검증, 예외는 Port에서 발생) 3) 승인 요청 데이터 반영
+%% - 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=01 검증, 예외는 Port에서 발생) 3) 승인 요청 권한 검증(Measure Owner 또는 해당 사업 PMO만 요청 가능, 그 외 APPROVAL_UNAUTHORIZED_REQUESTER) 4) 승인 요청 데이터 반영
 %% - 승인: IL2 순차 (Controller → Module Leader → PMO)
 %% ============================================================
 sequenceDiagram
@@ -22,10 +22,15 @@ sequenceDiagram
     else REQUEST 상태 건 없음
         Request ->> MeasurePortOrAdapter: 레벨 상승해도 되는 정보값을 다 받아왔는지 확인 요청 (measure 조회·정보값·MEASURE LEVEL=01 검증 포함)
         Note right of MeasurePortOrAdapter: measure 없음 → APPROVAL_MEASURE_NOT_FOUND<br/>정보값 미비/레벨 불일치 → APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET 등 해당 Port에서 예외 발생
-        MeasurePortOrAdapter -->> Request: 해당 measure entity
-        Request ->> Persistence: 승인 요청 데이터 반영
-        Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 01 PLAN → to 02 IMPLEMENTATION)
-        Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
+        MeasurePortOrAdapter -->> Request: 해당 measure entity (NodeMeasureDto)
+        Request ->> Request: 승인 요청 권한 검증 (Measure Owner 또는 해당 사업 PMO, UserBusinessQueryPort.findRoleCode)
+        alt 권한 없음 (Measure Owner 아님 & 해당 사업 PMO 아님)
+            Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
+        else 권한 있음
+            Request ->> Persistence: 승인 요청 데이터 반영
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 01 PLAN → to 02 IMPLEMENTATION)
+            Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
+        end
     end
 
     %% ========== 2. 승인 처리 (IL2 순차: Controller → ML → PMO) ==========
@@ -64,10 +69,15 @@ sequenceDiagram
     else REQUEST 상태 건 없음
         Request ->> MeasurePortOrAdapter: 레벨 상승해도 되는 정보값을 다 받아왔는지 확인 요청 (measure 조회·정보값·MEASURE LEVEL=01 검증 포함)
         Note right of MeasurePortOrAdapter: 예외 시 해당 Port에서 발생
-        MeasurePortOrAdapter -->> Request: 해당 measure entity
-        Request ->> Persistence: 승인 요청 데이터 반영
-        Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 01 PLAN → to 02 IMPLEMENTATION)
-        Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
+        MeasurePortOrAdapter -->> Request: 해당 measure entity (NodeMeasureDto)
+        Request ->> Request: 승인 요청 권한 검증 (Measure Owner 또는 해당 사업 PMO)
+        alt 권한 없음
+            Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
+        else 권한 있음
+            Request ->> Persistence: 승인 요청 데이터 반영
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 01 PLAN → to 02 IMPLEMENTATION)
+            Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
+        end
     end
 
 %% ============================================================

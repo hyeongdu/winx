@@ -1,0 +1,46 @@
+package com.lge.winx.biz.measure.approval.application.dto;
+
+import java.util.List;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+/**
+ * 승인 목록 조회 필터 (Application → Port/Repository 전달용).
+ * <p>
+ * 서비스에서 권한 분기 후 설정한 restrictToMyMeasures, contextUserId와 요청의 필터 목록을 담는다.
+ * 요청취소(02) 제외는 Repository JPQL에서 처리.
+ * </p>
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@ToString
+public class ApprovalListQueryFilter {
+
+    /** 조회 대상 사업 ID. null이면 사업 조건 미적용 */
+    private Long businessId;
+    /** true: contextUserId가 measure_owner_id / module_leader_id / module_controller_id 중 하나인 Measure의 승인 건만 조회 (일반 사용자). false: 해당 사업 전체 (PMO/Admin) */
+    private boolean restrictToMyMeasures;
+    /** 로그인 사용자 ID (member_no). restrictToMyMeasures=true일 때 본인 Measure 조건에 사용 */
+    private Long contextUserId;
+    /** Measure ID 목록 필터 (node_measure.id) */
+    private List<Long> measureIds;
+    /** Measure 명 부분 일치 필터 (OR) */
+    private List<String> measureNames;
+    /** Measure Owner 사용자 ID 목록 필터 */
+    private List<Long> measureOwnerIds;
+    /** 현재 차례 승인자 ID 목록 필터 (measure_approver.approver_id, status=요청) */
+    private List<Long> approverIds;
+    /** 요청구분 코드 목록 (00:레벨상향, 01:DROP, 02:권한이관) */
+    private List<String> approvalTypeCodes;
+    /** 승인상태 코드 목록 (02 요청취소는 Repository에서 제외) */
+    private List<String> approvalStatusCodes;
+    /** Measure 레벨 코드 목록 (레벨상향 from/to) */
+    private List<String> measureLevelCodes;
+}
