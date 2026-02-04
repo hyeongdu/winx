@@ -20,6 +20,10 @@ public enum ComCodeGroup {
     MEASURE_LOG_TYPE_CODE("measure_log_type_code"),
     MEASURE_LOG_TARGET_CODE("measure_log_target_code"),
     TASK_STATUS_CODE("task_status_code"),
+    /** user.department_code 명칭 조회용 (com_code 테이블 분리 대비, DB 조인 대신 서비스에서 끼워넣기) */
+    DEPARTMENT_CODE("department_code"),
+    /** user.position_code 명칭 조회용 (com_code 테이블 분리 대비, DB 조인 대신 서비스에서 끼워넣기) */
+    POSITION_CODE("position_code"),
     ;
 
     /** com_group_code.group_code / com_code.group_code 값 */

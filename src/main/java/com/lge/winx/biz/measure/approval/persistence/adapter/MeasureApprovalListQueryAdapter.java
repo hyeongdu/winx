@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApproverJpa
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureJpaRepository;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -70,7 +71,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
         Map<Long, NodeMeasure> measureMap = nodeMeasureIds.isEmpty() ? Map.of()
                 : nodeMeasureJpaRepository.findAllById(nodeMeasureIds).stream()
                         .collect(Collectors.toMap(NodeMeasure::getId, m -> m, (a, b) -> a));
-        // 레벨상향(00) 건의 from/to 레벨 코드 (요청 레벨 표시용)
+        // 레벨상향(00) 건의 to_measure_level_code만 필요 (from은 MeasureApproval.measure_level_code 사용). 요청 레벨 표시 "IL1→IL2"용
         Map<Long, MeasureLevelApproval> levelByApprovalId = measureLevelApprovalJpaRepository.findByMeasureApprovalIdIn(approvalIds).stream()
                 .collect(Collectors.toMap(MeasureLevelApproval::getMeasureApprovalId, la -> la, (a, b) -> a));
 
@@ -91,14 +92,26 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .collect(Collectors.groupingBy(MeasureApprover::getMeasureApprovalId,
                         Collectors.collectingAndThen(Collectors.reducing((x, y) -> compareApprovalOrderMax(x, y)), opt -> opt.orElse(null))));
 
-        // 승인 건별: 완료(01)면 마지막 승인자, 아니면 현재 승인대기자 기준으로 RawItem 생성
+        Long contextUserId = filter != null ? filter.getContextUserId() : null;
+        // 조회자가 승인한 행(APPROVED, actualApproverId=조회자): 완료 건 또는 미완료인데 내가 이미 승인한 건 → "승인자=나, 승인일=내가 승인한 날짜" 표시
+        Map<Long, MeasureApprover> viewerApprovedByApprovalId = (contextUserId != null ? allApprovers.stream()
+                .filter(ap -> ComApprovalApproverStatusCode.APPROVED.getCode().equals(ap.getApprovalApproverStatusCode())
+                        && contextUserId.equals(ap.getActualApproverId()))
+                .collect(Collectors.toMap(MeasureApprover::getMeasureApprovalId, ap -> ap, (x, y) -> compareApprovalOrderMax(x, y))) : Map.of());
+
+        // 승인 건별: 완료면 viewer승인행 또는 마지막 승인자. 미완료면 조회자가 이미 승인한 행 있으면 그걸로 표시(단계2·3에서 Controller가 "승인/내 승인일"로 보이게), 없으면 현재 승인대기자
         List<ApprovalListRawItem> content = approvals.stream()
-                .map(a -> toRawItem(a,
-                        measureMap.get(a.getNodeMeasureId()),
-                        levelByApprovalId.get(a.getId()),
-                        ComApprovalStatusCode.APPROVED.getCode().equals(a.getApprovalStatusCode())
-                                ? lastApprovedByApprovalId.get(a.getId())
-                                : currentApproverByApprovalId.get(a.getId())))
+                .map(a -> {
+                    MeasureApprover displayApprover;
+                    if (ComApprovalStatusCode.APPROVED.getCode().equals(a.getApprovalStatusCode())) {
+                        displayApprover = viewerApprovedByApprovalId.getOrDefault(a.getId(), lastApprovedByApprovalId.get(a.getId()));
+                    } else {
+                        displayApprover = viewerApprovedByApprovalId.containsKey(a.getId())
+                                ? viewerApprovedByApprovalId.get(a.getId())
+                                : currentApproverByApprovalId.get(a.getId());
+                    }
+                    return toRawItem(a, measureMap.get(a.getNodeMeasureId()), levelByApprovalId.get(a.getId()), displayApprover, contextUserId);
+                })
                 .toList();
 
         return new PageImpl<>(content, pageable, approvalPage.getTotalElements());
@@ -108,22 +121,30 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
      * MeasureApproval 한 건을 ApprovalListRawItem으로 변환.
      * <p>
      * 표시용 승인자 사용자 ID: 최종 승인 시 actualApproverId, 없으면 approverId.
-     * Application 계층에서 이 ID로 User 조회 후 이름·직급 등을 보강한다.
+     * viewerRoleOnMeasure: 조회자가 이 measure에서 보는 역할(owner+controller면 CONTROLLER 등). UI 단계별 노출용.
      * </p>
      *
      * @param a              승인 건
      * @param m              연결된 Measure (없을 수 있음)
      * @param la             레벨상향 건일 때 MeasureLevelApproval (from/to)
      * @param displayApprover 화면에 표시할 승인자 (요청 중=현재 승인대기자, 완료=마지막 승인자)
+     * @param contextUserId  조회자 사용자 ID (viewerRoleOnMeasure 계산용, null이면 역할 미설정)
      */
     private static ApprovalListRawItem toRawItem(MeasureApproval a, NodeMeasure m,
-                                                 MeasureLevelApproval la, MeasureApprover displayApprover) {
+                                                 MeasureLevelApproval la, MeasureApprover displayApprover,
+                                                 Long contextUserId) {
         // 최종 승인 시 실제 승인한 사람(actualApproverId) 우선, 아니면 승인대기자(approverId)
         Long displayApproverUserId = displayApprover != null
                 ? (displayApprover.getActualApproverId() != null ? displayApprover.getActualApproverId() : displayApprover.getApproverId())
                 : null;
-        // 요청 당시 레벨: measure_approval.measure_level_code 우선, 없으면 la.from
-        String fromLevel = a.getMeasureLevelCode() != null ? a.getMeasureLevelCode() : (la != null ? la.getFromMeasureLevelCode() : null);
+        // 미완료인데 조회자가 이미 승인한 행을 표시할 때 → "승인상태=승인, 승인일=내가 승인한 날짜"로 보이게 (문서 Controller 단계2·3)
+        boolean showingViewerApprovedRow = !ComApprovalStatusCode.APPROVED.getCode().equals(a.getApprovalStatusCode())
+                && displayApprover != null && contextUserId != null
+                && ComApprovalApproverStatusCode.APPROVED.getCode().equals(displayApprover.getApprovalApproverStatusCode())
+                && contextUserId.equals(displayApprover.getActualApproverId());
+        String displayApprovalStatusCode = showingViewerApprovedRow ? ComApprovalStatusCode.APPROVED.getCode() : a.getApprovalStatusCode();
+        LocalDateTime displayApprovedDate = showingViewerApprovedRow ? displayApprover.getApprovedDate() : a.getApprovedDate();
+        // from = 요청 당시 레벨. to = 상향 목표 레벨 (IL1→IL2 표시용)
         return ApprovalListRawItem.builder()
                 .requestId(a.getId())
                 .approvalId(displayApprover != null ? displayApprover.getId() : null)
@@ -134,14 +155,36 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .comment(a.getComment())
                 .approverComment(displayApprover != null ? displayApprover.getComment() : null)
                 .measureOwnerId(m != null ? m.getMeasureOwnerId() : null)
-                .fromMeasureLevelCode(fromLevel)
+                .fromMeasureLevelCode(a.getMeasureLevelCode())
                 .toMeasureLevelCode(la != null ? la.getToMeasureLevelCode() : null)
                 .approvalTypeCode(a.getApprovalTypeCode())
-                .approvalStatusCode(a.getApprovalStatusCode())
+                .approvalStatusCode(displayApprovalStatusCode)
                 .displayApproverUserId(displayApproverUserId)
+                .viewerRoleOnMeasure(computeViewerRoleOnMeasure(m, contextUserId))
+                .currentApproverOrder(displayApprover != null ? displayApprover.getApprovalOrder() : null)
                 .requestDate(a.getRequestDate())
-                .approvedDate(a.getApprovedDate())
+                .approvedDate(displayApprovedDate)
                 .build();
+    }
+
+    /** 문서 기준: owner+controller → controller, owner+leader → leader, owner+board_coach → owner. 우선순위: CONTROLLER > LEADER > BOARD_COACH > OWNER */
+    private static String computeViewerRoleOnMeasure(NodeMeasure m, Long contextUserId) {
+        if (m == null || contextUserId == null) {
+            return null;
+        }
+        if (Long.valueOf(contextUserId).equals(m.getModuleControllerId())) {
+            return "CONTROLLER";
+        }
+        if (Long.valueOf(contextUserId).equals(m.getModuleLeaderId())) {
+            return "LEADER";
+        }
+        if (Long.valueOf(contextUserId).equals(m.getBoardCoachId())) {
+            return "BOARD_COACH";
+        }
+        if (Long.valueOf(contextUserId).equals(m.getMeasureOwnerId())) {
+            return "OWNER";
+        }
+        return null;
     }
 
     /**

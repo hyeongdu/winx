@@ -35,7 +35,14 @@ public final class ApprovalListItemMapper {
                 .flatMap(ApprovalListItemMapper::safeFromApprovalStatusCode)
                 .map(ComApprovalStatusCode::getName)
                 .orElse(raw.getApprovalStatusCode());
-        String requestLevelDisplay = buildRequestLevelDisplay(raw.getFromMeasureLevelCode(), raw.getToMeasureLevelCode());
+        String fromMeasureLevelName = Optional.ofNullable(raw.getFromMeasureLevelCode())
+                .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
+                .map(MeasureLevelCode::getGateLevelName)
+                .orElse(null);
+        String toMeasureLevelName = Optional.ofNullable(raw.getToMeasureLevelCode())
+                .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
+                .map(MeasureLevelCode::getGateLevelName)
+                .orElse(null);
 
         User ownerUser = raw.getMeasureOwnerId() != null ? userMap.get(raw.getMeasureOwnerId()) : null;
         User approverUser = raw.getDisplayApproverUserId() != null ? userMap.get(raw.getDisplayApproverUserId()) : null;
@@ -53,33 +60,25 @@ public final class ApprovalListItemMapper {
                 .measureOwnerDepartment(ownerUser != null ? ownerUser.getDepartmentCode() : null)
                 .measureOwnerId(raw.getMeasureOwnerId())
                 .measureOwnerName(ownerUser != null ? ownerUser.getName() : null)
-                .measureOwnerTitle(ownerUser != null ? ownerUser.getPositionCode() : null)
+                .measureOwnerTitleCode(ownerUser != null ? ownerUser.getPositionCode() : null)
+                .measureOwnerTitleName(null)
                 .approvalTypeCode(raw.getApprovalTypeCode())
                 .approvalTypeName(approvalTypeName)
-                .requestLevelDisplay(requestLevelDisplay)
+                .fromMeasureLevelCode(raw.getFromMeasureLevelCode())
+                .fromMeasureLevelName(fromMeasureLevelName)
+                .toMeasureLevelCode(raw.getToMeasureLevelCode())
+                .toMeasureLevelName(toMeasureLevelName)
                 .approvalStatusCode(raw.getApprovalStatusCode())
                 .approvalStatusName(approvalStatusName)
                 .currentApproverId(raw.getDisplayApproverUserId())
                 .currentApproverName(approverUser != null ? approverUser.getName() : null)
-                .currentApproverTitle(approverUser != null ? approverUser.getPositionCode() : null)
+                .currentApproverTitleCode(approverUser != null ? approverUser.getPositionCode() : null)
+                .currentApproverTitleName(null)
                 .requestDate(raw.getRequestDate())
                 .approvedDate(raw.getApprovedDate())
+                .viewerRoleOnMeasure(raw.getViewerRoleOnMeasure())
+                .currentApproverOrder(raw.getCurrentApproverOrder())
                 .build();
-    }
-
-    private static String buildRequestLevelDisplay(String fromCode, String toCode) {
-        if (fromCode == null && toCode == null) {
-            return null;
-        }
-        String from = Optional.ofNullable(fromCode)
-                .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
-                .map(MeasureLevelCode::getGateLevelName)
-                .orElse(fromCode);
-        String to = Optional.ofNullable(toCode)
-                .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
-                .map(MeasureLevelCode::getGateLevelName)
-                .orElse(toCode);
-        return (from != null ? from : "") + "→" + (to != null ? to : "");
     }
 
     private static Optional<ComApprovalTypeCode> safeFromApprovalTypeCode(String code) {
