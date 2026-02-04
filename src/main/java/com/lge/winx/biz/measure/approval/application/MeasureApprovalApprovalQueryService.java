@@ -5,6 +5,8 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
+import com.lge.winx.common.enums.ComCodeGroup;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRawItem;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
@@ -20,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.HashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -34,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>요청취소(02) 건은 Port/Repository 단에서 제외되어 조회됨.</li>
  *   <li>1) 사업 소속 검증: 요청의 businessId에 대해 context 사용자가 해당 사업에 속해 있는지 확인. 미소속이면 접근 거부.</li>
  *   <li>2) 권한 분기: 해당 사업에서 PMO 또는 Admin 역할이 하나라도 있으면 해당 사업 전체 승인 건 조회(restrictToMyMeasures=false).
- *       그 외(일반 사용자)는 본인이 measure_owner / module_leader / module_controller 중 하나인 Measure에 대한 승인 건만 조회(restrictToMyMeasures=true).</li>
+ *       그 외(일반 사용자)는 본인이 measure_owner / module_leader / module_controller / board_coach 중 하나인 Measure에 대한 승인 건만 조회(restrictToMyMeasures=true).</li>
  *   <li>3) 정렬: requestDate 외 필드는 허용하지 않으며, 기본은 requestDate 내림차순.</li>
  * </ul>
  */
@@ -47,6 +50,10 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
     private final MeasureApprovalListQueryPort measureApprovalListQueryPort;
     private final UserBusinessQueryPort userBusinessQueryPort;
     private final UserQueryPort userQueryPort;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
+
+    /** com_code 명칭 조회 시 사용할 언어 (부서/직급 등). 추후 요청 또는 context에서 주입 가능 */
+    private static final String LANG_KO = "ko";
 
     /** 정렬 허용 필드. 이 목록에 없는 property로 정렬 요청 시 검증 단계에서 예외 발생 */
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("requestDate");
@@ -68,7 +75,7 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
         // 페이지네이션 조건 검증
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
         ApprovalListQueryFilter filter = toFilter(request, businessId, contextUserId, restrictToMyMeasures);
-        // 데이터 찾기
+        // 데이터 찾기 - 조건 필터링
         Page<ApprovalListRawItem> rawPage = measureApprovalListQueryPort.findAll(pageable, filter);
         List<ApprovalListRawItem> rawContent = rawPage.getContent();
         if (rawContent.isEmpty()) {
@@ -84,7 +91,37 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
         List<ApprovalListItemDto> content = rawContent.stream()
                 .map(raw -> ApprovalListItemMapper.toDto(raw, userMap))
                 .toList();
+        // user에서 코드만 가져온 뒤, com_code 명칭은 서비스에서 끼워넣기 (코드 테이블 분리 대비, DB 조인 회피)
+        fillCodeNamesFromComCode(content);
         return new PageImpl<>(content, pageable, rawPage.getTotalElements());
+    }
+
+    /**
+     * DTO에 채워진 부서/직급 코드를 com_code에서 조회한 명칭으로 치환.
+     * user에서 코드만 가져오고, 코드 테이블 분리 시에도 DB 조인 없이 서비스에서 끼워넣기.
+     */
+    private void fillCodeNamesFromComCode(List<ApprovalListItemDto> content) {
+        Map<String, String> deptCodeToName = new HashMap<>();
+        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.DEPARTMENT_CODE.getGroupCode(), LANG_KO)
+                .forEach(c -> deptCodeToName.put(c.getCode(), c.getName()));
+        Map<String, String> positionCodeToName = new HashMap<>();
+        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.POSITION_CODE.getGroupCode(), LANG_KO)
+                .forEach(c -> positionCodeToName.put(c.getCode(), c.getName()));
+
+        for (ApprovalListItemDto dto : content) {
+            if (dto.getMeasureOwnerDepartment() != null) {
+                dto.setMeasureOwnerDepartment(
+                        deptCodeToName.getOrDefault(dto.getMeasureOwnerDepartment(), dto.getMeasureOwnerDepartment()));
+            }
+            if (dto.getMeasureOwnerTitleCode() != null) {
+                dto.setMeasureOwnerTitleName(
+                        positionCodeToName.getOrDefault(dto.getMeasureOwnerTitleCode(), null));
+            }
+            if (dto.getCurrentApproverTitleCode() != null) {
+                dto.setCurrentApproverTitleName(
+                        positionCodeToName.getOrDefault(dto.getCurrentApproverTitleCode(), null));
+            }
+        }
     }
 
     /**

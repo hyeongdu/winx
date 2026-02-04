@@ -37,6 +37,10 @@ public class ApprovalListRawItem {
     private String approvalStatusCode;
     /** 화면 표시용 승인자 사용자 ID (이름/직급은 Application에서 User 조회 후 보강) */
     private Long displayApproverUserId;
+    /** 이 measure에 대한 조회자(context user)의 노출용 역할. UI 단계별 노출 제어용. OWNER/CONTROLLER/LEADER/BOARD_COACH */
+    private String viewerRoleOnMeasure;
+    /** 현재(또는 마지막) 승인자의 approval_order. UI에서 controller=1만, leader=2,3만 노출 등에 사용 */
+    private Integer currentApproverOrder;
     private LocalDateTime requestDate;
     private LocalDateTime approvedDate;
 }
