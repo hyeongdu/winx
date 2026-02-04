@@ -14,6 +14,8 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequest
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelUpEligibilityQueryPort;
+import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
@@ -43,6 +45,7 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureLevelUpEligibilityQueryPort levelUpEligibilityQueryPort;
+    private final UserBusinessQueryPort userBusinessQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
 
@@ -139,8 +142,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
             log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
             throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
         }
-        // TODO : 형두선임님 쪽 METHOD 호출
         NodeMeasureDto measure = levelUpEligibilityQueryPort.getMeasureIfEligibleForLevelUp(measureId, fromMeasureLevelCode);
+        validateApprovalRequestPermission(measure);
         String userId = ContextInfoUtil.getContextUser().id();
         // 승인요청 / 승인자 테이블 등록
         Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, measure.getMeasureLevelCode(),
@@ -153,6 +156,29 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
                 measureApprovalId, measureApproverId, measureId, measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measureId);
         return measure;
+    }
+
+    /**
+     * 승인 요청 권한 검증: Measure Owner 또는 해당 사업( business ) PMO만 요청 가능.
+     * 그 외면 APPROVAL_UNAUTHORIZED_REQUESTER 예외.
+     */
+    private void validateApprovalRequestPermission(NodeMeasureDto measure) {
+        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
+        if (currentUserId != null && measure.getMeasureOwnerId() != null
+                && currentUserId.equals(measure.getMeasureOwnerId())) {
+            return;
+        }
+        if (currentUserId != null && measure.getNodeBusinessId() != null) {
+            boolean isPmoOfBusiness = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
+                    .filter(roleCode -> Role.PMO.getCode().equals(roleCode))
+                    .isPresent();
+            if (isPmoOfBusiness) {
+                return;
+            }
+        }
+        log.warn("승인 요청 권한 없음: userId={}, measureId={}, measureOwnerId={}, nodeBusinessId={}",
+                currentUserId, measure.getId(), measure.getMeasureOwnerId(), measure.getNodeBusinessId());
+        throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_REQUESTER);
     }
 
     /**

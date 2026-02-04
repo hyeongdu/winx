@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 승인 로그 유형 코드 (com_code.group_code = 'approval_log_type_code').
- * 다국어: DB com_code의 name/name_en 사용. enum의 getDisplayName(lang)은 참고용.
+ * 다국어: name(한글), nameEn(영문). lang 파라미터로 getDisplayName(lang) 호출 시 적용.
  */
 @Getter
 @RequiredArgsConstructor

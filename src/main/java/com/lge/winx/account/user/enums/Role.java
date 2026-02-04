@@ -4,22 +4,24 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 역할 코드 (role.code)
+ * 역할 코드 (role.code).
+ * level: 권한 단계(숫자가 클수록 상위). 비교·정렬용.
  */
 @Getter
 @RequiredArgsConstructor
 public enum Role {
 
-    BOARD_COACH("01", "Board Coach"),
-    MEASURE_OWNER("02", "Measure Owner"),
-    MODULE_CONTROLLER("03", "Module Controller"),
-    MODULE_LEADER("04", "Module Leader"),
-    PMO("05", "PMO"),
-    ADMIN("06", "Admin"),
+    BOARD_COACH("01", "Board Coach", 1),
+    MEASURE_OWNER("02", "Measure Owner", 2),
+    MODULE_CONTROLLER("03", "Module Controller", 3),
+    MODULE_LEADER("04", "Module Leader", 4),
+    PMO("05", "PMO", 5),
+    ADMIN("06", "Admin", 6),
     ;
 
     private final String code;
     private final String name;
+    private final int level;
 
     public static Role fromCode(String code) {
         if (code == null) return null;

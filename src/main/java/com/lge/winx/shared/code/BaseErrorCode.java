@@ -29,6 +29,8 @@ public enum BaseErrorCode {
     APPROVAL_DUPLICATE_REQUEST(208, "이미 진행 중인 승인 요청이 있습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_ALREADY_DECIDED(209, "이미 처리된 승인 건입니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "레벨 상승에 필요한 정보값이 충족되지 않았습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_UNAUTHORIZED_REQUESTER(211, "승인 요청 권한이 없습니다. Measure Owner 또는 해당 사업 PMO만 요청할 수 있습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_BUSINESS_ACCESS_DENIED(212, "해당 비즈니스에 대한 조회 권한이 없습니다.", HttpStatus.FORBIDDEN),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
