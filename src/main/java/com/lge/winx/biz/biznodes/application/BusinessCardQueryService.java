@@ -44,7 +44,7 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
             if (businessIds.isEmpty()) {
                 return List.of();
             }
-            businesses = businessCardQueryPort.findActiveBusinessesByIdsOrderByName(businessIds);
+            businesses = businessCardQueryPort.findActiveVisibleBusinessesByIdsOrderByName(businessIds);
         }
 
         // TODO: 파일 정보 추가.

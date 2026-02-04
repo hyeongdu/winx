@@ -26,7 +26,12 @@ public class BusinessController {
     private final BusinessCardQueryUseCase businessCardQueryUseCase;
     private final TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
 
-    @Operation(summary = "사업 카드 목록 조회", description = "로그인 사용자 기준으로 사업 카드 목록을 조회합니다.")
+    @Operation(
+            summary = "사업 카드 목록 조회",
+            description = "로그인 사용자 기준으로 사업 카드 목록을 조회합니다. "
+                    + "Admin은 숨김 처리 여부와 관계없이 모든 사업이 노출되며, "
+                    + "그 외 권한은 숨김 처리된 사업(is_hidden=TRUE)은 제외됩니다."
+    )
     @GetMapping
     public BaseResDto<List<BusinessCardResponse>> getBusinessCards() {
         return BaseResDto.success(businessCardQueryUseCase.getBusinessCards());

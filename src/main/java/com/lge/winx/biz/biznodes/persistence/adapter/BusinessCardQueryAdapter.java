@@ -22,4 +22,14 @@ public class BusinessCardQueryAdapter implements BusinessCardQueryPort {
     public List<NodeBusiness> findActiveBusinessesByIdsOrderByName(List<Long> ids) {
         return nodeBusinessRepository.findByIdInAndIsActiveTrueOrderByNameAsc(ids);
     }
+
+    @Override
+    public List<NodeBusiness> findActiveVisibleBusinessesOrderByName() {
+        return nodeBusinessRepository.findByIsActiveTrueAndIsHiddenFalseOrderByNameAsc();
+    }
+
+    @Override
+    public List<NodeBusiness> findActiveVisibleBusinessesByIdsOrderByName(List<Long> ids) {
+        return nodeBusinessRepository.findByIdInAndIsActiveTrueAndIsHiddenFalseOrderByNameAsc(ids);
+    }
 }
