@@ -19,16 +19,12 @@ public class UserBusinessCandidateQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
-    public List<UserBusinessContextDto> findCandidates(Long businessId, List<Long> excludedUserIds) {
+    public List<UserBusinessContextDto> findCandidates(Long businessId) {
         BooleanBuilder where = new BooleanBuilder()
                 .and(userBusiness.nodeBusinessId.eq(businessId))
                 .and(userBusiness.isActive.isTrue())
                 .and(userBusiness.roleCode.isNotNull())
                 .and(userBusiness.roleCode.ne("01"));
-
-        if (excludedUserIds != null && !excludedUserIds.isEmpty()) {
-            where.and(userBusiness.userId.notIn(excludedUserIds));
-        }
 
         return queryFactory
                 .select(Projections.constructor(

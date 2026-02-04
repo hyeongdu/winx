@@ -2,16 +2,11 @@ package com.lge.winx.account.access.application;
 
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.persistence.port.UserBusinessCandidateQueryPort;
-import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryUseCase;
-import com.lge.winx.biz.biznodes.application.port.shared.InitiativeOwnerContextQueryUseCase;
-import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
-import com.lge.winx.biz.biznodes.application.dto.InitiativeOwnerContextDto;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -23,53 +18,32 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MeasureOwnerCandidateQueryService implements MeasureOwnerCandidateQueryUseCase {
 
-    private static final String ROLE_BOARD_COACH = "01";
-    private static final String ROLE_MEASURE_OWNER = "02";
-
-    private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
-    private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-    private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final UserBusinessCandidateQueryPort userBusinessCandidateQueryPort;
 
     @Override
-    public List<UserBusinessContextDto> getCandidates(Long initiativeId, Long userId) {
-        InitiativeContextDto context = initiativeContextQueryUseCase.getContext(initiativeId);
-        InitiativeOwnerContextDto ownerContext = initiativeOwnerContextQueryUseCase.getOwnerContext(initiativeId);
-        Long businessId = context.getBusinessId();
-        List<Long> excludedUserIds = new ArrayList<>();
-        if (ownerContext.getPmoId() != null) {
-            excludedUserIds.add(ownerContext.getPmoId());
-        }
-        if (ownerContext.getModuleControllerId() != null) {
-            excludedUserIds.add(ownerContext.getModuleControllerId());
-        }
-        if (ownerContext.getBoardCoachId() != null) {
-            excludedUserIds.add(ownerContext.getBoardCoachId());
-        }
-        if (ownerContext.getModuleLeaderId() != null) {
-            excludedUserIds.add(ownerContext.getModuleLeaderId());
-        }
-
+    public List<UserBusinessContextDto> getCandidates(Long businessId, Long userId) {
         Optional<String> roleCodeOpt = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId);
         String roleCode = roleCodeOpt.orElseThrow(() -> new CustomApiException(
                 BaseErrorCode.INVALID_REQUEST,
                 "roleCode not found. userId=" + userId + ", businessId=" + businessId));
 
-        if (ROLE_BOARD_COACH.equals(roleCode)) {
+        Role role = Role.fromCode(roleCode);
+        if (role == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                    "Board Coach cannot be a measure owner.");
+                    "roleCode not supported. userId=" + userId + ", businessId=" + businessId);
+        }
+        if (role != Role.ADMIN && role != Role.PMO) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                    "Only Admin/PMO can query measure owner candidates.");
         }
 
-        if (ROLE_MEASURE_OWNER.equals(roleCode)) {
-            if (excludedUserIds.contains(userId)) {
-                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Measure Owner is already assigned as initiative owner.");
-            }
-            UserBusinessContextDto self = userBusinessContextQueryUseCase.getContext(userId, businessId);
-            return List.of(self);
-        }
+        /*
+         * NOTE: 이전 정책(Measure Owner는 본인만 선택 가능)을 복구해야 하면 아래를 사용.
+         * UserBusinessContextDto self = userBusinessContextQueryUseCase.getContext(userId, businessId);
+         * return List.of(self);
+         */
 
-        return userBusinessCandidateQueryPort.findCandidates(businessId, excludedUserIds);
+        return userBusinessCandidateQueryPort.findCandidates(businessId);
     }
 }
