@@ -10,6 +10,8 @@ public interface ComCodeQueryPort {
 
     List<ComCode> findActiveCodesByGroupCode(String groupCode);
 
+    List<ComCode> findActiveCodesByGroupCodeAndCodeIn(String groupCode, List<String> codes);
+
     List<ComGroupCode> findAllActiveGroupCodes();
 
     List<LegalEntity> findActiveLegalEntities();

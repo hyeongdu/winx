@@ -28,6 +28,14 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     }
 
     @Override
+    public List<ComCode> findActiveCodesByGroupCodeAndCodeIn(String groupCode, List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
+        return comCodeJpaRepository.findByGroupCodeAndCodeInAndIsActiveTrue(groupCode, codes);
+    }
+
+    @Override
     public List<ComGroupCode> findAllActiveGroupCodes() {
         return comGroupCodeJpaRepository.findByIsActiveTrueOrderByGroupCodeAsc();
     }

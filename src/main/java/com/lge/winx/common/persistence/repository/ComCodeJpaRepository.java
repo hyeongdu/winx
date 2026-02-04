@@ -10,4 +10,6 @@ import org.springframework.stereotype.Repository;
 public interface ComCodeJpaRepository extends JpaRepository<ComCode, ComCodeId> {
 
     List<ComCode> findByGroupCodeAndIsActiveTrueOrderBySortOrderAsc(String groupCode);
+
+    List<ComCode> findByGroupCodeAndCodeInAndIsActiveTrue(String groupCode, List<String> codes);
 }

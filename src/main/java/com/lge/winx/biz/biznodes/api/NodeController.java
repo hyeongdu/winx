@@ -1,8 +1,11 @@
 package com.lge.winx.biz.biznodes.api;
 
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
+import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
 import com.lge.winx.shared.logging.LogTraceAop;
 import com.lge.winx.shared.res.BaseResDto;
@@ -25,6 +28,7 @@ public class NodeController {
 
     private final NodeTreeQueryUseCase nodeTreeQueryUseCase;
     private final NodeSelectQueryUseCase nodeSelectQueryUseCase;
+    private final NodeStaffingContextQueryUseCase nodeStaffingContextQueryUseCase;
 
     /*
      * GET /v2/nodes/tree?businessId={id}
@@ -64,5 +68,16 @@ public class NodeController {
             @Parameter(description = "워크스트림 ID", example = "1") @RequestParam(required = false) Long workstreamId,
             @Parameter(description = "프로젝트 ID", example = "1") @RequestParam(required = false) Long projectId) {
         return BaseResDto.success(nodeSelectQueryUseCase.getInitiatives(workstreamId, projectId));
+    }
+
+    @Operation(summary = "노드 담당자 컨텍스트 조회", description = "nodeType과 nodeId로 담당자/후보/경로 정보를 조회합니다.")
+    @GetMapping("/staffing-context")
+    public BaseResDto<NodeStaffingContextResponse> getStaffingContext(
+            @Parameter(description = "노드 타입", example = "module") @RequestParam String type,
+            @Parameter(description = "노드 ID", example = "1") @RequestParam Long id,
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam String lang) {
+        return BaseResDto.success(
+                NodeStaffingContextMapper.toResponse(
+                        nodeStaffingContextQueryUseCase.getContext(type, id, lang)));
     }
 }

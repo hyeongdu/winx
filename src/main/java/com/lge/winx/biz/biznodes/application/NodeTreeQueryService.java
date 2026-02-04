@@ -3,6 +3,7 @@ package com.lge.winx.biz.biznodes.application;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeNodeDto;
 import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
+import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
@@ -26,14 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NodeTreeQueryService implements NodeTreeQueryUseCase {
 
-    private static final String TYPE_BUSINESS = "business";
-    private static final String TYPE_FOLDER = "folder";
-    private static final String TYPE_MODULE = "module";
-    private static final String TYPE_WORKSTREAM = "workstream";
-    private static final String TYPE_PROJECT = "project";
-    private static final String TYPE_INITIATIVE = "initiative";
-    private static final String TYPE_MEASURE = "measure";
-
     private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
@@ -44,7 +37,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                         BaseErrorCode.NODE_BUSINESS_NOT_FOUND,
                         "Business not found: " + businessId));
 
-        NodeTreeNodeDto root = NodeTreeNodeDto.of(business.getId(), TYPE_BUSINESS, business.getName());
+        NodeTreeNodeDto root = NodeTreeNodeDto.of(
+                business.getId(), NodeType.BUSINESS.value(), business.getName());
 
         // folders (business 하위에 하나만 존재)
         List<NodeFolder> folders = nodeTreeQueryPort.findFoldersByBusinessId(businessId).stream()
@@ -52,7 +46,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .toList();
         Map<Long, NodeTreeNodeDto> folderNodeById = new HashMap<>();
         for (NodeFolder folder : folders) {
-            NodeTreeNodeDto folderNode = NodeTreeNodeDto.of(folder.getId(), TYPE_FOLDER, folder.getName());
+            NodeTreeNodeDto folderNode = NodeTreeNodeDto.of(
+                    folder.getId(), NodeType.FOLDER.value(), folder.getName());
             folderNodeById.put(folder.getId(), folderNode);
             root.getChildren().add(folderNode);
         }
@@ -71,7 +66,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .toList();
         Map<Long, NodeTreeNodeDto> moduleNodeById = new HashMap<>();
         for (NodeModule module : modules) {
-            NodeTreeNodeDto moduleNode = NodeTreeNodeDto.of(module.getId(), TYPE_MODULE, module.getName());
+            NodeTreeNodeDto moduleNode = NodeTreeNodeDto.of(
+                    module.getId(), NodeType.MODULE.value(), module.getName());
             moduleNodeById.put(module.getId(), moduleNode);
             Long folderId = module.getNodeFolderId();
             if (folderId != null) {
@@ -95,8 +91,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .toList();
         Map<Long, NodeTreeNodeDto> workstreamNodeById = new HashMap<>();
         for (NodeWorkstream workstream : workstreams) {
-            NodeTreeNodeDto workstreamNode = NodeTreeNodeDto.of(workstream.getId(), TYPE_WORKSTREAM,
-                    workstream.getName());
+            NodeTreeNodeDto workstreamNode = NodeTreeNodeDto.of(
+                    workstream.getId(), NodeType.WORKSTREAM.value(), workstream.getName());
             workstreamNodeById.put(workstream.getId(), workstreamNode);
             Long moduleId = workstream.getNodeModuleId();
             NodeTreeNodeDto moduleNode = moduleNodeById.get(moduleId);
@@ -114,7 +110,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .toList();
         Map<Long, NodeTreeNodeDto> projectNodeById = new HashMap<>();
         for (NodeProject project : projects) {
-            NodeTreeNodeDto projectNode = NodeTreeNodeDto.of(project.getId(), TYPE_PROJECT, project.getName());
+            NodeTreeNodeDto projectNode = NodeTreeNodeDto.of(
+                    project.getId(), NodeType.PROJECT.value(), project.getName());
             projectNodeById.put(project.getId(), projectNode);
             Long workstreamId = project.getNodeWorkstreamId();
             NodeTreeNodeDto workstreamNode = workstreamNodeById.get(workstreamId);
@@ -139,8 +136,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .toList();
         Map<Long, NodeTreeNodeDto> initiativeNodeById = new HashMap<>();
         for (NodeInitiative initiative : initiatives) {
-            NodeTreeNodeDto initiativeNode = NodeTreeNodeDto.of(initiative.getId(), TYPE_INITIATIVE,
-                    initiative.getName());
+            NodeTreeNodeDto initiativeNode = NodeTreeNodeDto.of(
+                    initiative.getId(), NodeType.INITIATIVE.value(), initiative.getName());
             initiativeNodeById.put(initiative.getId(), initiativeNode);
             Long projectId = initiative.getNodeProjectId();
             if (projectId != null) {
@@ -168,7 +165,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .sorted(Comparator.comparing(NodeMeasure::getId))
                 .toList();
         for (NodeMeasure measure : measures) {
-            NodeTreeNodeDto measureNode = NodeTreeNodeDto.of(measure.getId(), TYPE_MEASURE, measure.getName());
+            NodeTreeNodeDto measureNode = NodeTreeNodeDto.of(
+                    measure.getId(), NodeType.MEASURE.value(), measure.getName());
             NodeTreeNodeDto initiativeNode = initiativeNodeById.get(measure.getNodeInitiativeId());
             if (initiativeNode == null) {
                 throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
