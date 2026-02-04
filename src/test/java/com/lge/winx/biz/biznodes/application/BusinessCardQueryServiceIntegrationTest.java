@@ -1,16 +1,12 @@
 package com.lge.winx.biz.biznodes.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.lge.winx.account.access.persistence.entity.UserBusiness;
-import com.lge.winx.account.access.persistence.repository.UserBusinessRepository;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.repository.UserJpaRepository;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
 import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
-import com.lge.winx.biz.biznodes.persistence.repository.NodeBusinessRepository;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,12 +28,6 @@ class BusinessCardQueryServiceIntegrationTest {
     private BusinessCardQueryUseCase businessCardQueryUseCase;
 
     @Autowired
-    private NodeBusinessRepository nodeBusinessRepository;
-
-    @Autowired
-    private UserBusinessRepository userBusinessRepository;
-
-    @Autowired
     private UserJpaRepository userJpaRepository;
 
     @AfterEach
@@ -46,7 +36,7 @@ class BusinessCardQueryServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Admin이면 모든 사업 카드를 이름순으로 조회한다")
+    @DisplayName("Admin이면 숨김 여부와 무관하게 모든 사업 카드가 노출된다")
     void getBusinessCards_admin() {
         User admin = userJpaRepository.findById(ADMIN_USER_ID)
                 .orElseThrow(() -> new IllegalStateException("Admin user not found: " + ADMIN_USER_ID));
@@ -57,11 +47,12 @@ class BusinessCardQueryServiceIntegrationTest {
         List<BusinessCardResponse> result = businessCardQueryUseCase.getBusinessCards();
         System.out.println("[admin] result size=" + result.size() + " -> " + result);
 
-        assertEquals(3, result.size());
+        assertEquals(4, result.size());
+        assertTrue(result.stream().allMatch(card -> card.getIsMyBusiness() != null));
     }
 
     @Test
-    @DisplayName("Admin이 아니면 소속된 사업 카드만 조회한다")
+    @DisplayName("Admin이 아니면 숨김 처리된 사업을 제외한 전체 사업 카드가 노출된다")
     void getBusinessCards_nonAdmin() {
         User pmo = userJpaRepository.findById(PMO_USER_ID)
                 .orElseThrow(() -> new IllegalStateException("PMO user not found: " + PMO_USER_ID));
@@ -72,27 +63,8 @@ class BusinessCardQueryServiceIntegrationTest {
         List<BusinessCardResponse> result = businessCardQueryUseCase.getBusinessCards();
         System.out.println("[non-admin] result size=" + result.size() + " -> " + result);
 
-        assertEquals(1, result.size());
-    }
-
-    private NodeBusiness createBusiness(String name) {
-        NodeBusiness business = new NodeBusiness();
-        business.setName(name);
-        business.setDescription("desc-" + name);
-        business.setIsActive(true);
-        business.setRegId("test");
-        business.setRegDtm(LocalDateTime.now());
-        return nodeBusinessRepository.save(business);
-    }
-
-    private void linkUserBusiness(Long userId, Long businessId) {
-        UserBusiness userBusiness = new UserBusiness();
-        userBusiness.setUserId(userId);
-        userBusiness.setNodeBusinessId(businessId);
-        userBusiness.setIsActive(true);
-        userBusiness.setRegId("test");
-        userBusiness.setRegDtm(LocalDateTime.now());
-        userBusinessRepository.save(userBusiness);
+        assertEquals(3, result.size());
+        assertTrue(result.stream().allMatch(card -> card.getIsMyBusiness() != null));
     }
 
     private void setAuthentication(Long userId) {

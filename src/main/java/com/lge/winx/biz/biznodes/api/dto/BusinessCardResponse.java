@@ -23,6 +23,12 @@ public class BusinessCardResponse {
     @Schema(description = "설명")
     private String description;
 
+    @Schema(description = "숨김 여부")
+    private Boolean isHidden;
+
+    @Schema(description = "내 사업 여부")
+    private Boolean isMyBusiness;
+
     @Schema(description = "파일 (현재는 null 고정, 추후 변경 예정)")
     private String file;
 
