@@ -33,6 +33,10 @@ public class MeasureApproval {
     @Column(name = "approval_status_code", length = 50)
     private String approvalStatusCode;
 
+    /** 승인 요청 당시 Level 코드 (measure_level.code 참조) */
+    @Column(name = "measure_level_code", length = 10, nullable = false)
+    private String measureLevelCode;
+
     @Column(name = "requester_id", length = 255)
     private String requesterId;
 
@@ -57,7 +61,7 @@ public class MeasureApproval {
 
     /** 재승인 요청 횟수 */
     @Column(name = "request_count", nullable = false)
-    private Integer requestCount = 0;
+    private Integer requestCount;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

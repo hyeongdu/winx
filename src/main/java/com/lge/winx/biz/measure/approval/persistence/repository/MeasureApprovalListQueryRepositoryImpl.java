@@ -28,22 +28,15 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
 
     @Override
     public Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter) {
-        // businessId 있으면 NodeMeasure를 businessId로 필터한 뒤 조인 (조인 대상 축소)
-        boolean filterByBusiness = filter != null && filter.getBusinessId() != null;
-        String measureJoin = filterByBusiness
-                ? "inner join NodeMeasure m on a.nodeMeasureId = m.id and m.nodeBusinessId = :businessId "
-                : "left join NodeMeasure m on a.nodeMeasureId = m.id ";
+        Map<String, Object> params = new HashMap<>();
+        params.put("businessId", filter.getBusinessId());
+
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
-                        measureJoin +
-                        "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
-                        "where 1=1 ");
-        Map<String, Object> params = new HashMap<>();
-
+                        "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
+                        "inner join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
+                        "where m.nodeBusinessId = :businessId ");
         if (filter != null) {
-            if (filter.getBusinessId() != null) {
-                params.put("businessId", filter.getBusinessId());
-            }
             if (filter.isRestrictToMyMeasures() && filter.getContextUserId() != null) {
                 jpql.append(" and (m.measureOwnerId = :contextUserId or m.moduleLeaderId = :contextUserId or m.moduleControllerId = :contextUserId) ");
                 params.put("contextUserId", filter.getContextUserId());
@@ -52,26 +45,12 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                 jpql.append(" and m.id in :measureIds ");
                 params.put("measureIds", filter.getMeasureIds());
             }
-            List<String> measureNames = filter.getMeasureNames() != null
-                    ? filter.getMeasureNames().stream().map(String::trim).filter(s -> !s.isBlank()).toList()
-                    : List.of();
-            if (!measureNames.isEmpty()) {
-                StringBuilder nameOr = new StringBuilder(" and (");
-                for (int i = 0; i < measureNames.size(); i++) {
-                    if (i > 0) nameOr.append(" or ");
-                    String paramName = "measureName" + i;
-                    nameOr.append("lower(m.name) like lower(concat('%', :").append(paramName).append(", '%'))");
-                    params.put(paramName, measureNames.get(i));
-                }
-                nameOr.append(") ");
-                jpql.append(nameOr);
-            }
             if (filter.getMeasureOwnerIds() != null && !filter.getMeasureOwnerIds().isEmpty()) {
                 jpql.append(" and m.measureOwnerId in :measureOwnerIds ");
                 params.put("measureOwnerIds", filter.getMeasureOwnerIds());
             }
             if (filter.getApproverIds() != null && !filter.getApproverIds().isEmpty()) {
-                jpql.append(" and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' and ap.approverId in :approverIds) ");
+                jpql.append(" and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' and (ap.approverId in :approverIds or ap.actualApproverId in :approverIds)) ");
                 params.put("approverIds", filter.getApproverIds());
             }
             List<String> typeCodes = filter.getApprovalTypeCodes() != null
@@ -91,7 +70,7 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
             if (filter.getMeasureLevelCodes() != null && !filter.getMeasureLevelCodes().isEmpty()) {
                 List<String> levelCodes = filter.getMeasureLevelCodes().stream().map(String::trim).filter(s -> !s.isBlank()).toList();
                 if (!levelCodes.isEmpty()) {
-                    jpql.append(" and (la.fromMeasureLevelCode in :measureLevelCodes or la.toMeasureLevelCode in :measureLevelCodes) ");
+                    jpql.append(" and a.measureLevelCode in :measureLevelCodes ");
                     params.put("measureLevelCodes", levelCodes);
                 }
             }

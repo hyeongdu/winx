@@ -52,6 +52,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
      */
     @Override
     public Page<ApprovalListRawItem> findAll(Pageable pageable, ApprovalListQueryFilter filter) {
+        // 승인건 조회
         Page<MeasureApproval> approvalPage = measureApprovalListQueryRepository.findAll(pageable, filter);
         List<MeasureApproval> approvals = approvalPage.getContent();
         if (approvals.isEmpty()) {
@@ -121,6 +122,8 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
         Long displayApproverUserId = displayApprover != null
                 ? (displayApprover.getActualApproverId() != null ? displayApprover.getActualApproverId() : displayApprover.getApproverId())
                 : null;
+        // 요청 당시 레벨: measure_approval.measure_level_code 우선, 없으면 la.from
+        String fromLevel = a.getMeasureLevelCode() != null ? a.getMeasureLevelCode() : (la != null ? la.getFromMeasureLevelCode() : null);
         return ApprovalListRawItem.builder()
                 .requestId(a.getId())
                 .approvalId(displayApprover != null ? displayApprover.getId() : null)
@@ -131,7 +134,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .comment(a.getComment())
                 .approverComment(displayApprover != null ? displayApprover.getComment() : null)
                 .measureOwnerId(m != null ? m.getMeasureOwnerId() : null)
-                .fromMeasureLevelCode(la != null ? la.getFromMeasureLevelCode() : null)
+                .fromMeasureLevelCode(fromLevel)
                 .toMeasureLevelCode(la != null ? la.getToMeasureLevelCode() : null)
                 .approvalTypeCode(a.getApprovalTypeCode())
                 .approvalStatusCode(a.getApprovalStatusCode())
