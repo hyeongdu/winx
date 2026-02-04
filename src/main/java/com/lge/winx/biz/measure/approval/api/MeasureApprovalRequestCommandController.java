@@ -9,7 +9,6 @@ import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferAppro
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
 import com.lge.winx.shared.res.BaseResDto;
-import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -31,14 +30,13 @@ public class MeasureApprovalRequestCommandController {
 
     private final MeasureApprovalRequestCommandUseCase measureApprovalRequestCommandUseCase;
 
-    @Operation(summary = "Measure 폐기(drop) 요청")
-    @Hidden
+    @Operation(summary = "Measure DROP 요청")
     @PostMapping("/drop")
-    public BaseResDto<Object> createMeasureDropApprovalRequest(
+    public BaseResDto<NodeMeasureResponse> createMeasureDropApprovalRequest(
             @Valid @RequestBody CreateMeasureDropApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureDropApprovalRequest(request);
-        return BaseResDto.success();
+        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createMeasureDropApprovalRequest(request);
+        return BaseResDto.success(result);
     }
 
     @Operation(summary = "레벨상향 00→01(IDENTIFICATION→PLAN) 승인 요청 — 식별 GATE (level1 mermaid). req: measure_id, comment. 반환: measureId")
@@ -68,22 +66,21 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "레벨상향 03→04(REALIZATION→REALIZATION_APPROVED) 승인 요청 — 실현 GATE (level4 mermaid). req: measure_id, comment")
+    @Operation(summary = "레벨상향 03→04(REALIZATION→REALIZATION_APPROVED) 승인 요청 — 실현 GATE (level4 mermaid). req: measure_id, comment. 반환: measureId")
     @PostMapping("/level-up/realization")
-    public BaseResDto<Object> createRealizationApprovalRequest(
+    public BaseResDto<NodeMeasureResponse> createRealizationApprovalRequest(
             @Valid @RequestBody CreateRealizationApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createRealizationApprovalRequest(request);
-        return BaseResDto.success();
+        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createRealizationApprovalRequest(request);
+        return BaseResDto.success(result);
     }
 
     @Operation(summary = "Measure 권한(Owner) 이관 요청")
-    @Hidden
     @PostMapping("/measure-owner-transfer")
-    public BaseResDto<Object> createMeasureOwnerTransferApprovalRequest(
+    public BaseResDto<Boolean> createMeasureOwnerTransferApprovalRequest(
             @Valid @RequestBody CreateMeasureOwnerTransferApprovalRequest request
     ) {
         measureApprovalRequestCommandUseCase.createMeasureOwnerTransferApprovalRequest(request);
-        return BaseResDto.success();
+        return BaseResDto.success(true);
     }
 }

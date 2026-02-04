@@ -1,0 +1,40 @@
+%% ============================================================
+%% Measure 폐기(Drop) 승인 요청 시퀀스
+%% - req: measure_id (단일), comment(dropReason)
+%% - 권한: Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능.
+%% - API: POST /v2/measures/approvals/requests/drop
+%% - 흐름: transfer와 동일하나 단일 measureId만 처리 (loop 없음)
+%% ============================================================
+sequenceDiagram
+    participant Client as 승인요청자(Client)
+    participant Request as RequestCommand<br/>(Drop 요청 API)
+    participant MeasurePort as MeasureLevelCodeQueryPort<br/>(getNodeMeasureById)
+    participant UserBusinessPort as UserBusinessQueryPort<br/>(사업 내 역할 조회)
+    participant Persistence as Persistence<br/>(DB 반영)
+
+    Client ->> Request: Drop 신청 (CreateMeasureDropApprovalRequest)
+    Note right of Request: req: measureId, dropReason(comment)
+
+    Request ->> MeasurePort: getNodeMeasureById(measureId)
+    MeasurePort -->> Request: Optional<NodeMeasureDto>
+
+    alt measure 없음
+        Request -->> Client: error (APPROVAL_MEASURE_NOT_FOUND)
+    else 조회된 measure 존재
+        Request ->> Request: 권한 검증 (Measure Owner 또는 해당 사업 PMO·Admin)
+        Request ->> UserBusinessPort: findRoleCode(현재요청자, measure.nodeBusinessId)
+        UserBusinessPort -->> Request: Optional<roleCode>
+
+        alt 권한 없음
+            Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
+        else 권한 있음
+            Request ->> Request: pmoId = measure.getPmoId()
+            alt pmoId == null
+                Request -->> Client: error (APPROVAL_APPROVER_REQUIRED)
+            else pmoId 있음
+                Request ->> Persistence: 승인 요청 데이터 반영
+                Note right of Persistence: measure_approval INSERT (approvalType=DROP, status=REQUEST)<br/>measure_drop_approval INSERT (dropReason)<br/>measure_approver INSERT (approverId=pmoId, approval_order=1)<br/>measure_approval_history INSERT (로그 유형: 요청)<br/>measure_log INSERT (DROP_REQUEST)<br/>node_measure update_time 갱신
+            end
+        end
+    end
+    Request -->> Client: Drop 요청 접수 (BaseResDto.success(true))

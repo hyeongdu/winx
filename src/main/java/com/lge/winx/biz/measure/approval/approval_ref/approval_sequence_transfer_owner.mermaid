@@ -1,0 +1,45 @@
+%% ============================================================
+%% Measure 권한(Owner) 이관 승인 요청 시퀀스
+%% - req: toOwnerId(userId), comment, measure_id_list
+%% - 권한: Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능.
+%% - API: POST /v2/measures/approvals/requests/measure-owner-transfer
+%% - 흐름: measure_id_list for 루프 → 단일 건마다 processSingleMeasureOwnerTransferRequest
+%%   1) measure 조회 2) 권한 검증(validateMeasureOwnerTransferRequestPermission) 3) pmoId null 시 APPROVAL_APPROVER_REQUIRED
+%%   4) measure_approval INSERT 5) measure_owner_transfer_approval INSERT 6) measure_approver INSERT 7) history·log 8) updateTime
+%% ============================================================
+sequenceDiagram
+    participant Client as 승인요청자(Client)
+    participant Request as RequestCommand<br/>(권한 이관 요청 API)
+    participant MeasurePort as MeasureLevelCodeQueryPort<br/>(getNodeMeasureById)
+    participant UserBusinessPort as UserBusinessQueryPort<br/>(사업 내 역할 조회)
+    participant Persistence as Persistence<br/>(DB 반영)
+
+    Client ->> Request: 권한 이관 신청 (CreateMeasureOwnerTransferApprovalRequest)
+    Note right of Request: req: toOwnerId, comment, measure_id_list
+
+    loop measure_id_list 각 measureId에 대해
+        Request ->> MeasurePort: getNodeMeasureById(measureId)
+        MeasurePort -->> Request: Optional<NodeMeasureDto>
+
+        alt measure 없음
+            Request -->> Client: error (APPROVAL_MEASURE_NOT_FOUND)
+        else 조회된 measure 존재
+            Request ->> Request: validateMeasureOwnerTransferRequestPermission(measure)
+            Note right of Request: Measure Owner 또는 해당 사업 PMO·Admin<br/>UserBusinessQueryPort.findRoleCode → PMO or ADMIN
+            Request ->> UserBusinessPort: findRoleCode(현재요청자, measure.nodeBusinessId)
+            UserBusinessPort -->> Request: Optional<roleCode>
+
+            alt 권한 없음
+                Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
+            else 권한 있음
+                Request ->> Request: pmoId = measure.getPmoId()
+                alt pmoId == null
+                    Request -->> Client: error (APPROVAL_APPROVER_REQUIRED)
+                else pmoId 있음
+                    Request ->> Persistence: 승인 요청 데이터 반영
+                    Note right of Persistence: measure_approval INSERT (approvalType=PERMISSION_TRANSFER, status=REQUEST)<br/>measure_owner_transfer_approval INSERT (fromOwnerId, toOwnerId, transferReason)<br/>measure_approver INSERT (approverId=pmoId, approval_order=1)<br/>measure_approval_history INSERT (로그 유형: 요청)<br/>measure_log INSERT (TRANSFER_REQUEST)<br/>node_measure update_time 갱신
+                end
+            end
+        end
+    end
+    Request -->> Client: 권한 이관 요청 접수 (BaseResDto.success(true))
