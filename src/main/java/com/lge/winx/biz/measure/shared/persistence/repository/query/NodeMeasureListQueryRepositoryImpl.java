@@ -27,19 +27,36 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
     @Override
     public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today) {
-        String where = " where (:moduleId is null or n.id = :moduleId)";
+        String from = " from NodeMeasure n " +
+                "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
+                "left join NodeProject np on np.id = ni.nodeProjectId " +
+                "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
+                "left join NodeModule nm on nm.id = nw.nodeModuleId ";
+        String where = " where (:moduleId is null or nm.id = :moduleId)" +
+                " and (:workstreamId is null or nw.id = :workstreamId)" +
+                " and (:projectId is null or np.id = :projectId)" +
+                " and (:initiativeId is null or ni.id = :initiativeId)" +
+                " and (:ownerId is null or n.measureOwnerId = :ownerId)";
         String orderBy = buildOrderBy(pageable);
 
         List<NodeMeasure> measures = entityManager.createQuery(
-                        "select n from NodeMeasure n" + where + orderBy, NodeMeasure.class)
+                        "select distinct n" + from + where + orderBy, NodeMeasure.class)
                 .setParameter("moduleId", request.getModuleId())
+                .setParameter("workstreamId", request.getWorkstreamId())
+                .setParameter("projectId", request.getProjectId())
+                .setParameter("initiativeId", request.getInitiativeId())
+                .setParameter("ownerId", request.getOwnerId())
                 .setFirstResult((int) pageable.getOffset())
                 .setMaxResults(pageable.getPageSize())
                 .getResultList();
 
         Long total = entityManager.createQuery(
-                        "select count(n) from NodeMeasure n" + where, Long.class)
+                        "select count(distinct n.id)" + from + where, Long.class)
                 .setParameter("moduleId", request.getModuleId())
+                .setParameter("workstreamId", request.getWorkstreamId())
+                .setParameter("projectId", request.getProjectId())
+                .setParameter("initiativeId", request.getInitiativeId())
+                .setParameter("ownerId", request.getOwnerId())
                 .getSingleResult();
 
         List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();

@@ -29,19 +29,19 @@ public class NodeMeasureListRequest {
 
     @Schema(description = "Module ID", example = "101")
     private Long moduleId;
-//
-//    @Schema(description = "Workstream ID", example = "201")
-//    private Long workstreamId;
-//
-//    @Schema(description = "Project ID", example = "301")
-//    private Long projectId;
-//
-//    @Schema(description = "Initiative ID", example = "401")
-//    private Long initiativeId;
-//
-//    @Schema(description = "Owner ID", example = "10001")
-//    private Long ownerId;
-//
-//    @Schema(description = "Department ID", example = "501")
-//    private Long departmentId;
+
+    @Schema(description = "Workstream ID", example = "201")
+    private Long workstreamId;
+
+    @Schema(description = "Project ID", example = "301")
+    private Long projectId;
+
+    @Schema(description = "Initiative ID", example = "401")
+    private Long initiativeId;
+
+    @Schema(description = "Owner ID", example = "10001")
+    private Long ownerId;
+
+    @Schema(description = "Department ID", example = "501")
+    private Long departmentId;
 }
