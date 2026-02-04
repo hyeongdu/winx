@@ -17,6 +17,16 @@ public interface MeasureApprovalCommandPort {
     void createLevelApprovalDetail(Long measureApprovalId, String fromMeasureLevelCode, String toMeasureLevelCode);
 
     /**
+     * 권한 이관 승인 상세 생성 (measure_owner_transfer_approval INSERT)
+     */
+    void createOwnerTransferDetail(Long measureApprovalId, Long fromOwnerId, Long toOwnerId, String transferReason);
+
+    /**
+     * 폐기(Drop) 승인 상세 생성 (measure_drop_approval INSERT)
+     */
+    void createDropDetail(Long measureApprovalId, String dropReason);
+
+    /**
      * 승인자 등록 (measure_approver) 
      *
      * @return measure_approver.id

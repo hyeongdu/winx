@@ -120,6 +120,10 @@ measure owner 부서
 
 === MeasureApprovalListQueryRepositoryImpl 쿼리 구성 방식 ===
 
+여기서, 하나 추가 된게, 특정 measure에서 
+measure owner는 pmo, controller ,leader와 role이 겹칠 수 있는데,
+그럴 경우 controller, leader의 데이터로 전달해주면 될 듯 
+
 1. 기본 JPQL 구조 (businessId 유무에 따라 From 기준 분기)
    - businessId 있음: 기준을 measure로 둠
      · select distinct a from NodeMeasure m inner join MeasureApproval a on a.nodeMeasureId = m.id left join MeasureLevelApproval la ...

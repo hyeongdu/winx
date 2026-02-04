@@ -21,6 +21,43 @@ public class MeasureApprovalHistoryLogCommandService {
     private final MeasureLogCommandPort measureLogCommandPort;
 
     /**
+     * 권한 이관 승인 요청(REQUEST) 시 이력 및 로그 기록.
+     *
+     * @param measureLevelCodeAtLog 로그 시점 measure의 레벨 상태 (measure_level_code)
+     */
+    public void recordOwnerTransferRequestHistoryAndLog(
+            Long measureApprovalId,
+            Long measureApproverId,
+            Long nodeMeasureId,
+            String measureLevelCodeAtLog,
+            String comment) {
+        recordHistoryAndLog(
+                measureApprovalId, measureApproverId, nodeMeasureId,
+                ComApprovalTypeCode.PERMISSION_TRANSFER.getCode(), ComApprovalLogTypeCode.REQUEST.getCode(),
+                measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
+                MeasureLogTypeCode.TRANSFER_REQUEST.getCode(), comment);
+    }
+
+    /**
+     * 폐기(Drop) 승인 요청(REQUEST) 시 이력 및 로그 기록.
+     *
+     * @param measureLevelCodeAtLog 로그 시점 measure의 레벨 상태 (measure_level_code)
+     */
+    public void recordDropRequestHistoryAndLog(
+            Long measureApprovalId,
+            Long measureApproverId,
+            Long nodeMeasureId,
+            String measureLevelCodeAtLog,
+            String comment) {
+        recordHistoryAndLog(
+                measureApprovalId, measureApproverId, nodeMeasureId,
+                ComApprovalTypeCode.DROP.getCode(),
+                ComApprovalLogTypeCode.REQUEST.getCode(),
+                measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
+                MeasureLogTypeCode.DROP_REQUEST.getCode(), comment);
+    }
+
+    /**
      * 레벨 상향 승인 요청(REQUEST) 시 이력 및 로그 기록.
      * measure_log에는 로그가 쌓일 때의 measure 레벨(measureLevelCodeAtLog)을 기록.
      *

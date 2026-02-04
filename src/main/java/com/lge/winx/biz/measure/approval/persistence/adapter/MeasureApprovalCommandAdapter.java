@@ -8,10 +8,14 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprovalHistory;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureDropApproval;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureOwnerTransferApproval;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApprovalHistoryJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApprovalJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApproverJpaRepository;
+import com.lge.winx.biz.measure.shared.persistence.repository.MeasureDropApprovalJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureLevelApprovalJpaRepository;
+import com.lge.winx.biz.measure.shared.persistence.repository.MeasureOwnerTransferApprovalJpaRepository;
 
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -26,6 +30,8 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
 
     private final MeasureApprovalJpaRepository measureApprovalJpaRepository;
     private final MeasureLevelApprovalJpaRepository measureLevelApprovalJpaRepository;
+    private final MeasureOwnerTransferApprovalJpaRepository measureOwnerTransferApprovalJpaRepository;
+    private final MeasureDropApprovalJpaRepository measureDropApprovalJpaRepository;
     private final MeasureApproverJpaRepository measureApproverJpaRepository;
     private final MeasureApprovalHistoryJpaRepository measureApprovalHistoryJpaRepository;
 
@@ -55,6 +61,28 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
         detail.setRegId(ContextInfoUtil.getContextUser().id());
         detail.setRegDtm(AppClock.nowDateTime());
         measureLevelApprovalJpaRepository.save(detail);
+    }
+
+    @Override
+    public void createOwnerTransferDetail(Long measureApprovalId, Long fromOwnerId, Long toOwnerId, String transferReason) {
+        MeasureOwnerTransferApproval entity = new MeasureOwnerTransferApproval();
+        entity.setMeasureApprovalId(measureApprovalId);
+        entity.setFromOwnerId(fromOwnerId);
+        entity.setToOwnerId(toOwnerId);
+        entity.setTransferReason(transferReason);
+        entity.setRegId(ContextInfoUtil.getContextUser().id());
+        entity.setRegDtm(AppClock.nowDateTime());
+        measureOwnerTransferApprovalJpaRepository.save(entity);
+    }
+
+    @Override
+    public void createDropDetail(Long measureApprovalId, String dropReason) {
+        MeasureDropApproval entity = new MeasureDropApproval();
+        entity.setMeasureApprovalId(measureApprovalId);
+        entity.setDropReason(dropReason);
+        entity.setRegId(ContextInfoUtil.getContextUser().id());
+        entity.setRegDtm(AppClock.nowDateTime());
+        measureDropApprovalJpaRepository.save(entity);
     }
 
     @Override
