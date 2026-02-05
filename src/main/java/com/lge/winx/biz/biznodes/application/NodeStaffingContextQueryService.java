@@ -102,16 +102,16 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 .map(dto -> toStaffingUserResponse(dto, codeMaps))
                 .collect(Collectors.toMap(StaffingUserDto::getId, v -> v, (a, b) -> a));
 
-        List<StaffingUserDto> boardCoachCandidates =
-                filterCandidatesByMinRank(candidates, candidateById, MIN_BOARD_COACH);
-        List<StaffingUserDto> measureOwnerCandidates =
-                filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_OWNER);
-        List<StaffingUserDto> measureControllerCandidates =
-                filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_CONTROLLER);
-        List<StaffingUserDto> moduleLeaderCandidates =
-                filterCandidatesByMinRank(candidates, candidateById, MIN_MODULE_LEADER);
-        List<StaffingUserDto> pmoCandidates =
-                filterCandidatesByMinRank(candidates, candidateById, MIN_PMO);
+        List<StaffingUserDto> boardCoachCandidates = filterCandidatesByMinRank(candidates, candidateById,
+                MIN_BOARD_COACH);
+        List<StaffingUserDto> measureOwnerCandidates = (type == NodeType.MEASURE) // MEASURE 노드의 경우만 후보자 조회
+                ? filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_OWNER)
+                : List.of();
+        List<StaffingUserDto> measureControllerCandidates = filterCandidatesByMinRank(candidates, candidateById,
+                MIN_MEASURE_CONTROLLER);
+        List<StaffingUserDto> moduleLeaderCandidates = filterCandidatesByMinRank(candidates, candidateById,
+                MIN_MODULE_LEADER);
+        List<StaffingUserDto> pmoCandidates = filterCandidatesByMinRank(candidates, candidateById, MIN_PMO);
         NodeStaffingCandidatesDto candidateWrapper = new NodeStaffingCandidatesDto();
         candidateWrapper.setPmo(pmoCandidates);
         candidateWrapper.setModuleLeader(moduleLeaderCandidates);
