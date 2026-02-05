@@ -42,7 +42,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
 
         // folders (business 하위에 하나만 존재)
         List<NodeFolder> folders = nodeTreeQueryPort.findFoldersByBusinessId(businessId).stream()
-                .sorted(Comparator.comparing(NodeFolder::getId))
+                .sorted(Comparator.comparing(NodeFolder::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> folderNodeById = new HashMap<>();
         for (NodeFolder folder : folders) {
@@ -62,7 +62,9 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             moduleById.put(module.getId(), module);
         }
         List<NodeModule> modules = moduleById.values().stream()
-                .sorted(Comparator.comparing(NodeModule::getId))
+                .sorted(Comparator
+                        .comparing((NodeModule module) -> Boolean.TRUE.equals(module.getIsTmp()))
+                        .thenComparing(NodeModule::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> moduleNodeById = new HashMap<>();
         for (NodeModule module : modules) {
@@ -87,7 +89,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         // workstreams (module 하위)
         List<Long> moduleIds = modules.stream().map(NodeModule::getId).toList();
         List<NodeWorkstream> workstreams = nodeTreeQueryPort.findWorkstreamsByModuleIds(moduleIds).stream()
-                .sorted(Comparator.comparing(NodeWorkstream::getId))
+                .sorted(Comparator.comparing(NodeWorkstream::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> workstreamNodeById = new HashMap<>();
         for (NodeWorkstream workstream : workstreams) {
@@ -106,7 +108,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         // projects (workstream 하위, 존재할 수도/없을 수도 있음)
         List<Long> workstreamIds = workstreams.stream().map(NodeWorkstream::getId).toList();
         List<NodeProject> projects = nodeTreeQueryPort.findProjectsByWorkstreamIds(workstreamIds).stream()
-                .sorted(Comparator.comparing(NodeProject::getId))
+                .sorted(Comparator.comparing(NodeProject::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> projectNodeById = new HashMap<>();
         for (NodeProject project : projects) {
@@ -132,7 +134,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             initiativeById.put(initiative.getId(), initiative);
         }
         List<NodeInitiative> initiatives = initiativeById.values().stream()
-                .sorted(Comparator.comparing(NodeInitiative::getId))
+                .sorted(Comparator.comparing(NodeInitiative::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> initiativeNodeById = new HashMap<>();
         for (NodeInitiative initiative : initiatives) {
@@ -162,7 +164,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         // measures (initiative 하위)
         List<Long> initiativeIds = initiatives.stream().map(NodeInitiative::getId).toList();
         List<NodeMeasure> measures = nodeTreeQueryPort.findMeasuresByInitiativeIds(initiativeIds).stream()
-                .sorted(Comparator.comparing(NodeMeasure::getId))
+                .sorted(Comparator.comparing(NodeMeasure::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         for (NodeMeasure measure : measures) {
             NodeTreeNodeDto measureNode = NodeTreeNodeDto.of(
@@ -177,17 +179,18 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
 
         NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
-        sortChildrenById(root);
+        sortChildrenByName(root);
         return dto;
     }
 
-    private void sortChildrenById(NodeTreeNodeDto node) {
+    private void sortChildrenByName(NodeTreeNodeDto node) {
         if (node.getChildren() == null || node.getChildren().isEmpty()) {
             return;
         }
-        node.getChildren().sort(Comparator.comparing(NodeTreeNodeDto::getId, Comparator.nullsLast(Long::compareTo)));
+        node.getChildren().sort(Comparator.comparing(
+                NodeTreeNodeDto::getName, Comparator.nullsLast(String::compareToIgnoreCase)));
         for (NodeTreeNodeDto child : node.getChildren()) {
-            sortChildrenById(child);
+            sortChildrenByName(child);
         }
     }
 }
