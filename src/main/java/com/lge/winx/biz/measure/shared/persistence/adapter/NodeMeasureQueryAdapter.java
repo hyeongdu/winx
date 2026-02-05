@@ -18,8 +18,8 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     private final NodeMeasureListQueryRepository nodeMeasureListQueryRepository;
 
     @Override
-    public boolean existsByBusinessIdAndName(Long businessId, String name) {
-        return nodeMeasureRepository.existsByNodeBusinessIdAndName(businessId, name);
+    public boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name) {
+        return nodeMeasureRepository.existsByNodeBusinessIdAndName(initiativeId, name);
     }
 
     @Override
