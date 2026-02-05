@@ -8,7 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface NodeMeasureQueryPort {
-    boolean existsByBusinessIdAndName(Long businessId, String name);
+    boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
     Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request);
 

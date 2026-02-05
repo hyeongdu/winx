@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
+import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
@@ -44,13 +45,14 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     private final InitiativeContextQueryPort initiativeContextQueryPort;
     private final MeasureLogCommandPort measureLogCommandPort;
     private final TrackingIdGenerator trackingIdGenerator;
+    private final TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
         Long businessId = request.getBusinessId();
-        if (nodeMeasureQueryPort.existsByBusinessIdAndName(businessId, request.getName())) {
+        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(businessId, request.getName())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
 
@@ -69,7 +71,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
         command.setName(request.getName());
         command.setDescription(request.getDescription());
-        command.setInitiativeId(request.getInitiativeId() == null ? 0 : request.getInitiativeId());
+        command.setInitiativeId(request.getInitiativeId());
         command.setOwnerId(request.getMeasureOwnerId());
         command.setPmoId(request.getPmoId());
         command.setModuleLeaderId(request.getModuleLeaderId());
@@ -103,7 +105,13 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     }
 
     private void prepareContextWhenInitiativeNull(CreateNodeMeasureRequest request) {
-        // TODO: implement when initiativeId is null
+        InitiativeContextDto tempContext = tempInitiativeContextQueryUseCase.getTempContext(request.getBusinessId());
+
+        request.setModuleId(tempContext.getModuleId());
+        request.setWorkstreamId(tempContext.getWorkstreamId());
+        request.setProjectId(tempContext.getProjectId());
+        request.setInitiativeId(tempContext.getInitiativeId());
+
     }
 
     private void validateContextWhenInitiativePresent(CreateNodeMeasureRequest request) {
