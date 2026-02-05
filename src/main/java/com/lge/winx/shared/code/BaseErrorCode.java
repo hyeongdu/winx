@@ -45,6 +45,9 @@ public enum BaseErrorCode {
     NODE_CREATE_USER_NOT_FOUND(309, "사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_BUSINESS_MISMATCH(310, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
 
+    // 400 원준
+    NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+
     ;
 
     private final int code;

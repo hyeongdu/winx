@@ -1,128 +1,11 @@
-승인 조회 페이지
-1. 사업에 속한 user인지 확인
-2. 해당 사업에서 role에 따라 분기
-- admin / pmo -> 
-전체 해당 사업의 승인 건을 가져옴 
-
-
-
-- 승차 승인 경우 해당 단계에 따라 1~4 중에 하나로 가져와야함 
-
-1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
-						
-3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
-						
-4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
-
-
-- 단일 승인의 경우 요청 / 승인 단계로 만 가져옴 
-1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	승인	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	Controller가 승인한 날짜
-
-
-
-물론 하나의 요청에 대해 한줄의 데이터로 묶여야하고  요청 / 승인취소 / 승인요청취소 / 재검토 / 승인이라는 상태값을 가져야함
-
-drop / 권한이관 / 레벨상승 모두 가져와야함 
-승인자(승인대기자)의 경우 최종 승인이 나면 실제로 승인한 사람의 이름이 되어야함 요청 대상이 아닌 
-
-
-승차 승인은 아래와 같은 예시 대로 구현해줘. 
-
-화면기준	자신이 MEASURE OWNER 역할인 MEASURE에 대해서					
-순차승인	C->L->P					
-1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
-						
-3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
-						
-4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
-						
-						
-						
-						
-화면기준	자신이 Controller 역할인 MEASURE에 대해서 					
-순차승인	C->L->P					
-1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	승인	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	Controller가 승인한 날짜
-						
-이후 단계는 승인 상태 노출 x 						
-						
-						
-						
-						
-						
-화면기준	자신이 Leader 역할인 MEASURE에 대해서					
-순차승인	C->L->P					
-1. 최초 승인 요청 (미노출 -> 자신의 승인으로 넘어오지 않았음으로)	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
-						
-3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Leader가 승인한 날짜
-						
-이후 단계는 승인 상태 노출 x 						
-						
-						
-						
-화면기준	사업 pmo / admin 의 경우 measure role에 상관없이					
-순차승인	C->L->P					
-1. 최초 승인 요청 	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일(최신 승인일)
-	il2	요청	Controller 이름	measure_owener가 요청한 날짜	measure_owenr가 요청한 날짜	-
-						
-2. Controller 승인 / Leader 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Leader 이름	measure_owener가 요청한 날짜	Leader가 승인을 요청받은 날짜(Controller가 승인한 날짜)	Controller가 승인한 날짜
-						
-3. Leader 승인 / Pmo 승인대기	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	요청	Pmo 이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Leader가 승인한 날짜
-						
-4. Pmo 승인 완료	요청레벨	승인상태	승인자(승인대기자)	최초요청일	승인요청일	승인일
-	il2	승인	Pmo이름	measure_owener가 요청한 날짜	PMO가 승인을 요청받은 날짜(Leader가  승인한 날짜)	Pmo가 승인한 날짜
-
-
-
-
-전달해야하는 필드는 
-메저 id
-메저 tracking id
-메저 Name
-승인 테이블 일련번호
-승인자 테이블 일련번호
-승인 comment 
-승인자 comment 
-요청 레벨 
-measure owner 이름 
-measure owner 부서 
-승인자 이름 
-승인자 직급
-요청일 
-승인일 
-
 
 === MeasureApprovalListQueryRepositoryImpl 쿼리 구성 방식 ===
 
-여기서, 하나 추가 된게, 특정 measure에서 
-measure owner는 pmo, controller ,leader와 role이 겹칠 수 있는데,
-그럴 경우 controller, leader의 데이터로 전달해주면 될 듯 
+admin / pmo는 해당 사업의 전체 measure의 데이터에 접근할 수 있고, 
+
+measure_owner/ controller / leader /board coach는 각자 속한 measure에 대해서만 접근할 수 있는데,
+
+· 역할 중복 규칙: MEASURE_OWNER만 같은 measure에서 다른 역할 1개를 추가로 가질 수 있음 (owner+controller, owner+leader, owner+board_coach 중 하나만). CONTROLLER/LEADER/BOARD_COACH/PMO는 한 measure에 하나의 역할만 가짐. 
 
 1. 기본 JPQL 구조 (businessId 유무에 따라 From 기준 분기)
    - businessId 있음: 기준을 measure로 둠
@@ -140,7 +23,7 @@ measure owner는 pmo, controller ,leader와 role이 겹칠 수 있는데,
 
 2. 필터 조건 (filter != null 일 때만, 각 항목은 값이 있을 때만 조건 추가)
    - businessId 있음 → From/Where에서 처리 (NodeMeasure m 기준 + where m.nodeBusinessId = :businessId), 별도 AND 없음
-   - restrictToMyMeasures && contextUserId 있음 → and (m.measureOwnerId = :contextUserId or m.moduleLeaderId = :contextUserId or m.moduleControllerId = :contextUserId)
+   - restrictToMyMeasures && contextUserId 있음 → left join MeasureApprover ap (REQUEST) 후 역할별 단계 가시성. (한 measure에서 controller/leader/board_coach 중 두 role 동시 보유 불가이므로, board_coach단독=전체, owner단독=전체, controller단독=order in (1,2,3)·완료, leader단독=order in (2,3)·완료만 적용)
    - measureIds 비어있지 않음 → and m.id in :measureIds
    - measureNames 비어있지 않음 → and ( lower(m.name) like lower(concat('%', :measureName0, '%')) or ... )  (OR 조건, 부분 일치)
    - measureOwnerIds 비어있지 않음 → and m.measureOwnerId in :measureOwnerIds
@@ -163,3 +46,75 @@ measure owner는 pmo, controller ,leader와 role이 겹칠 수 있는데,
    - 동일 JPQL에서 "from" 부터 " order by" 직전까지 잘라서 사용
    - select count(distinct a) + (from ... where ... ) 로 count 쿼리 실행
    - 동일 params 로 바인딩 → 페이징용 total 반환
+
+
+=== 케이스별 화면 표시 (승차 승인 C→L→P, order 1=Controller 2=Leader 3=PMO) ===
+
+· 컬럼: 승인상태 | 승인자(승인대기자) | 최초요청일 | 요청일 | 승인일
+  - 최초요청일 = measure_owner가 요청한 날짜 (measure_approval.request_date)
+  - 요청일 = 현재 승인대기자가 요청받은 날짜 (해당 measure_approver.requested_date 또는 직전 승인일)
+  - 승인일 = 표시된 승인자가 실제 승인한 날짜 (해당 measure_approver.approved_date)
+· 완료 건은 조회자 본인이 승인한 행이 있으면 "승인자=본인, 승인일=내가 승인한 날짜"로 표시.
+
+--- 1) 나는 이 measure에 대해 MEASURE_OWNER만 해당 (controller/leader 아님) ---
+  · 단계1 (Controller 승인대기): 목록에 뜸
+      승인상태=요청 | 승인자=Controller | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=-
+  · 단계2 (Leader 승인대기): 목록에 뜸
+      승인상태=요청 | 승인자=Leader | 최초요청일=owner 요청일 | 요청일=Controller 승인일(=Leader가 요청받은 날짜) | 승인일=Controller 승인한 날짜
+  · 단계3 (PMO 승인대기): 목록에 뜸
+      승인상태=요청 | 승인자=PMO | 최초요청일=owner 요청일 | 요청일=Leader 승인일(=PMO가 요청받은 날짜) | 승인일=Leader 승인한 날짜
+  · 완료: 목록에 뜸
+      승인상태=승인 | 승인자=PMO | 최초요청일=owner 요청일 | 요청일=PMO가 요청받은 날짜 | 승인일=PMO 승인한 날짜
+
+--- 2) 나는 이 measure에 대해 CONTROLLER만 해당 (owner/leader 아님) ---
+  · 단계1 (내 차례): 목록에 뜸
+      승인상태=요청 | 승인자=나(Controller) | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=-
+  · 단계2 (Leader 승인대기): 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller) | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+  · 단계3 (PMO 승인대기):  목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller)  | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+  · 완료: 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller)  | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+
+--- 3) 나는 이 measure에 대해 LEADER만 해당 ---
+  · 단계1 (Controller 승인대기): 목록에 안 뜸
+  · 단계2 (내 차례): 목록에 뜸
+      승인상태=요청 | 승인자=나(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=Controller 승인한 날짜
+  · 단계3 (PMO 승인대기): 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=내가 승인한 날짜
+  · 완료: 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=내가 승인한 날짜
+
+--- 4) 나는 이 measure에 대해 BOARD_COACH만 해당 ---
+  · 단계1: 승인상태=요청 | 승인자=Controller | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=-
+  · 단계2: 승인상태=요청 | 승인자=Leader | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=Controller 승인한 날짜
+  · 단계3: 승인상태=요청 | 승인자=PMO | 최초요청일=owner 요청일 | 요청일=Leader 승인일 | 승인일=Leader 승인한 날짜
+  · 완료: 승인상태=승인 | 승인자=PMO | 최초요청일=owner 요청일 | 요청일=PMO 요청받은 날짜 | 승인일=PMO 승인한 날짜
+
+--- 5) 나는 MEASURE_OWNER + CONTROLLER → controller처럼만 표시 ---
+  · 단계1 (내 차례): 목록에 뜸
+      승인상태=요청 | 승인자=나(Controller) | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=-
+  · 단계2 (Leader 승인대기): 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller) | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+  · 단계3 (PMO 승인대기):  목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller)  | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+  · 완료: 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Controller)  | 최초요청일=owner 요청일 | 요청일=owner 요청일 | 승인일=내가 승인한 날짜
+
+
+--- 6) 나는 MEASURE_OWNER + LEADER → leader처럼만 표시 ---
+  · 단계1 (Controller 승인대기): 목록에 안 뜸
+  · 단계2 (내 차례): 목록에 뜸
+      승인상태=요청 | 승인자=나(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=Controller 승인한 날짜
+  · 단계3 (PMO 승인대기): 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=내가 승인한 날짜
+  · 완료: 목록에 뜸
+      승인상태=승인 | 승인자=나 OR 실제 승인자(Leader) | 최초요청일=owner 요청일 | 요청일=Controller 승인일 | 승인일=내가 승인한 날짜
+
+--- 7) 나는 MEASURE_OWNER + BOARD_COACH → owner처럼 전체 표시 ---
+  · 단계1~3, 완료: 모두 목록에 뜸. 컬럼값은 1) MEASURE_OWNER만 해당과 동일. 완료 건에서 본인이 승인했으면 승인자=본인, 승인일=내가 승인한 날짜.
+
+· 비고: MEASURE_OWNER만 같은 measure에서 다른 역할 1개를 더 가질 수 있음. CONTROLLER/LEADER/BOARD_COACH는 한 measure에 한 역할만. (위 1~7, 8만 존재.)
+
+--- 8) 사업 PMO / Admin (restrictToMyMeasures=false) ---
+  · 단계1~3, 완료: 모두 목록에 뜸. 컬럼값은 1)와 동일 규칙. 완료 건에서 조회자(PMO)가 최종 승인했으면 승인자=PMO, 승인일=내가 승인한 날짜.

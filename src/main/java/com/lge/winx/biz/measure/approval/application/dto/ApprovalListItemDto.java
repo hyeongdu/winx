@@ -49,14 +49,22 @@ public class ApprovalListItemDto {
     /** Measure Owner 이름 */
     private String measureOwnerName;
     /** Measure Owner 직급 코드 (user.position_code) */
-    private String measureOwnerTitle;
+    private String measureOwnerTitleCode;
+    /** Measure Owner 직급 명 (com_code.position_code 명) */
+    private String measureOwnerTitleName;
 
     /** 요청구분 코드 (00:레벨상향, 01:DROP, 02:권한이관) */
     private String approvalTypeCode;
     /** 요청구분 한글명 */
     private String approvalTypeName;
-    /** 요청 레벨 표시 (레벨상향 시 "IL1→IL2" 등). DROP/권한이관 시 null */
-    private String requestLevelDisplay;
+    /** 요청 시점 레벨 코드 (measure_approval.measure_level_code). 레벨업=from, DROP/권한이관=그때의 레벨 */
+    private String fromMeasureLevelCode;
+    /** 요청 시점 레벨 명 (measure_level.gate_level_name). DROP/권한이관 시 이 값으로 표시 */
+    private String fromMeasureLevelName;
+    /** 목표 레벨 코드 (measure_level_approval.to_measure_level_code). 레벨업 시에만 값 있음 */
+    private String toMeasureLevelCode;
+    /** 목표 레벨 명 (measure_level.gate_level_name). 레벨업 시에만 값 있음 */
+    private String toMeasureLevelName;
 
     /** 승인상태 코드 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02) 건은 조회 대상 아님 */
     private String approvalStatusCode;
@@ -67,11 +75,18 @@ public class ApprovalListItemDto {
     private Long currentApproverId;
     /** 화면에 표시하는 승인자 이름 */
     private String currentApproverName;
-    /** 화면에 표시하는 승인자 직급 코드 */
-    private String currentApproverTitle;
+    /** 화면에 표시하는 승인자 직급 코드 (user.position_code) */
+    private String currentApproverTitleCode;
+    /** 화면에 표시하는 승인자 직급 명 (com_code.position_code 명) */
+    private String currentApproverTitleName;
 
     /** 최초 요청일 (measure_approval.request_date) */
     private LocalDateTime requestDate;
     /** 승인일 (measure_approval.approved_date). 최종 승인 완료 시 값 존재 */
     private LocalDateTime approvedDate;
+
+    /** 이 measure에 대한 조회자의 노출용 역할. UI 단계별 노출 제어용. OWNER/CONTROLLER/LEADER/BOARD_COACH */
+    private String viewerRoleOnMeasure;
+    /** 현재 승인 단계(approval_order). UI에서 controller=1만, leader=2,3만 노출 등에 사용 */
+    private Integer currentApproverOrder;
 }

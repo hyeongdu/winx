@@ -1,0 +1,124 @@
+package com.lge.winx.biz.measure.approval.api.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * 승인 목록 한 행 API 응답 DTO.
+ * <p>
+ * 승인 조회 화면 테이블 한 행. entity명+id 조합 (measureApprovalId, measureApproverId, measureId 등).
+ * 화면 표시용 승인자 정보는 approverUserId, approverUserName, approverUserTitle 로 노출.
+ * </p>
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Schema(description = "승인 목록 한 행 (요청/승인 ID, 메저·Owner·승인자 정보, 요청구분·승인상태·일자)")
+public class ApprovalListItemResponse {
+
+    @Schema(description = "승인 요청 ID (measure_approval.id). 승인/재검토/승인취소 API 호출 시 필수 전달", example = "1")
+    private Long measureApprovalId;
+    @Schema(description = "승인자 행 ID (measure_approver.id). 해당 승인자에게 액션 수행 시 전달. 완료 건이면 null", example = "10")
+    private Long measureApproverId;
+
+    @Schema(description = "사업 ID (node_business.id)", example = "1")
+    private Long businessId;
+    @Schema(description = "메저 ID (node_measure.id)", example = "100")
+    private Long measureId;
+    @Schema(description = "메저 추적 ID (node_measure.tracking_id). 화면에서 메저 식별·링크용")
+    private String measureTrackingId;
+    @Schema(description = "메저 명 (node_measure.name)")
+    private String measureName;
+    @Schema(description = "승인 요청 코멘트 (measure_approval.comment). 요청자가 남긴 요청 사유 등")
+    private String comment;
+    @Schema(description = "승인자 코멘트 (measure_approver.comment). 미완료 시 현재 승인대기자, 최종 승인 시 실제 승인자 코멘트")
+    private String approverComment;
+    @Schema(description = "Measure Owner 부서 (user.department_code, com_code.department_code 명)")
+    private String measureOwnerDepartment;
+    @Schema(description = "Measure Owner 사용자 ID", example = "1000")
+    private Long measureOwnerId;
+    @Schema(description = "Measure Owner 이름")
+    private String measureOwnerName;
+    @Schema(description = "Measure Owner 직급 코드 (user.position_code)", example = "01")
+    private String measureOwnerTitleCode;
+    @Schema(description = "Measure Owner 직급 명 (com_code.position_code 명)")
+    private String measureOwnerTitleName;
+
+    @Schema(description = "요청구분 코드 (00:레벨상향, 01:DROP, 02:권한이관)", example = "00")
+    private String approvalTypeCode;
+    @Schema(description = "요청구분 한글명")
+    private String approvalTypeName;
+    @Schema(description = "요청 시점 레벨 코드 (measure_approval.measure_level_code). 레벨업=from, DROP/권한이관=그때의 레벨", example = "01")
+    private String fromMeasureLevelCode;
+    @Schema(description = "요청 시점 레벨 명 (measure_level.gate_level_name). DROP/권한이관 시 이 값으로 표시", example = "IL1")
+    private String fromMeasureLevelName;
+    @Schema(description = "목표 레벨 코드 (measure_level_approval.to_measure_level_code). 레벨업 시에만 값 있음", example = "02")
+    private String toMeasureLevelCode;
+    @Schema(description = "목표 레벨 명 (measure_level.gate_level_name). 레벨업 시에만 값 있음", example = "IL2")
+    private String toMeasureLevelName;
+
+    @Schema(description = "승인상태 코드 (00:요청, 01:승인, 03:재검토, 04:승인취소)", example = "00")
+    private String approvalStatusCode;
+    @Schema(description = "승인상태 한글명")
+    private String approvalStatusName;
+
+    @Schema(description = "승인자 사용자 ID (member_no). 최종 승인 시 actualApproverId, 미완료 시 승인대기자", example = "2000")
+    private Long approverUserId;
+    @Schema(description = "승인자 이름")
+    private String approverUserName;
+    @Schema(description = "승인자 직급 코드 (user.position_code)", example = "01")
+    private String approverUserTitleCode;
+    @Schema(description = "승인자 직급 명 (com_code.position_code 명)")
+    private String approverUserTitleName;
+
+    @Schema(description = "요청일 (measure_approval.request_date)")
+    private LocalDateTime requestDate;
+    @Schema(description = "승인일 (measure_approval.approved_date)")
+    private LocalDateTime approvedDate;
+
+    /**
+     * Application 계층 DTO를 API 응답 DTO로 변환.
+     */
+    public static ApprovalListItemResponse from(
+            com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        return ApprovalListItemResponse.builder()
+                .measureApprovalId(dto.getRequestId())
+                .measureApproverId(dto.getApprovalId())
+                .businessId(dto.getBusinessId())
+                .measureId(dto.getMeasureId())
+                .measureTrackingId(dto.getMeasureTrackingId())
+                .measureName(dto.getMeasureName())
+                .comment(dto.getComment())
+                .approverComment(dto.getApproverComment())
+                .measureOwnerDepartment(dto.getMeasureOwnerDepartment())
+                .measureOwnerId(dto.getMeasureOwnerId())
+                .measureOwnerName(dto.getMeasureOwnerName())
+                .measureOwnerTitleCode(dto.getMeasureOwnerTitleCode())
+                .measureOwnerTitleName(dto.getMeasureOwnerTitleName())
+                .approvalTypeCode(dto.getApprovalTypeCode())
+                .approvalTypeName(dto.getApprovalTypeName())
+                .fromMeasureLevelCode(dto.getFromMeasureLevelCode())
+                .fromMeasureLevelName(dto.getFromMeasureLevelName())
+                .toMeasureLevelCode(dto.getToMeasureLevelCode())
+                .toMeasureLevelName(dto.getToMeasureLevelName())
+                .approvalStatusCode(dto.getApprovalStatusCode())
+                .approvalStatusName(dto.getApprovalStatusName())
+                .approverUserId(dto.getCurrentApproverId())
+                .approverUserName(dto.getCurrentApproverName())
+                .approverUserTitleCode(dto.getCurrentApproverTitleCode())
+                .approverUserTitleName(dto.getCurrentApproverTitleName())
+                .requestDate(dto.getRequestDate())
+                .approvedDate(dto.getApprovedDate())
+                .build();
+    }
+}

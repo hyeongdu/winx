@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.approval.api;
 
+import com.lge.winx.biz.measure.approval.api.dto.ApprovalListItemResponse;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalApprovalQueryUseCase;
@@ -40,7 +41,7 @@ public class MeasureApprovalApprovalQueryController {
 
     @Operation(summary = "전체 승인 요청 목록 조회", description = "비즈니스 소속 검증 후, PMO/Admin이면 해당 비즈니스 전체, 아니면 본인 소속 measure만 조회. 필터·페이징·멀티셀렉트. 요청취소(02) 제외. 응답에 businessId, requestId, approvalId, measureTrackingId, 승인자/owner 이름·직급·부서, 승인/요청 코멘트 포함.")
     @GetMapping
-    public BaseResDto<Object> getAllApprovals(
+    public BaseResDto<Page<ApprovalListItemResponse>> getAllApprovals(
             @Parameter(description = "비즈니스 ID (필수). context user가 속한 비즈니스만 허용", required = true) @RequestParam Long businessId,
             @Parameter(description = "페이징·정렬 (page, size, sort). 예: page=0&size=20&sort=requestDate,desc") @PageableDefault(size = 20, sort = "requestDate", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(description = "Measure ID 목록 (node_measure.id). 복수 선택 가능") @RequestParam(required = false) List<Long> measureIds,
@@ -60,6 +61,7 @@ public class MeasureApprovalApprovalQueryController {
         request.setMeasureLevelCodes(measureLevelCodes);
 
         Page<ApprovalListItemDto> result = measureApprovalApprovalQueryUseCase.getAllApprovals(request, pageable);
-        return BaseResDto.success(result);
+        Page<ApprovalListItemResponse> response = result.map(ApprovalListItemResponse::from);
+        return BaseResDto.success(response);
     }
 }
