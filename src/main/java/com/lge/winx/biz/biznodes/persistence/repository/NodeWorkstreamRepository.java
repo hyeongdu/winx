@@ -10,4 +10,6 @@ public interface NodeWorkstreamRepository extends JpaRepository<NodeWorkstream, 
 
     List<NodeWorkstream> findByNodeModuleIdInAndIsActiveTrue(List<Long> nodeModuleIds);
     List<NodeWorkstream> findByNodeModuleIdAndIsActiveTrue(Long nodeModuleId);
+
+    boolean existsByNodeModuleIdAndNameAndIsActiveTrueAndIdNot(Long nodeModuleId, String name, Long id);
 }

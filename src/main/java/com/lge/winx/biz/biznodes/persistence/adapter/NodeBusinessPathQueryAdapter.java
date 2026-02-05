@@ -31,4 +31,9 @@ public class NodeBusinessPathQueryAdapter implements NodeBusinessPathQueryPort {
     public Optional<Long> findBusinessIdByProjectId(Long projectId) {
         return Optional.ofNullable(nodeBusinessPathQuerydslRepository.findBusinessIdByProjectId(projectId));
     }
+
+    @Override
+    public Optional<Long> findBusinessIdByInitiativeId(Long initiativeId) {
+        return Optional.ofNullable(nodeBusinessPathQuerydslRepository.findBusinessIdByInitiativeId(initiativeId));
+    }
 }

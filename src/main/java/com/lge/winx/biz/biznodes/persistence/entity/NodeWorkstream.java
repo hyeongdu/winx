@@ -84,4 +84,10 @@ public class NodeWorkstream {
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
     }
+
+    public void rename(String name, String updId, LocalDateTime updDtm) {
+        this.name = name;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.biznodes.persistence.query;
 
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeFolder.nodeFolder;
+import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProject;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeWorkstream.nodeWorkstream;
@@ -60,6 +61,40 @@ public class NodeBusinessPathQuerydslRepository {
                         .and(nodeFolder.isActive.isTrue()))
                 .where(nodeProject.id.eq(projectId)
                         .and(nodeProject.isActive.isTrue()))
+                .fetchOne();
+    }
+
+    public Long findBusinessIdByInitiativeId(Long initiativeId) {
+        Long byProject = queryFactory
+                .select(nodeModule.nodeBusinessId.coalesce(nodeFolder.nodeBusinessId))
+                .from(nodeInitiative)
+                .join(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId)
+                        .and(nodeProject.isActive.isTrue()))
+                .join(nodeWorkstream).on(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId)
+                        .and(nodeWorkstream.isActive.isTrue()))
+                .join(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId)
+                        .and(nodeModule.isActive.isTrue()))
+                .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
+                        .and(nodeFolder.isActive.isTrue()))
+                .where(nodeInitiative.id.eq(initiativeId)
+                        .and(nodeInitiative.isActive.isTrue())
+                        .and(nodeInitiative.nodeProjectId.isNotNull()))
+                .fetchOne();
+        if (byProject != null) {
+            return byProject;
+        }
+        return queryFactory
+                .select(nodeModule.nodeBusinessId.coalesce(nodeFolder.nodeBusinessId))
+                .from(nodeInitiative)
+                .join(nodeWorkstream).on(nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
+                        .and(nodeWorkstream.isActive.isTrue()))
+                .join(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId)
+                        .and(nodeModule.isActive.isTrue()))
+                .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
+                        .and(nodeFolder.isActive.isTrue()))
+                .where(nodeInitiative.id.eq(initiativeId)
+                        .and(nodeInitiative.isActive.isTrue())
+                        .and(nodeInitiative.nodeWorkstreamId.isNotNull()))
                 .fetchOne();
     }
 }

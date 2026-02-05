@@ -44,6 +44,11 @@ public enum BaseErrorCode {
     NODE_CREATE_UNSUPPORTED_TYPE(308, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_USER_NOT_FOUND(309, "사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_BUSINESS_MISMATCH(310, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_UPDATE_UNAUTHORIZED(311, "노드 수정 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    NODE_UPDATE_NOT_FOUND(312, "노드 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_UPDATE_DUPLICATE_NAME(313, "해당 상위 노드에 동일한 이름이 있습니다.", HttpStatus.CONFLICT),
+    NODE_UPDATE_BUSINESS_MISMATCH(314, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_UPDATE_UNSUPPORTED_TYPE(315, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

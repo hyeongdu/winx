@@ -10,4 +10,6 @@ public interface NodeBusinessPathQueryPort {
     Optional<Long> findBusinessIdByWorkstreamId(Long workstreamId);
 
     Optional<Long> findBusinessIdByProjectId(Long projectId);
+
+    Optional<Long> findBusinessIdByInitiativeId(Long initiativeId);
 }

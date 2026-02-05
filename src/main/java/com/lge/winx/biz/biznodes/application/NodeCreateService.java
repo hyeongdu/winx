@@ -8,7 +8,7 @@ import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.application.support.NodeBusinessResolver;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
@@ -44,7 +44,10 @@ public class NodeCreateService implements NodeCreateUseCase {
         Long userId = resolveUserId();
         User user = resolveUser(userId);
 
-        Long businessId = resolveBusinessId(command.getType(), command.getParentType(), command.getParentId());
+        Long businessId = NodeBusinessResolver.resolveBusinessId(
+                command.getParentType(),
+                command.getParentId(),
+                nodeBusinessPathQueryPort);
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
 
@@ -85,34 +88,6 @@ public class NodeCreateService implements NodeCreateUseCase {
         }
     }
 
-    private Long resolveBusinessId(NodeType type, NodeType parentType, Long parentId) {
-        if (type == NodeType.MODULE && parentType == NodeType.BUSINESS) {
-            NodeBusiness business = nodeCreatePort.findBusiness(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-            return business.getId();
-        }
-        if (type == NodeType.MODULE && parentType == NodeType.FOLDER) {
-            return nodeBusinessPathQueryPort.findBusinessIdByFolderId(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-        }
-        if (type == NodeType.WORKSTREAM && parentType == NodeType.MODULE) {
-            return nodeBusinessPathQueryPort.findBusinessIdByModuleId(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-        }
-        if (type == NodeType.PROJECT && parentType == NodeType.WORKSTREAM) {
-            return nodeBusinessPathQueryPort.findBusinessIdByProjectId(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-        }
-        if (type == NodeType.INITIATIVE && parentType == NodeType.WORKSTREAM) {
-            return nodeBusinessPathQueryPort.findBusinessIdByWorkstreamId(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-        }
-        if (type == NodeType.INITIATIVE && parentType == NodeType.PROJECT) {
-            return nodeBusinessPathQueryPort.findBusinessIdByProjectId(parentId)
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND));
-        }
-        throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_PARENT);
-    }
 
     private Long createByType(NodeCreateCommand command, String regId, LocalDateTime regDtm) {
         return switch (command.getType()) {
