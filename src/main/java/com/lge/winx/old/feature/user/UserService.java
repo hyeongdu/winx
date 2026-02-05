@@ -2,6 +2,7 @@ package com.lge.winx.old.feature.user;
 
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.old.domain.common.CommonUserPermission;
 import com.lge.winx.old.domain.user.User;
 import com.lge.winx.old.feature.user.dto.LoginRequest;
 import com.lge.winx.old.feature.user.dto.TmpUserDto;
@@ -62,6 +63,18 @@ public class UserService {
             throw new RuntimeException("임시 사용자 정보를 찾을 수 없습니다.");
         }
 
+        CommonUserPermission permission = user.getPermission();
+
+        String roleCode = switch (permission.getPermissionCode()) {
+            case 0 -> "02";
+            case 1 -> "03";
+            case 2 -> "04";
+            case 3 -> "05";
+            case 4 -> "01";
+            case 5 -> "06";
+            default -> throw new IllegalStateException("Unexpected value: " + permission.getPermissionCode());
+        };
+
 
         com.lge.winx.account.user.persistence.entity.User tmpUserInfo = tmpUserInfoOpt.get();
 
@@ -73,7 +86,7 @@ public class UserService {
             testBusinessId = activeBusinessIdsByUserId.get(0);
         }
 
-        Optional<String> roleCode = userBusinessQueryPort.findRoleCode(tmpUserInfo.getId(), testBusinessId);
+//        Optional<String> roleCode = userBusinessQueryPort.findRoleCode(tmpUserInfo.getId(), testBusinessId);
 
 
         // Check if user has existing session
@@ -107,7 +120,7 @@ public class UserService {
             userDto.setId(String.valueOf(tmpUserInfo.getId()));
             userDto.setName(tmpUserInfo.getName());
             userDto.setEmail(tmpUserInfo.getEmail());
-            userDto.setRoleCode(roleCode.orElse("01"));
+            userDto.setRoleCode(roleCode);
             userDto.setAccessToken(tmpToken);
             userDto.setRefreshToken(tmpToken);
             userDto.setExpirationTime(jwtUtil.getExpirationTime());
