@@ -8,6 +8,7 @@ public class LoginResponse {
     private String id;
     private String name;
     private String email;
+    private String roleCode;
     private TmpUserDto oldUser;
 
 
@@ -15,6 +16,7 @@ public class LoginResponse {
         this.id = dto.getId();
         this.name = dto.getName();
         this.email = dto.getEmail();
+        this.roleCode = dto.getRoleCode();
         this.oldUser = dto.getOldUser();
     }
 }

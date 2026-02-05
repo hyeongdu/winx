@@ -15,5 +15,6 @@ public class UserDto {
     private String refreshToken;
     private Long expirationTime; // milliseconds
     private TmpUserDto oldUser;
+    private String roleCode;
 
 }

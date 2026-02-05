@@ -1,5 +1,6 @@
 package com.lge.winx.old.feature.user;
 
+import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.old.domain.user.User;
 import com.lge.winx.old.feature.user.dto.LoginRequest;
@@ -31,6 +32,8 @@ public class UserService {
 
     private final UserQueryPort userQueryPort;
 
+    private final UserBusinessQueryPort userBusinessQueryPort;
+
     public UserDto login(LoginRequest request) {
         return login(request, false);
     }
@@ -59,7 +62,18 @@ public class UserService {
             throw new RuntimeException("임시 사용자 정보를 찾을 수 없습니다.");
         }
 
+
         com.lge.winx.account.user.persistence.entity.User tmpUserInfo = tmpUserInfoOpt.get();
+
+        List<Long> activeBusinessIdsByUserId = userBusinessQueryPort.findActiveBusinessIdsByUserId(tmpUserInfo.getId());
+
+        Long testBusinessId = 1L;
+
+        if (!activeBusinessIdsByUserId.isEmpty()) {
+            testBusinessId = activeBusinessIdsByUserId.get(0);
+        }
+
+        Optional<String> roleCode = userBusinessQueryPort.findRoleCode(tmpUserInfo.getId(), testBusinessId);
 
 
         // Check if user has existing session
@@ -93,6 +107,7 @@ public class UserService {
             userDto.setId(String.valueOf(tmpUserInfo.getId()));
             userDto.setName(tmpUserInfo.getName());
             userDto.setEmail(tmpUserInfo.getEmail());
+            userDto.setRoleCode(roleCode.orElse("01"));
             userDto.setAccessToken(tmpToken);
             userDto.setRefreshToken(tmpToken);
             userDto.setExpirationTime(jwtUtil.getExpirationTime());

@@ -102,7 +102,8 @@ public class SessionService {
      * @return true if user has an active session
      */
     public boolean hasActiveSession(String userId) {
-        return userSessions.containsKey(userId);
+        return false;
+//        return userSessions.containsKey(userId);
     }
 
     /**
