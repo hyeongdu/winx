@@ -10,13 +10,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_module")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 public class NodeModule {
 
     @Id
@@ -66,4 +64,28 @@ public class NodeModule {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private NodeModule(String name, Long nodeBusinessId, Long nodeFolderId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        this.name = name;
+        this.nodeBusinessId = nodeBusinessId;
+        this.nodeFolderId = nodeFolderId;
+        this.pmoId = pmoId;
+        this.moduleLeaderId = moduleLeaderId;
+        this.moduleControllerId = moduleControllerId;
+        this.boardCoachId = boardCoachId;
+        this.isActive = true;
+        this.isTmp = false;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeModule create(String name, Long nodeBusinessId, Long nodeFolderId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        return new NodeModule(name, nodeBusinessId, nodeFolderId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm);
+    }
 }

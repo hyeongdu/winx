@@ -10,13 +10,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_project")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 public class NodeProject {
 
     @Id
@@ -63,4 +61,27 @@ public class NodeProject {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private NodeProject(String name, Long nodeWorkstreamId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        this.name = name;
+        this.nodeWorkstreamId = nodeWorkstreamId;
+        this.pmoId = pmoId;
+        this.moduleLeaderId = moduleLeaderId;
+        this.moduleControllerId = moduleControllerId;
+        this.boardCoachId = boardCoachId;
+        this.isActive = true;
+        this.isTmp = false;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeProject create(String name, Long nodeWorkstreamId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        return new NodeProject(name, nodeWorkstreamId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm);
+    }
 }

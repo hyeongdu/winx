@@ -10,13 +10,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_workstream")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 public class NodeWorkstream {
 
     @Id
@@ -63,4 +61,27 @@ public class NodeWorkstream {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private NodeWorkstream(String name, Long nodeModuleId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        this.name = name;
+        this.nodeModuleId = nodeModuleId;
+        this.pmoId = pmoId;
+        this.moduleLeaderId = moduleLeaderId;
+        this.moduleControllerId = moduleControllerId;
+        this.boardCoachId = boardCoachId;
+        this.isActive = true;
+        this.isTmp = false;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeWorkstream create(String name, Long nodeModuleId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        return new NodeWorkstream(name, nodeModuleId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm);
+    }
 }

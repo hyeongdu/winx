@@ -37,13 +37,19 @@ public enum BaseErrorCode {
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_INITIATIVE_NOT_FOUND(302, "INITIATIVE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_PARENT_NOT_FOUND(303, "상위 노드 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_UNAUTHORIZED(304, "노드 생성 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    NODE_CREATE_INVALID_STAFFING(305, "담당자 정보가 누락되었습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_DUPLICATE_STAFFING(306, "담당자는 중복될 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_INVALID_PARENT(307, "상위 노드 타입이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_UNSUPPORTED_TYPE(308, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_USER_NOT_FOUND(309, "사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_BUSINESS_MISMATCH(310, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
     ;
 
-    // 메소??
     private final int code;
     private final String value;
     private final HttpStatus httpStatus;

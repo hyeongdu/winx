@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 
 public interface NodeModuleRepository extends JpaRepository<NodeModule, Long> {
+    java.util.Optional<NodeModule> findByIdAndIsActiveTrue(Long id);
+
     List<NodeModule> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
 
     List<NodeModule> findByNodeFolderIdInAndIsActiveTrue(List<Long> nodeFolderIds);
