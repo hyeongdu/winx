@@ -55,3 +55,8 @@ scheduler:
         enabled: false
         cron: "0 19 15 * * *"
         daysBefore: 7
+
+sso:
+  bypass: true
+  test-uid: testuser
+  test-employee-number: 12345

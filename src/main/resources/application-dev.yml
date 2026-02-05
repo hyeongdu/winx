@@ -50,3 +50,9 @@ scheduler:
         enabled: false
         cron: "0 30 10 * * *"
         daysBefore: 7
+
+
+sso:
+  bypass: false
+  test-uid: winx
+  test-employee-number: winx

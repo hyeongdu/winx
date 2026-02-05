@@ -1,0 +1,45 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SSO Redirect Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; }
+    code { background: #f3f3f3; padding: 2px 4px; }
+  </style>
+</head>
+<body>
+  <h1>SSO Redirect Test</h1>
+  <p>Cookies are sent automatically by the browser. Use DevTools to verify.</p>
+
+  <h2>Query Params</h2>
+  <pre id="params"></pre>
+
+  <h2>Cookie Preview</h2>
+  <pre id="cookies"></pre>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const uid = params.get('uid');
+    const emp = params.get('employeenumber');
+    const error = params.get('error');
+
+    let text = '';
+    if (error) {
+      text += 'error=' + error + '\n';
+    }
+    if (uid) {
+      text += 'uid=' + uid + '\n';
+    }
+    if (emp) {
+      text += 'employeenumber=' + emp + '\n';
+    }
+    if (!text) {
+      text = '(no params)';
+    }
+    document.getElementById('params').textContent = text;
+
+  </script>
+</body>
+</html>
