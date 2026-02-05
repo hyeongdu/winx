@@ -10,30 +10,30 @@ public enum BaseErrorCode {
 
     // 0 -100 공통
     SUCCESS(0, "성공", HttpStatus.OK),
-    ETC_ERROR(1, "기타 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    ETC_ERROR(1, "기타 에러", HttpStatus.INTERNAL_SERVER_ERROR),
     ERROR_ID_PASSWORD_INVALID(11, "아이디 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
     INVALID_REQUEST(12, "요청 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
     INVALID_ORDER_BY(13, "정렬 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
 
-    // 100 정보
-    MEASURE_EXIST(101, "중복되는 Measure Name 입니다.", HttpStatus.CONFLICT),
+    // 100 형두
+    MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
 
-    // 200 승인 (approval)
-    APPROVAL_MEASURE_NOT_FOUND(201, "해당 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
-    APPROVAL_APPROVER_REQUIRED(202, "해당 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
-    APPROVAL_NOT_IN_REQUEST_STATUS(203, "해당 요청이 가능한 상태가 아닙니다.", HttpStatus.BAD_REQUEST),
-    APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "해당 요청이 가능한 상태가 아닙니다.", HttpStatus.BAD_REQUEST),
+    // 200 승현 (approval)
+    APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    APPROVAL_APPROVER_REQUIRED(202, "승인자 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_NOT_IN_REQUEST_STATUS(203, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_UNAUTHORIZED_APPROVER(205, "승인 권한이 없습니다.", HttpStatus.FORBIDDEN),
     APPROVAL_NOT_FOUND(206, "승인 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
-    APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "승인 요청 단계와 measure 단계가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "승인 요청 레벨과 measure의 단계가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_DUPLICATE_REQUEST(208, "이미 진행 중인 승인 요청이 있습니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_ALREADY_DECIDED(209, "이미 처리된 승인 건입니다.", HttpStatus.BAD_REQUEST),
-    APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "승급에 필요한 정보값이 충족되지 않습니다.", HttpStatus.BAD_REQUEST),
-    APPROVAL_UNAUTHORIZED_REQUESTER(211,
-            "승인 요청 권한이 없습니다. Measure Owner 또는 해당 사업 PMO만 요청할 수 있습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "레벨 상승에 필요한 정보값이 충족되지 않았습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_UNAUTHORIZED_REQUESTER(211, "승인 요청 권한이 없습니다. Measure Owner 또는 해당 사업 PMO만 요청할 수 있습니다.",
+            HttpStatus.FORBIDDEN),
     APPROVAL_BUSINESS_ACCESS_DENIED(212, "해당 비즈니스에 대한 조회 권한이 없습니다.", HttpStatus.FORBIDDEN),
 
-    // 300 노드
+    // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_INITIATIVE_NOT_FOUND(302, "INITIATIVE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_PARENT_NOT_FOUND(303, "상위 노드 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
