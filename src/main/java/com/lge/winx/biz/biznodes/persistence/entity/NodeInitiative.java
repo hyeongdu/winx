@@ -10,13 +10,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_initiative")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 public class NodeInitiative {
 
     @Id
@@ -66,4 +64,28 @@ public class NodeInitiative {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private NodeInitiative(String name, Long nodeWorkstreamId, Long nodeProjectId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        this.name = name;
+        this.nodeWorkstreamId = nodeWorkstreamId;
+        this.nodeProjectId = nodeProjectId;
+        this.pmoId = pmoId;
+        this.moduleLeaderId = moduleLeaderId;
+        this.moduleControllerId = moduleControllerId;
+        this.boardCoachId = boardCoachId;
+        this.isActive = true;
+        this.isTmp = false;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeInitiative create(String name, Long nodeWorkstreamId, Long nodeProjectId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm) {
+        return new NodeInitiative(name, nodeWorkstreamId, nodeProjectId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm);
+    }
 }
