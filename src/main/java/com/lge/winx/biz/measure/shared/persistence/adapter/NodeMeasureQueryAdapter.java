@@ -26,4 +26,9 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request) {
         return nodeMeasureListQueryRepository.findAll(pageable, request, java.time.LocalDate.now());
     }
+
+    @Override
+    public java.util.Optional<com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure> findById(Long id) {
+        return nodeMeasureRepository.findById(id);
+    }
 }
