@@ -69,7 +69,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
         command.setName(request.getName());
         command.setDescription(request.getDescription());
-        command.setInitiativeId(request.getInitiativeId());
+        command.setInitiativeId(request.getInitiativeId() == null ? 0 : request.getInitiativeId());
         command.setOwnerId(request.getMeasureOwnerId());
         command.setPmoId(request.getPmoId());
         command.setModuleLeaderId(request.getModuleLeaderId());
