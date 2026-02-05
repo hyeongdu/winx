@@ -36,7 +36,7 @@ class NodeMeasureCommandServiceUnitTest {
         request.setBusinessId(1L);
         request.setName("Duplicate Measure");
 
-        when(nodeMeasureQueryPort.existsByBusinessIdAndName(1L, "Duplicate Measure"))
+        when(nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(1L, "Duplicate Measure"))
                 .thenReturn(true);
 
         assertThrows(CustomApiException.class, () -> nodeMeasureCommandService.create(request));
