@@ -4,17 +4,20 @@ import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeStaffingUpdateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeTreeResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeUpdateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeUpdateResponse;
 import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingUpdateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeUpdateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
@@ -45,6 +48,7 @@ public class NodeController {
     private final NodeTreeQueryUseCase nodeTreeQueryUseCase;
     private final NodeSelectQueryUseCase nodeSelectQueryUseCase;
     private final NodeStaffingContextQueryUseCase nodeStaffingContextQueryUseCase;
+    private final NodeStaffingUpdateUseCase nodeStaffingUpdateUseCase;
     private final NodeCreateUseCase nodeCreateUseCase;
     private final NodeUpdateUseCase nodeUpdateUseCase;
 
@@ -105,6 +109,33 @@ public class NodeController {
                         nodeStaffingContextQueryUseCase.getContext(type, id, lang)));
     }
 
+    @Operation(summary = "노드 담당자 수정",
+            description = "노드 담당자(PMO/Module Leader/Module Controller/Board Coach/Measure Owner)를 수정합니다. "
+                    + "요청에 businessId를 포함해야 하며, 해당 노드의 businessId와 일치해야 합니다. "
+                    + "권한은 Admin/PMO만 허용됩니다. "
+                    + "staffing 4명(pmo/module_leader/module_controller/board_coach)은 필수이며 중복될 수 없습니다. "
+                    + "노드 타입(type)은 쿼리 파라미터로 전달합니다. "
+                    + "measure 타입일 때 measureOwnerId는 필수입니다. "
+                    + "measureOwner는 다른 4명과 중복될 수 있습니다.")
+    @PutMapping("/{id}/staffing")
+    public BaseResDto<Void> updateStaffing(
+            @Parameter(description = "노드 ID", example = "1") @PathVariable Long id,
+            @Parameter(description = "노드 타입", example = "module") @RequestParam String type,
+            @Valid @RequestBody NodeStaffingUpdateRequest request) {
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
+        NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
+                id,
+                NodeType.from(type),
+                request.getBusinessId(),
+                request.getPmoId(),
+                request.getModuleLeaderId(),
+                request.getModuleControllerId(),
+                request.getBoardCoachId(),
+                request.getMeasureOwnerId());
+        nodeStaffingUpdateUseCase.updateStaffing(command);
+        return BaseResDto.success(null);
+    }
+
     @Operation(summary = "노드 생성",
             description = "module/workstream/project/initiative/measure 노드를 생성합니다. "
                     + "요청에 businessId를 포함해야 하며, 부모 경로로 산출한 businessId와 일치해야 합니다. "
@@ -133,7 +164,7 @@ public class NodeController {
                 result.getName()));
     }
 
-    @Operation(summary = "노드 수정", description = "module/workstream/project/initiative 노드의 이름을 수정합니다. "
+    @Operation(summary = "노드 수정", description = "module/workstream/project/initiative/measure 노드의 이름을 수정합니다. "
             + "요청에 businessId를 포함해야 하며, 부모 경로로 산출한 businessId와 일치해야 합니다. "
             + "권한은 Admin/PMO만 허용됩니다. "
             + "같은 parent 아래 이름은 유니크해야 합니다. "

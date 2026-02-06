@@ -12,6 +12,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeUpdatePort;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureNameUpdateUseCase;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -29,6 +30,7 @@ public class NodeUpdateService implements NodeUpdateUseCase {
     private final NodeUpdatePort nodeUpdatePort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final MeasureNameUpdateUseCase measureNameUpdateUseCase;
 
     @Override
     public NodeUpdateResult update(NodeUpdateCommand command) {
@@ -46,6 +48,7 @@ public class NodeUpdateService implements NodeUpdateUseCase {
             case WORKSTREAM -> updateWorkstream(command, user, userId, updId, updDtm);
             case PROJECT -> updateProject(command, user, userId, updId, updDtm);
             case INITIATIVE -> updateInitiative(command, user, userId, updId, updDtm);
+            case MEASURE -> updateMeasure(command, user, userId);
             default -> throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNSUPPORTED_TYPE);
         }
 
@@ -125,6 +128,11 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         initiative.rename(command.getName(), updId, updDtm);
     }
 
+    private void updateMeasure(NodeUpdateCommand command, User user, Long userId) {
+        validatePermission(user, userId, command.getBusinessId());
+        measureNameUpdateUseCase.updateName(command.getBusinessId(), command.getId(), command.getName());
+    }
+
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
@@ -159,7 +167,7 @@ public class NodeUpdateService implements NodeUpdateUseCase {
 
     private Long requireBusinessId(Long businessId) {
         if (businessId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND);
+            throw new CustomApiException(BaseErrorCode.NODE_BUSINESS_NOT_FOUND);
         }
         return businessId;
     }
