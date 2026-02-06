@@ -120,15 +120,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            // Validate session (single sign-on check)
-            if (!sessionService.validateSession(userId, sessionId)) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write(
-                        "{\"error\":\"세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.\",\"message\":\"세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.\"}");
-                return;
-            }
+//            // Validate session (single sign-on check)
+//            if (!sessionService.validateSession(userId, sessionId)) {
+//                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+//                response.setContentType("application/json");
+//                response.setCharacterEncoding("UTF-8");
+//                response.getWriter().write(
+//                        "{\"error\":\"세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.\",\"message\":\"세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.\"}");
+//                return;
+//            }
 
             // Set user ID as request attribute for use in controllers
             request.setAttribute("userId", userId);
