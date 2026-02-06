@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
-@RequestMapping("/v1/measure/node-measures")
+@RequestMapping("/v2/measure/node-measures")
 @RequiredArgsConstructor
 public class NodeMeasureQueryController {
 
