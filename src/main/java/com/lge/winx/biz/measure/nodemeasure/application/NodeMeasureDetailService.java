@@ -35,9 +35,9 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
     private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
 
     @Override
-    public NodeMeasureDetailResponse getMeasure(String trackingId) {
-        NodeMeasure measure = nodeMeasureRepository.findByTrackingId(trackingId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "trackingId: " + trackingId));
+    public NodeMeasureDetailResponse getMeasure(Long id) {
+        NodeMeasure measure = nodeMeasureRepository.findById(id)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
 
         Optional<InitiativeContextDto> optionalInitiativeContextDto = initiativeContextQueryPort
                 .findContextByInitiativeId(measure.getNodeInitiativeId());

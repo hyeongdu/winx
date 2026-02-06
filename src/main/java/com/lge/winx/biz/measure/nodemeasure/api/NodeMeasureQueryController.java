@@ -30,10 +30,10 @@ public class NodeMeasureQueryController {
         return nodeMeasureListUseCase.getMeasures(request);
     }
 
-    @GetMapping("/track/{trackingId}")
-    @Operation(summary = "Measure 상세조회 (trackingId)", description = "")
-    public NodeMeasureDetailResponse getMeasure(@PathVariable String trackingId) {
-        return nodeMeasureDetailUseCase.getMeasure(trackingId);
+    @GetMapping("/{id}")
+    @Operation(summary = "Measure 상세조회 (id)", description = "")
+    public NodeMeasureDetailResponse getMeasure(@PathVariable Long id) {
+        return nodeMeasureDetailUseCase.getMeasure(id);
     }
 
 }
