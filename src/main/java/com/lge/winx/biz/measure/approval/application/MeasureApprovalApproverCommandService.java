@@ -85,6 +85,11 @@ public class MeasureApprovalApproverCommandService implements MeasureApprovalApp
         String userId = ContextInfoUtil.getContextUser().id();
         Long actualApproverIdLong = ContextInfoUtil.getContextMemberNoToLong();
 
+        // 1) 데이터 변경 전 전체 validation 먼저 수행
+        for (Long approvalId : request.getApprovalIdList()) {
+            validateForApproveLevelUp(approvalId, userId, actualApproverIdLong);
+        }
+        // 2) 모두 통과 시 처리
         for (Long approvalId : request.getApprovalIdList()) {
             processApproveLevelUp(approvalId, userId, actualApproverIdLong, request.getComment());
         }
@@ -96,6 +101,16 @@ public class MeasureApprovalApproverCommandService implements MeasureApprovalApp
         for (Long approvalId : request.getApprovalIdList()) {
             processRejectLevelUp(approvalId, userId);
         }
+    }
+
+    /**
+     * 레벨 상향 승인 가능 여부만 검증 (데이터 변경 없음).
+     * approval 조회·상태 검증, measure 조회·레벨 일치, 현재 승인자 권한 검증까지 수행.
+     */
+    private void validateForApproveLevelUp(Long approvalId, String userId, Long actualApproverIdLong) {
+        ApprovalAndLevel approvalAndLevel = validateApprovalAndGetLevelApproval(approvalId, userId);
+        NodeMeasureDto measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
+        getCurrentApproverAndValidatePermission(approvalId, measure, userId, actualApproverIdLong);
     }
 
     /**

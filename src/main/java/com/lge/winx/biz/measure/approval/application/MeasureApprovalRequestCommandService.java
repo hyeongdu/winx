@@ -13,11 +13,12 @@ import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelCodeQueryPort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelUpEligibilityQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureValidationUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -35,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 승인 요청 생성 (RequestCommand).
  * approval_type_code: 00-레벨상향, 01-DROP, 02-권한이관 (com_code).
  * 레벨 상향(00→01, 01→02, 02→03, 03→04) 흐름: approval_sequence_level1~4.mermaid 기준,
- * 1) 이중 요청 방지 2) Port getMeasureIfEligibleForLevelUp(measureId, fromLevel) 호출(레벨·정보값 검증) 3) Persistence(measure_approval, measure_level_approval 등).
+ * 1) 이중 요청 방지 2) measureValidationUseCase.validateCompleteness(measureId, fromLevel) 호출(레벨·정보값 검증) 3) Persistence(measure_approval, measure_level_approval 등).
  */
 @Slf4j
 @Service
@@ -45,8 +46,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
-    private final MeasureLevelCodeQueryPort measureLevelCodeQueryPort;
-    private final MeasureLevelUpEligibilityQueryPort levelUpEligibilityQueryPort;
+    private final NodeMeasureQueryPort measureQueryPort;
+    private final NodeMeasureValidationUseCase measureValidationUseCase;
     private final UserBusinessQueryPort userBusinessQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
@@ -61,11 +62,11 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     public NodeMeasureResponse createMeasureDropApprovalRequest(CreateMeasureDropApprovalRequest request) {
         Long measureId = request.getMeasureId();
         String requesterId = ContextInfoUtil.getContextUser().id();
-        // 메저 확인
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(measureId)
+        // 메저 확인 (measureQueryPort → NodeMeasure 엔티티로 처리)
+        NodeMeasure measure = measureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-
         validateMeasureDropRequestPermission(measure);
+
 
         Long pmoId = measure.getPmoId();
         if (pmoId == null) {
@@ -116,7 +117,14 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
      */
     private NodeMeasureResponse toNodeMeasureResponse(NodeMeasureDto dto) {
         return NodeMeasureResponse.builder()
-                .nodeMeasureId(dto.getId())
+                .nodeMeasureId(dto != null ? dto.getId() : null)
+                .build();
+    }
+
+    /** NodeMeasure 엔티티 → NodeMeasureResponse (드롭/권한이관 등 measureQueryPort 사용 시) */
+    private NodeMeasureResponse toNodeMeasureResponse(NodeMeasure measure) {
+        return NodeMeasureResponse.builder()
+                .nodeMeasureId(measure != null ? measure.getId() : null)
                 .build();
     }
 
@@ -183,20 +191,36 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
             log.error("이중 요청 차단: measure에 진행 중인 승인 요청 존재 measureId={}", measureId);
             throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
         }
-        NodeMeasureDto measure = levelUpEligibilityQueryPort.getMeasureIfEligibleForLevelUp(measureId, fromMeasureLevelCode);
-        validateLevelUpApprovalRequestPermission(measure);
+        NodeMeasure measure = measureValidationUseCase.validateCompleteness(measureId, fromMeasureLevelCode);
+        NodeMeasureDto measureDto = toNodeMeasureDto(measure);
+        validateLevelUpApprovalRequestPermission(measureDto);
         String userId = ContextInfoUtil.getContextUser().id();
         // 승인요청 / 승인자 테이블 등록
         Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, measure.getMeasureLevelCode(),
                 toMeasureLevelCode, comment);
-        Long firstApproverId = approvalProcess.getNextApproverId(measure, 0)
+        Long firstApproverId = approvalProcess.getNextApproverId(measureDto, 0)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED));
         Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, firstApproverId, 1);
         // 로그 찍기
         approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measureId, measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measureId);
-        return measure;
+        return measureDto;
+    }
+
+    /** NodeMeasure 엔티티 → NodeMeasureDto (레벨 상향 승인 요청 흐름에서 필요한 필드만 매핑) */
+    private static NodeMeasureDto toNodeMeasureDto(NodeMeasure e) {
+        if (e == null) return null;
+        return NodeMeasureDto.builder()
+                .id(e.getId())
+                .nodeBusinessId(e.getNodeBusinessId())
+                .measureLevelCode(e.getMeasureLevelCode())
+                .measureOwnerId(e.getMeasureOwnerId())
+                .pmoId(e.getPmoId())
+                .moduleControllerId(e.getModuleControllerId())
+                .moduleLeaderId(e.getModuleLeaderId())
+                .boardCoachId(e.getBoardCoachId())
+                .build();
     }
 
     /**
@@ -223,9 +247,14 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
 
     /**
      * 권한 이관 승인 요청 권한 검증: Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능.
-     * measure_owner_transfer 전용.
+     * measure_owner_transfer 전용. (NodeMeasure 엔티티 사용)
      */
-    private void validateMeasureOwnerTransferRequestPermission(NodeMeasureDto measure) {
+    private void validateMeasureOwnerTransferRequestPermission(NodeMeasure measure) {
+        String levelCode = measure.getMeasureLevelCode();
+        if (MeasureLevelCode.IL0.getCode().equals(levelCode) || MeasureLevelCode.IL4.getCode().equals(levelCode)) {
+            log.warn("권한 이관 승인 요청 불가: measure 레벨이 IL0 또는 IL4임 measureId={}, measureLevelCode={}", measure.getId(), levelCode);
+            throw new CustomApiException(BaseErrorCode.APPROVAL_OWNER_TRANSFER_NOT_ALLOWED_FOR_LEVEL);
+        }
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         if (currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
@@ -245,10 +274,16 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     }
 
     /**
+     * IL0 / IL4 레벨에서는 신청할 수 없음 
      * 드롭 승인 요청 권한 검증: Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능.
-     * measure_drop 전용.
+     * measure_drop 전용. (NodeMeasure 엔티티 사용)
      */
-    private void validateMeasureDropRequestPermission(NodeMeasureDto measure) {
+    private void validateMeasureDropRequestPermission(NodeMeasure measure) {
+        String levelCode = measure.getMeasureLevelCode();
+        if (MeasureLevelCode.IL0.getCode().equals(levelCode) || MeasureLevelCode.IL4.getCode().equals(levelCode)) {
+            log.warn("드롭 승인 요청 불가: measure 레벨이 IL0 또는 IL4임 measureId={}, measureLevelCode={}", measure.getId(), levelCode);
+            throw new CustomApiException(BaseErrorCode.APPROVAL_DROP_NOT_ALLOWED_FOR_LEVEL);
+        }
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         if (currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
@@ -266,6 +301,7 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
                 currentUserId, measure.getId(), measure.getMeasureOwnerId(), measure.getNodeBusinessId());
         throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_REQUESTER);
     }
+
 
     /**
      * 레벨 상향 승인 요청 공통: measure_approval INSERT 후 measure_level_approval INSERT (from/to 레벨).
@@ -322,11 +358,9 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     private void processSingleMeasureOwnerTransferRequest(Long measureId,
                                                          CreateMeasureOwnerTransferApprovalRequest request,
                                                          String requesterId) {
-        // 메저 검증
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(measureId)
+        // 메저 검증 (measureQueryPort → NodeMeasure 엔티티로 처리)
+        NodeMeasure measure = measureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-
-        // 요청할 수 있는 권한이 있는지 확인 (Measure Owner 또는 해당 사업 PMO·Admin)
         validateMeasureOwnerTransferRequestPermission(measure);
 
         Long pmoId = measure.getPmoId();
