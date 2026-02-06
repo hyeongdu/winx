@@ -9,4 +9,6 @@ import org.springframework.stereotype.Repository;
 public interface CostCenterJpaRepository extends JpaRepository<CostCenter, String> {
 
     List<CostCenter> findByIsActiveTrueOrderBySortOrderAsc();
+
+    List<CostCenter> findByCodeIn(List<String> codes);
 }

@@ -13,4 +13,8 @@ public interface ComCodeQueryUseCase {
     List<ComCodeResponse> getLegalEntity(String lang);
 
     List<ComCodeResponse> getCostCenter(String lang);
+
+    ComCodeResponse getLegalEntityByCode(String code, String lang);
+
+    ComCodeResponse getCostCenterByCode(String code, String lang);
 }
