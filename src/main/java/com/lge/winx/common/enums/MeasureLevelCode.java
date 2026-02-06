@@ -10,11 +10,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum MeasureLevelCode {
 
-    IDENTIFICATION("00", "IDENTIFICATION", "IL0", "식별"),
-    PLAN("01", "PLAN", "IL1", "상세화"),
-    IMPLEMENTATION("02", "IMPLEMENTATION", "IL2", "구현"),
-    REALIZATION("03", "REALIZATION", "IL3", "실현"),
-    REALIZATION_APPROVED("04", "REALIZATION_APPROVED", "IL4", "실현 최종 승인"),
+    IL0("00", "CREATION", "IL0", "시작"),
+    IL1("01", "IDENTIFICATION", "IL1", "식별"),
+    IL2("02", "PLAN", "IL2", "상세화"),
+    IL3("03", "IMPLEMENTATION", "IL3", "구현"),
+    IL4("04", "REALIZATION", "IL4", "실현"),
     ;
 
     private final String code;
