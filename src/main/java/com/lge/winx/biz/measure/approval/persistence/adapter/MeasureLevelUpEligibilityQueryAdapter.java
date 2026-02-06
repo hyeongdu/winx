@@ -51,7 +51,7 @@ public class MeasureLevelUpEligibilityQueryAdapter implements MeasureLevelUpElig
         };
     }
 
-    /** 00→01(IDENTIFICATION→PLAN) 레벨 상승에 필요한 최소 정보값 검증 */
+    /** 00→01(IL0→IL1) 레벨 상승에 필요한 최소 정보값 검증 */
     private boolean isEligibleForLevelUp00To01(NodeMeasureDto measure) {
         return measure.getName() != null && !measure.getName().isBlank()
                 && measure.getMeasureOwnerId() != null
@@ -59,17 +59,17 @@ public class MeasureLevelUpEligibilityQueryAdapter implements MeasureLevelUpElig
                 && measure.getEndYear() != null;
     }
 
-    /** 01→02(PLAN→IMPLEMENTATION) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
+    /** 01→02(IL1→IL2) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
     private boolean isEligibleForLevelUp01To02(NodeMeasureDto measure) {
         return true;
     }
 
-    /** 02→03(IMPLEMENTATION→REALIZATION) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
+    /** 02→03(IL2→IL3) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
     private boolean isEligibleForLevelUp02To03(NodeMeasureDto measure) {
         return true;
     }
 
-    /** 03→04(REALIZATION→REALIZATION_APPROVED) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
+    /** 03→04(IL3→IL4) 레벨 상승에 필요한 정보값 검증 (Adapter 확장 시 구현) */
     private boolean isEligibleForLevelUp03To04(NodeMeasureDto measure) {
         return true;
     }

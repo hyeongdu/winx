@@ -104,8 +104,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     public NodeMeasureResponse createIdentificationApprovalRequest(CreateIdentificationApprovalRequest request) {
         Long measureId = request.getNodeMeasureId();
         NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
-                MeasureLevelCode.IDENTIFICATION.getCode(),
-                MeasureLevelCode.PLAN.getCode(),
+                MeasureLevelCode.IL0.getCode(),
+                MeasureLevelCode.IL1.getCode(),
                 LevelApprovalProcess.IL1,
                 request.getComment());
         return toNodeMeasureResponse(measure);
@@ -129,8 +129,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     public NodeMeasureResponse createPlanApprovalRequest(CreatePlanApprovalRequest request) {
         Long measureId = request.getMeasureId();
         NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
-                MeasureLevelCode.PLAN.getCode(),
-                MeasureLevelCode.IMPLEMENTATION.getCode(),
+                MeasureLevelCode.IL1.getCode(),
+                MeasureLevelCode.IL2.getCode(),
                 LevelApprovalProcess.IL2,
                 request.getComment());
         return toNodeMeasureResponse(measure);
@@ -145,8 +145,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     public NodeMeasureResponse createImplementationApprovalRequest(CreateImplementationApprovalRequest request) {
         Long measureId = request.getMeasureId();
         NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
-                MeasureLevelCode.IMPLEMENTATION.getCode(),
-                MeasureLevelCode.REALIZATION.getCode(),
+                MeasureLevelCode.IL2.getCode(),
+                MeasureLevelCode.IL3.getCode(),
                 LevelApprovalProcess.IL3,
                 request.getComment());
         return toNodeMeasureResponse(measure);
@@ -161,8 +161,8 @@ public class MeasureApprovalRequestCommandService implements MeasureApprovalRequ
     public NodeMeasureResponse createRealizationApprovalRequest(CreateRealizationApprovalRequest request) {
         Long measureId = request.getMeasureId();
         NodeMeasureDto measure = executeLevelUpApprovalRequest(measureId,
-                MeasureLevelCode.REALIZATION.getCode(),
-                MeasureLevelCode.REALIZATION_APPROVED.getCode(),
+                MeasureLevelCode.IL3.getCode(),
+                MeasureLevelCode.IL4.getCode(),
                 LevelApprovalProcess.IL4,
                 request.getComment());
         return toNodeMeasureResponse(measure);

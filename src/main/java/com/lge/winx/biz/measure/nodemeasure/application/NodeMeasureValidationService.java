@@ -51,7 +51,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
 
         List<String> missingFields = new ArrayList<>();
 
-        if (MeasureLevelCode.IDENTIFICATION.getCode().equals(measureLevelCode)) {
+        if (MeasureLevelCode.IL1.getCode().equals(measureLevelCode)) {
             // Identification fields
             validateField(missingFields, "Measure Name", nodeMeasure.getName());
             validateField(missingFields, "Measure Type", nodeMeasure.getMeasureTypeCode());
@@ -73,7 +73,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
             if (nodeMeasure.getStartYear() == null || nodeMeasure.getEndYear() == null) {
                 missingFields.add("Period (Start/End Year)");
             }
-        } else if (MeasureLevelCode.PLAN.getCode().equals(measureLevelCode)) {
+        } else if (MeasureLevelCode.IL2.getCode().equals(measureLevelCode)) {
             // Plan - Section 1 fields (NodeMeasure table)
             if (nodeMeasure.getModuleLeaderId() == null) {
                 missingFields.add("Module Leader");
@@ -172,7 +172,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                     }
                 }
             }
-        } else if (MeasureLevelCode.IMPLEMENTATION.getCode().equals(measureLevelCode)) {
+        } else if (MeasureLevelCode.IL3.getCode().equals(measureLevelCode)) {
             // Implementation - Section 1 fields (measure_task)
             List<MeasureTask> tasks = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
             if (tasks.isEmpty()) {
@@ -258,7 +258,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                     }
                 }
             }
-        } else if (MeasureLevelCode.REALIZATION.getCode().equals(measureLevelCode)) {
+        } else if (MeasureLevelCode.IL4.getCode().equals(measureLevelCode)) {
             return nodeMeasure;
         } else {
             log.error("validation failed: reason=invalid_level nodeMeasureId={} level={}", nodeMeasureId, measureLevelCode);
