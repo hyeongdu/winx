@@ -50,14 +50,6 @@ public class NodeTreeQueryAdapter implements NodeTreeQueryPort {
     }
 
     @Override
-    public List<NodeModule> findModulesByFolderIds(List<Long> folderIds) {
-        if (folderIds == null || folderIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return nodeModuleRepository.findByNodeFolderIdInAndIsActiveTrue(folderIds);
-    }
-
-    @Override
     public List<NodeWorkstream> findWorkstreamsByModuleIds(List<Long> moduleIds) {
         if (moduleIds == null || moduleIds.isEmpty()) {
             return Collections.emptyList();
@@ -74,19 +66,11 @@ public class NodeTreeQueryAdapter implements NodeTreeQueryPort {
     }
 
     @Override
-    public List<NodeInitiative> findInitiativesByWorkstreamIds(List<Long> workstreamIds) {
-        if (workstreamIds == null || workstreamIds.isEmpty()) {
+    public List<NodeInitiative> findInitiativesByBusinessId(Long businessId) {
+        if (businessId == null) {
             return Collections.emptyList();
         }
-        return nodeInitiativeRepository.findByNodeWorkstreamIdInAndIsActiveTrue(workstreamIds);
-    }
-
-    @Override
-    public List<NodeInitiative> findInitiativesByProjectIds(List<Long> projectIds) {
-        if (projectIds == null || projectIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return nodeInitiativeRepository.findByNodeProjectIdInAndIsActiveTrue(projectIds);
+        return nodeInitiativeRepository.findByNodeBusinessIdAndIsActiveTrue(businessId);
     }
 
     @Override

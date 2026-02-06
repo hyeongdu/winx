@@ -17,4 +17,5 @@ public class NodeCreateCommand {
     private final Long moduleLeaderId;
     private final Long moduleControllerId;
     private final Long boardCoachId;
+    private final Long measureOwnerId;
 }

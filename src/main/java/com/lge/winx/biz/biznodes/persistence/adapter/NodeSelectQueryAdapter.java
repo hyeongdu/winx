@@ -36,14 +36,6 @@ public class NodeSelectQueryAdapter implements NodeSelectQueryPort {
     }
 
     @Override
-    public List<NodeModule> findModulesByFolderIds(List<Long> folderIds) {
-        if (folderIds == null || folderIds.isEmpty()) {
-            return List.of();
-        }
-        return nodeModuleRepository.findByNodeFolderIdInAndIsActiveTrue(folderIds);
-    }
-
-    @Override
     public List<NodeWorkstream> findWorkstreamsByModuleId(Long moduleId) {
         return nodeWorkstreamRepository.findByNodeModuleIdAndIsActiveTrue(moduleId);
     }

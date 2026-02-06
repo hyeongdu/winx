@@ -29,7 +29,7 @@ public class NodeModule {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_business_id")
+    @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
     @Column(name = "node_folder_id")
@@ -87,5 +87,11 @@ public class NodeModule {
         return new NodeModule(name, nodeBusinessId, nodeFolderId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
+    }
+
+    public void rename(String name, String updId, LocalDateTime updDtm) {
+        this.name = name;
+        this.updId = updId;
+        this.updDtm = updDtm;
     }
 }

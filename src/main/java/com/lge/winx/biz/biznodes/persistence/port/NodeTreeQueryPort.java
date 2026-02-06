@@ -17,15 +17,11 @@ public interface NodeTreeQueryPort {
 
     List<NodeModule> findModulesByBusinessId(Long businessId);
 
-    List<NodeModule> findModulesByFolderIds(List<Long> folderIds);
-
     List<NodeWorkstream> findWorkstreamsByModuleIds(List<Long> moduleIds);
 
     List<NodeProject> findProjectsByWorkstreamIds(List<Long> workstreamIds);
 
-    List<NodeInitiative> findInitiativesByWorkstreamIds(List<Long> workstreamIds);
-
-    List<NodeInitiative> findInitiativesByProjectIds(List<Long> projectIds);
+    List<NodeInitiative> findInitiativesByBusinessId(Long businessId);
 
     List<NodeMeasure> findMeasuresByInitiativeIds(List<Long> initiativeIds);
 }

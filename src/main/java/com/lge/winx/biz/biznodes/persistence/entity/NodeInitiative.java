@@ -29,6 +29,9 @@ public class NodeInitiative {
     @Column(name = "description")
     private String description;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "node_workstream_id")
     private Long nodeWorkstreamId;
 
@@ -65,10 +68,11 @@ public class NodeInitiative {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 
-    private NodeInitiative(String name, Long nodeWorkstreamId, Long nodeProjectId,
+    private NodeInitiative(String name, Long nodeBusinessId, Long nodeWorkstreamId, Long nodeProjectId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
         this.name = name;
+        this.nodeBusinessId = nodeBusinessId;
         this.nodeWorkstreamId = nodeWorkstreamId;
         this.nodeProjectId = nodeProjectId;
         this.pmoId = pmoId;
@@ -81,11 +85,17 @@ public class NodeInitiative {
         this.regDtm = regDtm;
     }
 
-    public static NodeInitiative create(String name, Long nodeWorkstreamId, Long nodeProjectId,
+    public static NodeInitiative create(String name, Long nodeBusinessId, Long nodeWorkstreamId, Long nodeProjectId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
-        return new NodeInitiative(name, nodeWorkstreamId, nodeProjectId,
+        return new NodeInitiative(name, nodeBusinessId, nodeWorkstreamId, nodeProjectId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
+    }
+
+    public void rename(String name, String updId, LocalDateTime updDtm) {
+        this.name = name;
+        this.updId = updId;
+        this.updDtm = updDtm;
     }
 }

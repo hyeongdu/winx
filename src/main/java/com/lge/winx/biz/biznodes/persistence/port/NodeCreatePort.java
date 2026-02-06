@@ -19,6 +19,8 @@ public interface NodeCreatePort {
 
     Optional<NodeProject> findProject(Long projectId);
 
+    Optional<NodeInitiative> findInitiative(Long initiativeId);
+
     Long saveModule(NodeModule module);
 
     Long saveWorkstream(NodeWorkstream workstream);

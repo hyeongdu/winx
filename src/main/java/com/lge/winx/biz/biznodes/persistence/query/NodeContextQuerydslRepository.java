@@ -37,10 +37,8 @@ public class NodeContextQuerydslRepository {
                 .from(nodeModule)
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
                         .and(nodeFolder.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId))
-                                .and(nodeBusiness.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeModule.nodeBusinessId)
+                        .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeModule.id.eq(moduleId)
                         .and(nodeModule.isActive.isTrue()))
                 .fetchOne();
@@ -67,10 +65,8 @@ public class NodeContextQuerydslRepository {
                         .and(nodeModule.isActive.isTrue()))
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
                         .and(nodeFolder.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId))
-                                .and(nodeBusiness.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeWorkstream.nodeBusinessId)
+                        .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeWorkstream.id.eq(workstreamId)
                         .and(nodeWorkstream.isActive.isTrue()))
                 .fetchOne();
@@ -101,10 +97,8 @@ public class NodeContextQuerydslRepository {
                         .and(nodeModule.isActive.isTrue()))
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
                         .and(nodeFolder.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId))
-                                .and(nodeBusiness.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeProject.nodeBusinessId)
+                        .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeProject.id.eq(projectId)
                         .and(nodeProject.isActive.isTrue()))
                 .fetchOne();
@@ -134,17 +128,15 @@ public class NodeContextQuerydslRepository {
                 .leftJoin(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId)
                         .and(nodeProject.isActive.isTrue()))
                 .leftJoin(nodeWorkstream).on(
-                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
-                                .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId))
-                                .and(nodeWorkstream.isActive.isTrue()))
+                        nodeWorkstream.isActive.isTrue().and(
+                                nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
+                                        .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId))))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId)
                         .and(nodeModule.isActive.isTrue()))
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
                         .and(nodeFolder.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId))
-                                .and(nodeBusiness.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeInitiative.nodeBusinessId)
+                        .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeInitiative.id.eq(initiativeId)
                         .and(nodeInitiative.isActive.isTrue()))
                 .fetchOne();
@@ -179,17 +171,15 @@ public class NodeContextQuerydslRepository {
                 .leftJoin(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId)
                         .and(nodeProject.isActive.isTrue()))
                 .leftJoin(nodeWorkstream).on(
-                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
-                                .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId))
-                                .and(nodeWorkstream.isActive.isTrue()))
+                        nodeWorkstream.isActive.isTrue().and(
+                                nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
+                                        .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId))))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId)
                         .and(nodeModule.isActive.isTrue()))
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId)
                         .and(nodeFolder.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId))
-                                .and(nodeBusiness.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeMeasure.nodeBusinessId)
+                        .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeMeasure.id.eq(measureId)
                         .and(nodeMeasure.isActive.isTrue()))
                 .fetchOne();

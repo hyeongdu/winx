@@ -41,9 +41,7 @@ public class InitiativeContextQuerydslRepository {
                                 .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId))
                 .leftJoin(nodeFolder).on(nodeFolder.id.eq(nodeModule.nodeFolderId))
-                .leftJoin(nodeBusiness).on(
-                        nodeBusiness.id.eq(nodeModule.nodeBusinessId)
-                                .or(nodeBusiness.id.eq(nodeFolder.nodeBusinessId)))
+                .leftJoin(nodeBusiness).on(nodeBusiness.id.eq(nodeInitiative.nodeBusinessId))
                 .where(nodeInitiative.id.eq(initiativeId)
                         .and(nodeInitiative.isActive.isTrue()))
                 .fetchOne();

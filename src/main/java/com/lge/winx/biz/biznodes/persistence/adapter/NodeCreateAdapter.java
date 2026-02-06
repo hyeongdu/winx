@@ -54,6 +54,11 @@ public class NodeCreateAdapter implements NodeCreatePort {
     }
 
     @Override
+    public Optional<NodeInitiative> findInitiative(Long initiativeId) {
+        return nodeInitiativeRepository.findByIdAndIsActiveTrue(initiativeId);
+    }
+
+    @Override
     public Long saveModule(NodeModule module) {
         return nodeModuleRepository.save(module).getId();
     }

@@ -29,6 +29,9 @@ public class NodeWorkstream {
     @Column(name = "description")
     private String description;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "node_module_id", nullable = false)
     private Long nodeModuleId;
 
@@ -62,10 +65,11 @@ public class NodeWorkstream {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 
-    private NodeWorkstream(String name, Long nodeModuleId,
+    private NodeWorkstream(String name, Long nodeBusinessId, Long nodeModuleId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
         this.name = name;
+        this.nodeBusinessId = nodeBusinessId;
         this.nodeModuleId = nodeModuleId;
         this.pmoId = pmoId;
         this.moduleLeaderId = moduleLeaderId;
@@ -77,11 +81,17 @@ public class NodeWorkstream {
         this.regDtm = regDtm;
     }
 
-    public static NodeWorkstream create(String name, Long nodeModuleId,
+    public static NodeWorkstream create(String name, Long nodeBusinessId, Long nodeModuleId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
-        return new NodeWorkstream(name, nodeModuleId,
+        return new NodeWorkstream(name, nodeBusinessId, nodeModuleId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
+    }
+
+    public void rename(String name, String updId, LocalDateTime updDtm) {
+        this.name = name;
+        this.updId = updId;
+        this.updDtm = updDtm;
     }
 }

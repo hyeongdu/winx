@@ -31,7 +31,7 @@ public class NodeFolder {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_business_id")
+    @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
     @Column(name = "pmo_id")
