@@ -1,10 +1,13 @@
 package com.lge.winx.biz.measure.shared.persistence.repository;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
     boolean existsByTrackingId(String trackingId);
@@ -12,5 +15,12 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
 
     List<NodeMeasure> findByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
-    boolean existsByNodeBusinessIdAndName(Long nodeBusinessId, String name);
+    boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.name = :name, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+    int updateName(@Param("id") Long id,
+                   @Param("name") String name,
+                   @Param("updId") String updId,
+                   @Param("updDtm") LocalDateTime updDtm);
 }

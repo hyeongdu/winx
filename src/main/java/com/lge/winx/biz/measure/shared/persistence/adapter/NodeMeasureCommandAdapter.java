@@ -1,9 +1,13 @@
 package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.mapper.NodeMeasureMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
+import java.time.LocalDateTime;
+
+import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -17,5 +21,10 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     @Override
     public Long save(NodeMeasureCreateCommand command, String regId) {
         return nodeMeasureRepository.save(nodeMeasureMapper.toEntity(command, regId)).getId();
+    }
+
+    @Override
+    public void updateName(Long measureId, String name, String updId) {
+        nodeMeasureRepository.updateName(measureId, name, updId, AppClock.nowDateTime());
     }
 }

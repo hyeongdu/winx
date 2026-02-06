@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureListQueryRepository;
@@ -9,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
@@ -19,7 +22,7 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
 
     @Override
     public boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name) {
-        return nodeMeasureRepository.existsByNodeBusinessIdAndName(initiativeId, name);
+        return nodeMeasureRepository.existsByNodeInitiativeIdAndName(initiativeId, name);
     }
 
     @Override
@@ -28,7 +31,7 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
-    public java.util.Optional<com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure> findById(Long id) {
+    public Optional<NodeMeasure> findById(Long id) {
         return nodeMeasureRepository.findById(id);
     }
 }
