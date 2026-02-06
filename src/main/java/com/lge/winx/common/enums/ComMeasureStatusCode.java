@@ -13,6 +13,7 @@ public enum ComMeasureStatusCode {
     START("00", "Start"),
     COMPLETED("01", "Completed"),
     DROP("02", "Drop"),
+    Ready("04", "Ready"),
     ;
 
     private final String code;
