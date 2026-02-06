@@ -51,6 +51,14 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
 
         List<String> missingFields = new ArrayList<>();
 
+        // Ensure requested level matches current measure status
+        if (!StringUtils.hasText(nodeMeasure.getMeasureStatusCode())
+                || !nodeMeasure.getMeasureStatusCode().equals(measureLevelCode)) {
+            log.error("validation failed: reason=status_mismatch nodeMeasureId={} status={} level={}",
+                    nodeMeasureId, nodeMeasure.getMeasureStatusCode(), measureLevelCode);
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Measure status code mismatch");
+        }
+
         if (MeasureLevelCode.IL1.getCode().equals(measureLevelCode)) {
             // Identification fields
             validateField(missingFields, "Measure Name", nodeMeasure.getName());
@@ -68,6 +76,19 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
 
             if (nodeMeasure.getMeasureOwnerId() == null) {
                 missingFields.add("Measure Owner");
+            }
+
+            if (nodeMeasure.getPmoId() == null) {
+                missingFields.add("PMO");
+            }
+            if (nodeMeasure.getModuleLeaderId() == null) {
+                missingFields.add("Module Leader");
+            }
+            if (nodeMeasure.getModuleControllerId() == null) {
+                missingFields.add("Controller");
+            }
+            if (nodeMeasure.getBoardCoachId() == null) {
+                missingFields.add("Board Coach");
             }
 
             if (nodeMeasure.getStartYear() == null || nodeMeasure.getEndYear() == null) {
@@ -106,8 +127,10 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 }
             }
 
-            // Plan - Section 3 fields (measure_potential_plan / measure_potential_plan_detail)
-            List<MeasurePotentialPlan> potentialPlans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+            // Plan - Section 3 fields (measure_potential_plan /
+            // measure_potential_plan_detail)
+            List<MeasurePotentialPlan> potentialPlans = measurePotentialPlanQueryPort
+                    .findActiveByNodeMeasureId(nodeMeasureId);
             if (potentialPlans.isEmpty()) {
                 missingFields.add("Potential Plan");
             } else {
@@ -192,7 +215,8 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 }
             }
 
-            // Implementation - Section 2 fields (measure_potential / measure_potential_detail)
+            // Implementation - Section 2 fields (measure_potential /
+            // measure_potential_detail)
             List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
             if (potentials.isEmpty()) {
                 missingFields.add("Potential");
@@ -261,12 +285,14 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
         } else if (MeasureLevelCode.IL4.getCode().equals(measureLevelCode)) {
             return nodeMeasure;
         } else {
-            log.error("validation failed: reason=invalid_level nodeMeasureId={} level={}", nodeMeasureId, measureLevelCode);
+            log.error("validation failed: reason=invalid_level nodeMeasureId={} level={}", nodeMeasureId,
+                    measureLevelCode);
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Unknown measure level code");
         }
         if (!missingFields.isEmpty()) {
             String message = "Missing required fields: " + String.join(", ", missingFields);
-            log.error("validation failed: reason=missing_fields nodeMeasureId={} fields={}", nodeMeasureId, missingFields);
+            log.error("validation failed: reason=missing_fields nodeMeasureId={} fields={}", nodeMeasureId,
+                    missingFields);
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, message);
         }
 
@@ -279,4 +305,3 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
         }
     }
 }
-
