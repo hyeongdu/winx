@@ -1,7 +1,12 @@
 package com.lge.winx.biz.measure.approval.api;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
-import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalApproverCommandUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropRejectUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferApproveUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferRejectUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,13 +28,18 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "V2 Measure Approval Approver", description = "승인(drop, 권한이관, 레벨상향) 승인/반려/승인취소 API")
 public class MeasureApprovalApproverCommandController {
 
-    private final MeasureApprovalApproverCommandUseCase measureApprovalApproverCommandUseCase;
+    private final MeasureApprovalDropApproveUseCase dropApproveUseCase;
+    private final MeasureApprovalDropRejectUseCase dropRejectUseCase;
+    private final MeasureApprovalOwnerTransferApproveUseCase ownerTransferApproveUseCase;
+    private final MeasureApprovalOwnerTransferRejectUseCase ownerTransferRejectUseCase;
+    private final MeasureApprovalLevelUpApproveUseCase levelUpApproveUseCase;
+    private final MeasureApprovalLevelUpRejectUseCase levelUpRejectUseCase;
 
     @Operation(summary = "DROP 승인 일괄 처리")
     @PostMapping("/drop/approve")
     @Hidden
     public BaseResDto<Object> approveDrop(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.approveDrop(request);
+        dropApproveUseCase.execute(request);
         return BaseResDto.success();
     }
 
@@ -37,7 +47,7 @@ public class MeasureApprovalApproverCommandController {
     @PostMapping("/drop/reject")
     @Hidden
     public BaseResDto<Object> rejectDrop(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.rejectDrop(request);
+        dropRejectUseCase.execute(request);
         return BaseResDto.success();
     }
 
@@ -45,7 +55,7 @@ public class MeasureApprovalApproverCommandController {
     @PostMapping("/owner-transfer/approve")
     @Hidden
     public BaseResDto<Object> approveOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.approveOwnerTransfer(request);
+        ownerTransferApproveUseCase.execute(request);
         return BaseResDto.success();
     }
 
@@ -53,14 +63,14 @@ public class MeasureApprovalApproverCommandController {
     @PostMapping("/owner-transfer/reject")
     @Hidden
     public BaseResDto<Object> rejectOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.rejectOwnerTransfer(request);
+        ownerTransferRejectUseCase.execute(request);
         return BaseResDto.success();
     }
 
     @Operation(summary = "레벨상향 승인 일괄 처리 (레벨별 분기는 백엔드에서 처리)")
     @PostMapping("/level-up/approve")
     public BaseResDto<Boolean> approveLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.approveLevelUp(request);
+        levelUpApproveUseCase.execute(request);
         return BaseResDto.success(true);
     }
 
@@ -68,7 +78,7 @@ public class MeasureApprovalApproverCommandController {
     @PostMapping("/level-up/reject")
     @Hidden
     public BaseResDto<Object> rejectLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
-        measureApprovalApproverCommandUseCase.rejectLevelUp(request);
+        levelUpRejectUseCase.execute(request);
         return BaseResDto.success();
     }
 }

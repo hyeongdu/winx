@@ -33,6 +33,8 @@ public enum BaseErrorCode {
     APPROVAL_UNAUTHORIZED_REQUESTER(211, "승인 요청 권한이 없습니다. Measure Owner 또는 해당 사업 PMO만 요청할 수 있습니다.",
             HttpStatus.FORBIDDEN),
     APPROVAL_BUSINESS_ACCESS_DENIED(212, "해당 비즈니스에 대한 조회 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_DROP_NOT_ALLOWED_FOR_LEVEL(213, "DROP 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_OWNER_TRANSFER_NOT_ALLOWED_FOR_LEVEL(214, "권한 이관 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
