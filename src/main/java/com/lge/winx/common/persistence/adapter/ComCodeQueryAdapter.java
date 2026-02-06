@@ -49,4 +49,20 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     public List<CostCenter> findActiveCostCenters() {
         return costCenterJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
     }
+
+    @Override
+    public List<LegalEntity> findLegalEntitiesByCodes(List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
+        return legalEntityJpaRepository.findByCodeIn(codes);
+    }
+
+    @Override
+    public List<CostCenter> findCostCentersByCodes(List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
+        return costCenterJpaRepository.findByCodeIn(codes);
+    }
 }

@@ -17,6 +17,7 @@ public enum BaseErrorCode {
 
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
+    MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
 
     // 200 승현 (approval)
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

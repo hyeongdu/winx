@@ -48,6 +48,28 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
                 .toList();
     }
 
+    @Override
+    public ComCodeResponse getLegalEntityByCode(String code, String lang) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return comCodeQueryPort.findLegalEntitiesByCodes(List.of(code)).stream()
+                .findFirst()
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .orElse(null);
+    }
+
+    @Override
+    public ComCodeResponse getCostCenterByCode(String code, String lang) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return comCodeQueryPort.findCostCentersByCodes(List.of(code)).stream()
+                .findFirst()
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .orElse(null);
+    }
+
     private boolean isEnglish(String lang) {
         return lang != null && lang.toLowerCase().startsWith(LANG_EN);
     }

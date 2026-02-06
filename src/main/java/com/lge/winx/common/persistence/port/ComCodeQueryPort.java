@@ -17,4 +17,8 @@ public interface ComCodeQueryPort {
     List<LegalEntity> findActiveLegalEntities();
 
     List<CostCenter> findActiveCostCenters();
+
+    List<LegalEntity> findLegalEntitiesByCodes(List<String> codes);
+
+    List<CostCenter> findCostCentersByCodes(List<String> codes);
 }

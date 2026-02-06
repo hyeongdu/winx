@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,10 +30,10 @@ public class NodeMeasureQueryController {
         return nodeMeasureListUseCase.getMeasures(request);
     }
 
-    @GetMapping("/{id}")
-    @Operation(summary = "Measure List 조회 - Measure 상세조회 (개발중)", description = "")
-    public NodeMeasureListResponse getMeasure(@PathVariable Long id) {
-
-        return null;
+    @GetMapping("/track/{trackingId}")
+    @Operation(summary = "Measure 상세조회 (trackingId)", description = "")
+    public NodeMeasureDetailResponse getMeasure(@PathVariable String trackingId) {
+        return nodeMeasureDetailUseCase.getMeasure(trackingId);
     }
+
 }

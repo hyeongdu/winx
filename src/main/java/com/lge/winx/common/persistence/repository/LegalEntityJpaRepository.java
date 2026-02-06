@@ -9,4 +9,6 @@ import org.springframework.stereotype.Repository;
 public interface LegalEntityJpaRepository extends JpaRepository<LegalEntity, String> {
 
     List<LegalEntity> findByIsActiveTrueOrderBySortOrderAsc();
+
+    List<LegalEntity> findByCodeIn(List<String> codes);
 }
