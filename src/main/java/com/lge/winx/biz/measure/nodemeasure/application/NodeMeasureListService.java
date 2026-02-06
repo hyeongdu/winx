@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
@@ -10,9 +12,9 @@ import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.paging.PageSortUtil;
-
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -28,13 +30,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final UserQueryPort userQueryPort;
 
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm");
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
-        //TODO: 테스트를 위해 임시 주석 처리
-        //        validateFilters(request);
+        // TODO: validate filters when ready
+        // validateFilters(request);
 
         log.info("request:{}", request);
 
@@ -81,9 +84,9 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
         response.setStatus("In Progress");
-        response.setDepartment(new ComCodeResponse("01", "IT 전략 부서"));
+        response.setDepartment(new ComCodeResponse("01", "IT Dept"));
         response.setApprovalInfo(toApprovalInfo(dto));
-        response.setMeasureOwner("테스터");
+        response.setMeasureOwner(resolveMeasureOwnerName(dto.getMeasureOwnerId()));
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
         response.setTasks(dto.getTasks() == null
                 ? null
@@ -120,5 +123,13 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setStartDate(dto.getStartDate());
         response.setEndDate(dto.getEndDate());
         return response;
+    }
+
+    private String resolveMeasureOwnerName(Long measureOwnerId) {
+        if (measureOwnerId == null) {
+            return null;
+        }
+        Optional<User> owner = userQueryPort.findById(measureOwnerId);
+        return owner.map(User::getName).orElse(null);
     }
 }

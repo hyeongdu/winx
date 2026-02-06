@@ -51,8 +51,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     public Long create(CreateNodeMeasureRequest request) {
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
-        Long businessId = request.getBusinessId();
-        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(businessId, request.getName())) {
+        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(request.getInitiativeId(), request.getName())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
 
@@ -66,7 +65,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
         NodeMeasureCreateCommand command = new NodeMeasureCreateCommand();
         command.setTrackingId(trackingId);
-        command.setBusinessId(businessId);
+        command.setBusinessId(request.getBusinessId());
         command.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
         command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
         command.setName(request.getName());
