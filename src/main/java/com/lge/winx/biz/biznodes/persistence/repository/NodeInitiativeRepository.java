@@ -14,6 +14,8 @@ public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, 
     List<NodeInitiative> findByNodeProjectIdInAndIsActiveTrue(List<Long> nodeProjectIds);
     List<NodeInitiative> findByNodeProjectIdAndIsActiveTrue(Long nodeProjectId);
 
+    List<NodeInitiative> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
+
     boolean existsByNodeWorkstreamIdAndNameAndIsActiveTrueAndIdNot(Long nodeWorkstreamId, String name, Long id);
 
     boolean existsByNodeProjectIdAndNameAndIsActiveTrueAndIdNot(Long nodeProjectId, String name, Long id);

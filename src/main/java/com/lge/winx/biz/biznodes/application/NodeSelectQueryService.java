@@ -5,9 +5,7 @@ import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.NodeSelectQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,15 +19,8 @@ public class NodeSelectQueryService implements NodeSelectQueryUseCase {
 
     @Override
     public List<NodeSelectOptionResponse> getModules(Long businessId) {
-        List<Long> folderIds = nodeSelectQueryPort.findFoldersByBusinessId(businessId).stream()
-                .map(f -> f.getId())
-                .toList();
-        Map<Long, NodeSelectOptionResponse> modulesById = new HashMap<>();
-        nodeSelectQueryPort.findModulesByBusinessId(businessId).forEach(
-                m -> modulesById.put(m.getId(), new NodeSelectOptionResponse(m.getId(), m.getName())));
-        nodeSelectQueryPort.findModulesByFolderIds(folderIds).forEach(
-                m -> modulesById.put(m.getId(), new NodeSelectOptionResponse(m.getId(), m.getName())));
-        return modulesById.values().stream()
+        return nodeSelectQueryPort.findModulesByBusinessId(businessId).stream()
+                .map(m -> new NodeSelectOptionResponse(m.getId(), m.getName()))
                 .toList();
     }
 

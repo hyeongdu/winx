@@ -1,6 +1,7 @@
 package com.lge.winx.biz.biznodes.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -12,7 +13,7 @@ import lombok.ToString;
 public class NodeCreateRequest {
 
     @NotBlank
-    @Schema(description = "생성할 노드 타입 (module/workstream/project/initiative)", example = "initiative")
+    @Schema(description = "생성할 노드 타입(module/workstream/project/initiative/measure)", example = "initiative")
     private String type;
 
     @NotBlank
@@ -20,7 +21,7 @@ public class NodeCreateRequest {
     private String name;
 
     @NotBlank
-    @Schema(description = "상위 노드 타입 (business/folder/module/workstream/project)", example = "workstream")
+    @Schema(description = "상위 노드 타입(business/folder/module/workstream/project/initiative)", example = "workstream")
     private String parentType;
 
     @NotNull
@@ -46,4 +47,8 @@ public class NodeCreateRequest {
     @NotNull
     @Schema(description = "Board Coach 사용자 ID", example = "40")
     private Long boardCoachId;
+
+    @Schema(description = "Measure Owner 사용자 ID (measure 생성 시 필수)", example = "50")
+    private Long measureOwnerId;
+
 }

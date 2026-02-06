@@ -4,7 +4,6 @@ import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +26,8 @@ class NodeCreateServiceIntegrationTest {
     private static final Long MODULE_LEADER_ID = 12L;
     private static final Long MODULE_CONTROLLER_ID = 13L;
     private static final Long BOARD_COACH_ID = 14L;
+    private static final Long INITIATIVE_ID = 1L;
+    private static final Long MEASURE_OWNER_ID = 15L;
 
     @Autowired
     private NodeCreateUseCase nodeCreateUseCase;
@@ -50,7 +51,30 @@ class NodeCreateServiceIntegrationTest {
                 PMO_ID,
                 MODULE_LEADER_ID,
                 MODULE_CONTROLLER_ID,
-                BOARD_COACH_ID
+                BOARD_COACH_ID,
+                null
+        );
+
+        NodeCreateResult result = nodeCreateUseCase.create(command);
+        System.out.println("nodeCreateResult=" + result);
+    }
+
+    @Test
+    @DisplayName("Local DB create node (measure)")
+    void createMeasure_localDb() {
+        setAuthentication(USER_ID);
+
+        NodeCreateCommand command = new NodeCreateCommand(
+                NodeType.MEASURE,
+                "Measure A",
+                NodeType.INITIATIVE,
+                INITIATIVE_ID,
+                BUSINESS_ID,
+                PMO_ID,
+                MODULE_LEADER_ID,
+                MODULE_CONTROLLER_ID,
+                BOARD_COACH_ID,
+                MEASURE_OWNER_ID
         );
 
         NodeCreateResult result = nodeCreateUseCase.create(command);

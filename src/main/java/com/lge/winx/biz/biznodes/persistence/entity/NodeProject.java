@@ -29,6 +29,9 @@ public class NodeProject {
     @Column(name = "description")
     private String description;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "node_workstream_id", nullable = false)
     private Long nodeWorkstreamId;
 
@@ -62,10 +65,11 @@ public class NodeProject {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 
-    private NodeProject(String name, Long nodeWorkstreamId,
+    private NodeProject(String name, Long nodeBusinessId, Long nodeWorkstreamId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
         this.name = name;
+        this.nodeBusinessId = nodeBusinessId;
         this.nodeWorkstreamId = nodeWorkstreamId;
         this.pmoId = pmoId;
         this.moduleLeaderId = moduleLeaderId;
@@ -77,10 +81,10 @@ public class NodeProject {
         this.regDtm = regDtm;
     }
 
-    public static NodeProject create(String name, Long nodeWorkstreamId,
+    public static NodeProject create(String name, Long nodeBusinessId, Long nodeWorkstreamId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
-        return new NodeProject(name, nodeWorkstreamId,
+        return new NodeProject(name, nodeBusinessId, nodeWorkstreamId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
     }

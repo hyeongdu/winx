@@ -53,15 +53,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         }
 
         // modules (folder 하위 또는 business 하위)
-        List<Long> folderIds = folders.stream().map(NodeFolder::getId).toList();
-        Map<Long, NodeModule> moduleById = new HashMap<>();
-        for (NodeModule module : nodeTreeQueryPort.findModulesByBusinessId(businessId)) {
-            moduleById.put(module.getId(), module);
-        }
-        for (NodeModule module : nodeTreeQueryPort.findModulesByFolderIds(folderIds)) {
-            moduleById.put(module.getId(), module);
-        }
-        List<NodeModule> modules = moduleById.values().stream()
+        List<NodeModule> modules = nodeTreeQueryPort.findModulesByBusinessId(businessId).stream()
                 .sorted(Comparator
                         .comparing((NodeModule module) -> Boolean.TRUE.equals(module.getIsTmp()))
                         .thenComparing(NodeModule::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
@@ -89,7 +81,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         // workstreams (module 하위)
         List<Long> moduleIds = modules.stream().map(NodeModule::getId).toList();
         List<NodeWorkstream> workstreams = nodeTreeQueryPort.findWorkstreamsByModuleIds(moduleIds).stream()
-                .sorted(Comparator.comparing(NodeWorkstream::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .sorted(Comparator.comparing(NodeWorkstream::getName,
+                        Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> workstreamNodeById = new HashMap<>();
         for (NodeWorkstream workstream : workstreams) {
@@ -125,16 +118,9 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         }
 
         // initiatives (project 하위 또는 workstream 하위)
-        List<Long> projectIds = projects.stream().map(NodeProject::getId).toList();
-        Map<Long, NodeInitiative> initiativeById = new HashMap<>();
-        for (NodeInitiative initiative : nodeTreeQueryPort.findInitiativesByWorkstreamIds(workstreamIds)) {
-            initiativeById.put(initiative.getId(), initiative);
-        }
-        for (NodeInitiative initiative : nodeTreeQueryPort.findInitiativesByProjectIds(projectIds)) {
-            initiativeById.put(initiative.getId(), initiative);
-        }
-        List<NodeInitiative> initiatives = initiativeById.values().stream()
-                .sorted(Comparator.comparing(NodeInitiative::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+        List<NodeInitiative> initiatives = nodeTreeQueryPort.findInitiativesByBusinessId(businessId).stream()
+                .sorted(Comparator.comparing(NodeInitiative::getName,
+                        Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         Map<Long, NodeTreeNodeDto> initiativeNodeById = new HashMap<>();
         for (NodeInitiative initiative : initiatives) {

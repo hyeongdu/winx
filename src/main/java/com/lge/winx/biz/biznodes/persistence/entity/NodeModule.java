@@ -29,7 +29,7 @@ public class NodeModule {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "node_business_id")
+    @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
     @Column(name = "node_folder_id")

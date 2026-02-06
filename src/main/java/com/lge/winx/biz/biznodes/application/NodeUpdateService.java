@@ -7,13 +7,10 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeUpdateUseCase;
-import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
-import com.lge.winx.biz.biznodes.application.support.NodeBusinessResolver;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biznodes.persistence.port.NodeBusinessPathQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeUpdatePort;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -30,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeUpdateService implements NodeUpdateUseCase {
 
     private final NodeUpdatePort nodeUpdatePort;
-    private final NodeBusinessPathQueryPort nodeBusinessPathQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
@@ -42,40 +38,33 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         Long userId = resolveUserId();
         User user = resolveUser(userId);
 
-        Long businessId = NodeBusinessResolver.resolveBusinessId(
-                command.getType(),
-                command.getId(),
-                nodeBusinessPathQueryPort);
-        validateBusinessMatch(command.getBusinessId(), businessId);
-        validatePermission(user, userId, businessId);
-
         String updId = String.valueOf(userId);
         LocalDateTime updDtm = AppClock.nowDateTime();
 
         switch (command.getType()) {
-            case MODULE -> updateModule(command, updId, updDtm);
-            case WORKSTREAM -> updateWorkstream(command, updId, updDtm);
-            case PROJECT -> updateProject(command, updId, updDtm);
-            case INITIATIVE -> updateInitiative(command, updId, updDtm);
+            case MODULE -> updateModule(command, user, userId, updId, updDtm);
+            case WORKSTREAM -> updateWorkstream(command, user, userId, updId, updDtm);
+            case PROJECT -> updateProject(command, user, userId, updId, updDtm);
+            case INITIATIVE -> updateInitiative(command, user, userId, updId, updDtm);
             default -> throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNSUPPORTED_TYPE);
         }
 
         return new NodeUpdateResult(command.getId(), command.getType(), command.getName());
     }
 
-    private void updateModule(NodeUpdateCommand command, String updId, LocalDateTime updDtm) {
+    private void updateModule(NodeUpdateCommand command, User user, Long userId, String updId, LocalDateTime updDtm) {
         NodeModule module = nodeUpdatePort.findModuleById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        Long businessId = requireBusinessId(module.getNodeBusinessId());
+        validateBusinessMatch(command.getBusinessId(), businessId);
+        validatePermission(user, userId, businessId);
+
         Long folderId = module.getNodeFolderId();
         if (folderId != null) {
             if (nodeUpdatePort.existsModuleNameByFolderId(folderId, command.getName(), module.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
             }
         } else {
-            Long businessId = module.getNodeBusinessId();
-            if (businessId == null) {
-                throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND);
-            }
             if (nodeUpdatePort.existsModuleNameByBusinessId(businessId, command.getName(), module.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
             }
@@ -83,9 +72,14 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         module.rename(command.getName(), updId, updDtm);
     }
 
-    private void updateWorkstream(NodeUpdateCommand command, String updId, LocalDateTime updDtm) {
+    private void updateWorkstream(NodeUpdateCommand command, User user, Long userId, String updId,
+            LocalDateTime updDtm) {
         NodeWorkstream workstream = nodeUpdatePort.findWorkstreamById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        Long businessId = requireBusinessId(workstream.getNodeBusinessId());
+        validateBusinessMatch(command.getBusinessId(), businessId);
+        validatePermission(user, userId, businessId);
+
         if (nodeUpdatePort.existsWorkstreamNameByModuleId(
                 workstream.getNodeModuleId(), command.getName(), workstream.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
@@ -93,9 +87,13 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         workstream.rename(command.getName(), updId, updDtm);
     }
 
-    private void updateProject(NodeUpdateCommand command, String updId, LocalDateTime updDtm) {
+    private void updateProject(NodeUpdateCommand command, User user, Long userId, String updId, LocalDateTime updDtm) {
         NodeProject project = nodeUpdatePort.findProjectById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        Long businessId = requireBusinessId(project.getNodeBusinessId());
+        validateBusinessMatch(command.getBusinessId(), businessId);
+        validatePermission(user, userId, businessId);
+
         if (nodeUpdatePort.existsProjectNameByWorkstreamId(
                 project.getNodeWorkstreamId(), command.getName(), project.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
@@ -103,9 +101,14 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         project.rename(command.getName(), updId, updDtm);
     }
 
-    private void updateInitiative(NodeUpdateCommand command, String updId, LocalDateTime updDtm) {
+    private void updateInitiative(NodeUpdateCommand command, User user, Long userId, String updId,
+            LocalDateTime updDtm) {
         NodeInitiative initiative = nodeUpdatePort.findInitiativeById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        Long businessId = requireBusinessId(initiative.getNodeBusinessId());
+        validateBusinessMatch(command.getBusinessId(), businessId);
+        validatePermission(user, userId, businessId);
+
         if (initiative.getNodeProjectId() != null) {
             if (nodeUpdatePort.existsInitiativeNameByProjectId(
                     initiative.getNodeProjectId(), command.getName(), initiative.getId())) {
@@ -121,7 +124,6 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         }
         initiative.rename(command.getName(), updId, updDtm);
     }
-
 
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
@@ -146,12 +148,19 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         if (Boolean.TRUE.equals(user.getIsAdmin())) {
             return;
         }
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
+        // TODO: Spring Security 적용 시 @PreAuthorize 기반 권한 검증으로 변경
         String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
                 .orElse(null);
         Role role = Role.fromCode(roleCode);
         if (role != Role.PMO) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
         }
+    }
+
+    private Long requireBusinessId(Long businessId) {
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND);
+        }
+        return businessId;
     }
 }

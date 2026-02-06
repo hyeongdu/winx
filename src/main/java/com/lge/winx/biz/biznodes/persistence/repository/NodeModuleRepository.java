@@ -10,8 +10,6 @@ public interface NodeModuleRepository extends JpaRepository<NodeModule, Long> {
 
     List<NodeModule> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
 
-    List<NodeModule> findByNodeFolderIdInAndIsActiveTrue(List<Long> nodeFolderIds);
-
     boolean existsByNodeBusinessIdAndNameAndIsActiveTrueAndIdNot(Long nodeBusinessId, String name, Long id);
 
     boolean existsByNodeFolderIdAndNameAndIsActiveTrueAndIdNot(Long nodeFolderId, String name, Long id);

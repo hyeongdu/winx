@@ -10,7 +10,6 @@ import java.util.List;
 public interface NodeSelectQueryPort {
     List<NodeFolder> findFoldersByBusinessId(Long businessId);
     List<NodeModule> findModulesByBusinessId(Long businessId);
-    List<NodeModule> findModulesByFolderIds(List<Long> folderIds);
     List<NodeWorkstream> findWorkstreamsByModuleId(Long moduleId);
     List<NodeProject> findProjectsByWorkstreamId(Long workstreamId);
     List<NodeInitiative> findInitiativesByWorkstreamId(Long workstreamId);

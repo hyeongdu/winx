@@ -23,8 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Objects;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -97,21 +95,39 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         // 노드의 담당자 정보를 응답으로 변환
         NodeStaffingDto staffing = buildStaffingResponse(context, staffingUserById, codeMaps);
 
-        // 후보자 정보를 1회 변환한 뒤 역할별로 필터링
-        Map<Long, StaffingUserDto> candidateById = candidates.stream()
-                .map(dto -> toStaffingUserResponse(dto, codeMaps))
-                .collect(Collectors.toMap(StaffingUserDto::getId, v -> v, (a, b) -> a));
+        // 후보자 정보를 1회 변환한 뒤 역할별로 분류
+        List<StaffingUserDto> boardCoachCandidates = new ArrayList<>();
+        List<StaffingUserDto> measureOwnerCandidates = new ArrayList<>();
+        List<StaffingUserDto> measureControllerCandidates = new ArrayList<>();
+        List<StaffingUserDto> moduleLeaderCandidates = new ArrayList<>();
+        List<StaffingUserDto> pmoCandidates = new ArrayList<>();
 
-        List<StaffingUserDto> boardCoachCandidates = filterCandidatesByMinRank(candidates, candidateById,
-                MIN_BOARD_COACH);
-        List<StaffingUserDto> measureOwnerCandidates = (type == NodeType.MEASURE) // MEASURE 노드의 경우만 후보자 조회
-                ? filterCandidatesByMinRank(candidates, candidateById, MIN_MEASURE_OWNER)
-                : List.of();
-        List<StaffingUserDto> measureControllerCandidates = filterCandidatesByMinRank(candidates, candidateById,
-                MIN_MEASURE_CONTROLLER);
-        List<StaffingUserDto> moduleLeaderCandidates = filterCandidatesByMinRank(candidates, candidateById,
-                MIN_MODULE_LEADER);
-        List<StaffingUserDto> pmoCandidates = filterCandidatesByMinRank(candidates, candidateById, MIN_PMO);
+        boolean includeMeasureOwner = type == NodeType.MEASURE;
+        for (UserStaffingDto candidate : candidates) {
+            StaffingUserDto dto = toStaffingUserResponse(candidate, codeMaps);
+            if (dto == null) {
+                continue;
+            }
+            int rank = roleRank(candidate.getRoleCode());
+            if (rank >= MIN_BOARD_COACH) {
+                boardCoachCandidates.add(dto);
+            }
+            if (includeMeasureOwner && rank >= MIN_MEASURE_OWNER) {
+                measureOwnerCandidates.add(dto);
+            }
+            if (rank >= MIN_MEASURE_CONTROLLER) {
+                measureControllerCandidates.add(dto);
+            }
+            if (rank >= MIN_MODULE_LEADER) {
+                moduleLeaderCandidates.add(dto);
+            }
+            if (rank >= MIN_PMO) {
+                pmoCandidates.add(dto);
+            }
+        }
+        if (!includeMeasureOwner) {
+            measureOwnerCandidates = List.of();
+        }
         NodeStaffingCandidatesDto candidateWrapper = new NodeStaffingCandidatesDto();
         candidateWrapper.setPmo(pmoCandidates);
         candidateWrapper.setModuleLeader(moduleLeaderCandidates);
@@ -242,15 +258,6 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 : null;
         return StaffingUserDto.of(dto.getUserId(), dto.getUserName(), dto.getEmail(),
                 department, position, role);
-    }
-
-    private List<StaffingUserDto> filterCandidatesByMinRank(List<UserStaffingDto> candidates,
-            Map<Long, StaffingUserDto> candidateById, int minRank) {
-        return candidates.stream()
-                .filter(dto -> roleRank(dto.getRoleCode()) >= minRank)
-                .map(dto -> candidateById.get(dto.getUserId()))
-                .filter(Objects::nonNull)
-                .toList();
     }
 
     private int roleRank(String roleCode) {
