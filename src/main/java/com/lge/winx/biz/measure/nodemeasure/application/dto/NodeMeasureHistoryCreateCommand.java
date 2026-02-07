@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application.dto;
 
-import java.time.LocalDateTime;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -27,4 +27,25 @@ public class NodeMeasureHistoryCreateCommand {
     private Boolean isActive;
     private Integer version;
     private String measureChangeTypeCode;
+
+    public static NodeMeasureHistoryCreateCommand of(CreateNodeMeasureRequest request,
+                                                     Long nodeMeasureId,
+                                                     String trackingId,
+                                                     String measureLevelCode,
+                                                     String measureStatusCode,
+                                                     String measureChangeTypeCode) {
+        NodeMeasureHistoryCreateCommand command = new NodeMeasureHistoryCreateCommand();
+        command.setNodeMeasureId(nodeMeasureId);
+        command.setNodeBusinessId(request.getBusinessId());
+        command.setTrackingId(trackingId);
+        command.setMeasureLevelCode(measureLevelCode);
+        command.setMeasureOwnerId(request.getMeasureOwnerId());
+        command.setPmoId(request.getPmoId());
+        command.setModuleControllerId(request.getModuleControllerId());
+        command.setModuleLeaderId(request.getModuleLeaderId());
+        command.setBoardCoachId(request.getBoardCoachId());
+        command.setMeasureStatusCode(measureStatusCode);
+        command.setMeasureChangeTypeCode(measureChangeTypeCode);
+        return command;
+    }
 }
