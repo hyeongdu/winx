@@ -3,17 +3,19 @@ package com.lge.winx.biz.measure.nodemeasure.api;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
@@ -23,6 +25,9 @@ public class NodeMeasureQueryController {
 
     private final NodeMeasureListUseCase nodeMeasureListUseCase;
     private final NodeMeasureDetailUseCase nodeMeasureDetailUseCase;
+    private final NodeMeasureSpecificationUseCase nodeMeasureSpecificationUseCase;
+    private final NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;
+    private final NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -32,8 +37,30 @@ public class NodeMeasureQueryController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Measure 상세조회 (id)", description = "")
-    public NodeMeasureDetailResponse getMeasure(@PathVariable Long id) {
-        return nodeMeasureDetailUseCase.getMeasure(id);
+    public NodeMeasureDetailResponse getMeasure(@PathVariable Long id,
+                                                @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return nodeMeasureDetailUseCase.getMeasure(id, lang);
+    }
+
+    @GetMapping("/{id}/specification")
+    @Operation(summary = "Measure 구체화 섹션 조회 (id)", description = "")
+    public SpecificationSectionResponse getSpecification(@PathVariable Long id,
+                                                         @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return nodeMeasureSpecificationUseCase.getSpecification(id, lang);
+    }
+
+    @GetMapping("/{id}/execution")
+    @Operation(summary = "Measure 실행 섹션 조회 (id)", description = "")
+    public ExecutionSectionResponse getExecution(@PathVariable Long id,
+                                                 @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return nodeMeasureExecutionUseCase.getExecution(id, lang);
+    }
+
+    @GetMapping("/{id}/realization")
+    @Operation(summary = "Measure 수익화 섹션 조회 (id)", description = "")
+    public RealizationSectionResponse getRealization(@PathVariable Long id,
+                                                     @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return nodeMeasureRealizationUseCase.getRealization(id, lang);
     }
 
 }
