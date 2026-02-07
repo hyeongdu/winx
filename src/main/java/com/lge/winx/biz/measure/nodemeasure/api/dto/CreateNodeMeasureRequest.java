@@ -17,7 +17,7 @@ public class CreateNodeMeasureRequest {
     @Schema(description = "Measure Name")
     private String name;
 
-    @NotBlank
+    @NotNull
     @Schema(description = "사업 ID")
     private Long businessId;
 
