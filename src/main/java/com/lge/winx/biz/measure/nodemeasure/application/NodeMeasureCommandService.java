@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
     private static final MeasureLevelCode INIT_MEASURE_LEVEL_CODE = MeasureLevelCode.IL0;
-    private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.START;
+    private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.Ready;
     private static final ComMeasureChangeTypeCode INIT_MEASURE_CHANGE_TYPE_CODE = ComMeasureChangeTypeCode.CREATE;
     private static final ComMeasureLogTargetCode INIT_MEASURE_LOG_TARGET_CODE = ComMeasureLogTargetCode.MEASURE;
     private static final ComMeasureLogTypeCode INIT_MEASURE_LOG_TYPE_CODE = ComMeasureLogTypeCode.MEASURE_CREATE;
