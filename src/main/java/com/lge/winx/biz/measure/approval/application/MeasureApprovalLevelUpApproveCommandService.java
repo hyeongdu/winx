@@ -111,7 +111,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         // 승인 건(measure_approval) 존재·REQUEST 상태·레벨상향 상세(measure_level_approval) 검증
         ApprovalAndLevel approvalAndLevel = validateApprovalAndGetLevelApproval(approvalId, userId);
         // 대상 Measure 존재·활성·현재 레벨이 요청의 from 레벨과 일치하는지 검증
-        NodeMeasureDetailDto measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
+        NodeMeasure measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
         // 현재 차례 승인자 조회 후, 실제 요청자가 PMO/ADMIN이거나 해당 차례 승인자인지 검증
         MeasureApprover currentApprover = getCurrentApproverAndValidatePermission(approvalId, measure, userId, actualApproverIdLong);
         return new ValidatedLevelUpContext(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), measure, currentApprover);
