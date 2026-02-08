@@ -52,14 +52,20 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
     @Modifying
     @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
             "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, " +
-            "n.measureOwnerId = :measureOwnerId, n.startYear = :startYear, n.endYear = :endYear, " +
-            "n.measureTypeCode = :measureTypeCode, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+            "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
+            "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
+            "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
+            "n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
     int updateTemporary(@Param("id") Long id,
                         @Param("nodeInitiativeId") Long nodeInitiativeId,
                         @Param("name") String name,
                         @Param("measureLegalEntityCode") String measureLegalEntityCode,
                         @Param("measureCostCenterCode") String measureCostCenterCode,
                         @Param("measureOwnerId") Long measureOwnerId,
+                        @Param("pmoId") Long pmoId,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("boardCoachId") Long boardCoachId,
                         @Param("startYear") Integer startYear,
                         @Param("endYear") Integer endYear,
                         @Param("measureTypeCode") String measureTypeCode,

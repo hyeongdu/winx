@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** 기존 measure 임시저장(업데이트) 시 사용하는 커맨드 */
+/** 기존 measure 임시저장(업데이트) 시 사용하는 커맨드. initiative 변경 시 해당 initiative staffing을 함께 반영할 수 있음. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,6 +16,10 @@ public class NodeMeasureTemporarySaveCommand {
     private String legalEntityCode;
     private String costCenterCode;
     private Long measureOwnerId;
+    private Long pmoId;
+    private Long moduleLeaderId;
+    private Long moduleControllerId;
+    private Long boardCoachId;
     private Integer startYear;
     private Integer endYear;
     private String measureTypeCode;
