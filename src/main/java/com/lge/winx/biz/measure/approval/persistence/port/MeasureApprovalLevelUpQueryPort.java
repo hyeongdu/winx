@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.persistence.port;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -35,4 +36,9 @@ public interface MeasureApprovalLevelUpQueryPort {
      * @return 기존 요청 건수
      */
     int countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(Long nodeMeasureId, String fromMeasureLevelCode);
+
+    /**
+     * 승인 건의 모든 승인자 목록 (approval_order 오름차순). 승인 취소 시 순서/상태 판단용.
+     */
+    List<MeasureApprover> findApproversByMeasureApprovalIdOrderByApprovalOrderAsc(Long measureApprovalId);
 }

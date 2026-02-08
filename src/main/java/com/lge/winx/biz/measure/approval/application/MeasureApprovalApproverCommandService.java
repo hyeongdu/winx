@@ -24,12 +24,6 @@ public class MeasureApprovalApproverCommandService {
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
-    /** DROP 승인 처리만 수행. 검증은 호출 전 {@link MeasureApprovalDropApproveCommandService} 등에서 수행. */
-    public void processApprove(Long approvalId, String userId, String approvalType) {
-        // TODO: measure_approver 상태 변경, measure_approval 상태 변경, measure_approval_history INSERT
-        log.debug("approve approvalId={} approverId={} type={}", approvalId, userId, approvalType);
-    }
-
     /** 검증 실패 건의 approvalId/nodeMeasureId/trackingId 응답 생성. DROP/권한이관 등에서 재사용. */
     public ApproverCommandValidationErrorResponse toValidationErrorResponse(Long approvalId) {
         Long nodeMeasureId = levelUpQueryPort.findApprovalById(approvalId)

@@ -1,9 +1,12 @@
 %% ============================================================
-%% IL2(IMPLEMENTATION) → IL3(REALIZATION) 레벨 승인 요청·승인·재승인 시퀀스
-%% - measure_level: 00=IDENTIFICATION, 01=PLAN, 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
-%% - 요청 req: CreateImplementationApprovalRequest (Front에서 measure_id, comment만 전달 · level1과 동일)
-%% - 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=02 검증, 예외는 Port에서 발생) 3) 승인 요청 권한 검증(Measure Owner 또는 해당 사업 PMO만 요청 가능, 그 외 APPROVAL_UNAUTHORIZED_REQUESTER) 4) 승인 요청 데이터 반영
-%% - 승인 완료 시 → 03(REALIZATION). 승인: IL3 단일 (Controller)
+%% 레벨 상향 시퀀스: IL2 → IL3 (가능한 경로: IL0→IL1 / IL1→IL2 / IL2→IL3 / IL3→IL4, 승인만)
+%% ============================================================
+%% IL2(PLAN, 상세화) → IL3(IMPLEMENTATION, 구현) 레벨 승인 요청·승인 시퀀스
+%% - MeasureLevelCode: 00=IL0(READY), 01=IL1(IDENTIFICATION), 02=IL2(PLAN), 03=IL3(IMPLEMENTATION), 04=IL4(REALIZATION)
+%% - 승인 요청 시 from 02(IL2), 승인 완료 시 → 03(IL3)
+%% - 요청 req: CreateImplementationApprovalRequest (measure_id, comment)
+%% - 흐름: 이중 요청 방지 → 레벨 상승 정보값 검증(MEASURE LEVEL=02) → 요청 권한 검증(Owner/PMO) → 승인 요청 데이터 반영
+%% - 승인: IL3 단일 (Controller) — 승인만
 %% ============================================================
 sequenceDiagram
     participant Client as 승인요청자(Client)
@@ -12,7 +15,7 @@ sequenceDiagram
     participant MeasurePortOrAdapter as MeasurePortOrAdapter<br/>(measure 조회·레벨 상승 정보값 확인 등 · port 또는 adapter)
     participant Persistence as Persistence<br/>(DB 반영)
 
-    %% ========== 1. IL3(IMPLEMENTATION) 승인 요청 ==========
+    %% ========== 1. IL2(PLAN) 승인 요청 (IL2→IL3) ==========
     Client ->> Request: 승인 요청 (CreateImplementationApprovalRequest)
     Note right of Request: req: measure_id, comment만 전달 (level1과 동일)<br/>1. 이중 요청 방지
     Request ->> Request: REQUEST 상태 승인 건 존재 여부 확인 (이중 요청 방지)
@@ -27,12 +30,12 @@ sequenceDiagram
             Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
         else 권한 있음
             Request ->> Persistence: 승인 요청 데이터 반영
-            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 02 IMPLEMENTATION → to 03 REALIZATION, IL3 단일 Controller)<br/>node_measure_update_time UPDATE
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 02 IL2 PLAN → to 03 IL3 IMPLEMENTATION, IL3 단일 Controller)<br/>node_measure_update_time UPDATE
             Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
         end
     end
 
-    %% ========== 2. 승인 처리 (IL3 단일: Controller) ==========
+    %% ========== 2. 승인 처리 (IL2→IL3 단일: Controller, 승인만) ==========
     Client ->> Approver: POST /level-up/approve (approvalIdList, approverId)
     Note right of Approver: approval 상태·measure·권한 검증
     Approver ->> Approver: measure_approval 조회 및 status = REQUEST 검증 (이중 결정 방지)
@@ -41,7 +44,7 @@ sequenceDiagram
     else status = REQUEST
         Approver ->> Persistence: 승인 처리 데이터 반영
         Note right of Persistence: measure_approver UPDATE (현재 승인자), measure_approval_history·measure_log INSERT,<br/>measure_approval UPDATE (완료)
-        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (→ 03 REALIZATION)
+        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (→ 03 IL3 IMPLEMENTATION)
         MeasurePortOrAdapter -->> Approver: 처리 완료
         Approver -->> Client: BaseResDto(true)
     end
@@ -66,11 +69,11 @@ sequenceDiagram
             Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
         else 권한 있음
             Request ->> Persistence: 승인 요청 데이터 반영
-            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 02 IMPLEMENTATION → to 03 REALIZATION)<br/>node_measure_update_time UPDATE
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 02 IL2 PLAN → to 03 IL3 IMPLEMENTATION)<br/>node_measure_update_time UPDATE
             Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
         end
     end
 
 %% ============================================================
-%% 참고: IL3는 단일 승인(Controller). createImplementationApprovalRequest는 level1·level2와 동일하게 Port(getMeasureIfEligibleForLevelUp(measureId, fromLevel=02)) 호출 후 measure_approval·measure_level_approval·measure_approver·history·log·updateTime 반영.
+%% 참고: 가능한 레벨 상향은 IL0→IL1 / IL1→IL2 / IL2→IL3 / IL3→IL4. IL3는 단일 승인(Controller), 승인만.
 %% ============================================================
