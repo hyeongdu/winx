@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecific
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v2/measure/node-measures")
 @RequiredArgsConstructor
+@Tag(name = "V2 Node measure", description = "node measure 정보 조회")
 public class NodeMeasureQueryController {
 
     private final NodeMeasureListUseCase nodeMeasureListUseCase;
