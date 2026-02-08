@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
+import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +15,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
     private final MeasureApprovalApproverCommandService approverCommandService;
 
     @Override
-    public void execute(ApproverCommandRequest request) {
-        approverCommandService.approveDrop(request);
+    public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
+        return approverCommandService.approveDrop(request);
     }
 }

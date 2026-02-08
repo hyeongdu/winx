@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
+import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferRejectUseCase;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +15,7 @@ public class MeasureApprovalOwnerTransferRejectCommandService implements Measure
     private final MeasureApprovalApproverCommandService approverCommandService;
 
     @Override
-    public void execute(ApproverCommandRequest request) {
-        approverCommandService.rejectOwnerTransfer(request);
+    public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
+        return approverCommandService.rejectOwnerTransfer(request);
     }
 }
