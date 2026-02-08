@@ -135,4 +135,27 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
         entity.setUpdDtm(AppClock.nowDateTime());
         measureApprovalJpaRepository.save(entity);
     }
+
+    @Override
+    public void updateApproverAsRejected(Long measureApproverId, Long actualApproverId) {
+        MeasureApprover entity = measureApproverJpaRepository.findById(measureApproverId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        entity.setApprovalApproverStatusCode(ComApprovalApproverStatusCode.RE_REVIEW.getCode());
+        entity.setRejectedDate(AppClock.nowDateTime());
+        entity.setActualApproverId(actualApproverId);
+        entity.setUpdId(actualApproverId != null ? actualApproverId.toString() : ContextInfoUtil.getContextUser().id());
+        entity.setUpdDtm(AppClock.nowDateTime());
+        measureApproverJpaRepository.save(entity);
+    }
+
+    @Override
+    public void updateApprovalAsRejected(Long measureApprovalId) {
+        MeasureApproval entity = measureApprovalJpaRepository.findById(measureApprovalId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        entity.setApprovalStatusCode(ComApprovalStatusCode.RE_REVIEW.getCode());
+        entity.setRejectedDate(AppClock.nowDateTime());
+        entity.setUpdId(ContextInfoUtil.getContextUser().id());
+        entity.setUpdDtm(AppClock.nowDateTime());
+        measureApprovalJpaRepository.save(entity);
+    }
 }

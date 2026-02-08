@@ -1,14 +1,9 @@
 package com.lge.winx.biz.measure.approval.application;
 
-import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
-import com.lge.winx.common.enums.ComApprovalTypeCode;
-import com.lge.winx.shared.contextinfo.ContextInfoUtil;
-import java.util.ArrayList;
-import java.util.List;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,40 +43,4 @@ public class MeasureApprovalApproverCommandService {
                 : null;
         return new ApproverCommandValidationErrorResponse(approvalId, nodeMeasureId, trackingId, false);
     }
-
-    /** DROP 반려 (공통 로직). */
-    public List<ApproverCommandValidationErrorResponse> rejectDrop(ApproverCommandRequest request) {
-        String userId = ContextInfoUtil.getContextUser().id();
-        List<ApproverCommandValidationErrorResponse> validationErrors = new ArrayList<>();
-        for (Long approvalId : request.getApprovalIdList()) {
-            try {
-                processReject(approvalId, userId, ComApprovalTypeCode.DROP.getCode());
-            } catch (Exception e) {
-                validationErrors.add(toValidationErrorResponse(approvalId));
-                log.warn("DROP 반려 검증/처리 실패 approvalId={} cause={}", approvalId, e.getMessage());
-            }
-        }
-        return validationErrors;
-    }
-
-    /** 권한이관 반려 (공통 로직). */
-    public List<ApproverCommandValidationErrorResponse> rejectOwnerTransfer(ApproverCommandRequest request) {
-        String userId = ContextInfoUtil.getContextUser().id();
-        List<ApproverCommandValidationErrorResponse> validationErrors = new ArrayList<>();
-        for (Long approvalId : request.getApprovalIdList()) {
-            try {
-                processReject(approvalId, userId, ComApprovalTypeCode.PERMISSION_TRANSFER.getCode());
-            } catch (Exception e) {
-                validationErrors.add(toValidationErrorResponse(approvalId));
-                log.warn("권한이관 반려 검증/처리 실패 approvalId={} cause={}", approvalId, e.getMessage());
-            }
-        }
-        return validationErrors;
-    }
-
-    private void processReject(Long approvalId, String userId, String approvalType) {
-        // TODO: measure_approver 상태 변경, measure_approval 상태 변경, measure_approval_history INSERT
-        log.debug("reject approvalId={} approverId={} type={}", approvalId, userId, approvalType);
-    }
-
 }

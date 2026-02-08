@@ -14,7 +14,7 @@ public enum ComApprovalLogTypeCode {
     REQUEST("00", "요청", "Request"),
     APPROVED("01", "승인", "Approved"),
     CANCELLED("02", "요청 취소", "Cancelled"),
-    RE_REVIEW("03", "재검토", "Re-review"),
+    RE_REVIEW("03", "재검토", "Re-review"),  // 반려 동일
     APPROVAL_CANCELLED("04", "승인 취소", "Approval Cancelled"),
     ;
 
