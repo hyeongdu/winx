@@ -3,7 +3,6 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.measure.approval.application.dto.LevelUpApprovalRequestCommand;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.LevelUpApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
@@ -46,29 +45,25 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
     public NodeMeasureResponse execute(LevelUpApprovalRequestCommand command) {
         Long measureId = command.getMeasureId();
         String comment = command.getComment();
-        MeasureLevelCode toLevel = command.getToLevelCode();
+        MeasureLevelCode fromLevel = toFromLevel(command.getFromMeasureLevelCode());
 
-        String fromCode;
+        String fromCode = fromLevel.getCode();
         String toCode;
         LevelApprovalProcess process;
-        switch (toLevel) {
-            case IL1 -> {
-                fromCode = MeasureLevelCode.IL0.getCode();
+        switch (fromLevel) {
+            case IL0 -> {
                 toCode = MeasureLevelCode.IL1.getCode();
                 process = LevelApprovalProcess.IL1;
             }
-            case IL2 -> {
-                fromCode = MeasureLevelCode.IL1.getCode();
+            case IL1 -> {
                 toCode = MeasureLevelCode.IL2.getCode();
                 process = LevelApprovalProcess.IL2;
             }
-            case IL3 -> {
-                fromCode = MeasureLevelCode.IL2.getCode();
+            case IL2 -> {
                 toCode = MeasureLevelCode.IL3.getCode();
                 process = LevelApprovalProcess.IL3;
             }
-            case IL4 -> {
-                fromCode = MeasureLevelCode.IL3.getCode();
+            case IL3 -> {
                 toCode = MeasureLevelCode.IL4.getCode();
                 process = LevelApprovalProcess.IL4;
             }
@@ -81,12 +76,11 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
             throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
         }
         NodeMeasure measure = measureValidationUseCase.validateCompleteness(measureId, fromCode);
-        NodeMeasureDto measureDto = toNodeMeasureDto(measure);
-        validateLevelUpApprovalRequestPermission(measureDto);
+        validateLevelUpApprovalRequestPermission(measure);
 
         String userId = ContextInfoUtil.getContextUser().id();
         Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, fromCode, toCode, comment);
-        Long firstApproverId = process.getNextApproverId(measureDto, 0)
+        Long firstApproverId = process.getNextApproverId(measure, 0)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED));
         Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, firstApproverId, 1);
         approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
@@ -117,21 +111,23 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
         return measureApprovalId;
     }
 
-    private static NodeMeasureDto toNodeMeasureDto(NodeMeasure e) {
-        if (e == null) return null;
-        return NodeMeasureDto.builder()
-                .id(e.getId())
-                .nodeBusinessId(e.getNodeBusinessId())
-                .measureLevelCode(e.getMeasureLevelCode())
-                .measureOwnerId(e.getMeasureOwnerId())
-                .pmoId(e.getPmoId())
-                .moduleControllerId(e.getModuleControllerId())
-                .moduleLeaderId(e.getModuleLeaderId())
-                .boardCoachId(e.getBoardCoachId())
-                .build();
+    /** 외부에서 받은 레벨 코드(00~03)를 enum으로 변환. IL4(04)는 from으로 불가. */
+    private static MeasureLevelCode toFromLevel(String fromMeasureLevelCode) {
+        if (fromMeasureLevelCode == null || fromMeasureLevelCode.isBlank()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+        try {
+            MeasureLevelCode level = MeasureLevelCode.fromCode(fromMeasureLevelCode);
+            if (level == MeasureLevelCode.IL4) {
+                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+            }
+            return level;
+        } catch (IllegalArgumentException e) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
     }
 
-    private void validateLevelUpApprovalRequestPermission(NodeMeasureDto measure) {
+    private void validateLevelUpApprovalRequestPermission(NodeMeasure measure) {
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         if (currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {

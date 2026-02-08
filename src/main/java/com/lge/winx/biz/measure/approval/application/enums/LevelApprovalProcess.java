@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.approval.application.enums;
 
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -42,7 +42,7 @@ public enum LevelApprovalProcess {
     /**
      * 현재 차례(currentOrder, 1-based) 승인 후 다음 승인자 ID. 없으면 empty(최종 승인).
      */
-    public Optional<Long> getNextApproverId(NodeMeasureDto measure, int currentOrder) {
+    public Optional<Long> getNextApproverId(NodeMeasure measure, int currentOrder) {
         int nextOrder = currentOrder + 1;
         if (nextOrder > sequence.size()) return Optional.empty();
         Long id = sequence.get(nextOrder - 1).getApproverId(measure);
