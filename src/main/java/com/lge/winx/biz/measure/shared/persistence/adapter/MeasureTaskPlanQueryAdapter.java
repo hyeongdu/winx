@@ -14,6 +14,11 @@ public class MeasureTaskPlanQueryAdapter implements MeasureTaskPlanQueryPort {
     private final MeasureTaskPlanRepository measureTaskPlanRepository;
 
     @Override
+    public List<MeasureTaskPlan> findByNodeMeasureId(Long nodeMeasureId) {
+        return measureTaskPlanRepository.findByNodeMeasureId(nodeMeasureId);
+    }
+
+    @Override
     public List<MeasureTaskPlan> findActiveByNodeMeasureId(Long nodeMeasureId) {
         return measureTaskPlanRepository.findByNodeMeasureIdAndIsActiveTrue(nodeMeasureId);
     }

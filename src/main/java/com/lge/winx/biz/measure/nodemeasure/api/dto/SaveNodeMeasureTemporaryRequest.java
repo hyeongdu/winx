@@ -10,7 +10,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-@Schema(description = "Measure 임시저장")
+@Schema(description = "IL0 Measure 임시저장 (measure 기본 정보만)")
 public class SaveNodeMeasureTemporaryRequest {
 
     @NotNull

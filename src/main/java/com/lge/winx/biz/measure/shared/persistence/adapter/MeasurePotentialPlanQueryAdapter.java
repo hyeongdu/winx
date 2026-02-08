@@ -14,6 +14,11 @@ public class MeasurePotentialPlanQueryAdapter implements MeasurePotentialPlanQue
     private final MeasurePotentialPlanRepository measurePotentialPlanRepository;
 
     @Override
+    public List<MeasurePotentialPlan> findByNodeMeasureId(Long nodeMeasureId) {
+        return measurePotentialPlanRepository.findByNodeMeasureId(nodeMeasureId);
+    }
+
+    @Override
     public List<MeasurePotentialPlan> findActiveByNodeMeasureId(Long nodeMeasureId) {
         return measurePotentialPlanRepository.findByNodeMeasureIdAndIsActiveTrue(nodeMeasureId);
     }

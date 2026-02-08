@@ -5,5 +5,9 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface MeasurePotentialPlanRepository extends JpaRepository<MeasurePotentialPlan, Long> {
+    List<MeasurePotentialPlan> findByNodeMeasureId(Long nodeMeasureId);
+
     List<MeasurePotentialPlan> findByNodeMeasureIdAndIsActiveTrue(Long nodeMeasureId);
+
+    boolean existsByNodeMeasureId(Long nodeMeasureId);
 }

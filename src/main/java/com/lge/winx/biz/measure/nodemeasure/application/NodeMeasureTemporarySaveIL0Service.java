@@ -4,7 +4,7 @@ import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class NodeMeasureTemporarySaveService implements NodeMeasureTemporarySaveUseCase {
+public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporarySaveIL0UseCase {
 
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
@@ -54,7 +54,7 @@ public class NodeMeasureTemporarySaveService implements NodeMeasureTemporarySave
         }
 
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
-        nodeMeasureCommandPort.updateTemporary(request.getMeasureId(), command, updId);
+        nodeMeasureCommandPort.updateTemporaryForIL0(request.getMeasureId(), command, updId);
         return request.getMeasureId();
     }
 }

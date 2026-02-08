@@ -2,8 +2,10 @@ package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,7 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class NodeMeasureCommandController {
 
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
-    private final NodeMeasureTemporarySaveUseCase nodeMeasureTemporarySaveUseCase;
+    private final NodeMeasureTemporarySaveIL0UseCase nodeMeasureTemporarySaveIL0UseCase;
+    private final NodeMeasureTemporarySaveIL1UseCase nodeMeasureTemporarySaveIL1UseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
@@ -29,10 +32,17 @@ public class NodeMeasureCommandController {
         nodeMeasureCommandUseCase.create(request);
     }
 
-    @PostMapping("/temporary")
-    @Operation(summary = "Measure 임시저장", description = "measure 임시 저장")
-    public BaseResDto<Long> saveTemporary(@Valid @RequestBody SaveNodeMeasureTemporaryRequest request) {
-        Long id = nodeMeasureTemporarySaveUseCase.saveTemporary(request);
+    @PostMapping("/temporary/il0")
+    @Operation(summary = "IL0 Measure 임시저장", description = "measure 기본 정보만 임시 저장")
+    public BaseResDto<Long> saveTemporaryForIL0(@Valid @RequestBody SaveNodeMeasureTemporaryRequest request) {
+        Long id = nodeMeasureTemporarySaveIL0UseCase.saveTemporary(request);
+        return BaseResDto.success(id);
+    }
+
+    @PostMapping("/temporary/il1")
+    @Operation(summary = "IL1 Measure 임시저장", description = "measure + task plan + potential plan 임시 저장")
+    public BaseResDto<Long> saveTemporaryForIL1(@Valid @RequestBody SaveNodeMeasureTemporaryIL1Request request) {
+        Long id = nodeMeasureTemporarySaveIL1UseCase.saveTemporary(request);
         return BaseResDto.success(id);
     }
 }
