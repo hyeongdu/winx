@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
+import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveUseCase;
@@ -24,6 +25,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,20 +50,56 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
     private final MeasureLevelUpRequestUseCase measureLevelUpRequestUseCase;
 
+    /**
+     * 레벨상향 승인 일괄 처리.
+     * 1단계: 모든 approvalId에 대해 검증만 수행하고, 통과한 건의 처리용 컨텍스트를 수집한다.
+     * 2단계: 검증이 모두 끝난 뒤, 수집된 컨텍스트에 대해 레벨별(IL1~IL4) 승인 처리를 수행한다.
+     * 검증 실패·처리 실패 건만 반환 리스트에 담는다.
+     *
+     * @param request approvalId 목록 및 코멘트
+     * @return 검증/처리 실패 건 목록 (approvalId, nodeMeasureId, nodeMeasureTrackingId, success=false). 성공한 건은 포함하지 않음.
+     */
     @Override
-    public void execute(ApproverCommandRequest request) {
+    public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
         String userId = ContextInfoUtil.getContextUser().id();
         Long actualApproverIdLong = ContextInfoUtil.getContextMemberNoToLong();
+        List<ApproverCommandValidationErrorResponse> validationErrors = new ArrayList<>();
+        List<ValidatedLevelUpContext> passedContexts = new ArrayList<>();
 
-        // 1) 검증만 수행하고 검증된 컨텍스트 수집
-        List<ValidatedLevelUpContext> contexts = new ArrayList<>();
+        // 1단계: 기본 검증만 모두 수행. 통과한 건은 컨텍스트로 저장, 실패한 건은 에러 목록에 추가.
         for (Long approvalId : request.getApprovalIdList()) {
-            contexts.add(validateAndGetContext(approvalId, userId, actualApproverIdLong));
+            try {
+                ValidatedLevelUpContext context = validateAndGetContext(approvalId, userId, actualApproverIdLong);
+                passedContexts.add(context);
+            } catch (Exception e) {
+                validationErrors.add(toValidationErrorResponse(approvalId));
+                log.warn("레벨상향 승인 검증 실패 approvalId={} cause={}", approvalId, e.getMessage());
+            }
         }
-        // 2) 검증 생략, 처리만 수행
-        for (ValidatedLevelUpContext context : contexts) {
-            processApproveLevelUpWithContext(context, actualApproverIdLong, request.getComment());
+
+        // 2단계: 검증이 하나도 실패하지 않았을 때만 승인 처리 수행. 하나라도 에러가 있으면 process 진입 안 함.
+        // process 내부에서 던지는 예외(CustomApiException 등)는 그대로 전파 → 트랜잭션 롤백 후 전역 핸들러에서 처리.
+        if (validationErrors.isEmpty()) {
+            for (ValidatedLevelUpContext context : passedContexts) {
+                processApproveLevelUpWithContext(context, actualApproverIdLong, request.getComment());
+            }
         }
+
+        return validationErrors;
+    }
+
+    /** approvalId로 measureId/trackingId 조회해 검증 에러 DTO 생성 */
+    private ApproverCommandValidationErrorResponse toValidationErrorResponse(Long approvalId) {
+        Long nodeMeasureId = levelUpQueryPort.findApprovalById(approvalId)
+                .map(MeasureApproval::getNodeMeasureId)
+                .filter(Objects::nonNull)
+                .orElse(null);
+        String trackingId = nodeMeasureId != null
+                ? measureLevelCodeQueryPort.getNodeMeasureById(nodeMeasureId)
+                        .map(NodeMeasureDto::getTrackingId)
+                        .orElse(null)
+                : null;
+        return new ApproverCommandValidationErrorResponse(approvalId, nodeMeasureId, trackingId, false);
     }
 
     public void validateForApproveLevelUp(Long approvalId, String userId, Long actualApproverIdLong) {
@@ -107,7 +145,9 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
             MeasureApproval approval,
             MeasureLevelApproval levelApproval,
             NodeMeasureDto measure,
-            MeasureApprover currentApprover) {}
+            MeasureApprover currentApprover) {
+
+    }
 
     private ApprovalAndLevel validateApprovalAndGetLevelApproval(Long approvalId, String userId) {
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)

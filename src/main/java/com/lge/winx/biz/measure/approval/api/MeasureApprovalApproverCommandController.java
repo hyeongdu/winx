@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.approval.api;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
+import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropRejectUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveUseCase;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,50 +37,50 @@ public class MeasureApprovalApproverCommandController {
     private final MeasureApprovalLevelUpApproveUseCase levelUpApproveUseCase;
     private final MeasureApprovalLevelUpRejectUseCase levelUpRejectUseCase;
 
-    @Operation(summary = "DROP 승인 일괄 처리")
+    @Operation(summary = "DROP 승인 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/drop/approve")
     @Hidden
-    public BaseResDto<Object> approveDrop(@RequestBody @Valid ApproverCommandRequest request) {
-        dropApproveUseCase.execute(request);
-        return BaseResDto.success();
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> approveDrop(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = dropApproveUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "DROP 반려 일괄 처리")
+    @Operation(summary = "DROP 반려 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/drop/reject")
     @Hidden
-    public BaseResDto<Object> rejectDrop(@RequestBody @Valid ApproverCommandRequest request) {
-        dropRejectUseCase.execute(request);
-        return BaseResDto.success();
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> rejectDrop(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = dropRejectUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "권한이관 승인 일괄 처리")
+    @Operation(summary = "권한이관 승인 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/owner-transfer/approve")
     @Hidden
-    public BaseResDto<Object> approveOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
-        ownerTransferApproveUseCase.execute(request);
-        return BaseResDto.success();
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> approveOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = ownerTransferApproveUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "권한이관 반려 일괄 처리")
+    @Operation(summary = "권한이관 반려 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/owner-transfer/reject")
     @Hidden
-    public BaseResDto<Object> rejectOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
-        ownerTransferRejectUseCase.execute(request);
-        return BaseResDto.success();
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> rejectOwnerTransfer(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = ownerTransferRejectUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "레벨상향 승인 일괄 처리 (레벨별 분기는 백엔드에서 처리)")
+    @Operation(summary = "레벨상향 승인 일괄 처리 (레벨별 분기는 백엔드에서 처리)", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/level-up/approve")
-    public BaseResDto<Boolean> approveLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
-        levelUpApproveUseCase.execute(request);
-        return BaseResDto.success(true);
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> approveLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = levelUpApproveUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "레벨상향 반려 일괄 처리")
+    @Operation(summary = "레벨상향 반려 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/level-up/reject")
     @Hidden
-    public BaseResDto<Object> rejectLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
-        levelUpRejectUseCase.execute(request);
-        return BaseResDto.success();
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> rejectLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = levelUpRejectUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
     }
 }
