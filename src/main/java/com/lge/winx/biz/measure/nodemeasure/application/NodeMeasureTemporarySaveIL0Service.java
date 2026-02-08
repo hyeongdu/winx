@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeContextQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
@@ -25,6 +27,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final InitiativeContextQueryPort initiativeContextQueryPort;
+    private final NodeContextQueryPort nodeContextQueryPort;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryRequest request) {
@@ -53,7 +56,28 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
 
+        // command 생성 후 staffing 설정: initiative 변경 시 해당 initiative staffing + 요청 measureOwnerId(있으면), 미변경 시 기존 measure staffing 유지
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
+        if (Objects.equals(initiativeId, measure.getNodeInitiativeId())) {
+            command.setPmoId(measure.getPmoId());
+            command.setModuleLeaderId(measure.getModuleLeaderId());
+            command.setModuleControllerId(measure.getModuleControllerId());
+            command.setBoardCoachId(measure.getBoardCoachId());
+            if (command.getMeasureOwnerId() == null) {
+                command.setMeasureOwnerId(measure.getMeasureOwnerId());
+            }
+        } else {
+            NodeContextDto initiativeContext = nodeContextQueryPort.findInitiativeContext(initiativeId)
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+            command.setPmoId(initiativeContext.getPmoId());
+            command.setModuleLeaderId(initiativeContext.getModuleLeaderId());
+            command.setModuleControllerId(initiativeContext.getModuleControllerId());
+            command.setBoardCoachId(initiativeContext.getBoardCoachId());
+            if (command.getMeasureOwnerId() == null) {
+                command.setMeasureOwnerId(measure.getMeasureOwnerId());
+            }
+        }
+
         nodeMeasureCommandPort.updateTemporaryForIL0(request.getMeasureId(), command, updId);
         return request.getMeasureId();
     }
