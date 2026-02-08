@@ -51,4 +51,14 @@ public interface MeasureApprovalCommandPort {
      * 승인 요청 최종 승인 처리 (measure_approval update: approval_status_code=APPROVED, approved_date)
      */
     void updateApprovalAsApproved(Long measureApprovalId);
+
+    /**
+     * 승인자 반려 처리 (measure_approver update: status=RE_REVIEW, rejected_date, actual_approver_id). 반려는 재검토와 동일.
+     */
+    void updateApproverAsRejected(Long measureApproverId, Long actualApproverId);
+
+    /**
+     * 승인 요청 반려 처리 (measure_approval update: approval_status_code=RE_REVIEW, rejected_date). 반려는 재검토와 동일.
+     */
+    void updateApprovalAsRejected(Long measureApprovalId);
 }

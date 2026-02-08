@@ -12,7 +12,7 @@ public enum ComApprovalApproverStatusCode {
 
     REQUEST("00", "요청"),
     APPROVED("01", "승인"),
-    RE_REVIEW("02", "재검토"),
+    RE_REVIEW("02", "재검토"),  // 반려 동일
     APPROVAL_CANCELLED("03", "승인 취소"),
     ;
 

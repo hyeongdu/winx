@@ -108,8 +108,8 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
 
     /** 검증만 수행하고, 처리에 필요한 컨텍스트 반환. */
     private ValidatedLevelUpContext validateAndGetContext(Long approvalId, String userId, Long actualApproverIdLong) {
-        // 승인 건(measure_approval) 존재·REQUEST 상태·레벨상향 상세(measure_level_approval) 검증
-        ApprovalAndLevel approvalAndLevel = validateApprovalAndGetLevelApproval(approvalId, userId);
+        // 승인 건(measure_approval) 존재·REQUEST 상태·레벨상향 상세(measure_level_approval)·approver 권한 검증
+        ApprovalAndLevel approvalAndLevel = validateApprovalAndGetLevelApproval(approvalId, userId, actualApproverIdLong);
         // 대상 Measure 존재·활성·현재 레벨이 요청의 from 레벨과 일치하는지 검증
         NodeMeasure measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
         // 현재 차례 승인자 조회 후, 실제 요청자가 PMO/ADMIN이거나 해당 차례 승인자인지 검증
@@ -149,7 +149,8 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
 
     }
 
-    private ApprovalAndLevel validateApprovalAndGetLevelApproval(Long approvalId, String userId) {
+    /** 승인 건·레벨상향 상세·현재 승인자 및 권한(PMO/ADMIN 또는 해당 차례 승인자) 검증. */
+    private ApprovalAndLevel validateApprovalAndGetLevelApproval(Long approvalId, String userId, Long actualApproverIdLong) {
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
                 .orElseThrow(() -> {
                     log.error("승인 불가: approval 없음 userId={} approvalId={}", userId, approvalId);
@@ -164,6 +165,25 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
                     log.error("승인 불가: measure_level_approval 없음 userId={} approvalId={}", userId, approvalId);
                     return new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
                 });
+
+        MeasureApprover currentApprover = levelUpQueryPort.findCurrentRequestApproverByMeasureApprovalId(approvalId)
+                .orElseThrow(() -> {
+                    log.error("승인 불가: REQUEST 상태 승인자 없음 userId={} approvalId={}", userId, approvalId);
+                    return new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
+                });
+        Long nodeBusinessId = approval.getNodeMeasureId() != null
+                ? nodeMeasureQueryPort.findById(approval.getNodeMeasureId()).map(NodeMeasure::getNodeBusinessId).orElse(null)
+                : null;
+        boolean isPmoOrAdmin = actualApproverIdLong != null && nodeBusinessId != null
+                && userBusinessQueryPort.findRoleCode(actualApproverIdLong, nodeBusinessId)
+                        .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
+                        .isPresent();
+        boolean isCurrentApprover = actualApproverIdLong != null && actualApproverIdLong.equals(currentApprover.getApproverId());
+        if (!isPmoOrAdmin && !isCurrentApprover) {
+            log.error("승인 불가: 권한 없음 userId={} approvalId={} currentApproverId={}", userId, approvalId, currentApprover.getApproverId());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER);
+        }
+
         return new ApprovalAndLevel(approval, levelApproval);
     }
 
