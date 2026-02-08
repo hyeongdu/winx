@@ -55,13 +55,13 @@ public class ApprovalListItemResponse {
     private String approvalTypeCode;
     @Schema(description = "요청구분 한글명")
     private String approvalTypeName;
-    @Schema(description = "요청 시점 레벨 코드 (measure_approval.measure_level_code). 레벨업=from, DROP/권한이관=그때의 레벨", example = "01")
+    @Schema(description = "요청 시점 레벨 코드", example = "01")
     private String fromMeasureLevelCode;
-    @Schema(description = "요청 시점 레벨 명 (measure_level.gate_level_name). DROP/권한이관 시 이 값으로 표시", example = "IL1")
+    @Schema(description = "요청 시점 레벨 명", example = "IL1")
     private String fromMeasureLevelName;
-    @Schema(description = "목표 레벨 코드 (measure_level_approval.to_measure_level_code). 레벨업 시에만 값 있음", example = "02")
+    @Schema(description = "목표 레벨 코드. 레벨업 시에만 값 있음", example = "02")
     private String toMeasureLevelCode;
-    @Schema(description = "목표 레벨 명 (measure_level.gate_level_name). 레벨업 시에만 값 있음", example = "IL2")
+    @Schema(description = "목표 레벨  명. 레벨업 시에만 값 있음", example = "IL2")
     private String toMeasureLevelName;
 
     @Schema(description = "승인상태 코드 (00:요청, 01:승인, 03:재검토, 04:승인취소)", example = "00")
