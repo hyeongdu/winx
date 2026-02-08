@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * — drop / 권한이관 / level-up 별 API 분리, 요청 ID 여러 개 일괄 처리
  */
 @RestController
-@RequestMapping("/v2/measures/approvals")
+@RequestMapping("/v2/measures/approvals/approver")
 @RequiredArgsConstructor
 @Tag(name = "V2 Measure Approval Approver", description = "승인(drop, 권한이관, 레벨상향) 승인/반려/승인취소 API")
 public class MeasureApprovalApproverCommandController {
