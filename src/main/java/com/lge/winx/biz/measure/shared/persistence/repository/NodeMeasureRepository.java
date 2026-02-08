@@ -25,6 +25,13 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                    @Param("updDtm") LocalDateTime updDtm);
 
     @Modifying
+    @Query("update NodeMeasure n set n.measureOwnerId = :measureOwnerId, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+    int updateMeasureOwnerId(@Param("id") Long id,
+                             @Param("measureOwnerId") Long measureOwnerId,
+                             @Param("updId") String updId,
+                             @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
     @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
             "n.moduleLeaderId = :moduleLeaderId, " +
             "n.moduleControllerId = :moduleControllerId, " +

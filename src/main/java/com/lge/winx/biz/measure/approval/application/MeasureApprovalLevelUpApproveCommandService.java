@@ -2,12 +2,12 @@ package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
@@ -44,7 +44,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
-    private final MeasureLevelCodeQueryPort measureLevelCodeQueryPort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessQueryPort userBusinessQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
@@ -95,8 +95,8 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
                 .filter(Objects::nonNull)
                 .orElse(null);
         String trackingId = nodeMeasureId != null
-                ? measureLevelCodeQueryPort.getNodeMeasureById(nodeMeasureId)
-                        .map(NodeMeasureDto::getTrackingId)
+                ? nodeMeasureQueryPort.findById(nodeMeasureId)
+                        .map(NodeMeasure::getTrackingId)
                         .orElse(null)
                 : null;
         return new ApproverCommandValidationErrorResponse(approvalId, nodeMeasureId, trackingId, false);
@@ -111,7 +111,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         // 승인 건(measure_approval) 존재·REQUEST 상태·레벨상향 상세(measure_level_approval) 검증
         ApprovalAndLevel approvalAndLevel = validateApprovalAndGetLevelApproval(approvalId, userId);
         // 대상 Measure 존재·활성·현재 레벨이 요청의 from 레벨과 일치하는지 검증
-        NodeMeasureDto measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
+        NodeMeasureDetailDto measure = getMeasureAndValidateLevel(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), userId);
         // 현재 차례 승인자 조회 후, 실제 요청자가 PMO/ADMIN이거나 해당 차례 승인자인지 검증
         MeasureApprover currentApprover = getCurrentApproverAndValidatePermission(approvalId, measure, userId, actualApproverIdLong);
         return new ValidatedLevelUpContext(approvalAndLevel.approval(), approvalAndLevel.levelApproval(), measure, currentApprover);
@@ -121,7 +121,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     private void processApproveLevelUpWithContext(ValidatedLevelUpContext context, Long actualApproverIdLong, String comment) {
         MeasureApproval approval = context.approval();
         MeasureLevelApproval levelApproval = context.levelApproval();
-        NodeMeasureDto measure = context.measure();
+        NodeMeasure measure = context.measure();
         MeasureApprover currentApprover = context.currentApprover();
 
         String toLevelCode = levelApproval.getToMeasureLevelCode();
@@ -144,7 +144,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     private record ValidatedLevelUpContext(
             MeasureApproval approval,
             MeasureLevelApproval levelApproval,
-            NodeMeasureDto measure,
+            NodeMeasure measure,
             MeasureApprover currentApprover) {
 
     }
@@ -167,13 +167,13 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         return new ApprovalAndLevel(approval, levelApproval);
     }
 
-    private NodeMeasureDto getMeasureAndValidateLevel(MeasureApproval approval, MeasureLevelApproval levelApproval, String userId) {
+    private NodeMeasure getMeasureAndValidateLevel(MeasureApproval approval, MeasureLevelApproval levelApproval, String userId) {
         Long nodeMeasureId = approval.getNodeMeasureId();
         if (nodeMeasureId == null) {
             log.error("승인 불가: nodeMeasureId 없음 userId={} approvalId={}", userId, approval.getId());
             throw new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH);
         }
-        NodeMeasureDto measure = measureLevelCodeQueryPort.getNodeMeasureById(nodeMeasureId)
+        NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> {
                     log.error("승인 불가: measure 없음 userId={} approvalId={} nodeMeasureId={}", userId, approval.getId(), nodeMeasureId);
                     return new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND);
@@ -191,7 +191,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         return measure;
     }
 
-    private MeasureApprover getCurrentApproverAndValidatePermission(Long approvalId, NodeMeasureDto measure, String userId, Long actualApproverIdLong) {
+    private MeasureApprover getCurrentApproverAndValidatePermission(Long approvalId, NodeMeasure measure, String userId, Long actualApproverIdLong) {
         MeasureApprover currentApprover = levelUpQueryPort.findCurrentRequestApproverByMeasureApprovalId(approvalId)
                 .orElseThrow(() -> {
                     log.error("승인 불가: REQUEST 상태 승인자 없음 userId={} approvalId={}", userId, approvalId);
@@ -219,7 +219,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     }
 
     private void processApproveLevelUpIl1(MeasureApproval approval, MeasureLevelApproval levelApproval,
-                                          NodeMeasureDto measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
+                                          NodeMeasure measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
@@ -227,7 +227,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     }
 
     private void processApproveLevelUpIl2(MeasureApproval approval, MeasureLevelApproval levelApproval,
-                                          NodeMeasureDto measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
+                                          NodeMeasure measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
         Long approvalId = approval.getId();
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
@@ -249,7 +249,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     }
 
     private void processApproveLevelUpIl3(MeasureApproval approval, MeasureLevelApproval levelApproval,
-                                         NodeMeasureDto measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
+                                         NodeMeasure measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
@@ -257,7 +257,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     }
 
     private void processApproveLevelUpIl4(MeasureApproval approval, MeasureLevelApproval levelApproval,
-                                         NodeMeasureDto measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
+                                         NodeMeasure measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);

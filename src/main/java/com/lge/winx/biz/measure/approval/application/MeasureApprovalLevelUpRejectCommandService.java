@@ -3,9 +3,8 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.biz.measure.approval.persistence.port.MeasureLevelCodeQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -27,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprovalLevelUpRejectUseCase {
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
-    private final MeasureLevelCodeQueryPort measureLevelCodeQueryPort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
     @Override
     public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
@@ -61,8 +60,8 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
                 .filter(Objects::nonNull)
                 .orElse(null);
         String trackingId = nodeMeasureId != null
-                ? measureLevelCodeQueryPort.getNodeMeasureById(nodeMeasureId)
-                        .map(NodeMeasureDto::getTrackingId)
+                ? nodeMeasureQueryPort.findById(nodeMeasureId)
+                        .map(m -> m.getTrackingId())
                         .orElse(null)
                 : null;
         return new ApproverCommandValidationErrorResponse(approvalId, nodeMeasureId, trackingId, false);

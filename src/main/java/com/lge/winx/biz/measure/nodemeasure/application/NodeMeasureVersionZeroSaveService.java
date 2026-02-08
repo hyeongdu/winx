@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryCreateCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureToHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureVersionZeroSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -9,18 +9,16 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * node_measure → node_measure_history (version 0 등). measure edit에서도 재사용.
+ * node_measure → node_measure_history version 0 저장 UseCase 구현.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class NodeMeasureToHistoryService implements NodeMeasureToHistoryUseCase {
+public class NodeMeasureVersionZeroSaveService implements NodeMeasureVersionZeroSaveUseCase {
 
     private static final int VERSION_ZERO = 0;
 

@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.approval.application.port;
 
 import com.lge.winx.biz.measure.approval.api.dto.CreateIdentificationApprovalRequest;
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.util.Optional;
 
 /**
@@ -15,15 +15,15 @@ public interface RegisterMeasurePort {
      * measure 존재 유무 확인 (nodeInitiativeId 기준).
      * 다른 팀(measure)에서 구현 예정. 임시로 Optional.empty() 반환 가능.
      *
-     * @return 존재 시 NodeMeasureDto, 없으면 Optional.empty()
+     * @return 존재 시 NodeMeasureDetailDto, 없으면 Optional.empty()
      */
-    Optional<NodeMeasureDto> findExistingMeasureByInitiativeId(Long nodeInitiativeId);
+    Optional<NodeMeasureDetailDto> findExistingMeasureByInitiativeId(Long nodeInitiativeId);
 
     /**
      * IL1 승인 요청용 measure 최초 등록.
      * measure usecase 호출 후 반환 DTO. 미구현 시 null 반환 가능(approval 쪽에서 기존 measure 조회로 fallback).
      *
-     * @return 등록된 measure 정보(NodeMeasureDto), 미구현 시 null
+     * @return 등록된 measure 정보(NodeMeasure), 미구현 시 null
      */
-    NodeMeasureDto registerMeasureForIdentification(CreateIdentificationApprovalRequest request);
+    NodeMeasure registerMeasureForIdentification(CreateIdentificationApprovalRequest request);
 }

@@ -57,6 +57,11 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
+    public void updateMeasureOwnerId(Long nodeMeasureId, Long measureOwnerId, String updId) {
+        nodeMeasureRepository.updateMeasureOwnerId(nodeMeasureId, measureOwnerId, updId, AppClock.nowDateTime());
+    }
+
+    @Override
     public void updateStaffing(Long measureId,
                                Long pmoId,
                                Long moduleLeaderId,

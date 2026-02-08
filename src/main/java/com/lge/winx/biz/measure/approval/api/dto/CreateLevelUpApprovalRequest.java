@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.approval.api.dto;
 
-import com.lge.winx.common.enums.MeasureLevelCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -12,7 +11,7 @@ import lombok.ToString;
 @ToString
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "레벨상향 승인 요청. measure_id, comment, 상향 목표 레벨(IL1~IL4) 전달.")
+@Schema(description = "레벨상향 승인 요청. measure_id, comment, 요청 시점 레벨(fromMeasureLevelCode) 전달. 내부에서 목표 레벨(to) 유도.")
 public class CreateLevelUpApprovalRequest {
 
     @NotNull
@@ -23,6 +22,6 @@ public class CreateLevelUpApprovalRequest {
     private String comment;
 
     @NotNull
-    @Schema(description = "상향 목표 레벨 (IL1=00→01, IL2=01→02, IL3=02→03, IL4=03→04)", requiredMode = Schema.RequiredMode.REQUIRED)
-    private MeasureLevelCode toLevelCode;
+    @Schema(description = "요청 시점 레벨 코드 (from -> to 에서 from 레벨)", example = "01", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String measureLevelCode;
 }

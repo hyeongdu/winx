@@ -41,7 +41,7 @@ public class MeasureApprovalRequestCommandController {
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "레벨상향 승인 요청. req: nodeMeasureId, comment, toLevelCode(IL1~IL4). 내부에서 레벨별 처리.")
+    @Operation(summary = "레벨상향 승인 요청. req: nodeMeasureId, comment, fromMeasureLevelCode(요청 시점 레벨). 내부에서 목표 레벨 유도 후 레벨별 처리.")
     @PostMapping("/level-up")
     public BaseResDto<NodeMeasureResponse> createLevelUpApprovalRequest(
             @Valid @RequestBody CreateLevelUpApprovalRequest request
@@ -49,7 +49,7 @@ public class MeasureApprovalRequestCommandController {
         LevelUpApprovalRequestCommand command = LevelUpApprovalRequestCommand.builder()
                 .measureId(request.getNodeMeasureId())
                 .comment(request.getComment())
-                .toLevelCode(request.getToLevelCode())
+                .fromMeasureLevelCode(request.getMeasureLevelCode())
                 .build();
         NodeMeasureResponse result = levelUpApprovalRequestUseCase.execute(command);
         return BaseResDto.success(result);

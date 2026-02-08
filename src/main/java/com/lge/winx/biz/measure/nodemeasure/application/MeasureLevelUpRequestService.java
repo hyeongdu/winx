@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureToHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureVersionZeroSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureLevelUpPort;
@@ -29,7 +29,7 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
     private final MeasureStatusPort measureStatusPort;
     private final PotentialImplementationDataFromPlanUseCase potentialImplementationDataFromPlan;
     private final TaskImplementationDataFromPlanUseCase taskImplementationDataFromPlan;
-    private final NodeMeasureToHistoryUseCase nodeMeasureToHistoryUseCase;
+    private final NodeMeasureVersionZeroSaveUseCase nodeMeasureVersionZeroSaveUseCase;
 
     @Override
     public void requestLevelUp(Long nodeMeasureId, String toMeasureLevelCode) {
@@ -62,7 +62,7 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
     private void requestImplementationDataInput(Long nodeMeasureId) {
         potentialImplementationDataFromPlan.copyFromPlan(nodeMeasureId);
         taskImplementationDataFromPlan.copyFromPlan(nodeMeasureId);
-        nodeMeasureToHistoryUseCase.saveVersionZero(nodeMeasureId);
+        nodeMeasureVersionZeroSaveUseCase.saveVersionZero(nodeMeasureId);
     }
 
     private static MeasureLevelCode parseLevelCode(String toMeasureLevelCode) {

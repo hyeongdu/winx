@@ -39,7 +39,6 @@ public class MeasureApprovalApproverCommandController {
 
     @Operation(summary = "DROP 승인 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/drop/approve")
-    @Hidden
     public BaseResDto<List<ApproverCommandValidationErrorResponse>> approveDrop(@RequestBody @Valid ApproverCommandRequest request) {
         List<ApproverCommandValidationErrorResponse> validationErrors = dropApproveUseCase.execute(request);
         return BaseResDto.success(validationErrors);
