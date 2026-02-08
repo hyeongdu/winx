@@ -15,6 +15,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
@@ -171,6 +172,11 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
                     log.error("승인 불가: REQUEST 상태 승인자 없음 userId={} approvalId={}", userId, approvalId);
                     return new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
                 });
+        if (!ComApprovalApproverStatusCode.REQUEST.getCode().equals(currentApprover.getApprovalApproverStatusCode())) {
+            log.error("승인 불가: approver가 요청 상태가 아님 approvalId={} measureApproverId={} status={}",
+                    approvalId, currentApprover.getId(), currentApprover.getApprovalApproverStatusCode());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
+        }
         Long nodeBusinessId = approval.getNodeMeasureId() != null
                 ? nodeMeasureQueryPort.findById(approval.getNodeMeasureId()).map(NodeMeasure::getNodeBusinessId).orElse(null)
                 : null;

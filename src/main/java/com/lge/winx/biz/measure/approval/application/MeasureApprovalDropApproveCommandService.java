@@ -11,6 +11,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChange
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
+import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
@@ -101,7 +102,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
     }
 
     /**
-     * DROP 승인 검증: 승인 건 존재·DROP 타입·REQUEST 상태·해당 measure의 business의 admin 또는 PMO만 수락 가능.
+     * DROP 승인 검증: 승인 건 존재·DROP 타입·REQUEST 상태·approver 요청(REQUEST) 상태·해당 measure의 business의 admin 또는 PMO만 수락 가능.
      */
     private void validateDropApproval(Long approvalId, Long actualApproverIdLong) {
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
@@ -111,6 +112,13 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
         }
         if (!ComApprovalStatusCode.REQUEST.getCode().equals(approval.getApprovalStatusCode())) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_ALREADY_DECIDED);
+        }
+        MeasureApprover currentApprover = levelUpQueryPort.findCurrentRequestApproverByMeasureApprovalId(approvalId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS));
+        if (!ComApprovalApproverStatusCode.REQUEST.getCode().equals(currentApprover.getApprovalApproverStatusCode())) {
+            log.error("DROP 승인 불가: approver가 요청 상태가 아님 approvalId={} measureApproverId={} status={}",
+                    approvalId, currentApprover.getId(), currentApprover.getApprovalApproverStatusCode());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
         Long nodeMeasureId = approval.getNodeMeasureId();
         if (nodeMeasureId == null) {

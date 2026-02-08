@@ -1,6 +1,7 @@
 %% ============================================================
-%% 레벨 상향(Level-up) 승인 요청에 대한 승인 처리 시퀀스
-%% (ApproverCommand - 승인 API: 승인만 다룸. 반려는 별도 반려 API에서 처리)
+%% 레벨 상향(Level-up) 승인 처리 시퀀스 — 승인만
+%% 가능한 레벨 상향: IL0→IL1 / IL1→IL2 / IL2→IL3 / IL3→IL4 (위 경로만 허용)
+%% ApproverCommand: 승인 API만 다룸. 반려/승인취소는 각각 별도 API.
 %% ============================================================
 
 sequenceDiagram
@@ -63,7 +64,7 @@ sequenceDiagram
     Approval -->> Client: BaseResDto (승인 처리 완료 true)
 
 %% ============================================================
-%% 참고: 레벨별 승인자 (IL1: PMO / IL2: Controller→Module Leader→PMO 순차 / IL3,IL4: Controller)
-%% IL2는 순차 승인 → 마지막 승인 아니면 다음 승인자 등록 후 재요청
-%% Persistence 순서: measure_approver update → (순차 시) measure_approver insert → measure_approval_history insert → measure_log insert → (최종 시) measure_approval update
+%% 참고: 가능한 상향 경로 IL0→IL1 / IL1→IL2 / IL2→IL3 / IL3→IL4. 승인만.
+%% 레벨별 승인자: IL1 단일(PMO) / IL2 순차(Controller→Module Leader→PMO) / IL3·IL4 단일(Controller)
+%% Persistence: measure_approver update → (IL2 순차 시) measure_approver insert → history·log insert → (최종 시) measure_approval update
 %% ============================================================

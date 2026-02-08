@@ -21,6 +21,7 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -157,5 +158,24 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
         entity.setUpdId(ContextInfoUtil.getContextUser().id());
         entity.setUpdDtm(AppClock.nowDateTime());
         measureApprovalJpaRepository.save(entity);
+    }
+
+    @Override
+    public void updateApproverAsCancelled(Long measureApproverId) {
+        MeasureApprover entity = measureApproverJpaRepository.findById(measureApproverId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        entity.setApprovalApproverStatusCode(ComApprovalApproverStatusCode.APPROVAL_CANCELLED.getCode());
+        entity.setApprovalCancelledDate(AppClock.nowDateTime());
+        entity.setUpdId(ContextInfoUtil.getContextUser().id());
+        entity.setUpdDtm(AppClock.nowDateTime());
+        measureApproverJpaRepository.save(entity);
+    }
+
+    @Override
+    public void deleteApproversByIds(List<Long> measureApproverIds) {
+        if (measureApproverIds == null || measureApproverIds.isEmpty()) {
+            return;
+        }
+        measureApproverJpaRepository.deleteAllById(measureApproverIds);
     }
 }

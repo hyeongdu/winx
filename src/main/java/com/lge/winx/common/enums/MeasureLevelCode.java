@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum MeasureLevelCode {
 
-    IL0("00", "CREATION", "IL0", "시작"),
+    IL0("00", "READY", "IL0", "시작"),
     IL1("01", "IDENTIFICATION", "IL1", "식별"),
     IL2("02", "PLAN", "IL2", "상세화"),
     IL3("03", "IMPLEMENTATION", "IL3", "구현"),

@@ -59,4 +59,9 @@ public class MeasureApprovalLevelUpQueryAdapter implements MeasureApprovalLevelU
                 .findByFromMeasureLevelCodeAndMeasureApprovalIdIn(fromMeasureLevelCode, approvalIds)
                 .size();
     }
+
+    @Override
+    public List<MeasureApprover> findApproversByMeasureApprovalIdOrderByApprovalOrderAsc(Long measureApprovalId) {
+        return measureApproverJpaRepository.findByMeasureApprovalIdOrderByApprovalOrderAsc(measureApprovalId);
+    }
 }

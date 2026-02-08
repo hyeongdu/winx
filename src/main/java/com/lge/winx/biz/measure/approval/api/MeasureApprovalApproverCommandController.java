@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropRejectUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveCancelUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferApproveUseCase;
@@ -35,6 +36,7 @@ public class MeasureApprovalApproverCommandController {
     private final MeasureApprovalOwnerTransferRejectUseCase ownerTransferRejectUseCase;
     private final MeasureApprovalLevelUpApproveUseCase levelUpApproveUseCase;
     private final MeasureApprovalLevelUpRejectUseCase levelUpRejectUseCase;
+    private final MeasureApprovalLevelUpApproveCancelUseCase levelUpApproveCancelUseCase;
 
     @Operation(summary = "DROP 승인 일괄 처리", description = "검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
     @PostMapping("/drop/approve")
@@ -75,6 +77,13 @@ public class MeasureApprovalApproverCommandController {
     @PostMapping("/level-up/reject")
     public BaseResDto<List<ApproverCommandValidationErrorResponse>> rejectLevelUp(@RequestBody @Valid ApproverCommandRequest request) {
         List<ApproverCommandValidationErrorResponse> validationErrors = levelUpRejectUseCase.execute(request);
+        return BaseResDto.success(validationErrors);
+    }
+
+    @Operation(summary = "레벨상향 승인 취소 처리", description = "순차 승인에서만 가능(IL1 -> IL2) . 검증 실패 건의 approvalId/nodeMeasureId/trackingId 리스트를 data로 반환")
+    @PostMapping("/level-up/approve-cancel")
+    public BaseResDto<List<ApproverCommandValidationErrorResponse>> cancelLevelUpApproval(@RequestBody @Valid ApproverCommandRequest request) {
+        List<ApproverCommandValidationErrorResponse> validationErrors = levelUpApproveCancelUseCase.execute(request);
         return BaseResDto.success(validationErrors);
     }
 }

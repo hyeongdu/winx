@@ -12,7 +12,7 @@ import lombok.ToString;
  * 승인 목록 한 행 DTO.
  * <p>
  * 승인 조회 화면 테이블의 한 행에 대응하며, 승인/재검토/승인취소 등 액션 호출 시 필요한 ID(requestId, approvalId)를 포함.
- * 요청 레벨, 승인자(또는 승인대기자), Measure Owner, 요청일/승인일 등 문서(arpproval_query.txt)에 정의된 전달 필드를 담는다.
+ * 요청 레벨, 승인자(또는 승인대기자), Measure Owner, 요청일/승인자
  * </p>
  */
 @Getter
