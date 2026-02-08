@@ -22,7 +22,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
-    public void updateTemporary(Long measureId, NodeMeasureTemporarySaveCommand command, String updId) {
+    public void updateTemporaryForIL0(Long measureId, NodeMeasureTemporarySaveCommand command, String updId) {
         nodeMeasureRepository.updateTemporary(
                 measureId,
                 command.getInitiativeId(),
@@ -33,6 +33,19 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 command.getStartYear(),
                 command.getEndYear(),
                 command.getMeasureTypeCode(),
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
+
+    @Override
+    public void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId) {
+        nodeMeasureRepository.updateTemporaryIL1(
+                measureId,
+                measureCustomizedCode,
+                measureAccountCode,
+                description,
+                assumptionOfMeasure,
                 updId,
                 AppClock.nowDateTime()
         );
