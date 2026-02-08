@@ -3,7 +3,6 @@ package com.lge.winx.biz.measure.nodemeasure.api.dto;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

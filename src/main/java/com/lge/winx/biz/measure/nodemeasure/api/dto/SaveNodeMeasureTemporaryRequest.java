@@ -1,0 +1,44 @@
+package com.lge.winx.biz.measure.nodemeasure.api.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@Schema(description = "Measure 임시저장")
+public class SaveNodeMeasureTemporaryRequest {
+
+    @NotNull
+    @Schema(description = "Measure ID")
+    private Long measureId;
+
+    @Schema(description = "Initiative ID")
+    private Long initiativeId;
+
+    @Schema(description = "Legal Entity 코드")
+    private String legalEntityCode;
+
+    @Schema(description = "Cost Center 코드")
+    private String costCenterCode;
+
+    @Schema(description = "Measure Owner ID")
+    private Long measureOwnerId;
+
+    @Schema(description = "시작 연도")
+    private Integer startYear;
+
+    @Schema(description = "종료 연도")
+    private Integer endYear;
+
+    @NotBlank
+    @Schema(description = "Measure Name")
+    private String name;
+
+    @Schema(description = "Measure Type 코드")
+    private String measureTypeCode;
+}

@@ -1,11 +1,14 @@
 package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveUseCase;
+import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,13 +17,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/v2/measure/node-measures")
 @RequiredArgsConstructor
+@Tag(name = "V2 Node measure command", description = "node measure 정보 등록")
 public class NodeMeasureCommandController {
 
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
+    private final NodeMeasureTemporarySaveUseCase nodeMeasureTemporarySaveUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
     public void create(@RequestBody CreateNodeMeasureRequest request) {
-        Long id = nodeMeasureCommandUseCase.create(request);
+        nodeMeasureCommandUseCase.create(request);
+    }
+
+    @PostMapping("/temporary")
+    @Operation(summary = "Measure 임시저장", description = "measure 임시 저장")
+    public BaseResDto<Long> saveTemporary(@Valid @RequestBody SaveNodeMeasureTemporaryRequest request) {
+        Long id = nodeMeasureTemporarySaveUseCase.saveTemporary(request);
+        return BaseResDto.success(id);
     }
 }

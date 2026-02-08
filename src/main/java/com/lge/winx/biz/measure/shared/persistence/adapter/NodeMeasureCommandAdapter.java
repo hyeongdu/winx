@@ -1,12 +1,10 @@
 package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
 import com.lge.winx.biz.measure.shared.persistence.mapper.NodeMeasureMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
-import java.time.LocalDateTime;
-
 import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -21,6 +19,23 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     @Override
     public Long save(NodeMeasureCreateCommand command, String regId) {
         return nodeMeasureRepository.save(nodeMeasureMapper.toEntity(command, regId)).getId();
+    }
+
+    @Override
+    public void updateTemporary(Long measureId, NodeMeasureTemporarySaveCommand command, String updId) {
+        nodeMeasureRepository.updateTemporary(
+                measureId,
+                command.getInitiativeId(),
+                command.getName(),
+                command.getLegalEntityCode(),
+                command.getCostCenterCode(),
+                command.getMeasureOwnerId(),
+                command.getStartYear(),
+                command.getEndYear(),
+                command.getMeasureTypeCode(),
+                updId,
+                AppClock.nowDateTime()
+        );
     }
 
     @Override
