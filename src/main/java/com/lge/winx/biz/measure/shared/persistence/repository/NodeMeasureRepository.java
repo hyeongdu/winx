@@ -36,7 +36,6 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
             "n.moduleLeaderId = :moduleLeaderId, " +
             "n.moduleControllerId = :moduleControllerId, " +
             "n.boardCoachId = :boardCoachId, " +
-            "n.measureOwnerId = :measureOwnerId, " +
             "n.updId = :updId, " +
             "n.updDtm = :updDtm " +
             "where n.id = :id")
@@ -45,7 +44,6 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                        @Param("moduleLeaderId") Long moduleLeaderId,
                        @Param("moduleControllerId") Long moduleControllerId,
                        @Param("boardCoachId") Long boardCoachId,
-                       @Param("measureOwnerId") Long measureOwnerId,
                        @Param("updId") String updId,
                        @Param("updDtm") LocalDateTime updDtm);
 

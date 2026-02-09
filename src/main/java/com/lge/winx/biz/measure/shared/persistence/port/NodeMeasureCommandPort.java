@@ -20,6 +20,5 @@ public interface NodeMeasureCommandPort {
                         Long moduleLeaderId,
                         Long moduleControllerId,
                         Long boardCoachId,
-                        Long measureOwnerId,
                         String updId);
 }
