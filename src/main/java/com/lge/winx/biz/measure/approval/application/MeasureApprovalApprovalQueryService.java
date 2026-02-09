@@ -62,6 +62,10 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
     public Page<ApprovalListItemDto> getAllApprovals(ApprovalListRequest request, Pageable pageable) {
         Long contextUserId = ContextInfoUtil.getContextMemberNoToLong();
         Long businessId = request.getBusinessId();
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+        // 조회 대상 measure는 반드시 해당 businessId 소속으로 한정됨 (Port/Repository에서 m.nodeBusinessId = :businessId 적용)
         // 해당 business에 속해있는 회원인지 확인
         Optional<String> roleCodeOpt = userBusinessQueryPort.findRoleCode(contextUserId, businessId);
         if (roleCodeOpt.isEmpty()) {
@@ -144,6 +148,7 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
                 .approvalTypeCodes(request.getApprovalTypeCodes())
                 .approvalStatusCodes(request.getApprovalStatusCodes())
                 .measureLevelCodes(request.getMeasureLevelCodes())
+                .year(request.getYear())
                 .build();
     }
 }

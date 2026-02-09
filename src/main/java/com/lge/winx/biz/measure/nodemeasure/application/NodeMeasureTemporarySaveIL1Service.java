@@ -17,6 +17,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskPlanQueryPort
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.task.application.dto.TaskPlanSaveCommand;
 import com.lge.winx.biz.measure.task.application.port.MeasureTaskPlanCommandPort;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -180,7 +181,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         TaskPlanSaveCommand cmd = new TaskPlanSaveCommand();
         cmd.setTaskPlanId(req.getTaskPlanId());
         cmd.setName(req.getName());
-        cmd.setTaskStatusCode(req.getTaskStatusCode());
+        cmd.setTaskStatusCode(ComTaskStatusCode.NOT_STARTED.getCode()); // IL1 임시 저장 시 task status는 외부 입력 없이 01(시작 전) 고정
         cmd.setStartDate(req.getStartDate());
         cmd.setEndDate(req.getEndDate());
         cmd.setComment(req.getComment());

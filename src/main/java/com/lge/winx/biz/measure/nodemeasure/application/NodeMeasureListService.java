@@ -17,7 +17,9 @@ import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -49,8 +51,17 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
-        return nodeMeasureQueryPort.findAll(pageable, request)
-                .map(this::toResponse);
+        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request);
+
+        List<Long> ownerIds = page.getContent().stream()
+                .map(NodeMeasureListItemDto::getMeasureOwnerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+
+        return page.map(dto -> toResponse(dto, ownerNameMap));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -83,7 +94,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
@@ -93,7 +104,9 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setStatus("In Progress");
         response.setDepartment(new ComCodeResponse("01", "IT Dept"));
         response.setApprovalInfo(toApprovalInfo(dto));
-        response.setMeasureOwner(resolveMeasureOwnerName(dto.getMeasureOwnerId()));
+        response.setMeasureOwner(dto.getMeasureOwnerId() != null
+                ? ownerNameMap.get(dto.getMeasureOwnerId())
+                : null);
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
         response.setTasks(dto.getTasks() == null
                 ? null
@@ -132,11 +145,4 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return response;
     }
 
-    private String resolveMeasureOwnerName(Long measureOwnerId) {
-        if (measureOwnerId == null) {
-            return null;
-        }
-        Optional<User> owner = userQueryPort.findById(measureOwnerId);
-        return owner.map(User::getName).orElse(null);
-    }
 }

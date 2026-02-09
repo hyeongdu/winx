@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.api.dto.response;
 
+import com.lge.winx.biz.measure.approval.application.dto.ApprovalHistoryItemDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -42,5 +43,20 @@ public class ApprovalHistoryDto {
 
     @Schema(description = "행위자 역할 명", example = "Measure Owner")
     private String actorRoleName;
+
+    public static ApprovalHistoryDto from(ApprovalHistoryItemDto item) {
+        ApprovalHistoryDto dto = new ApprovalHistoryDto();
+        dto.setApprovalLogTypeCode(item.getApprovalLogTypeCode());
+        dto.setApprovalLogTypeName(item.getApprovalLogTypeName());
+        dto.setComment(item.getComment());
+        dto.setActorId(item.getActorId());
+        dto.setActorName(item.getActorName());
+        dto.setActorPosition(item.getActorPosition());
+        dto.setRegDtm(item.getRegDtm());
+        dto.setMeasureLevelCode(item.getMeasureLevelCode());
+        dto.setActorRoleCode(item.getActorRoleCode());
+        dto.setActorRoleName(item.getActorRoleName());
+        return dto;
+    }
 
 }

@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 레벨상향 승인 취소 UseCase 구현.
  * 순차 승인(IL2)에서만 가능. approval=REQUEST, 본인이 승인(APPROVED)한 approver가 있고, 다음 승인자가 REQUEST일 때만 취소 가능.
- * 처리: 승인 취소 이력/로그 기록 → 본인 approver를 승인취소(APPROVAL_CANCELLED)로 기록 → 다음 승인자 approver 행 삭제.
+ * 처리: 승인 취소 이력/로그 기록 → 본인 approver를 승인취소(03)로 기록 → 다음 승인자 approver는 삭제하지 않고 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경.
  */
 @Slf4j
 @Service
@@ -96,7 +96,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
         MeasureLevelApproval levelApproval = levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
         if (!IL2_LEVEL_CODE.equals(levelApproval.getToMeasureLevelCode())) {
-            log.error("승인 취소 불가: 순차 승인(IL2)에서만 가능 approvalId={} toLevelCode={}", approvalId, levelApproval.getToMeasureLevelCode());
+            log.error("승인 취소 불가: 순차 승인(IL1 -> IL2)에서만 가능 approvalId={} toLevelCode={}", approvalId, levelApproval.getToMeasureLevelCode());
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
 
@@ -121,7 +121,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
     }
 
     /**
-     * 승인 취소 처리: 이력/로그 기록 → 본인 approver 승인취소(APPROVAL_CANCELLED) 기록 → 다음 승인자 approver 행 삭제.
+     * 승인 취소 처리: 이력/로그 기록 → 본인 approver 승인취소(03) 기록 → 다음 승인자 approver는 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경.
      */
     private void processApproveCancel(Long approvalId, Long actualApproverIdLong, String comment) {
         // 승인 건·승인자 목록 조회 (검증 단계에서 통과한 건이므로 존재 보장)
@@ -136,9 +136,9 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
                 .findFirst()
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER));
 
-        // 본인 순서보다 뒤에 있고, 아직 요청(REQUEST) 상태인 다음 승인자 행 ID 목록 (삭제 대상)
+        // 본인 순서보다 뒤에 있고, 아직 요청(REQUEST) 상태인 다음 승인자 행 ID 목록 (05로 변경 대상)
         Integer myOrder = myApprovedApprover.getApprovalOrder();
-        List<Long> nextApproverIdsToDelete = approvers.stream()
+        List<Long> nextApproverIdsToUpdate = approvers.stream()
                 .filter(a -> a.getApprovalOrder() != null && a.getApprovalOrder() > myOrder
                         && ComApprovalApproverStatusCode.REQUEST.getCode().equals(a.getApprovalApproverStatusCode()))
                 .map(MeasureApprover::getId)
@@ -152,6 +152,11 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
 
+        // 본인 approver를 승인취소(APPROVAL_CANCELLED) 상태로 기록 (approved_date·actual_approver_id는 이력 보존)
+        measureApprovalCommandPort.updateApproverAsCancelled(myApprovedApprover.getId());
+        // 다음 승인자 approver는 삭제하지 않고 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경 (이력 유지, 다음 승인자에게 노출 안 됨)
+        measureApprovalCommandPort.updateApproversToSkippedByApprovalCancel(nextApproverIdsToUpdate);
+
         // 승인 취소 이력(measure_approval_history) 및 measure 로그(measure_log) 기록
         approvalHistoryLogService.recordHistoryAndLog(
                 approvalId,
@@ -164,10 +169,6 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
                 MeasureLogTypeCode.LEVEL_UP_APPROVED_CANCELLED.getCode(),
                 comment);
 
-        // 본인 approver를 승인취소(APPROVAL_CANCELLED) 상태로 기록 (approved_date·actual_approver_id는 이력 보존)
-        measureApprovalCommandPort.updateApproverAsCancelled(myApprovedApprover.getId());
-        // 다음 승인자에게 넣어둔 approver 행 삭제
-        measureApprovalCommandPort.deleteApproversByIds(nextApproverIdsToDelete);
 
         // node_measure 갱신 시각 갱신
         if (nodeMeasureId != null) {

@@ -18,9 +18,6 @@ public class TaskPlanItemRequest {
     @Schema(description = "과제명")
     private String name;
 
-    @Schema(description = "과제 상태 코드")
-    private String taskStatusCode;
-
     @Schema(description = "시작일")
     private LocalDate startDate;
 

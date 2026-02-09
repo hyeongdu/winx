@@ -171,11 +171,47 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
         measureApproverJpaRepository.save(entity);
     }
 
+
+
     @Override
-    public void deleteApproversByIds(List<Long> measureApproverIds) {
+    public void updateApproversToSkippedByApprovalCancel(List<Long> measureApproverIds) {
         if (measureApproverIds == null || measureApproverIds.isEmpty()) {
             return;
         }
-        measureApproverJpaRepository.deleteAllById(measureApproverIds);
+        List<MeasureApprover> entities = measureApproverJpaRepository.findAllById(measureApproverIds);
+        String updId = ContextInfoUtil.getContextUser().id();
+        for (MeasureApprover entity : entities) {
+            entity.setApprovalApproverStatusCode(ComApprovalApproverStatusCode.SKIPPED_BY_APPROVAL_CANCEL.getCode());
+            entity.setApprovalCancelledDate(AppClock.nowDateTime());
+            entity.setUpdId(updId);
+            entity.setUpdDtm(AppClock.nowDateTime());
+        }
+        measureApproverJpaRepository.saveAll(entities);
+    }
+
+    @Override
+    public void updateApprovalAsRequestCancelled(Long measureApprovalId) {
+        MeasureApproval entity = measureApprovalJpaRepository.findById(measureApprovalId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        entity.setApprovalStatusCode(ComApprovalStatusCode.CANCELLED.getCode());
+        entity.setRequestCancelledDate(AppClock.nowDateTime());
+        entity.setUpdId(ContextInfoUtil.getContextUser().id());
+        entity.setUpdDtm(AppClock.nowDateTime());
+        measureApprovalJpaRepository.save(entity);
+    }
+
+    @Override
+    public void updateApproversAsRequestCancelled(Long measureApprovalId) {
+        List<MeasureApprover> approvers = measureApproverJpaRepository
+                .findByMeasureApprovalIdAndApprovalApproverStatusCodeOrderByApprovalOrderAsc(
+                        measureApprovalId, ComApprovalApproverStatusCode.REQUEST.getCode());
+        String updId = ContextInfoUtil.getContextUser().id();
+        for (MeasureApprover entity : approvers) {
+            entity.setApprovalApproverStatusCode(ComApprovalApproverStatusCode.REQUEST_CANCELLED.getCode());
+            entity.setApprovalCancelledDate(AppClock.nowDateTime());
+            entity.setUpdId(updId);
+            entity.setUpdDtm(AppClock.nowDateTime());
+        }
+        measureApproverJpaRepository.saveAll(approvers);
     }
 }

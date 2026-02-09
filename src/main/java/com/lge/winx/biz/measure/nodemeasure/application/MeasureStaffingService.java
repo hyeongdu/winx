@@ -25,15 +25,15 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
 
     @Override
     public void updateStaffing(Long measureId, Long businessId, Long pmoId, Long moduleLeaderId,
-                               Long moduleControllerId, Long boardCoachId, Long measureOwnerId) {
-        validateRequired(measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId, measureOwnerId);
+                               Long moduleControllerId, Long boardCoachId) {
+        validateRequired(measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
         log.info("updateStaffing requesterId={}, measureId={}, businessId={}, pmoId={}, moduleLeaderId={}, " +
-                        "moduleControllerId={}, boardCoachId={}, measureOwnerId={}",
+                        "moduleControllerId={}, boardCoachId={}",
                  creatorId,
-                measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId, measureOwnerId);
+                measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
         validateStaffingDuplicates(pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
@@ -49,18 +49,16 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
                 moduleLeaderId,
                 moduleControllerId,
                 boardCoachId,
-                measureOwnerId,
                 creatorId
         );
     }
 
     private void validateRequired(Long measureId, Long businessId, Long pmoId, Long moduleLeaderId,
-                                  Long moduleControllerId, Long boardCoachId, Long measureOwnerId) {
+                                  Long moduleControllerId, Long boardCoachId) {
         if (measureId == null || businessId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
-        if (pmoId == null || moduleLeaderId == null || moduleControllerId == null || boardCoachId == null
-                || measureOwnerId == null) {
+        if (pmoId == null || moduleLeaderId == null || moduleControllerId == null || boardCoachId == null) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
         }
     }

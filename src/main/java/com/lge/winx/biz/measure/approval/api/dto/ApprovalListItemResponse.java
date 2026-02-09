@@ -83,6 +83,15 @@ public class ApprovalListItemResponse {
     @Schema(description = "승인일 (measure_approval.approved_date)")
     private LocalDateTime approvedDate;
 
+    @Schema(description = "해당 measure의 Board Coach 사용자 ID (node_measure.board_coach_id)", example = "3000")
+    private Long boardCoachId;
+    @Schema(description = "해당 measure의 PMO 사용자 ID (node_measure.pmo_id)", example = "3001")
+    private Long pmoId;
+    @Schema(description = "해당 measure의 Module Controller 사용자 ID (node_measure.module_controller_id)", example = "3002")
+    private Long moduleControllerId;
+    @Schema(description = "해당 measure의 Module Leader 사용자 ID (node_measure.module_leader_id)", example = "3003")
+    private Long moduleLeaderId;
+
     /**
      * Application 계층 DTO를 API 응답 DTO로 변환.
      */
@@ -119,6 +128,10 @@ public class ApprovalListItemResponse {
                 .approverUserTitleName(dto.getCurrentApproverTitleName())
                 .requestDate(dto.getRequestDate())
                 .approvedDate(dto.getApprovedDate())
+                .boardCoachId(dto.getBoardCoachId())
+                .pmoId(dto.getPmoId())
+                .moduleControllerId(dto.getModuleControllerId())
+                .moduleLeaderId(dto.getModuleLeaderId())
                 .build();
     }
 }

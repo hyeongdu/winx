@@ -89,4 +89,12 @@ public class ApprovalListItemDto {
     private String viewerRoleOnMeasure;
     /** 현재 승인 단계(approval_order). UI에서 controller=1만, leader=2,3만 노출 등에 사용 */
     private Integer currentApproverOrder;
+    /** 해당 measure의 Board Coach 사용자 ID */
+    private Long boardCoachId;
+    /** 해당 measure의 PMO 사용자 ID */
+    private Long pmoId;
+    /** 해당 measure의 Module Controller 사용자 ID */
+    private Long moduleControllerId;
+    /** 해당 measure의 Module Leader 사용자 ID */
+    private Long moduleLeaderId;
 }
