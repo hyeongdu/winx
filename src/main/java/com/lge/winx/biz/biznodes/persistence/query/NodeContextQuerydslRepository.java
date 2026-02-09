@@ -185,4 +185,16 @@ public class NodeContextQuerydslRepository {
                 .fetchOne();
         return Optional.ofNullable(dto);
     }
+
+    public Optional<NodeContextDto> findBusinessContext(Long businessId) {
+        NodeContextDto dto = queryFactory
+                .select(Projections.bean(NodeContextDto.class,
+                        nodeBusiness.id.as("businessId"),
+                        nodeBusiness.name.as("businessName")))
+                .from(nodeBusiness)
+                .where(nodeBusiness.id.eq(businessId)
+                        .and(nodeBusiness.isActive.isTrue()))
+                .fetchOne();
+        return Optional.ofNullable(dto);
+    }
 }

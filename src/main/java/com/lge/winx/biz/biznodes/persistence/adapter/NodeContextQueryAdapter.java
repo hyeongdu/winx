@@ -37,4 +37,9 @@ public class NodeContextQueryAdapter implements NodeContextQueryPort {
     public Optional<NodeContextDto> findMeasureContext(Long measureId) {
         return nodeContextQuerydslRepository.findMeasureContext(measureId);
     }
+
+    @Override
+    public Optional<NodeContextDto> findBusinessContext(Long businessId) {
+        return nodeContextQuerydslRepository.findBusinessContext(businessId);
+    }
 }
