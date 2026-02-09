@@ -60,8 +60,7 @@ class MeasureStaffingServiceTest {
                 1L,
                 2L,
                 3L,
-                4L,
-                99L
+                4L
         );
 
         verify(nodeMeasureCommandPort).updateStaffing(
@@ -70,7 +69,6 @@ class MeasureStaffingServiceTest {
                 2L,
                 3L,
                 4L,
-                99L,
                 "tester"
         );
     }
@@ -83,12 +81,11 @@ class MeasureStaffingServiceTest {
                 1L,
                 1L,
                 3L,
-                4L,
-                99L
+                4L
         )).isInstanceOf(CustomApiException.class);
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
+                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
     }
 
     @Test
@@ -105,11 +102,10 @@ class MeasureStaffingServiceTest {
                 1L,
                 2L,
                 3L,
-                4L,
-                99L
+                4L
         )).isInstanceOf(CustomApiException.class);
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
+                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(),  eq("tester"));
     }
 }
