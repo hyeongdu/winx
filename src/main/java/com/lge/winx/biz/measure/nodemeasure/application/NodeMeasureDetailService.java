@@ -6,7 +6,6 @@ import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
-import com.lge.winx.biz.measure.approval.application.dto.ApprovalHistoryItemDto;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalStatusQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
@@ -95,26 +94,13 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
                         // IL0 의 승인 히스토리만 추출한다.
                         .getApprovalHistoryByMeasureAndLevel(measure.getId(), MeasureLevelCode.IL0.getCode(), lang)
                         .stream()
-                        .map(this::toApprovalHistoryDto)
+                        .map(ApprovalHistoryDto::from)
                         .toList()
         );
         return section;
     }
 
-    private ApprovalHistoryDto toApprovalHistoryDto(ApprovalHistoryItemDto item) {
-        ApprovalHistoryDto dto = new ApprovalHistoryDto();
-        dto.setApprovalLogTypeCode(item.getApprovalLogTypeCode());
-        dto.setApprovalLogTypeName(item.getApprovalLogTypeName());
-        dto.setComment(item.getComment());
-        dto.setActorId(item.getActorId());
-        dto.setActorName(item.getActorName());
-        dto.setActorPosition(item.getActorPosition());
-        dto.setRegDtm(item.getRegDtm());
-        dto.setMeasureLevelCode(item.getMeasureLevelCode());
-        dto.setActorRoleCode(item.getActorRoleCode());
-        dto.setActorRoleName(item.getActorRoleName());
-        return dto;
-    }
+
 
     private InitiativeContextDto findInitiativeContext(Long initiativeId) {
         return initiativeContextQueryPort.findContextByInitiativeId(initiativeId).orElse(null);
