@@ -41,4 +41,6 @@ public class ApprovalListQueryFilter {
     private List<String> approvalStatusCodes;
     /** Measure 레벨 코드 목록 (레벨상향 from/to) */
     private List<String> measureLevelCodes;
+    /** 연도. measure의 [startYear, endYear]에 포함되면 해당 measure 포함 */
+    private Integer year;
 }

@@ -14,6 +14,8 @@ public enum ComApprovalApproverStatusCode {
     APPROVED("01", "승인"),
     RE_REVIEW("02", "재검토"),  // 반려 동일
     APPROVAL_CANCELLED("03", "승인 취소"),
+    REQUEST_CANCELLED("04", "요청 취소"),
+    SKIPPED_BY_APPROVAL_CANCEL("05", "승인 취소로 미진행"),
     ;
 
     private final String code;

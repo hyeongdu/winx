@@ -69,8 +69,19 @@ public interface MeasureApprovalCommandPort {
      */
     void updateApproverAsCancelled(Long measureApproverId);
 
+
     /**
-     * 지정한 measure_approver 행 삭제 (다음 승인자 행 제거 시 사용).
+     * 다음 승인자 approver 행들을 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경. 삭제 대신 이력 유지.
      */
-    void deleteApproversByIds(List<Long> measureApproverIds);
+    void updateApproversToSkippedByApprovalCancel(List<Long> measureApproverIds);
+
+    /**
+     * 승인 요청을 요청 취소(02) 처리. approval_status_code=CANCELLED, request_cancelled_date 설정.
+     */
+    void updateApprovalAsRequestCancelled(Long measureApprovalId);
+
+    /**
+     * 해당 approval의 REQUEST(00) 상태 approver를 04(REQUEST_CANCELLED)로 변경.
+     */
+    void updateApproversAsRequestCancelled(Long measureApprovalId);
 }

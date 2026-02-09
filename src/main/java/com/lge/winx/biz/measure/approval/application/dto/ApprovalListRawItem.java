@@ -43,4 +43,12 @@ public class ApprovalListRawItem {
     private Integer currentApproverOrder;
     private LocalDateTime requestDate;
     private LocalDateTime approvedDate;
+    /** 해당 measure의 Board Coach 사용자 ID (node_measure.board_coach_id) */
+    private Long boardCoachId;
+    /** 해당 measure의 PMO 사용자 ID (node_measure.pmo_id) */
+    private Long pmoId;
+    /** 해당 measure의 Module Controller 사용자 ID (node_measure.module_controller_id) */
+    private Long moduleControllerId;
+    /** 해당 measure의 Module Leader 사용자 ID (node_measure.module_leader_id) */
+    private Long moduleLeaderId;
 }

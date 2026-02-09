@@ -33,4 +33,6 @@ public class ApprovalListRequest {
     private List<String> approvalStatusCodes;
     /** Measure 레벨 코드 목록 (레벨상향 from/to 조건). 복수 선택 가능 */
     private List<String> measureLevelCodes;
+    /** 연도 (선택). 해당 연도가 measure의 startYear~endYear 구간에 포함되면 해당 measure의 승인 건만 조회 */
+    private Integer year;
 }

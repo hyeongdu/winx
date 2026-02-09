@@ -25,12 +25,13 @@ import org.springframework.web.bind.annotation.*;
  *   <li>요청취소(approval_status_code=02) 건은 조회 결과에서 제외.</li>
  *   <li>사업 소속 검증 후, PMO/Admin이면 해당 사업 전체 승인 건, 아니면 본인이 속한 Measure만 조회.</li>
  *   <li>응답: 메저 ID·trackingId·명, 승인/승인자 테이블 일련번호, 요청/승인자 코멘트, 요청 레벨, Owner/승인자 이름·직급·부서, 요청일·승인일 등.</li>
+ *   <li>year(선택): 해당 연도가 measure의 startYear~endYear 구간에 포함되면 해당 measure의 승인 건만 조회.</li>
  * </ul>
  */
 @RestController
 @RequestMapping("/v2/measures/approvals/list")
 @RequiredArgsConstructor
-@Tag(name = "V2 Measure Approval Query", description = "승인 목록 조회 API (필터·페이징, 요청취소 제외, 멀티셀렉트)")
+@Tag(name = "V2 Measure Approval Query", description = "승인 목록 조회 API (필터·페이징, 요청취소 제외, 멀티셀렉트 가능하도록 적용용)")
 public class MeasureApprovalApprovalQueryController {
 
     private final MeasureApprovalApprovalQueryUseCase measureApprovalApprovalQueryUseCase;
@@ -45,7 +46,8 @@ public class MeasureApprovalApprovalQueryController {
             @Parameter(description = "승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 가능") @RequestParam(required = false) List<Long> approverIds,
             @Parameter(description = "요청구분코드 목록 (00:레벨상향, 01:DROP, 02:권한이관). 복수 선택 가능", example = "00") @RequestParam(required = false) List<String> approvalTypeCodes,
             @Parameter(description = "승인상태 목록 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02)는 조회 제외. 복수 선택 가능", schema = @Schema(type = "array", implementation = String.class, example = "[\"00\", \"01\"]")) @RequestParam(required = false) List<String> approvalStatusCodes,
-            @Parameter(description = "레벨 정보 목록 (measure_level.code, 예: 01=IL1). 복수 선택 가능", example = "01") @RequestParam(required = false) List<String> measureLevelCodes
+            @Parameter(description = "레벨 정보 목록 (measure_level.code, 예: 01=IL1). 복수 선택 가능", example = "01") @RequestParam(required = false) List<String> measureLevelCodes,
+            @Parameter(description = "연도 (선택). 해당 연도를 보유한 measure(startYear~endYear 구간 포함)의 승인 건만 조회", example = "2024") @RequestParam(required = false) Integer year
     ) {
         ApprovalListRequest request = new ApprovalListRequest();
         request.setBusinessId(businessId);
@@ -55,6 +57,7 @@ public class MeasureApprovalApprovalQueryController {
         request.setApprovalTypeCodes(approvalTypeCodes);
         request.setApprovalStatusCodes(approvalStatusCodes);
         request.setMeasureLevelCodes(measureLevelCodes);
+        request.setYear(year);
 
         Page<ApprovalListItemDto> result = measureApprovalApprovalQueryUseCase.getAllApprovals(request, pageable);
         Page<ApprovalListItemResponse> response = result.map(ApprovalListItemResponse::from);
