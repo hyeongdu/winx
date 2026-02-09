@@ -44,7 +44,8 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         String updId = String.valueOf(userId);
         LocalDateTime updDtm = AppClock.nowDateTime();
 
-        // TODO: 담당자 ID가 해당 사업에서 역할을 수행 가능한지(role 권한 조건) 검증 추가
+        
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
 
         switch (command.getType()) {
             case MODULE -> updateModule(command, user, userId, updId, updDtm);
@@ -63,6 +64,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         Long businessId = requireBusinessId(module.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
+        validateStaffingRoles(command, businessId);
         
         module.changeStaffing(command.getPmoId(),
                 command.getModuleLeaderId(),
@@ -79,6 +81,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         Long businessId = requireBusinessId(workstream.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
+        validateStaffingRoles(command, businessId);
 
         workstream.changeStaffing(command.getPmoId(),
                 command.getModuleLeaderId(),
@@ -95,6 +98,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         Long businessId = requireBusinessId(project.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
+        validateStaffingRoles(command, businessId);
 
         project.changeStaffing(command.getPmoId(),
                 command.getModuleLeaderId(),
@@ -121,6 +125,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
     private void updateMeasure(NodeStaffingUpdateCommand command, User user, Long userId) {
         validatePermission(user, userId, command.getBusinessId());
+        validateStaffingRoles(command, command.getBusinessId());
 
         // nodeMeasureCommandUseCase.updateStaffing(
         //         command.getNodeId(),
@@ -179,9 +184,33 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
                 .orElse(null);
         Role role = Role.fromCode(roleCode);
-        if (role != Role.PMO) {
+        if (role == null || !hasAtLeastRole(role.getLevel(), Role.PMO.getLevel())) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
         }
+    }
+
+    // 담당자 ID가 해당 사업에서 역할을 수행 가능한지(role 권한 조건) 검증
+    private void validateStaffingRoles(NodeStaffingUpdateCommand command, Long businessId) {
+        validateRoleAtLeast(command.getPmoId(), businessId, Role.PMO.getLevel());
+        validateRoleAtLeast(command.getModuleLeaderId(), businessId, Role.MODULE_LEADER.getLevel());
+        validateRoleAtLeast(command.getModuleControllerId(), businessId, Role.MODULE_CONTROLLER.getLevel());
+        validateRoleAtLeast(command.getBoardCoachId(), businessId, Role.BOARD_COACH.getLevel());
+        if (command.getType() == NodeType.MEASURE && command.getMeasureOwnerId() != null) {
+            validateRoleAtLeast(command.getMeasureOwnerId(), businessId, Role.MEASURE_OWNER.getLevel());
+        }
+    }
+
+    private void validateRoleAtLeast(Long userId, Long businessId, int minLevel) {
+        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
+                .orElse(null);
+        Role role = Role.fromCode(roleCode);
+        if (role == null || !hasAtLeastRole(role.getLevel(), minLevel)) {
+            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
+        }
+    }
+
+    private boolean hasAtLeastRole(int userLevel, int minLevel) {
+        return userLevel >= minLevel;
     }
 
     private Long requireBusinessId(Long businessId) {
