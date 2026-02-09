@@ -21,4 +21,6 @@ public interface NodeMeasureCommandPort {
                         Long moduleControllerId,
                         Long boardCoachId,
                         String updId);
+
+    void updateIsActive(Long businessId, Long measureId, boolean isActive, String updId);
 }
