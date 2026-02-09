@@ -164,6 +164,10 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .currentApproverOrder(displayApprover != null ? displayApprover.getApprovalOrder() : null)
                 .requestDate(a.getRequestDate())
                 .approvedDate(displayApprovedDate)
+                .boardCoachId(m != null ? m.getBoardCoachId() : null)
+                .pmoId(m != null ? m.getPmoId() : null)
+                .moduleControllerId(m != null ? m.getModuleControllerId() : null)
+                .moduleLeaderId(m != null ? m.getModuleLeaderId() : null)
                 .build();
     }
 

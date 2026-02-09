@@ -78,6 +78,10 @@ public final class ApprovalListItemMapper {
                 .approvedDate(raw.getApprovedDate())
                 .viewerRoleOnMeasure(raw.getViewerRoleOnMeasure())
                 .currentApproverOrder(raw.getCurrentApproverOrder())
+                .boardCoachId(raw.getBoardCoachId())
+                .pmoId(raw.getPmoId())
+                .moduleControllerId(raw.getModuleControllerId())
+                .moduleLeaderId(raw.getModuleLeaderId())
                 .build();
     }
 

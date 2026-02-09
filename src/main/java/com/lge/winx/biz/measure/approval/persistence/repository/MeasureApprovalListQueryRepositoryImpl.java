@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.approval.persistence.repository;
 
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.HashMap;
@@ -30,9 +32,13 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
 
     @Override
     public Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter) {
+        if (filter == null || filter.getBusinessId() == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
         Map<String, Object> params = new HashMap<>();
         params.put("businessId", filter.getBusinessId());
 
+        // 조회 조건: measure는 반드시 파라미터 businessId 소속으로 한정 (m.nodeBusinessId = :businessId)
         // 현재 차례 승인자(REQUEST): 역할별로 "지금 내가 볼 수 있는 단계"만 조회·count에 포함
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
@@ -87,6 +93,11 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                     jpql.append(" and a.measureLevelCode in :measureLevelCodes ");
                     params.put("measureLevelCodes", levelCodes);
                 }
+            }
+            // 연도 필터: 해당 연도가 measure의 [startYear, endYear]에 포함되면 해당 measure 포함
+            if (filter.getYear() != null) {
+                jpql.append(" and m.startYear <= :year and (m.endYear is null or m.endYear >= :year) ");
+                params.put("year", filter.getYear());
             }
         }
 
