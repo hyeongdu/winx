@@ -5,21 +5,18 @@ import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalApprovalQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
-import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 전체 승인 요청 조회 API (Approval Query).
@@ -31,9 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
  * </ul>
  */
 @RestController
-@RequestMapping("/v2/measures/approvals")
+@RequestMapping("/v2/measures/approvals/list")
 @RequiredArgsConstructor
-@Hidden
 @Tag(name = "V2 Measure Approval Query", description = "승인 목록 조회 API (필터·페이징, 요청취소 제외, 멀티셀렉트)")
 public class MeasureApprovalApprovalQueryController {
 
@@ -43,7 +39,7 @@ public class MeasureApprovalApprovalQueryController {
     @GetMapping
     public BaseResDto<Page<ApprovalListItemResponse>> getAllApprovals(
             @Parameter(description = "비즈니스 ID (필수). context user가 속한 비즈니스만 허용", required = true) @RequestParam Long businessId,
-            @Parameter(description = "페이징·정렬 (page, size, sort). 예: page=0&size=20&sort=requestDate,desc") @PageableDefault(size = 20, sort = "requestDate", direction = Sort.Direction.DESC) Pageable pageable,
+            @ParameterObject @PageableDefault(size = 20, sort = "requestDate", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(description = "Measure ID 목록 (node_measure.id). 복수 선택 가능") @RequestParam(required = false) List<Long> measureIds,
             @Parameter(description = "Measure Owner ID 목록. 복수 선택 가능") @RequestParam(required = false) List<Long> measureOwnerIds,
             @Parameter(description = "승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 가능") @RequestParam(required = false) List<Long> approverIds,

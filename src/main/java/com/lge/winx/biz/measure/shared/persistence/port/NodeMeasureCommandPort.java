@@ -1,8 +1,25 @@
 package com.lge.winx.biz.measure.shared.persistence.port;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
+import java.time.LocalDateTime;
 
 public interface NodeMeasureCommandPort {
     Long save(NodeMeasureCreateCommand command, String regId);
+
+    void updateTemporaryForIL0(Long measureId, NodeMeasureTemporarySaveCommand command, String updId);
+
+    void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId);
+
     void updateName(Long measureId, String name, String updId);
+
+    void updateMeasureOwnerId(Long nodeMeasureId, Long measureOwnerId, String updId);
+
+    void updateStaffing(Long measureId,
+                        Long pmoId,
+                        Long moduleLeaderId,
+                        Long moduleControllerId,
+                        Long boardCoachId,
+                        Long measureOwnerId,
+                        String updId);
 }

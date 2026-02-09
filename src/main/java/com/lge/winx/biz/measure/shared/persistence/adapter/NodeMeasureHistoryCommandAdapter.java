@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.shared.persistence.adapter;
 
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryCreateCommand;
 import com.lge.winx.biz.measure.shared.persistence.mapper.NodeMeasureHistoryMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
@@ -17,5 +18,10 @@ public class NodeMeasureHistoryCommandAdapter implements NodeMeasureHistoryComma
     @Override
     public Long save(NodeMeasureHistoryCreateCommand command, String regId) {
         return nodeMeasureHistoryRepository.save(nodeMeasureHistoryMapper.toEntity(command, regId)).getId();
+    }
+
+    @Override
+    public Long saveChangeRecord(NodeMeasureHistoryChangeCommand command, String regId) {
+        return nodeMeasureHistoryRepository.save(nodeMeasureHistoryMapper.toEntityFromChangeCommand(command, regId)).getId();
     }
 }

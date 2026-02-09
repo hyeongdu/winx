@@ -43,11 +43,11 @@ public class RegistrationSectionResponse {
     @Schema(description = "Measure owner")
     private UserRefResponse measureOwner;
 
-    @Schema(description = "Period start", example = "2025년")
-    private String periodStart;
+    @Schema(description = "Period start", example = "2025")
+    private Integer periodStart;
 
-    @Schema(description = "Period end", example = "2025년")
-    private String periodEnd;
+    @Schema(description = "Period end", example = "2025")
+    private Integer periodEnd;
 
     @Schema(description = "Approval histories")
     private List<ApprovalHistoryDto> approvalHistories;

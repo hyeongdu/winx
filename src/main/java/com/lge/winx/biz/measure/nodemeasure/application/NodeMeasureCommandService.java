@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
     private static final MeasureLevelCode INIT_MEASURE_LEVEL_CODE = MeasureLevelCode.IL0;
-    private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.START;
+    private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.Ready;
     private static final ComMeasureChangeTypeCode INIT_MEASURE_CHANGE_TYPE_CODE = ComMeasureChangeTypeCode.CREATE;
     private static final ComMeasureLogTargetCode INIT_MEASURE_LOG_TARGET_CODE = ComMeasureLogTargetCode.MEASURE;
     private static final ComMeasureLogTypeCode INIT_MEASURE_LOG_TYPE_CODE = ComMeasureLogTypeCode.MEASURE_CREATE;
@@ -51,46 +51,35 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     public Long create(CreateNodeMeasureRequest request) {
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
-        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(request.getInitiativeId(), request.getName())) {
-            throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
-        }
+        //필수값 검증
+        validateRequiredFields(request);
 
-        if (request.getInitiativeId() == null) {
-            prepareContextWhenInitiativeNull(request);
-        } else {
-            // validateContextWhenInitiativePresent(request);
-        }
+        // Initiative 하위에서는 Measure Name 중복이 안됨
+        validateDuplicateMeasureName(request);
+
+        // Initiative ID가 없으면 TMP 이동
+        // 있으면 해당  트리 구조 검증
+        resolveInitiativeContext(request);
 
         String trackingId = trackingIdGenerator.generate();
 
-        NodeMeasureCreateCommand command = new NodeMeasureCreateCommand();
-        command.setTrackingId(trackingId);
-        command.setBusinessId(request.getBusinessId());
-        command.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
-        command.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
-        command.setName(request.getName());
-        command.setDescription(request.getDescription());
-        command.setInitiativeId(request.getInitiativeId());
-        command.setOwnerId(request.getMeasureOwnerId());
-        command.setPmoId(request.getPmoId());
-        command.setModuleLeaderId(request.getModuleLeaderId());
-        command.setModuleControllerId(request.getModuleControllerId());
-        command.setBoardCoachId(request.getBoardCoachId());
+        NodeMeasureCreateCommand command = NodeMeasureCreateCommand.of(
+                request,
+                trackingId,
+                INIT_MEASURE_LEVEL_CODE.getCode(),
+                INIT_MEASURE_STATUS_CODE.getCode()
+        );
 
         Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
 
-        NodeMeasureHistoryCreateCommand historyCommand = new NodeMeasureHistoryCreateCommand();
-        historyCommand.setNodeMeasureId(nodeMeasureId);
-        historyCommand.setNodeBusinessId(request.getBusinessId());
-        historyCommand.setTrackingId(trackingId);
-        historyCommand.setMeasureLevelCode(INIT_MEASURE_LEVEL_CODE.getCode());
-        historyCommand.setMeasureOwnerId(request.getMeasureOwnerId());
-        historyCommand.setPmoId(request.getPmoId());
-        historyCommand.setModuleControllerId(request.getModuleControllerId());
-        historyCommand.setModuleLeaderId(request.getModuleLeaderId());
-        historyCommand.setBoardCoachId(request.getBoardCoachId());
-        historyCommand.setMeasureStatusCode(INIT_MEASURE_STATUS_CODE.getCode());
-        historyCommand.setMeasureChangeTypeCode(INIT_MEASURE_CHANGE_TYPE_CODE.getCode());
+        NodeMeasureHistoryCreateCommand historyCommand = NodeMeasureHistoryCreateCommand.of(
+                request,
+                nodeMeasureId,
+                trackingId,
+                INIT_MEASURE_LEVEL_CODE.getCode(),
+                INIT_MEASURE_STATUS_CODE.getCode(),
+                INIT_MEASURE_CHANGE_TYPE_CODE.getCode()
+        );
 
         Long historyId = nodeMeasureHistoryCommandPort.save(historyCommand, creatorId);
 
@@ -101,6 +90,39 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 historyId);
 
         return nodeMeasureId;
+    }
+
+    private void validateRequiredFields(CreateNodeMeasureRequest request) {
+        if (request == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+
+        if (request.getName() == null || request.getName().isBlank()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+
+        if (request.getBusinessId() == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+
+        if (request.getMeasureOwnerId() == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    private void validateDuplicateMeasureName(CreateNodeMeasureRequest request) {
+        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(request.getInitiativeId(), request.getName())) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
+        }
+    }
+
+    private void resolveInitiativeContext(CreateNodeMeasureRequest request) {
+        if (request.getInitiativeId() == null) {
+            prepareContextWhenInitiativeNull(request);
+            return;
+        }
+
+        validateContextWhenInitiativePresent(request);
     }
 
     private void prepareContextWhenInitiativeNull(CreateNodeMeasureRequest request) {

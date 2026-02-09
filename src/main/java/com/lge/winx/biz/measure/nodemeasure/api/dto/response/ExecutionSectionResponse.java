@@ -13,7 +13,7 @@ import lombok.Setter;
  * 패키지 내부 전용 DTO (외부에서 직접 사용하지 않음).
  */
 @Schema(description = "실행 섹션 DTO (필드 추가 예정)")
-class ExecutionSectionResponse {
+public class ExecutionSectionResponse {
 
     @Schema(description = "승인 내역 목록")
     private List<ApprovalHistoryDto> approvalHistories;

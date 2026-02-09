@@ -11,6 +11,9 @@ import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
 import java.util.List;
@@ -36,10 +39,12 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
-        // TODO: validate filters when ready
-        // validateFilters(request);
 
-        log.info("request:{}", request);
+        String userId = ContextInfoUtil.getContextUser().id();
+        log.info("USER: {}, REQ:{}", userId, request);
+
+        // TODO: validate filters when ready
+//         validateFilters(request);
 
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
@@ -50,17 +55,17 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private void validateFilters(NodeMeasureListRequest request) {
         if (request.getWorkstreamId() != null && request.getModuleId() == null) {
-            throw new IllegalArgumentException("moduleId is required when workstreamId is provided.");
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when workstreamId is provided.");
         }
         if (request.getProjectId() != null && request.getModuleId() == null) {
-            throw new IllegalArgumentException("moduleId is required when projectId is provided.");
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when projectId is provided.");
         }
         if (request.getInitiativeId() != null) {
             if (request.getModuleId() == null) {
-                throw new IllegalArgumentException("moduleId is required when initiativeId is provided.");
+                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when initiativeId is provided.");
             }
             if (request.getWorkstreamId() == null && request.getProjectId() == null) {
-                throw new IllegalArgumentException("workstreamId or projectId is required when initiativeId is provided.");
+                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "workstreamId or projectId is required when initiativeId is provided.");
             }
         }
     }
@@ -83,6 +88,8 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
+
+        //TODO: 수정필요
         response.setStatus("In Progress");
         response.setDepartment(new ComCodeResponse("01", "IT Dept"));
         response.setApprovalInfo(toApprovalInfo(dto));

@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDe
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialPlanDetailRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -16,5 +17,10 @@ public class MeasurePotentialPlanDetailQueryAdapter implements MeasurePotentialP
     @Override
     public List<MeasurePotentialPlanDetail> findByMeasurePotentialPlanId(Long measurePotentialPlanId) {
         return measurePotentialPlanDetailRepository.findByMeasurePotentialPlanId(measurePotentialPlanId);
+    }
+
+    @Override
+    public Optional<MeasurePotentialPlanDetail> findById(Long id) {
+        return measurePotentialPlanDetailRepository.findById(id);
     }
 }

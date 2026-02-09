@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.api.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -10,6 +11,7 @@ import lombok.ToString;
 @Getter
 @Setter
 @ToString
+@Builder
 @Schema(description = "01→02 PLAN→IMPLEMENTATION(IL2) 승인 요청 — 상세 계획 GATE (measureId, measure plan info, task plan, potential plan, comment)")
 public class CreatePlanApprovalRequest {
 

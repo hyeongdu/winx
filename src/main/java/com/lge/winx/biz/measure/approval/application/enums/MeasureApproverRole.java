@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.approval.application.enums;
 
 import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.biz.measure.approval.application.dto.NodeMeasureDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.util.function.Function;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -15,16 +15,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum MeasureApproverRole {
 
-    CONTROLLER("Module Controller", Role.MODULE_CONTROLLER, NodeMeasureDto::getModuleControllerId),
-    MODULE_LEADER("Module Leader", Role.MODULE_LEADER, NodeMeasureDto::getModuleLeaderId),
-    PMO("PMO", Role.PMO, NodeMeasureDto::getPmoId),
+    CONTROLLER("Module Controller", Role.MODULE_CONTROLLER, NodeMeasure::getModuleControllerId),
+    MODULE_LEADER("Module Leader", Role.MODULE_LEADER, NodeMeasure::getModuleLeaderId),
+    PMO("PMO", Role.PMO, NodeMeasure::getPmoId),
     ;
 
     private final String displayName;
     private final Role role;
-    private final Function<NodeMeasureDto, Long> approverIdGetter;
+    private final Function<NodeMeasure, Long> approverIdGetter;
 
-    public Long getApproverId(NodeMeasureDto measure) {
+    public Long getApproverId(NodeMeasure measure) {
         return measure != null ? approverIdGetter.apply(measure) : null;
     }
 

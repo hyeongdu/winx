@@ -1,12 +1,10 @@
 package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
 import com.lge.winx.biz.measure.shared.persistence.mapper.NodeMeasureMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
-import java.time.LocalDateTime;
-
 import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -24,7 +22,66 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
+    public void updateTemporaryForIL0(Long measureId, NodeMeasureTemporarySaveCommand command, String updId) {
+        nodeMeasureRepository.updateTemporary(
+                measureId,
+                command.getInitiativeId(),
+                command.getName(),
+                command.getLegalEntityCode(),
+                command.getCostCenterCode(),
+                command.getMeasureOwnerId(),
+                command.getPmoId(),
+                command.getModuleLeaderId(),
+                command.getModuleControllerId(),
+                command.getBoardCoachId(),
+                command.getStartYear(),
+                command.getEndYear(),
+                command.getMeasureTypeCode(),
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
+
+    @Override
+    public void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId) {
+        nodeMeasureRepository.updateTemporaryIL1(
+                measureId,
+                measureCustomizedCode,
+                measureAccountCode,
+                description,
+                assumptionOfMeasure,
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
+
+    @Override
     public void updateName(Long measureId, String name, String updId) {
         nodeMeasureRepository.updateName(measureId, name, updId, AppClock.nowDateTime());
+    }
+
+    @Override
+    public void updateMeasureOwnerId(Long nodeMeasureId, Long measureOwnerId, String updId) {
+        nodeMeasureRepository.updateMeasureOwnerId(nodeMeasureId, measureOwnerId, updId, AppClock.nowDateTime());
+    }
+
+    @Override
+    public void updateStaffing(Long measureId,
+                               Long pmoId,
+                               Long moduleLeaderId,
+                               Long moduleControllerId,
+                               Long boardCoachId,
+                               Long measureOwnerId,
+                               String updId) {
+        nodeMeasureRepository.updateStaffing(
+                measureId,
+                pmoId,
+                moduleLeaderId,
+                moduleControllerId,
+                boardCoachId,
+                measureOwnerId,
+                updId,
+                AppClock.nowDateTime()
+        );
     }
 }

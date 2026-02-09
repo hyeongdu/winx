@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.approval.persistence.port;
 
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
+import java.util.List;
 
 public interface MeasureApprovalCommandPort {
 
@@ -51,4 +52,25 @@ public interface MeasureApprovalCommandPort {
      * 승인 요청 최종 승인 처리 (measure_approval update: approval_status_code=APPROVED, approved_date)
      */
     void updateApprovalAsApproved(Long measureApprovalId);
+
+    /**
+     * 승인자 반려 처리 (measure_approver update: status=RE_REVIEW, rejected_date, actual_approver_id). 반려는 재검토와 동일.
+     */
+    void updateApproverAsRejected(Long measureApproverId, Long actualApproverId);
+
+    /**
+     * 승인 요청 반려 처리 (measure_approval update: approval_status_code=RE_REVIEW, rejected_date). 반려는 재검토와 동일.
+     */
+    void updateApprovalAsRejected(Long measureApprovalId);
+
+    /**
+     * 승인자를 승인 취소(APPROVAL_CANCELLED) 상태로 기록. approval_cancelled_date 설정, status=APPROVAL_CANCELLED.
+     * (approved_date, actual_approver_id는 이력 보존을 위해 유지)
+     */
+    void updateApproverAsCancelled(Long measureApproverId);
+
+    /**
+     * 지정한 measure_approver 행 삭제 (다음 승인자 행 제거 시 사용).
+     */
+    void deleteApproversByIds(List<Long> measureApproverIds);
 }

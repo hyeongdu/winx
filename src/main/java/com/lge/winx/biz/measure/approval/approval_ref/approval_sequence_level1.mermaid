@@ -1,11 +1,12 @@
 %% ============================================================
-%% IL0(IDENTIFICATION) → IL1(PLAN) 레벨 승인 요청·승인·재승인 시퀀스
-%% - measure_level: 00=IDENTIFICATION(식별), 01=PLAN(상세화), 02=IMPLEMENTATION, 03=REALIZATION, 04=REALIZATION_APPROVED
-%% - 승인 요청 시 → 00(IDENTIFICATION), 승인 완료 시 → 01(PLAN)
-%% - 요청 req: CreateIdentificationApprovalRequest (Front에서 measure_id, comment만 전달)
-%% - 흐름: 1) 이중 요청 방지 2) Port에 레벨 상승 정보값 확인 요청 (measure 조회·정보값·MEASURE LEVEL=00 검증, 예외는 Port에서 발생) 3) 승인 요청 권한 검증(Measure Owner 또는 해당 사업 PMO만 요청 가능, 그 외 APPROVAL_UNAUTHORIZED_REQUESTER) 4) 승인 요청 데이터 반영
-%% - 승인: IL1 단일 (PMO)
-%% - 최초 승인 요청(1)과 재승인 요청(4)은 동일 API 호출 (nodeMeasureId 유무로 구분)
+%% 레벨 상향 시퀀스: IL0 → IL1 (가능한 경로: IL0→IL1 / IL1→IL2 / IL2→IL3 / IL3→IL4, 승인만)
+%% ============================================================
+%% IL0(READY, 시작) → IL1(IDENTIFICATION, 식별) 레벨 승인 요청·승인 시퀀스
+%% - MeasureLevelCode: 00=IL0(READY), 01=IL1(IDENTIFICATION), 02=IL2(PLAN), 03=IL3(IMPLEMENTATION), 04=IL4(REALIZATION)
+%% - 승인 요청 시 measure 레벨 00(IL0), 승인 완료 시 → 01(IL1)
+%% - 요청 req: CreateIdentificationApprovalRequest (measure_id, comment)
+%% - 흐름: 이중 요청 방지 → 레벨 상승 정보값 검증(MEASURE LEVEL=00) → 요청 권한 검증(Owner/PMO) → 승인 요청 데이터 반영
+%% - 승인: IL1 단일 (PMO) — 승인만
 %% ============================================================
 sequenceDiagram
     participant Client as 승인요청자(Client)
@@ -29,7 +30,7 @@ sequenceDiagram
             Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
         else 권한 있음
             Request ->> Persistence: 승인 요청 데이터 반영
-            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IL0 READY → to 01 IL1 IDENTIFICATION, PMO)
             Request -->> Client: 승인요청 접수 (BaseResDto NodeMeasureResponse)
         end
     end
@@ -43,7 +44,7 @@ sequenceDiagram
     else status = REQUEST
         Approver ->> Persistence: 승인 처리 데이터 반영
         Note right of Persistence: measure_approver UPDATE (PMO 승인),<br/>measure_approval_history·measure_log INSERT, measure_approval UPDATE (완료)
-        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (승인 완료 시 → 01 PLAN)
+        Approver ->> MeasurePortOrAdapter: node_measure 레벨 상승 반영 요청 (승인 완료 시 → 01 IL1 IDENTIFICATION)
         MeasurePortOrAdapter -->> Approver: 처리 완료
         Approver -->> Client: 승인 완료
     end
@@ -71,7 +72,7 @@ sequenceDiagram
             Request -->> Client: error (APPROVAL_UNAUTHORIZED_REQUESTER)
         else 권한 있음
             Request ->> Persistence: 승인 요청 데이터 반영
-            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IDENTIFICATION → to 01 PLAN, PMO)
+            Note right of Persistence: measure_approval, measure_level_approval,<br/>measure_approver, measure_approval_history, measure_log INSERT (from 00 IL0 READY → to 01 IL1 IDENTIFICATION, PMO)
             Request -->> Client: 승인요청 접수
         end
     end

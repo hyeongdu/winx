@@ -23,4 +23,63 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                    @Param("name") String name,
                    @Param("updId") String updId,
                    @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.measureOwnerId = :measureOwnerId, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+    int updateMeasureOwnerId(@Param("id") Long id,
+                             @Param("measureOwnerId") Long measureOwnerId,
+                             @Param("updId") String updId,
+                             @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
+            "n.moduleLeaderId = :moduleLeaderId, " +
+            "n.moduleControllerId = :moduleControllerId, " +
+            "n.boardCoachId = :boardCoachId, " +
+            "n.measureOwnerId = :measureOwnerId, " +
+            "n.updId = :updId, " +
+            "n.updDtm = :updDtm " +
+            "where n.id = :id")
+    int updateStaffing(@Param("id") Long id,
+                       @Param("pmoId") Long pmoId,
+                       @Param("moduleLeaderId") Long moduleLeaderId,
+                       @Param("moduleControllerId") Long moduleControllerId,
+                       @Param("boardCoachId") Long boardCoachId,
+                       @Param("measureOwnerId") Long measureOwnerId,
+                       @Param("updId") String updId,
+                       @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
+            "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, " +
+            "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
+            "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
+            "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
+            "n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+    int updateTemporary(@Param("id") Long id,
+                        @Param("nodeInitiativeId") Long nodeInitiativeId,
+                        @Param("name") String name,
+                        @Param("measureLegalEntityCode") String measureLegalEntityCode,
+                        @Param("measureCostCenterCode") String measureCostCenterCode,
+                        @Param("measureOwnerId") Long measureOwnerId,
+                        @Param("pmoId") Long pmoId,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("startYear") Integer startYear,
+                        @Param("endYear") Integer endYear,
+                        @Param("measureTypeCode") String measureTypeCode,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, n.measureAccountCode = :measureAccountCode, " +
+            "n.description = :description, n.assumptionOfMeasure = :assumptionOfMeasure, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+    int updateTemporaryIL1(@Param("id") Long id,
+                           @Param("measureCustomizedCode") String measureCustomizedCode,
+                           @Param("measureAccountCode") String measureAccountCode,
+                           @Param("description") String description,
+                           @Param("assumptionOfMeasure") String assumptionOfMeasure,
+                           @Param("updId") String updId,
+                           @Param("updDtm") LocalDateTime updDtm);
 }

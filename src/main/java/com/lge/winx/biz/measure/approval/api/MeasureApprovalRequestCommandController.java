@@ -1,13 +1,13 @@
 package com.lge.winx.biz.measure.approval.api;
 
+import com.lge.winx.biz.measure.approval.api.dto.CreateLevelUpApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureDropApprovalRequest;
-import com.lge.winx.biz.measure.approval.api.dto.CreateIdentificationApprovalRequest;
-import com.lge.winx.biz.measure.approval.api.dto.CreatePlanApprovalRequest;
-import com.lge.winx.biz.measure.approval.api.dto.CreateImplementationApprovalRequest;
-import com.lge.winx.biz.measure.approval.api.dto.CreateRealizationApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
-import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalRequestCommandUseCase;
+import com.lge.winx.biz.measure.approval.application.dto.LevelUpApprovalRequestCommand;
+import com.lge.winx.biz.measure.approval.application.port.LevelUpApprovalRequestUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureDropApprovalRequestUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalRequestUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,50 +28,30 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "V2 Measure Approval Request", description = "승인 요청 생성 API (drop, 권한이관, 레벨상향)")
 public class MeasureApprovalRequestCommandController {
 
-    private final MeasureApprovalRequestCommandUseCase measureApprovalRequestCommandUseCase;
+    private final MeasureDropApprovalRequestUseCase dropApprovalRequestUseCase;
+    private final MeasureOwnerTransferApprovalRequestUseCase ownerTransferApprovalRequestUseCase;
+    private final LevelUpApprovalRequestUseCase levelUpApprovalRequestUseCase;
 
     @Operation(summary = "Measure DROP 요청")
     @PostMapping("/drop")
     public BaseResDto<NodeMeasureResponse> createMeasureDropApprovalRequest(
             @Valid @RequestBody CreateMeasureDropApprovalRequest request
     ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createMeasureDropApprovalRequest(request);
+        NodeMeasureResponse result = dropApprovalRequestUseCase.execute(request);
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "레벨상향 00→01(IDENTIFICATION→PLAN) 승인 요청 — 식별 GATE (level1 mermaid). req: measure_id, comment. 반환: measureId")
-    @PostMapping("/level-up/identification")
-    public BaseResDto<NodeMeasureResponse> createIdentificationApprovalRequest(
-            @Valid @RequestBody CreateIdentificationApprovalRequest request
+    @Operation(summary = "레벨상향 승인 요청. req: nodeMeasureId, comment, fromMeasureLevelCode(요청 시점 레벨). 내부에서 목표 레벨 유도 후 레벨별 처리.")
+    @PostMapping("/level-up")
+    public BaseResDto<NodeMeasureResponse> createLevelUpApprovalRequest(
+            @Valid @RequestBody CreateLevelUpApprovalRequest request
     ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createIdentificationApprovalRequest(request);
-        return BaseResDto.success(result);
-    }
-
-    @Operation(summary = "레벨상향 01→02(PLAN→IMPLEMENTATION) 승인 요청 — 상세 계획 GATE (level2 mermaid). req: measure_id, comment. 반환: measureId")
-    @PostMapping("/level-up/plan")
-    public BaseResDto<NodeMeasureResponse> createPlanApprovalRequest(
-            @Valid @RequestBody CreatePlanApprovalRequest request
-    ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createPlanApprovalRequest(request);
-        return BaseResDto.success(result);
-    }
-
-    @Operation(summary = "레벨상향 02→03(IMPLEMENTATION→REALIZATION) 승인 요청 — 구현 GATE (level3 mermaid). req: measure_id, comment. 반환: measureId")
-    @PostMapping("/level-up/implementation")
-    public BaseResDto<NodeMeasureResponse> createImplementationApprovalRequest(
-            @Valid @RequestBody CreateImplementationApprovalRequest request
-    ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createImplementationApprovalRequest(request);
-        return BaseResDto.success(result);
-    }
-
-    @Operation(summary = "레벨상향 03→04(REALIZATION→REALIZATION_APPROVED) 승인 요청 — 실현 GATE (level4 mermaid). req: measure_id, comment. 반환: measureId")
-    @PostMapping("/level-up/realization")
-    public BaseResDto<NodeMeasureResponse> createRealizationApprovalRequest(
-            @Valid @RequestBody CreateRealizationApprovalRequest request
-    ) {
-        NodeMeasureResponse result = measureApprovalRequestCommandUseCase.createRealizationApprovalRequest(request);
+        LevelUpApprovalRequestCommand command = LevelUpApprovalRequestCommand.builder()
+                .measureId(request.getNodeMeasureId())
+                .comment(request.getComment())
+                .fromMeasureLevelCode(request.getMeasureLevelCode())
+                .build();
+        NodeMeasureResponse result = levelUpApprovalRequestUseCase.execute(command);
         return BaseResDto.success(result);
     }
 
@@ -80,7 +60,7 @@ public class MeasureApprovalRequestCommandController {
     public BaseResDto<Boolean> createMeasureOwnerTransferApprovalRequest(
             @Valid @RequestBody CreateMeasureOwnerTransferApprovalRequest request
     ) {
-        measureApprovalRequestCommandUseCase.createMeasureOwnerTransferApprovalRequest(request);
+        ownerTransferApprovalRequestUseCase.execute(request);
         return BaseResDto.success(true);
     }
 }

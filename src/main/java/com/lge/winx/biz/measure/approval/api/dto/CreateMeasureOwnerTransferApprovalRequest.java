@@ -17,8 +17,8 @@ import lombok.ToString;
 public class CreateMeasureOwnerTransferApprovalRequest {
 
     @NotNull
-    @Schema(description = "이관 대상 Owner ID (userId)", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
-    private Long toOwnerId;
+    @Schema(description = "이관 대상 Measure Owner ID (userId)", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Long toMeasureOwnerId;
 
     @Schema(description = "이관 사유/코멘트", example = "담당자 변경에 따른 권한 이관")
     private String comment;

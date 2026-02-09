@@ -4,7 +4,7 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import lombok.Getter;
 
 @Getter
-public class CustomApiException extends RuntimeException{
+public class CustomApiException extends RuntimeException {
 
     private BaseErrorCode errorCode;
 
@@ -12,8 +12,7 @@ public class CustomApiException extends RuntimeException{
         this.errorCode = errorCode;
     }
 
-    public CustomApiException(BaseErrorCode errorCode, String msg)
-    {
+    public CustomApiException(BaseErrorCode errorCode, String msg) {
         super(msg);
         this.errorCode = errorCode;
     }
