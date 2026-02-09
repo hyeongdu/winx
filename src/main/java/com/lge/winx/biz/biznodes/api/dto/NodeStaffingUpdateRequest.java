@@ -31,7 +31,4 @@ public class NodeStaffingUpdateRequest {
     @NotNull
     @Schema(description = "Board Coach 사용자 ID", example = "40")
     private Long boardCoachId;
-
-    @Schema(description = "Measure Owner 사용자 ID (measure 노드에서 필수)", example = "32")
-    private Long measureOwnerId;
 }

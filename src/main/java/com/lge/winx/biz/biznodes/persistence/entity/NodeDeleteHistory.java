@@ -1,4 +1,4 @@
-package com.lge.winx.biz.foldertree.persistence.entity;
+package com.lge.winx.biz.biznodes.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,29 +12,32 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "node_delete_history_detail")
+@Table(name = "node_delete_history")
 @Getter
 @Setter
 @NoArgsConstructor
-public class NodeDeleteHistoryDetail {
+public class NodeDeleteHistory {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "node_delete_history_id")
-    private Long nodeDeleteHistoryId;
+    @Column(name = "reason", length = 500)
+    private String reason;
 
-    @Column(name = "node_table_name_code", length = 100)
-    private String nodeTableNameCode;
+    @Column(name = "is_rollback", nullable = false)
+    private Boolean isRollback;
 
-    @Column(name = "node_table_id")
-    private Long nodeTableId;
-
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
+
+    @Column(name = "rollback_id", length = 255)
+    private String rollbackId;
+
+    @Column(name = "rollback_dtm")
+    private LocalDateTime rollbackDtm;
 }

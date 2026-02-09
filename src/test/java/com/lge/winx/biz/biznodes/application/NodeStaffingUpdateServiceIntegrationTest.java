@@ -58,8 +58,7 @@ class NodeStaffingUpdateServiceIntegrationTest {
                 pmo != null ? pmo.getId() : null,
                 moduleLeader != null ? moduleLeader.getId() : null,
                 moduleController != null ? moduleController.getId() : null,
-                boardCoach != null ? boardCoach.getId() : null,
-                null
+                boardCoach != null ? boardCoach.getId() : null
         );
         System.out.println("pmo=" + pmo);
         System.out.println("moduleLeader=" + moduleLeader);
