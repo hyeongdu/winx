@@ -27,12 +27,26 @@ class NodeMeasureDetailServiceTest {
     @Test
     void test() {
 
-        List<ApprovalHistoryItemDto> data = measureApprovalHistoryQueryUseCase.getApprovalHistoryByMeasureAndLevel(17L,
+        List<ApprovalHistoryItemDto> data = measureApprovalHistoryQueryUseCase.getApprovalHistoryByMeasureAndLevel(48L,
                                                                                                                  "00",
                                                                                                                  "ko");
 
         log.info("data: {}", data);
 
+    }
+
+    @Test
+    void tset2() {
+
+        Optional<MeasureApprovalStatusDto> data = measureApprovalStatusQueryPort
+                .findCurrentRequestApprovalByMeasureIdAndFromLevel(48L, "00");
+
+        log.info("data: {}", data.get());
+
+        data = measureApprovalStatusQueryPort
+                .findCurrentRequestApprovalByMeasureIdAndFromLevel(48L, "01");
+
+        log.info("data: {}", data.get());
     }
 
 }
