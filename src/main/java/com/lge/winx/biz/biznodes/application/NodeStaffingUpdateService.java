@@ -5,8 +5,10 @@ import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingUpdateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
+import com.lge.winx.biz.biznodes.persistence.port.NodeContextQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
@@ -133,8 +135,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
                 command.getPmoId(),
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
-                command.getBoardCoachId(),
-                command.getMeasureOwnerId());
+                command.getBoardCoachId());
     }
 
     private void validateStaffing(NodeStaffingUpdateCommand command) {
@@ -151,9 +152,6 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         unique.add(command.getBoardCoachId());
         if (unique.size() != 4) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
-        }
-        if (command.getType() == NodeType.MEASURE && command.getMeasureOwnerId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
         }
     }
 
@@ -195,9 +193,6 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateRoleAtLeast(command.getModuleLeaderId(), businessId, Role.MODULE_LEADER.getLevel());
         validateRoleAtLeast(command.getModuleControllerId(), businessId, Role.MODULE_CONTROLLER.getLevel());
         validateRoleAtLeast(command.getBoardCoachId(), businessId, Role.BOARD_COACH.getLevel());
-        if (command.getType() == NodeType.MEASURE && command.getMeasureOwnerId() != null) {
-            validateRoleAtLeast(command.getMeasureOwnerId(), businessId, Role.MEASURE_OWNER.getLevel());
-        }
     }
 
     private void validateRoleAtLeast(Long userId, Long businessId, int minLevel) {
