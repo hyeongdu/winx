@@ -59,7 +59,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
     }
 
     private List<SpecificationTaskResponse> toTaskResponses(Long nodeMeasureId) {
-        List<MeasureTaskPlan> tasks = measureTaskPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        List<MeasureTaskPlan> tasks = measureTaskPlanQueryPort.findByNodeMeasureId(nodeMeasureId);
         if (tasks == null || tasks.isEmpty()) {
             return Collections.emptyList();
         }
@@ -78,7 +78,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
     }
 
     private List<SpecificationFinancialEffectResponse> toFinancialEffects(Long nodeMeasureId) {
-        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findByNodeMeasureId(nodeMeasureId);
         if (plans == null || plans.isEmpty()) {
             return Collections.emptyList();
         }
