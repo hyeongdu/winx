@@ -6,8 +6,10 @@ import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
+import com.lge.winx.biz.measure.approval.application.dto.ApprovalHistoryItemDto;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalStatusQueryPort;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureApprovalStatusResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeRefResponse;
@@ -18,7 +20,9 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
+import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -40,7 +44,7 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
     private final UserQueryPort userQueryPort;
     private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
     private final MeasureApprovalStatusQueryPort measureApprovalStatusQueryPort;
-    private MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+    private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
 
     @Override
     public NodeMeasureDetailResponse getMeasure(Long id, String lang) {
@@ -70,8 +74,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         section.setMeasureType(resolveMeasureType(measure.getMeasureTypeCode(), lang));
         section.setStatus(resolveMeasureStatus(measure.getMeasureStatusCode()));
         section.setMeasureOwner(resolveMeasureOwner(measure.getMeasureOwnerId()));
-        section.setPeriodStart(formatYearLabel(measure.getStartYear()));
-        section.setPeriodEnd(formatYearLabel(measure.getEndYear()));
+        section.setPeriodStart(measure.getStartYear());
+        section.setPeriodEnd(measure.getEndYear());
         section.setLegalEntity(resolveLegalEntity(measure.getMeasureLegalEntityCode(), lang));
         section.setCostCenter(resolveCostCenter(measure.getMeasureCostCenterCode(), lang));
 
@@ -86,8 +90,30 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
             section.setInitiative(toNodeRef(measure.getNodeInitiativeId(), null));
         }
 
-        section.setApprovalHistories(Collections.emptyList());
+        section.setApprovalHistories(
+                measureApprovalHistoryQueryUseCase
+                        // IL0 의 승인 히스토리만 추출한다.
+                        .getApprovalHistoryByMeasureAndLevel(measure.getId(), MeasureLevelCode.IL0.getCode(), lang)
+                        .stream()
+                        .map(this::toApprovalHistoryDto)
+                        .toList()
+        );
         return section;
+    }
+
+    private ApprovalHistoryDto toApprovalHistoryDto(ApprovalHistoryItemDto item) {
+        ApprovalHistoryDto dto = new ApprovalHistoryDto();
+        dto.setApprovalLogTypeCode(item.getApprovalLogTypeCode());
+        dto.setApprovalLogTypeName(item.getApprovalLogTypeName());
+        dto.setComment(item.getComment());
+        dto.setActorId(item.getActorId());
+        dto.setActorName(item.getActorName());
+        dto.setActorPosition(item.getActorPosition());
+        dto.setRegDtm(item.getRegDtm());
+        dto.setMeasureLevelCode(item.getMeasureLevelCode());
+        dto.setActorRoleCode(item.getActorRoleCode());
+        dto.setActorRoleName(item.getActorRoleName());
+        return dto;
     }
 
     private InitiativeContextDto findInitiativeContext(Long initiativeId) {
@@ -148,13 +174,6 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         return comCodeQueryUseCase.getCostCenterByCode(code, lang);
     }
 
-    private String formatYearLabel(Integer year) {
-        if (year == null) {
-            return null;
-        }
-        return year + "년";
-    }
-
     private NodeRefResponse toNodeRef(Long id, String name) {
         if (id == null && (name == null || name.isBlank())) {
             return null;
@@ -168,13 +187,22 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
 
     private MeasureApprovalStatusResponse toApprovalStatus(Long measureId, String measureLevelCode) {
         MeasureApprovalStatusResponse response = new MeasureApprovalStatusResponse();
-        response.setNowMeasureLevelCode(measureLevelCode);
+
+        MeasureLevelCode nowMeasureLevel = MeasureLevelCode.fromCode(measureLevelCode);
+        response.setNowMeasureLevelCode(nowMeasureLevel.getCode());
+        response.setNowMeasureLevelName(nowMeasureLevel.getGateLevelName());
 
         measureApprovalStatusQueryPort
                 .findCurrentRequestApprovalByMeasureIdAndFromLevel(measureId, measureLevelCode)
                 .ifPresent(status -> {
-                    response.setApprovalStatusCode(status.getApprovalStatusCode());
-                    response.setToMeasureLevelCode(status.getToMeasureLevelCode());
+
+                    MeasureLevelCode measureLevel = MeasureLevelCode.fromCode(measureLevelCode);
+                    ComApprovalStatusCode approvalStatus = ComApprovalStatusCode.fromCode(status.getApprovalStatusCode());
+
+                    response.setApprovalStatusCode(approvalStatus.getCode());
+                    response.setApprovalStatusName(approvalStatus.getName());
+                    response.setToMeasureLevelCode(measureLevel.getCode());
+                    response.setToMeasureLevelName(measureLevel.getGateLevelName());
                 });
 
         return response;
