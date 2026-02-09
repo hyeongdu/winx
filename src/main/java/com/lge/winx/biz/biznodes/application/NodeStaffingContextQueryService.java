@@ -97,7 +97,6 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         List<StaffingUserDto> moduleLeaderCandidates = new ArrayList<>();
         List<StaffingUserDto> pmoCandidates = new ArrayList<>();
 
-        boolean includeMeasureOwner = type == NodeType.MEASURE;
         for (UserStaffingDto candidate : candidates) {
             StaffingUserDto dto = toStaffingUserResponse(candidate, codeMaps);
             if (dto == null) {
@@ -107,7 +106,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
             if (rank >= MIN_BOARD_COACH) {
                 boardCoachCandidates.add(dto);
             }
-            if (includeMeasureOwner && rank >= MIN_MEASURE_OWNER) {
+            if (rank >= MIN_MEASURE_OWNER) {
                 measureOwnerCandidates.add(dto);
             }
             if (rank >= MIN_MEASURE_CONTROLLER) {
