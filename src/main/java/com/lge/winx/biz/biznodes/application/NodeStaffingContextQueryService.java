@@ -1,19 +1,19 @@
 package com.lge.winx.biz.biznodes.application;
 
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.biznodes.application.dto.CodeNameDto;
+import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingCandidatesDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingContextDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingDto;
 import com.lge.winx.biz.biznodes.application.dto.StaffingUserDto;
-import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.port.NodeContextQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUserQueryPort;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -36,7 +36,6 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
 
     private static final String GROUP_DEPARTMENT = "department_code";
     private static final String GROUP_POSITION = "position_code";
-    // 역할 최소 등급
     private static final int MIN_BOARD_COACH = 1;
     private static final int MIN_MEASURE_OWNER = 2;
     private static final int MIN_MEASURE_CONTROLLER = 3;
@@ -56,10 +55,8 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
 
         log.info("===> [StaffingContext] type={}, id={}, lang={}", nodeType, nodeId, lang);
 
-        // 요청한 노드의 전체 경로와, 담당자 id를 조회
         NodeContextDto context = loadNodeContext(type, nodeId);
 
-        // 요청한 노드의 business id를 조회 (사업범위로 제한하여 담당 후보자 조회를 위해)
         Long businessId = context.getBusinessId();
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
@@ -77,25 +74,23 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                         context.getInitiativeId(),
                         context.getMeasureId()));
 
-        // 요청한 노드의 담당자의 user 상세정보 DB에서 가지고 오기 (사업범위 + is_active 검사)
         List<Long> staffingUserIds = context.getStaffingUserIds();
-        Map<Long, UserStaffingDto> staffingUserById = toUserMap(
-                nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(businessId, staffingUserIds));
+        Map<Long, UserStaffingDto> staffingUserById = staffingUserIds.isEmpty()
+                ? new HashMap<>()
+                : toUserMap(nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(
+                        businessId, staffingUserIds));
 
-        // 요청한 노드의 담당 후보자 user 상세정보 목록 DB에서 가지고 오기 (해당 사업, isActive, roleCode가 null이 아닌
-        // 것)
         List<UserStaffingDto> candidates = nodeStaffingUserQueryPort.findCandidatesByBusinessId(businessId);
 
         log.info("===> [StaffingContext] staffingIds={}, candidates={}",
                 staffingUserIds.size(), candidates.size());
 
-        // come_code 부서/직급 코드를 DB에서 가져와서 map으로 만들기
         CodeMaps codeMaps = loadCodeMaps(lang);
 
-        // 노드의 담당자 정보를 응답으로 변환
-        NodeStaffingDto staffing = buildStaffingResponse(context, staffingUserById, codeMaps);
+        NodeStaffingDto staffing = staffingUserIds.isEmpty()
+                ? null
+                : buildStaffingResponse(context, staffingUserById, codeMaps);
 
-        // 후보자 정보를 1회 변환한 뒤 역할별로 분류
         List<StaffingUserDto> boardCoachCandidates = new ArrayList<>();
         List<StaffingUserDto> measureOwnerCandidates = new ArrayList<>();
         List<StaffingUserDto> measureControllerCandidates = new ArrayList<>();
@@ -153,6 +148,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
 
     private NodeContextDto loadNodeContext(NodeType nodeType, Long nodeId) {
         Optional<NodeContextDto> context = switch (nodeType) {
+            case BUSINESS -> nodeContextQueryPort.findBusinessContext(nodeId);
             case MODULE -> nodeContextQueryPort.findModuleContext(nodeId);
             case WORKSTREAM -> nodeContextQueryPort.findWorkstreamContext(nodeId);
             case PROJECT -> nodeContextQueryPort.findProjectContext(nodeId);
@@ -221,6 +217,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
 
     private String resolveNodeName(NodeType nodeType, NodeContextDto context) {
         return switch (nodeType) {
+            case BUSINESS -> context.getBusinessName();
             case MODULE -> context.getModuleName();
             case WORKSTREAM -> context.getWorkstreamName();
             case PROJECT -> context.getProjectName();
@@ -275,5 +272,4 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
             this.positionMap = positionMap;
         }
     }
-
 }
