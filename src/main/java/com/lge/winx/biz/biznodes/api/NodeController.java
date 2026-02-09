@@ -55,7 +55,7 @@ public class NodeController {
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
             + "폴더/모듈/워크스트림/프로젝트/이니셔티브/메저 순서로 구성되며, "
             + "정렬은 알파벳(name) 기준입니다. "
-            + "모듈 중 is_tmp=TRUE는 같은 레벨에서 가장 아래로 정렬됩니다.")
+            + "모듈 중 is_tmp=TRUE는 같은 레벨에서 가장 아래로 정렬됩니다. ")
     @GetMapping("/tree")
     public BaseResDto<NodeTreeResponse> getNodeTree(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
