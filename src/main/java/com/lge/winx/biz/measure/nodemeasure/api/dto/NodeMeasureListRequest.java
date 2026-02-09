@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.api.dto;
 
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -15,6 +16,7 @@ import lombok.ToString;
 @ToString
 public class NodeMeasureListRequest {
 
+
     @Schema(description = "언어 (ko: 한글, en: 영문)", example = "ko")
     private String lang = "ko";
 
@@ -26,6 +28,10 @@ public class NodeMeasureListRequest {
 
     @Schema(description = "Sort", example = "regDtm,desc")
     private String sort = "regDtm,desc";
+
+    @NotNull(message = "businessId는 필수값입니다.")
+    @Schema(description = "Business ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Long businessId;
 
     @Schema(description = "Module ID", example = "101")
     private Long moduleId;
