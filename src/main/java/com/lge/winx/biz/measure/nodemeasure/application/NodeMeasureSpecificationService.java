@@ -2,11 +2,14 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationFinancialEffectResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskPlan;
@@ -34,6 +37,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
     private final MeasureTaskPlanQueryPort measureTaskPlanQueryPort;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
+    private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
 
     @Override
     public SpecificationSectionResponse getSpecification(Long id, String lang) {
@@ -49,9 +53,17 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setAssumptionOfMeasure(measure.getAssumptionOfMeasure());
         response.setTasks(toTaskResponses(measure.getId()));
         response.setFinancialEffects(toFinancialEffects(measure.getId()));
-        response.setApprovalHistories(Collections.emptyList());
+        response.setApprovalHistories(
+                measureApprovalHistoryQueryUseCase
+                        .getApprovalHistoryByMeasureAndLevel(measure.getId(), MeasureLevelCode.IL1.getCode(), lang)
+                        .stream()
+                        .map(ApprovalHistoryDto::from)
+                        .toList()
+        );
         return response;
     }
+
+
 
     private NodeMeasure loadMeasure(Long id) {
         return nodeMeasureRepository.findById(id)
