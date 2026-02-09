@@ -120,9 +120,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 pmoCandidates.add(dto);
             }
         }
-        if (!includeMeasureOwner) {
-            measureOwnerCandidates = List.of();
-        }
+        
         NodeStaffingCandidatesDto candidateWrapper = new NodeStaffingCandidatesDto();
         candidateWrapper.setPmo(pmoCandidates);
         candidateWrapper.setModuleLeader(moduleLeaderCandidates);
