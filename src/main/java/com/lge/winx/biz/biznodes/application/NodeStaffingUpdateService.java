@@ -12,7 +12,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUpdatePort;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStaffingUseCase;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -32,7 +32,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final NodeStaffingUpdatePort nodeStaffingUpdatePort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-    private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
+    private final MeasureStaffingUseCase measureStaffingUseCase;
 
     @Override
     public void updateStaffing(NodeStaffingUpdateCommand command) {
@@ -127,14 +127,14 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validatePermission(user, userId, command.getBusinessId());
         validateStaffingRoles(command, command.getBusinessId());
 
-        // nodeMeasureCommandUseCase.updateStaffing(
-        //         command.getNodeId(),
-        //         command.getBusinessId(),
-        //         command.getPmoId(),
-        //         command.getModuleLeaderId(),
-        //         command.getModuleControllerId(),
-        //         command.getBoardCoachId(),
-        //         command.getMeasureOwnerId());
+        measureStaffingUseCase.updateStaffing(
+                command.getNodeId(),
+                command.getBusinessId(),
+                command.getPmoId(),
+                command.getModuleLeaderId(),
+                command.getModuleControllerId(),
+                command.getBoardCoachId(),
+                command.getMeasureOwnerId());
     }
 
     private void validateStaffing(NodeStaffingUpdateCommand command) {
