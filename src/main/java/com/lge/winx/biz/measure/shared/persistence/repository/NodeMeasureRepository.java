@@ -80,4 +80,13 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                            @Param("assumptionOfMeasure") String assumptionOfMeasure,
                            @Param("updId") String updId,
                            @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
+    @Query("update NodeMeasure n set n.isActive = :isActive, n.updId = :updId, n.updDtm = :updDtm " +
+            "where n.id = :id and n.nodeBusinessId = :businessId")
+    int updateIsActive(@Param("businessId") Long businessId,
+                       @Param("id") Long id,
+                       @Param("isActive") boolean isActive,
+                       @Param("updId") String updId,
+                       @Param("updDtm") LocalDateTime updDtm);
 }

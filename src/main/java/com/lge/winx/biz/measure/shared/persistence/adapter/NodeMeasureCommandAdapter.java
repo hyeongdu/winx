@@ -82,4 +82,15 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 AppClock.nowDateTime()
         );
     }
+
+    @Override
+    public void updateIsActive(Long businessId, Long measureId, boolean isActive, String updId) {
+        nodeMeasureRepository.updateIsActive(
+                businessId,
+                measureId,
+                isActive,
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
 }
