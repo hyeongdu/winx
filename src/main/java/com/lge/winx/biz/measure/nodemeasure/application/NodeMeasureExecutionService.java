@@ -54,6 +54,9 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
     private SpecificationTaskResponse toTaskResponse(MeasureTask task) {
         SpecificationTaskResponse response = new SpecificationTaskResponse();
+        response.setId(task.getId());
+        response.setMeasureId(task.getNodeMeasureId());
+        response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
@@ -82,6 +85,10 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
     private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotential potential, MeasurePotentialDetail detail) {
         SpecificationFinancialEffectResponse response = new SpecificationFinancialEffectResponse();
+        response.setId(potential.getId());
+        response.setDetailId(detail.getId());
+        response.setMeasureId(potential.getNodeMeasureId());
+        response.setTrackingId(String.valueOf(potential.getTrackingId()));
         response.setAccountCode(potential.getAccountCode());
         response.setAccountName(potential.getAccountName());
         response.setYear(detail.getYear());

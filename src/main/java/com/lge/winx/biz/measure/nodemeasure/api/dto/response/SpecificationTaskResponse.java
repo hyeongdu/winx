@@ -12,6 +12,15 @@ import lombok.Setter;
 @Schema(description = "구체화 섹션 Task 정보")
 public class SpecificationTaskResponse {
 
+    @Schema(description = "Task ID")
+    private Long id;
+
+    @Schema(description = "Measure ID")
+    private Long measureId;
+
+    @Schema(description = "Tracking ID")
+    private String trackingId;
+
     @Schema(description = "Action Plan")
     private String actionPlan;
 

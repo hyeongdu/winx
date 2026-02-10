@@ -84,6 +84,9 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
 
     private SpecificationTaskResponse toTaskResponse(MeasureTaskPlan task) {
         SpecificationTaskResponse response = new SpecificationTaskResponse();
+        response.setId(task.getId());
+        response.setMeasureId(task.getNodeMeasureId());
+        response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
@@ -112,6 +115,10 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
 
     private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotentialPlan potential, MeasurePotentialPlanDetail detail) {
         SpecificationFinancialEffectResponse response = new SpecificationFinancialEffectResponse();
+        response.setId(potential.getId());
+        response.setDetailId(detail.getId());
+        response.setMeasureId(potential.getNodeMeasureId());
+        response.setTrackingId(String.valueOf(potential.getTrackingId()));
         response.setAccountCode(potential.getMeasureAccountCode());
         response.setAccountName(potential.getMeasureAccountName());
         response.setYear(detail.getYear());
