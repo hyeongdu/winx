@@ -51,6 +51,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         nodeMeasureCommandPort.updateTemporaryForIL1(
                 measureId,
                 request.getMeasureCustomizedCode(),
+                request.getMeasureFrequencyCode(),
                 request.getMeasureAccountCode(),
                 request.getDescription(),
                 request.getAssumptionOfMeasure(),

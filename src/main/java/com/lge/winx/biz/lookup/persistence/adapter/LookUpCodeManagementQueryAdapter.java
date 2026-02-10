@@ -5,13 +5,11 @@ import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
-import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeManagementQueryPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureAccountJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureCustomizedJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureFrequencyJpaRepository;
-import com.lge.winx.biz.lookup.persistence.repository.MeasurePeriodJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureTypeJpaRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -31,7 +29,6 @@ public class LookUpCodeManagementQueryAdapter implements LookUpCodeManagementQue
     private final MeasureFrequencyJpaRepository measureFrequencyJpaRepository;
     private final MeasureCustomizedJpaRepository measureCustomizedJpaRepository;
     private final MeasureAccountJpaRepository measureAccountJpaRepository;
-    private final MeasurePeriodJpaRepository measurePeriodJpaRepository;
 
     @Override
     public List<MeasureType> findAllMeasureTypeOrderBySortOrderAsc() {
@@ -54,11 +51,6 @@ public class LookUpCodeManagementQueryAdapter implements LookUpCodeManagementQue
     }
 
     @Override
-    public List<MeasurePeriod> findAllMeasurePeriodOrderByYearAsc() {
-        return measurePeriodJpaRepository.findAll(Sort.by("year").ascending());
-    }
-
-    @Override
     public Page<MeasureType> findMeasureTypeForManagement(ManagementListFilter filter, Pageable pageable) {
         return measureTypeJpaRepository.findAll(specNameAndNameEnAndIsActive(MeasureType.class, filter), pageable);
     }
@@ -76,11 +68,6 @@ public class LookUpCodeManagementQueryAdapter implements LookUpCodeManagementQue
     @Override
     public Page<MeasureAccount> findMeasureAccountForManagement(MeasureAccountListFilter filter, Pageable pageable) {
         return measureAccountJpaRepository.findAll(specMeasureAccount(filter), pageable);
-    }
-
-    @Override
-    public Page<MeasurePeriod> findMeasurePeriodForManagement(ManagementListFilter filter, Pageable pageable) {
-        return measurePeriodJpaRepository.findAll(specYearAndIsActive(filter), pageable);
     }
 
     /** 한글명(name) / 영문명(nameEn) 키워드 + isActive 조건 (name/nameEn 있는 엔티티용) */
@@ -132,21 +119,6 @@ public class LookUpCodeManagementQueryAdapter implements LookUpCodeManagementQue
             }
             if (filter.getChildCode() != null && !filter.getChildCode().isBlank()) {
                 predicates.add(cb.equal(root.get("code"), filter.getChildCode().trim()));
-            }
-            if (filter.getIsActive() != null) {
-                predicates.add(cb.equal(root.get("isActive"), filter.getIsActive()));
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
-    }
-
-    /** MeasurePeriod: year 키워드 + isActive (한글명/영문명 없음) */
-    private Specification<MeasurePeriod> specYearAndIsActive(ManagementListFilter filter) {
-        return (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (filter.getKeyword() != null && !filter.getKeyword().isBlank()) {
-                String like = "%" + filter.getKeyword().trim() + "%";
-                predicates.add(cb.like(root.get("year"), like));
             }
             if (filter.getIsActive() != null) {
                 predicates.add(cb.equal(root.get("isActive"), filter.getIsActive()));

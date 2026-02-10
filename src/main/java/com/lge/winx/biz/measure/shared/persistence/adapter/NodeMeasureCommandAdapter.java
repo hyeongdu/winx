@@ -43,10 +43,11 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
-    public void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId) {
+    public void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureFrequencyCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId) {
         nodeMeasureRepository.updateTemporaryIL1(
                 measureId,
                 measureCustomizedCode,
+                measureFrequencyCode,
                 measureAccountCode,
                 description,
                 assumptionOfMeasure,

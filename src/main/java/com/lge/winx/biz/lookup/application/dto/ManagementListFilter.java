@@ -19,7 +19,7 @@ import lombok.Setter;
 @Builder
 public class ManagementListFilter {
 
-    /** 키워드 (한글명/영문명 검색, 옵션). MeasurePeriod는 year 검색에 사용 */
+    /** 키워드 (한글명/영문명 검색, 옵션) */
     private String keyword;
     /** 활성 여부 (true=활성, false=비활성, null=전체, 옵션) */
     private Boolean isActive;

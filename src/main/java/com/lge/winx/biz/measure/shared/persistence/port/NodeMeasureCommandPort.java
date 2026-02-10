@@ -9,7 +9,7 @@ public interface NodeMeasureCommandPort {
 
     void updateTemporaryForIL0(Long measureId, NodeMeasureTemporarySaveCommand command, String updId);
 
-    void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId);
+    void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureFrequencyCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId);
 
     void updateName(Long measureId, String name, String updId);
 

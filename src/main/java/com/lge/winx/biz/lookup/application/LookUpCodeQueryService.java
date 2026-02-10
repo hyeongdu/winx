@@ -2,12 +2,10 @@ package com.lge.winx.biz.lookup.application;
 
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
-import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
-import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import java.util.ArrayList;
@@ -92,14 +90,6 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
                 .build();
     }
 
-    @Override
-    public List<MeasurePeriodItemResponse> getMeasurePeriod() {
-        List<MeasurePeriodItemResponse> result = lookUpCodeQueryPort.getActiveMeasurePeriod().stream()
-                .map(this::toMeasurePeriodItemResponse)
-                .toList();
-        return result;
-    }
-
     private boolean isEnglish(String lang) {
         return lang != null && lang.toLowerCase().startsWith(LANG_EN);
     }
@@ -130,13 +120,5 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
             return nameEn;
         }
         return name != null ? name : "";
-    }
-
-    private MeasurePeriodItemResponse toMeasurePeriodItemResponse(MeasurePeriod e) {
-        return MeasurePeriodItemResponse.builder()
-                .cd(e.getCd())
-                .year(e.getYear())
-                .isStartYear(e.getIsStartYear())
-                .build();
     }
 }

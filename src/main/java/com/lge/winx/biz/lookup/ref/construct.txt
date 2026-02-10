@@ -9,8 +9,7 @@ com.lge.winx.biz.lookup
 ├── api/
 │   ├── dto/
 │   │   ├── LookupCodeResponse.java       # code, name (lang에 따라 한글/영문)
-│   │   ├── LookupCodeTreeNodeResponse.java  # 계층 노드 (measure-account)
-│   │   └── MeasurePeriodItemResponse.java   # cd, year, isStartYear
+│   │   └── LookupCodeTreeNodeResponse.java  # 계층 노드 (measure-account)
 │   └── LookUpCodeQueryController.java  # GET /v2/lookup/* (조회 Query)
 ├── application/
 │   ├── port/
@@ -21,8 +20,7 @@ com.lge.winx.biz.lookup
 │   │   ├── MeasureType.java            # measure_type
 │   │   ├── MeasureFrequency.java      # measure_frequency
 │   │   ├── MeasureCustomized.java     # measure_customized
-│   │   ├── MeasureAccount.java        # measure_account
-│   │   └── MeasurePeriod.java         # measure_period
+│   │   └── MeasureAccount.java        # measure_account
 │   ├── port/
 │   │   └── LookUpCodeQueryPort.java   # 조회 Query Port 인터페이스
 │   ├── adapter/
@@ -31,8 +29,7 @@ com.lge.winx.biz.lookup
 │       ├── MeasureTypeJpaRepository.java
 │       ├── MeasureFrequencyJpaRepository.java
 │       ├── MeasureCustomizedJpaRepository.java
-│       ├── MeasureAccountJpaRepository.java
-│       └── MeasurePeriodJpaRepository.java
+│       └── MeasureAccountJpaRepository.java
 └── ref/
     └── construct.txt                   # 본 문서
 
@@ -49,9 +46,8 @@ com.lge.winx.biz.lookup
   │  - getMeasureType(lang)           │
   │  - getMeasureFrequency(lang)      │
   │  - getMeasureCustomized(lang)     │
-  │  - getMeasureAccount(lang)        │
-  │  - getMeasurePeriod()             │
-  └──────────────┬───────────────────┘
+│  - getMeasureAccount(lang)        │
+└──────────────┬───────────────────┘
                  │ LookUpCodeQueryUseCase 호출
                  ▼
   ┌──────────────────────────────────┐
@@ -69,9 +65,8 @@ com.lge.winx.biz.lookup
   │  - getActiveMeasureType()         │
   │  - getActiveMeasureFrequency()    │
   │  - getActiveMeasureCustomized()   │
-  │  - getActiveMeasureAccount()      │
-  │  - getActiveMeasurePeriod()       │
-  └──────────────┬───────────────────┘
+│  - getActiveMeasureAccount()      │
+└──────────────┬───────────────────┘
                  │ 구현체 호출
                  ▼
   ┌──────────────────────────────────┐
@@ -103,7 +98,6 @@ com.lge.winx.biz.lookup
   GET /measure-frequency  ?lang=ko|en  → List<LookupCodeResponse>
   GET /measure-customized  ?lang=ko|en  → List<LookupCodeResponse>
   GET /measure-account    ?lang=ko|en  → List<LookupCodeTreeNodeResponse>
-  GET /measure-period                  → List<MeasurePeriodItemResponse>
 
 
 [4] 의존성 방향
