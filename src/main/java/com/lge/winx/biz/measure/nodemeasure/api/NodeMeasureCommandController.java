@@ -1,9 +1,11 @@
 package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureIl2SaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.shared.res.BaseResDto;
@@ -25,6 +27,7 @@ public class NodeMeasureCommandController {
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final NodeMeasureTemporarySaveIL0UseCase nodeMeasureTemporarySaveIL0UseCase;
     private final NodeMeasureTemporarySaveIL1UseCase nodeMeasureTemporarySaveIL1UseCase;
+    private final NodeMeasureIl2SaveUseCase nodeMeasureIl2SaveUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
@@ -44,5 +47,11 @@ public class NodeMeasureCommandController {
     public BaseResDto<Long> saveTemporaryForIL1(@Valid @RequestBody SaveNodeMeasureTemporaryIL1Request request) {
         Long id = nodeMeasureTemporarySaveIL1UseCase.saveTemporary(request);
         return BaseResDto.success(id);
+    }
+
+    @PostMapping("/save/il2")
+    @Operation(summary = "Measure IL2 저장", description = "")
+    public void saveExecution(@Valid @RequestBody SaveNodeMeasureIl2Request request) {
+        nodeMeasureIl2SaveUseCase.save(request);
     }
 }

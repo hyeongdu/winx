@@ -6,15 +6,18 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailRe
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
@@ -28,6 +31,7 @@ public class NodeMeasureQueryController {
     private final NodeMeasureSpecificationUseCase nodeMeasureSpecificationUseCase;
     private final NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;
     private final NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
+    private final NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -61,6 +65,14 @@ public class NodeMeasureQueryController {
     public RealizationSectionResponse getRealization(@PathVariable Long id,
                                                      @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureRealizationUseCase.getRealization(id, lang);
+    }
+
+    @GetMapping("/{id}/specification/history")
+    @Operation(summary = "Measure 구체화 수정 이력 조회 (id) - 개발중", description = "")
+    public Page<SpecificationHistoryItemResponse> getSpecificationHistory(@PathVariable Long id,
+                                                                          @RequestParam(name = "lang", defaultValue = "ko") String lang,
+                                                                          Pageable pageable) {
+        return nodeMeasureSpecificationHistoryUseCase.getHistory(id, lang, pageable);
     }
 
 }
