@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.nodemeasure.api.dto.response;
 
-import com.lge.winx.common.api.dto.ComCodeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import lombok.Getter;
@@ -12,6 +11,18 @@ import lombok.Setter;
 @NoArgsConstructor
 @Schema(description = "구체화 섹션 Financial Effect 정보")
 public class SpecificationFinancialEffectResponse {
+
+    @Schema(description = "Potential ID")
+    private Long id;
+
+    @Schema(description = "Potential Detail ID")
+    private Long detailId;
+
+    @Schema(description = "Measure ID")
+    private Long measureId;
+
+    @Schema(description = "Tracking ID")
+    private String trackingId;
 
     @Schema(description = "계정 코드")
     private String accountCode;
