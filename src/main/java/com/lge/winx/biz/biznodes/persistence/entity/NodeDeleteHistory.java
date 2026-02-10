@@ -22,6 +22,9 @@ public class NodeDeleteHistory {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "reason", length = 500)
     private String reason;
 
@@ -40,14 +43,15 @@ public class NodeDeleteHistory {
     @Column(name = "rollback_dtm")
     private LocalDateTime rollbackDtm;
 
-    private NodeDeleteHistory(String regId, LocalDateTime regDtm) {
+    private NodeDeleteHistory(Long nodeBusinessId, String regId, LocalDateTime regDtm) {
+        this.nodeBusinessId = nodeBusinessId;
         this.isRollback = false;
         this.regId = regId;
         this.regDtm = regDtm;
     }
 
-    public static NodeDeleteHistory create(String regId, LocalDateTime regDtm) {
-        return new NodeDeleteHistory(regId, regDtm);
+    public static NodeDeleteHistory create(Long nodeBusinessId, String regId, LocalDateTime regDtm) {
+        return new NodeDeleteHistory(nodeBusinessId, regId, regDtm);
     }
 
     public void markRollback(String rollbackId, LocalDateTime rollbackDtm) {

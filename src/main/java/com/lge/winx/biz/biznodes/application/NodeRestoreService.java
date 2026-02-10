@@ -62,6 +62,9 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         for (Long historyId : historyIds) {
             NodeDeleteHistory history = nodeDeleteHistoryPort.findHistoryById(historyId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_RESTORE_NOT_FOUND));
+            if (!command.getBusinessId().equals(history.getNodeBusinessId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_RESTORE_BUSINESS_MISMATCH);
+            }
             List<NodeDeleteHistoryDetail> historyDetails = nodeDeleteHistoryPort.findDetailsByHistoryId(historyId);
             if (historyDetails == null || historyDetails.isEmpty()) {
                 throw new CustomApiException(BaseErrorCode.NODE_RESTORE_NOT_FOUND);
