@@ -15,6 +15,6 @@ public class TaskPlanSaveCommand {
     private String taskStatusCode;
     private LocalDate startDate;
     private LocalDate endDate;
-    private String comment;
+    private String remarks;
     private Integer trackingId;
 }

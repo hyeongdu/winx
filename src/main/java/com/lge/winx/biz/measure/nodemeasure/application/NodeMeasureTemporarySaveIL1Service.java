@@ -184,7 +184,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         cmd.setTaskStatusCode(ComTaskStatusCode.NOT_STARTED.getCode()); // IL1 임시 저장 시 task status는 외부 입력 없이 01(시작 전) 고정
         cmd.setStartDate(req.getStartDate());
         cmd.setEndDate(req.getEndDate());
-        cmd.setComment(req.getComment());
+        cmd.setRemarks(req.getRemarks());
         cmd.setTrackingId(req.getTrackingId());
         return cmd;
     }
