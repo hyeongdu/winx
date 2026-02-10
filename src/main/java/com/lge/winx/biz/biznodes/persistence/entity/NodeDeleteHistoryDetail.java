@@ -7,15 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_delete_history_detail")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class NodeDeleteHistoryDetail {
 
     @Id
@@ -37,4 +36,18 @@ public class NodeDeleteHistoryDetail {
 
     @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
+
+    private NodeDeleteHistoryDetail(Long nodeDeleteHistoryId, String nodeDeleteTableCode, Long nodeRefId,
+            String regId, LocalDateTime regDtm) {
+        this.nodeDeleteHistoryId = nodeDeleteHistoryId;
+        this.nodeDeleteTableCode = nodeDeleteTableCode;
+        this.nodeRefId = nodeRefId;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeDeleteHistoryDetail create(Long nodeDeleteHistoryId, String nodeDeleteTableCode, Long nodeRefId,
+            String regId, LocalDateTime regDtm) {
+        return new NodeDeleteHistoryDetail(nodeDeleteHistoryId, nodeDeleteTableCode, nodeRefId, regId, regDtm);
+    }
 }

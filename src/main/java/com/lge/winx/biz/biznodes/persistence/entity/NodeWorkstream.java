@@ -104,4 +104,16 @@ public class NodeWorkstream {
         this.updId = updId;
         this.updDtm = updDtm;
     }
+
+    public void deactivate(String updId, LocalDateTime updDtm) {
+        this.isActive = false;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
+    public void activate(String updId, LocalDateTime updDtm) {
+        this.isActive = true;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }
