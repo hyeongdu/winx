@@ -13,8 +13,11 @@ import lombok.Setter;
 @Schema(description = "구체화 섹션 Financial Effect 정보")
 public class SpecificationFinancialEffectResponse {
 
-    @Schema(description = "통화")
-    private ComCodeResponse cost;
+    @Schema(description = "계정 코드")
+    private String accountCode;
+
+    @Schema(description = "계정명")
+    private String accountName;
 
     @Schema(description = "연도")
     private Integer year;
