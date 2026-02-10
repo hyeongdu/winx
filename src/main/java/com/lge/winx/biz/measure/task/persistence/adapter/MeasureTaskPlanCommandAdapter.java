@@ -63,11 +63,11 @@ public class MeasureTaskPlanCommandAdapter implements MeasureTaskPlanCommandPort
     }
 
     private void updateEntity(MeasureTaskPlan entity, TaskPlanSaveCommand cmd, String updId) {
-        entity.setName(cmd.getName());
+        entity.setAction(cmd.getName());
         entity.setTaskStatusCode(cmd.getTaskStatusCode());
         entity.setStartDate(cmd.getStartDate());
         entity.setEndDate(cmd.getEndDate());
-        entity.setComment(cmd.getComment());
+        entity.setRemarks(cmd.getComment());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setUpdId(updId);
         entity.setUpdDtm(AppClock.nowDateTime());
@@ -76,11 +76,11 @@ public class MeasureTaskPlanCommandAdapter implements MeasureTaskPlanCommandPort
     private MeasureTaskPlan toNewEntity(Long nodeMeasureId, TaskPlanSaveCommand cmd, String regId) {
         MeasureTaskPlan entity = new MeasureTaskPlan();
         entity.setNodeMeasureId(nodeMeasureId);
-        entity.setName(cmd.getName());
+        entity.setAction(cmd.getName());
         entity.setTaskStatusCode(cmd.getTaskStatusCode());
         entity.setStartDate(cmd.getStartDate());
         entity.setEndDate(cmd.getEndDate());
-        entity.setComment(cmd.getComment());
+        entity.setRemarks(cmd.getComment());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setIsActive(ACTIVE);
         entity.setRegId(regId);

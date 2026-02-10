@@ -71,8 +71,8 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
     private static MeasurePotential toPotential(MeasurePotentialPlan plan, String regId, LocalDateTime now) {
         MeasurePotential p = new MeasurePotential();
         p.setNodeMeasureId(plan.getNodeMeasureId());
-        p.setAccountCode(plan.getAccountCode());
-        p.setAccountName(plan.getAccountName());
+        p.setAccountCode(plan.getMeasureAccountCode());
+        p.setAccountName(plan.getMeasureAccountName());
         p.setTrackingId(plan.getTrackingId());
         p.setIsActive(plan.getIsActive());
         p.setRegId(regId);

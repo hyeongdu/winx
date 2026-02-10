@@ -77,8 +77,8 @@ class NodeMeasureValidationServiceTest {
     private MeasureTaskPlan buildValidTaskPlan(Long nodeMeasureId) {
         MeasureTaskPlan plan = new MeasureTaskPlan();
         plan.setNodeMeasureId(nodeMeasureId);
-        plan.setName("Action Plan");
-        plan.setComment("Remark");
+        plan.setAction("Action Plan");
+        plan.setRemarks("Remark");
         plan.setStartDate(LocalDate.of(2025, 1, 1));
         plan.setEndDate(LocalDate.of(2025, 1, 31));
         plan.setIsActive(true);
@@ -89,7 +89,7 @@ class NodeMeasureValidationServiceTest {
         MeasurePotentialPlan plan = new MeasurePotentialPlan();
         plan.setId(id);
         plan.setNodeMeasureId(nodeMeasureId);
-        plan.setAccountCode("ACC-PLAN");
+        plan.setMeasureAccountCode("ACC-PLAN");
         plan.setIsActive(true);
         return plan;
     }
@@ -222,7 +222,7 @@ class NodeMeasureValidationServiceTest {
         Long id = 4L;
         NodeMeasure nodeMeasure = buildValidPlanMeasure(id);
         MeasureTaskPlan plan = buildValidTaskPlan(id);
-        plan.setComment(null); // missing remark
+        plan.setRemarks(null); // missing remark
         MeasurePotentialPlan potentialPlan = buildValidPotentialPlan(id, 300L);
         MeasurePotentialPlanDetail detail = buildValidPotentialPlanDetail(300L);
 

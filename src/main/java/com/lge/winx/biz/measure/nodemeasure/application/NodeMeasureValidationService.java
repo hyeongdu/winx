@@ -116,8 +116,8 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 for (int i = 0; i < taskPlans.size(); i++) {
                     MeasureTaskPlan plan = taskPlans.get(i);
                     String row = String.valueOf(i + 1);
-                    validateField(missingFields, "Task Plan Action Plan (row " + row + ")", plan.getName());
-                    validateField(missingFields, "Task Plan Remark (row " + row + ")", plan.getComment());
+                    validateField(missingFields, "Task Plan Action Plan (row " + row + ")", plan.getAction());
+                    validateField(missingFields, "Task Plan Remark (row " + row + ")", plan.getRemarks());
                     if (plan.getStartDate() == null) {
                         missingFields.add("Task Plan Start (row " + row + ")");
                     }
@@ -137,7 +137,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 for (int i = 0; i < potentialPlans.size(); i++) {
                     MeasurePotentialPlan plan = potentialPlans.get(i);
                     String row = String.valueOf(i + 1);
-                    validateField(missingFields, "Potential Plan Account (row " + row + ")", plan.getAccountCode());
+                    validateField(missingFields, "Potential Plan Account (row " + row + ")", plan.getMeasureAccountCode());
 
                     if (plan.getId() == null) {
                         missingFields.add("Potential Plan Detail (row " + row + ")");
