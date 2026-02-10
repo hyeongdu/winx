@@ -11,6 +11,12 @@ import lombok.Setter;
 @Schema(description = "Measure 상세 응답 (등록/구체화/실행/수익화)")
 public class NodeMeasureDetailResponse {
 
+    @Schema(description = "Measure ID", example = "1001")
+    private Long id;
+
+    @Schema(description = "Tracking ID", example = "TRK-2025-0001")
+    private String trackingId;
+
     @Schema(description = "승인 상태 정보")
     private MeasureApprovalStatusResponse approvalStatus;
 

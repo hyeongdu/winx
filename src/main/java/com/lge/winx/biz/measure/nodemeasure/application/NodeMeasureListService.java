@@ -18,6 +18,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -57,12 +58,14 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request);
+        log.info("page:{}", page.getContent().toString());
 
         List<Long> ownerIds = page.getContent().stream()
                 .map(NodeMeasureListItemDto::getMeasureOwnerId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
+
         Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
                 .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
@@ -125,11 +128,13 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private NodeMeasureListResponse.ApprovalInfo toApprovalInfo(NodeMeasureListItemDto dto, MeasureListApprovalInfoDto approvalInfo) {
         NodeMeasureListResponse.ApprovalInfo info = new NodeMeasureListResponse.ApprovalInfo();
+
+
         info.setLevelCode(toGateLevel(dto.getMeasureLevelCode()));
         if (approvalInfo != null && approvalInfo.getLevelApprovalDtm() != null) {
             info.setDate(approvalInfo.getLevelApprovalDtm().toLocalDate());
         } else {
-            info.setDate(null);
+            info.setDate(dto.getRegDtm().toLocalDate());
         }
         return info;
     }

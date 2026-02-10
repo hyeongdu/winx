@@ -56,6 +56,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         RegistrationSectionResponse registration = toRegistrationSection(measure, lang);
 
         return NodeMeasureDetailResponse.builder()
+                .id(measure.getId())
+                .trackingId(measure.getTrackingId())
                 .approvalStatus(approvalStatus)
                 .registration(registration)
                 .build();

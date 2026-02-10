@@ -16,6 +16,12 @@ import lombok.Setter;
 @Schema(description = "구체화 섹션 DTO")
 public class SpecificationSectionResponse {
 
+    @Schema(description = "Measure ID", example = "1001")
+    private Long id;
+
+    @Schema(description = "Tracking ID", example = "TRK-2025-0001")
+    private String trackingId;
+
     @Schema(description = "Module Leader 정보")
     private UserRefResponse moduleLeader;
 

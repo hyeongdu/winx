@@ -44,6 +44,8 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         NodeMeasure measure = loadMeasure(id);
 
         SpecificationSectionResponse response = new SpecificationSectionResponse();
+        response.setId(measure.getId());
+        response.setTrackingId(measure.getTrackingId());
         response.setModuleLeader(resolveUser(measure.getModuleLeaderId()));
         response.setMeasureFrequency(resolveComCode(measure.getMeasureFrequencyCode()));
         response.setMeasureCustomized(resolveComCode(measure.getMeasureCustomizedCode()));
