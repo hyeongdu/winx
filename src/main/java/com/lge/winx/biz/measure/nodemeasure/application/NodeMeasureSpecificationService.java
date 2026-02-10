@@ -104,14 +104,16 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
                 continue;
             }
             for (MeasurePotentialPlanDetail detail : details) {
-                results.add(toFinancialEffect(detail));
+                results.add(toFinancialEffect(plan, detail));
             }
         }
         return results;
     }
 
-    private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotentialPlanDetail detail) {
+    private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotentialPlan potential, MeasurePotentialPlanDetail detail) {
         SpecificationFinancialEffectResponse response = new SpecificationFinancialEffectResponse();
+        response.setAccountCode(potential.getMeasureAccountCode());
+        response.setAccountName(potential.getMeasureAccountName());
         response.setYear(detail.getYear());
         response.setJan(detail.getAmountJan());
         response.setFeb(detail.getAmountFeb());
@@ -125,7 +127,6 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setOct(detail.getAmountOct());
         response.setNov(detail.getAmountNov());
         response.setDec(detail.getAmountDec());
-        response.setCost(resolveCost());
         return response;
     }
 

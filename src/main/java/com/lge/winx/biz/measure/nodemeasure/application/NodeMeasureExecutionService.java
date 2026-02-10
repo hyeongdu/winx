@@ -74,14 +74,16 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 continue;
             }
             for (MeasurePotentialDetail detail : details) {
-                results.add(toFinancialEffect(detail));
+                results.add(toFinancialEffect(potential, detail));
             }
         }
         return results;
     }
 
-    private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotentialDetail detail) {
+    private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotential potential, MeasurePotentialDetail detail) {
         SpecificationFinancialEffectResponse response = new SpecificationFinancialEffectResponse();
+        response.setAccountCode(potential.getAccountCode());
+        response.setAccountName(potential.getAccountName());
         response.setYear(detail.getYear());
         response.setJan(detail.getAmountJan());
         response.setFeb(detail.getAmountFeb());
@@ -95,7 +97,6 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setOct(detail.getAmountOct());
         response.setNov(detail.getAmountNov());
         response.setDec(detail.getAmountDec());
-        response.setCost(null);
         return response;
     }
 }
