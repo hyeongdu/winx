@@ -54,6 +54,16 @@ public enum BaseErrorCode {
     NODE_UPDATE_DUPLICATE_NAME(313, "해당 상위 노드에 동일한 이름이 있습니다.", HttpStatus.CONFLICT),
     NODE_UPDATE_BUSINESS_MISMATCH(314, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_UPDATE_UNSUPPORTED_TYPE(315, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
+    NODE_DELETE_UNAUTHORIZED(316, "노드 삭제 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    NODE_DELETE_NOT_FOUND(317, "삭제할 노드를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_DELETE_BUSINESS_MISMATCH(318, "삭제 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_DELETE_UNSUPPORTED_TYPE(319, "삭제를 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
+    NODE_DELETE_ALREADY_DELETED(320, "이미 삭제된 노드입니다.", HttpStatus.BAD_REQUEST),
+    NODE_DELETE_HAS_MEASURE(321, "하위에 활성 Measure가 있어 삭제할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_RESTORE_UNAUTHORIZED(322, "노드 복구 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    NODE_RESTORE_NOT_FOUND(323, "복구할 노드를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_RESTORE_BUSINESS_MISMATCH(324, "복구 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_RESTORE_UNSUPPORTED_TYPE(325, "복구를 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

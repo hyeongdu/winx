@@ -7,15 +7,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "node_delete_history")
 @Getter
-@Setter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class NodeDeleteHistory {
 
     @Id
@@ -40,4 +39,20 @@ public class NodeDeleteHistory {
 
     @Column(name = "rollback_dtm")
     private LocalDateTime rollbackDtm;
+
+    private NodeDeleteHistory(String regId, LocalDateTime regDtm) {
+        this.isRollback = false;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeDeleteHistory create(String regId, LocalDateTime regDtm) {
+        return new NodeDeleteHistory(regId, regDtm);
+    }
+
+    public void markRollback(String rollbackId, LocalDateTime rollbackDtm) {
+        this.isRollback = true;
+        this.rollbackId = rollbackId;
+        this.rollbackDtm = rollbackDtm;
+    }
 }

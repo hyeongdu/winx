@@ -15,6 +15,8 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
 
     List<NodeMeasure> findByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
+    boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
+
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
     @Modifying

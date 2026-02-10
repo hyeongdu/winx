@@ -2,6 +2,8 @@ package com.lge.winx.biz.biznodes.api;
 
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
+import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingUpdateRequest;
@@ -11,10 +13,14 @@ import com.lge.winx.biz.biznodes.api.dto.NodeUpdateResponse;
 import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
+import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingUpdateUseCase;
@@ -51,6 +57,8 @@ public class NodeController {
     private final NodeStaffingUpdateUseCase nodeStaffingUpdateUseCase;
     private final NodeCreateUseCase nodeCreateUseCase;
     private final NodeUpdateUseCase nodeUpdateUseCase;
+    private final NodeDeleteUseCase nodeDeleteUseCase;
+    private final NodeRestoreUseCase nodeRestoreUseCase;
 
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
             + "폴더/모듈/워크스트림/프로젝트/이니셔티브/메저 순서로 구성되며, "
@@ -183,6 +191,36 @@ public class NodeController {
                 result.getId(),
                 result.getType().value(),
                 result.getName()));
+    }
+
+    @Operation(summary = "노드 삭제",
+            description = "module/workstream/project/initiative/folder/measure 노드를 삭제합니다. "
+                    + "삭제는 is_active=false 처리이며, 하위 노드도 함께 비활성화됩니다. "
+                    + "하위에 활성 Measure가 있으면 삭제할 수 없습니다.")
+    @PostMapping("/delete")
+    public BaseResDto<Void> deleteNode(@Valid @RequestBody NodeDeleteRequest request) {
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
+        NodeDeleteCommand command = new NodeDeleteCommand(
+                NodeType.from(request.getType()),
+                request.getId(),
+                request.getBusinessId());
+        nodeDeleteUseCase.delete(command);
+        return BaseResDto.success(null);
+    }
+
+    @Operation(summary = "노드 복구",
+            description = "삭제 이력(historyId) 목록 기준으로 노드를 복구합니다. "
+                    + "선택한 삭제 이력의 detail들을 모두 복구 대상으로 포함합니다. "
+                    + "복구는 선택 노드와 필요한 상위 경로만 활성화하며, "
+                    + "이미 활성화된 상위 노드는 건너뜁니다. ")
+    @PostMapping("/restore")
+    public BaseResDto<Void> restoreNode(@Valid @RequestBody NodeRestoreRequest request) {
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
+        NodeRestoreCommand command = new NodeRestoreCommand(
+                request.getBusinessId(),
+                request.getHistoryIds());
+        nodeRestoreUseCase.restore(command);
+        return BaseResDto.success(null);
     }
 
 }
