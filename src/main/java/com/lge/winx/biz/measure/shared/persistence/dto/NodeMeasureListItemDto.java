@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.shared.persistence.dto;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,4 +18,5 @@ public class NodeMeasureListItemDto {
     private Long measureOwnerId;
     private MeasureSubmissionBriefDto submission;
     private List<MeasureTaskBriefDto> tasks;
+    private LocalDateTime regDtm;
 }
