@@ -11,10 +11,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseC
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
-import com.lge.winx.shared.logging.LogTraceAop;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -24,8 +21,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v2/measure/node-measures")
 @RequiredArgsConstructor
-@Tag(name = "V2 Node measure", description = "node measure 정보 조회")
-@LogTraceAop(printParam = true)
 public class NodeMeasureQueryController {
 
     private final NodeMeasureListUseCase nodeMeasureListUseCase;
@@ -36,7 +31,7 @@ public class NodeMeasureQueryController {
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
-    public Page<NodeMeasureListResponse> getMeasures(@Valid @ModelAttribute NodeMeasureListRequest request) {
+    public Page<NodeMeasureListResponse> getMeasures(@ModelAttribute NodeMeasureListRequest request) {
         return nodeMeasureListUseCase.getMeasures(request);
     }
 
