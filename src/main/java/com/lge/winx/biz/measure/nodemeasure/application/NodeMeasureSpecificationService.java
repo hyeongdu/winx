@@ -82,8 +82,8 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
 
     private SpecificationTaskResponse toTaskResponse(MeasureTaskPlan task) {
         SpecificationTaskResponse response = new SpecificationTaskResponse();
-        response.setActionPlan(task.getName());
-        response.setIssuesRemark(task.getComment());
+        response.setActionPlan(task.getAction());
+        response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
         response.setEndDate(task.getEndDate());
         return response;

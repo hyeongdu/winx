@@ -66,7 +66,11 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
                 .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
-        return page.map(dto -> toResponse(dto, ownerNameMap));
+        Map<Long, MeasureListApprovalInfoDto> measureApprovalInfo = measureListApprovalInfoUseCase.getApprovalInfo(
+                        page.getContent()).stream()
+                .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
+
+        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -99,7 +103,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto>  approvalInfo) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
@@ -108,7 +112,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         //TODO: 수정필요
         response.setStatus("In Progress");
         response.setDepartment(new ComCodeResponse("01", "IT Dept"));
-        response.setApprovalInfo(toApprovalInfo(dto));
+        response.setApprovalInfo(toApprovalInfo(dto, approvalInfo.get(dto.getId())));
         response.setMeasureOwner(dto.getMeasureOwnerId() != null
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
                 : null);

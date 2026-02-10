@@ -84,8 +84,8 @@ class NodeMeasureSpecificationServiceTest {
 
     private MeasureTaskPlan createTaskPlan() {
         MeasureTaskPlan task = new MeasureTaskPlan();
-        task.setName("Action Plan 1");
-        task.setComment("Remark 1");
+        task.setAction("Action Plan 1");
+        task.setRemarks("Remark 1");
         task.setStartDate(LocalDate.of(2025, 1, 1));
         task.setEndDate(LocalDate.of(2025, 1, 10));
         return task;

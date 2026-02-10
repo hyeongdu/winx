@@ -49,11 +49,11 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
     private static MeasureTask toTask(MeasureTaskPlan plan, String regId, LocalDateTime now) {
         MeasureTask t = new MeasureTask();
         t.setNodeMeasureId(plan.getNodeMeasureId());
-        t.setAction(plan.getName());
+        t.setAction(plan.getAction());
         t.setTaskStatusCode(plan.getTaskStatusCode());
         t.setStartDate(plan.getStartDate());
         t.setEndDate(plan.getEndDate());
-        t.setRemarks(plan.getComment());
+        t.setRemarks(plan.getRemarks());
         t.setTrackingId(plan.getTrackingId());
         t.setIsActive(plan.getIsActive());
         t.setRegId(regId);

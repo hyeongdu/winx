@@ -94,8 +94,8 @@ public class MeasurePotentialPlanCommandAdapter implements MeasurePotentialPlanC
     }
 
     private void updatePlanEntity(MeasurePotentialPlan entity, PotentialPlanSaveCommand cmd, String updId) {
-        entity.setAccountCode(cmd.getAccountCode());
-        entity.setAccountName(cmd.getAccountName());
+        entity.setMeasureAccountCode(cmd.getAccountCode());
+        entity.setMeasureAccountName(cmd.getAccountName());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setUpdId(updId);
         entity.setUpdDtm(AppClock.nowDateTime());
@@ -104,8 +104,8 @@ public class MeasurePotentialPlanCommandAdapter implements MeasurePotentialPlanC
     private MeasurePotentialPlan toNewPlanEntity(Long nodeMeasureId, PotentialPlanSaveCommand cmd, String regId) {
         MeasurePotentialPlan entity = new MeasurePotentialPlan();
         entity.setNodeMeasureId(nodeMeasureId);
-        entity.setAccountCode(cmd.getAccountCode());
-        entity.setAccountName(cmd.getAccountName());
+        entity.setMeasureAccountCode(cmd.getAccountCode());
+        entity.setMeasureAccountName(cmd.getAccountName());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setIsActive(ACTIVE);
         entity.setRegId(regId);
