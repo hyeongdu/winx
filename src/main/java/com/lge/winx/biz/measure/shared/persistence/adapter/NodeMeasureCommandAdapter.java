@@ -71,7 +71,6 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                                Long moduleLeaderId,
                                Long moduleControllerId,
                                Long boardCoachId,
-                               Long measureOwnerId,
                                String updId) {
         nodeMeasureRepository.updateStaffing(
                 measureId,
@@ -79,7 +78,17 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 moduleLeaderId,
                 moduleControllerId,
                 boardCoachId,
-                measureOwnerId,
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
+
+    @Override
+    public void updateIsActive(Long businessId, Long measureId, boolean isActive, String updId) {
+        nodeMeasureRepository.updateIsActive(
+                businessId,
+                measureId,
+                isActive,
                 updId,
                 AppClock.nowDateTime()
         );

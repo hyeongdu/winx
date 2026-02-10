@@ -15,14 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 class NodeStaffingContextQueryServiceIntegrationTest {
 
     private static final Long MODULE_ID = 1L;
-
+    private static final Long BUSINESS_ID = 1L;
+    
     @Autowired
     private NodeStaffingContextQueryUseCase nodeStaffingContextQueryUseCase;
 
     @Test
-    @DisplayName("Local DB staffing context 조회 (module)")
+    @DisplayName("Local DB staffing context 조회 (business)")
     void getStaffingContext_localDb() {
-        NodeStaffingContextDto context = nodeStaffingContextQueryUseCase.getContext("module", MODULE_ID, "ko");
+        NodeStaffingContextDto context = nodeStaffingContextQueryUseCase.getContext("business", BUSINESS_ID, "ko");
         System.out.println("nodeStaffingContext=" + context);
     }
 }

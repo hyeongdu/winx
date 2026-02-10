@@ -32,7 +32,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 "left join NodeProject np on np.id = ni.nodeProjectId " +
                 "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
                 "left join NodeModule nm on nm.id = nw.nodeModuleId ";
-        String where = " where (:moduleId is null or nm.id = :moduleId)" +
+        String where = " where n.nodeBusinessId = :businessId" +
+                " and (:moduleId is null or nm.id = :moduleId)" +
                 " and (:workstreamId is null or nw.id = :workstreamId)" +
                 " and (:projectId is null or np.id = :projectId)" +
                 " and (:initiativeId is null or ni.id = :initiativeId)" +
@@ -41,6 +42,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
         List<NodeMeasure> measures = entityManager.createQuery(
                         "select distinct n" + from + where + orderBy, NodeMeasure.class)
+                .setParameter("businessId", request.getBusinessId())
                 .setParameter("moduleId", request.getModuleId())
                 .setParameter("workstreamId", request.getWorkstreamId())
                 .setParameter("projectId", request.getProjectId())
@@ -52,6 +54,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
         Long total = entityManager.createQuery(
                         "select count(distinct n.id)" + from + where, Long.class)
+                .setParameter("businessId", request.getBusinessId())
                 .setParameter("moduleId", request.getModuleId())
                 .setParameter("workstreamId", request.getWorkstreamId())
                 .setParameter("projectId", request.getProjectId())

@@ -1,49 +1,62 @@
 package com.lge.winx.biz.measure.nodemeasure.api.dto.response;
 
+import com.lge.winx.biz.measure.approval.application.dto.ApprovalHistoryItemDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Setter
 @NoArgsConstructor
-/**
- * 패키지 내부 전용 DTO (외부에서 직접 사용하지 않음).
- */
 @Schema(description = "승인 내역 DTO")
-class ApprovalHistoryDto {
+public class ApprovalHistoryDto {
 
-    @Schema(description = "승인 유형 코드", example = "LEVEL_UP")
-    private String approvalTypeCode;
+    @Schema(description = "승인 로그 유형 코드 (요청/승인/재검토 등)", example = "LEVEL_UP")
+    private String approvalLogTypeCode;
 
-    @Schema(description = "승인 유형 이름", example = "레벨 상향")
-    private String approvalTypeName;
+    @Schema(description = "승인 로그 유형 명칭 (lang 파라미터에 따라 한글/영문)", example = "승인 요청")
+    private String approvalLogTypeName;
 
-    @Schema(description = "승인 상태 코드", example = "APPROVED")
-    private String approvalStatusCode;
-
-    @Schema(description = "승인 상태 이름", example = "승인 완료")
-    private String approvalStatusName;
-
-    @Schema(description = "요청자 ID", example = "10001")
-    private String requesterId;
-
-    @Schema(description = "요청자 이름", example = "홍길동")
-    private String requesterName;
-
-    @Schema(description = "요청일시", example = "2025-01-10T09:30:00")
-    private String requestDateTime;
-
-    @Schema(description = "승인/반려 처리자 ID", example = "10002")
-    private String approverId;
-
-    @Schema(description = "승인/반려 처리자 이름", example = "관리자")
-    private String approverName;
-
-    @Schema(description = "처리 일시", example = "2025-01-12T13:20:00")
-    private String processedDateTime;
-
-    @Schema(description = "코멘트", example = "승인 완료")
+    @Schema(description = "코멘트", example = "승인합니다.")
     private String comment;
+
+    @Schema(description = "행위자 ID (reg_id)", example = "user01")
+    private String actorId;
+
+    @Schema(description = "행위자 이름 (reg_id로 사용자 조회)", example = "홍길동")
+    private String actorName;
+
+    @Schema(description = "행위자 직책 (position_code, reg_id로 사용자 조회)", example = "책임")
+    private String actorPosition;
+
+    @Schema(description = "등록 일시", example = "2026-02-09T10:30:00")
+    private LocalDateTime regDtm;
+
+    @Schema(description = "해당 행위가 속한 Measure Level 코드", example = "02")
+    private String measureLevelCode;
+
+    @Schema(description = "행위자 역할 코드 (예: 02 Measure Owner, 05 PMO)", example = "02")
+    private String actorRoleCode;
+
+    @Schema(description = "행위자 역할 명", example = "Measure Owner")
+    private String actorRoleName;
+
+    public static ApprovalHistoryDto from(ApprovalHistoryItemDto item) {
+        ApprovalHistoryDto dto = new ApprovalHistoryDto();
+        dto.setApprovalLogTypeCode(item.getApprovalLogTypeCode());
+        dto.setApprovalLogTypeName(item.getApprovalLogTypeName());
+        dto.setComment(item.getComment());
+        dto.setActorId(item.getActorId());
+        dto.setActorName(item.getActorName());
+        dto.setActorPosition(item.getActorPosition());
+        dto.setRegDtm(item.getRegDtm());
+        dto.setMeasureLevelCode(item.getMeasureLevelCode());
+        dto.setActorRoleCode(item.getActorRoleCode());
+        dto.setActorRoleName(item.getActorRoleName());
+        return dto;
+    }
+
 }

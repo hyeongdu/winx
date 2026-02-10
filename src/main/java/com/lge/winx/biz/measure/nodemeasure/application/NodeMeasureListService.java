@@ -13,11 +13,16 @@ import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -41,37 +46,42 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
-        // TODO: validate filters when ready
-        // validateFilters(request);
 
-        log.info("request:{}", request);
+        String userId = ContextInfoUtil.getContextUser().id();
+        log.info("USER: {}, REQ:{}", userId, request);
+
+        // TODO: validate filters when ready
+//         validateFilters(request);
 
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request);
-        List<NodeMeasureListItemDto> content = page.getContent();
-        List<MeasureListApprovalInfoDto> approvalInfos = measureListApprovalInfoUseCase.getApprovalInfo(content);
-        List<NodeMeasureListResponse> responses = new ArrayList<>();
-        for (int i = 0; i < content.size(); i++) {
-            responses.add(toResponse(content.get(i), i < approvalInfos.size() ? approvalInfos.get(i) : null));
-        }
-        return new PageImpl<>(responses, page.getPageable(), page.getTotalElements());
+
+        List<Long> ownerIds = page.getContent().stream()
+                .map(NodeMeasureListItemDto::getMeasureOwnerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+
+        return page.map(dto -> toResponse(dto, ownerNameMap));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
         if (request.getWorkstreamId() != null && request.getModuleId() == null) {
-            throw new IllegalArgumentException("moduleId is required when workstreamId is provided.");
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when workstreamId is provided.");
         }
         if (request.getProjectId() != null && request.getModuleId() == null) {
-            throw new IllegalArgumentException("moduleId is required when projectId is provided.");
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when projectId is provided.");
         }
         if (request.getInitiativeId() != null) {
             if (request.getModuleId() == null) {
-                throw new IllegalArgumentException("moduleId is required when initiativeId is provided.");
+                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "moduleId is required when initiativeId is provided.");
             }
             if (request.getWorkstreamId() == null && request.getProjectId() == null) {
-                throw new IllegalArgumentException("workstreamId or projectId is required when initiativeId is provided.");
+                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "workstreamId or projectId is required when initiativeId is provided.");
             }
         }
     }
@@ -89,15 +99,19 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, MeasureListApprovalInfoDto approvalInfo) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
+
+        //TODO: 수정필요
         response.setStatus("In Progress");
         response.setDepartment(new ComCodeResponse("01", "IT Dept"));
-        response.setApprovalInfo(toApprovalInfo(dto, approvalInfo));
-        response.setMeasureOwner(resolveMeasureOwnerName(dto.getMeasureOwnerId()));
+        response.setApprovalInfo(toApprovalInfo(dto));
+        response.setMeasureOwner(dto.getMeasureOwnerId() != null
+                ? ownerNameMap.get(dto.getMeasureOwnerId())
+                : null);
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
         response.setTasks(dto.getTasks() == null
                 ? null
@@ -140,11 +154,4 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return response;
     }
 
-    private String resolveMeasureOwnerName(Long measureOwnerId) {
-        if (measureOwnerId == null) {
-            return null;
-        }
-        Optional<User> owner = userQueryPort.findById(measureOwnerId);
-        return owner.map(User::getName).orElse(null);
-    }
 }

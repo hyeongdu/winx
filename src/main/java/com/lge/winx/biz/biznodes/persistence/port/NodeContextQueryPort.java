@@ -13,4 +13,6 @@ public interface NodeContextQueryPort {
     Optional<NodeContextDto> findInitiativeContext(Long initiativeId);
 
     Optional<NodeContextDto> findMeasureContext(Long measureId);
+
+    Optional<NodeContextDto> findBusinessContext(Long businessId);
 }
