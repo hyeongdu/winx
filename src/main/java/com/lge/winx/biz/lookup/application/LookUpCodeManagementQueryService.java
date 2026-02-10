@@ -3,7 +3,6 @@ package com.lge.winx.biz.lookup.application;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureCustomizedManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResponse;
-import com.lge.winx.biz.lookup.api.dto.management.MeasurePeriodManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureTypeManagementResponse;
 import com.lge.winx.biz.lookup.application.dto.ManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
@@ -12,7 +11,6 @@ import com.lge.winx.biz.lookup.persistence.port.LookUpCodeManagementQueryPort;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
-import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -56,13 +54,6 @@ public class LookUpCodeManagementQueryService implements LookUpCodeManagementQue
     }
 
     @Override
-    public List<MeasurePeriodManagementResponse> getMeasurePeriodForManagement() {
-        return lookUpCodeManagementQueryPort.findAllMeasurePeriodOrderByYearAsc().stream()
-                .map(this::toPeriodManagementResponse)
-                .toList();
-    }
-
-    @Override
     public Page<MeasureFrequencyManagementResponse> getMeasureFrequencyForManagement(ManagementListFilter filter, Pageable pageable) {
         return lookUpCodeManagementQueryPort.findMeasureFrequencyForManagement(filter, pageable)
                 .map(this::toFrequencyManagementResponse);
@@ -78,12 +69,6 @@ public class LookUpCodeManagementQueryService implements LookUpCodeManagementQue
     public Page<MeasureAccountManagementResponse> getMeasureAccountForManagement(MeasureAccountListFilter filter, Pageable pageable) {
         return lookUpCodeManagementQueryPort.findMeasureAccountForManagement(filter, pageable)
                 .map(this::toAccountManagementResponse);
-    }
-
-    @Override
-    public Page<MeasurePeriodManagementResponse> getMeasurePeriodForManagement(ManagementListFilter filter, Pageable pageable) {
-        return lookUpCodeManagementQueryPort.findMeasurePeriodForManagement(filter, pageable)
-                .map(this::toPeriodManagementResponse);
     }
 
     private MeasureTypeManagementResponse toTypeManagementResponse(MeasureType e) {
@@ -141,19 +126,6 @@ public class LookUpCodeManagementQueryService implements LookUpCodeManagementQue
                 .sortOrder(e.getSortOrder())
                 .isTotal(e.getIsTotal())
                 .isDisplay(e.getIsDisplay())
-                .isActive(e.getIsActive())
-                .regId(e.getRegId())
-                .regDtm(e.getRegDtm())
-                .updId(e.getUpdId())
-                .updDtm(e.getUpdDtm())
-                .build();
-    }
-
-    private MeasurePeriodManagementResponse toPeriodManagementResponse(MeasurePeriod e) {
-        return MeasurePeriodManagementResponse.builder()
-                .cd(e.getCd())
-                .year(e.getYear())
-                .isStartYear(e.getIsStartYear())
                 .isActive(e.getIsActive())
                 .regId(e.getRegId())
                 .regDtm(e.getRegDtm())

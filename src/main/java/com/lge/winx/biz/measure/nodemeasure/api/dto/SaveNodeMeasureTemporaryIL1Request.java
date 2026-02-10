@@ -21,6 +21,9 @@ public class SaveNodeMeasureTemporaryIL1Request {
     @Schema(description = "Measure 맞춤 코드 (measure_customized_code)")
     private String measureCustomizedCode;
 
+    @Schema(description = "Measure 빈도 코드 (measure_frequency_code)")
+    private String measureFrequencyCode;
+
     @Schema(description = "Measure 계정 코드 (measure_account_code)")
     private String measureAccountCode;
 

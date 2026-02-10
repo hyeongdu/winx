@@ -3,7 +3,6 @@ package com.lge.winx.biz.lookup.api;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureCustomizedManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResponse;
-import com.lge.winx.biz.lookup.api.dto.management.MeasurePeriodManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureTypeManagementResponse;
 import com.lge.winx.biz.lookup.application.dto.ManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
@@ -82,15 +81,5 @@ public class LookUpCodeManagementQueryController {
                 .build();
         return BaseResDto.success(
                 lookUpCodeManagementQueryUseCase.getMeasureAccountForManagement(accountFilter, pageable));
-    }
-
-    @Operation(summary = "Measure Period 관리 목록", description = "Measure Period(기간) 목록. 페이지네이션 필수. 키워드(연도)·활성여부 옵션.")
-    @GetMapping("/measure-period")
-    public BaseResDto<Page<MeasurePeriodManagementResponse>> getMeasurePeriodForManagement(
-            @Parameter(description = "키워드 (연도 검색, 옵션)") @RequestParam(required = false) String keyword,
-            @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
-            @ParameterObject @PageableDefault(size = 20, sort = "year", direction = Sort.Direction.ASC) Pageable pageable) {
-        ManagementListFilter filter = ManagementListFilter.builder().keyword(keyword).isActive(isActive).build();
-        return BaseResDto.success(lookUpCodeManagementQueryUseCase.getMeasurePeriodForManagement(filter, pageable));
     }
 }

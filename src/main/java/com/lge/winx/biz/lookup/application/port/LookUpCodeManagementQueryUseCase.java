@@ -3,7 +3,6 @@ package com.lge.winx.biz.lookup.application.port;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureCustomizedManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResponse;
-import com.lge.winx.biz.lookup.api.dto.management.MeasurePeriodManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureTypeManagementResponse;
 import com.lge.winx.biz.lookup.application.dto.ManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
@@ -25,13 +24,9 @@ public interface LookUpCodeManagementQueryUseCase {
 
     List<MeasureAccountManagementResponse> getMeasureAccountForManagement();
 
-    List<MeasurePeriodManagementResponse> getMeasurePeriodForManagement();
-
     Page<MeasureFrequencyManagementResponse> getMeasureFrequencyForManagement(ManagementListFilter filter, Pageable pageable);
 
     Page<MeasureCustomizedManagementResponse> getMeasureCustomizedForManagement(ManagementListFilter filter, Pageable pageable);
 
     Page<MeasureAccountManagementResponse> getMeasureAccountForManagement(MeasureAccountListFilter filter, Pageable pageable);
-
-    Page<MeasurePeriodManagementResponse> getMeasurePeriodForManagement(ManagementListFilter filter, Pageable pageable);
 }

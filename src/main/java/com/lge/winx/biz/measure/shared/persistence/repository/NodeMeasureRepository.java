@@ -71,10 +71,11 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updDtm") LocalDateTime updDtm);
 
     @Modifying
-    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, n.measureAccountCode = :measureAccountCode, " +
+    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, n.measureFrequencyCode = :measureFrequencyCode, n.measureAccountCode = :measureAccountCode, " +
             "n.description = :description, n.assumptionOfMeasure = :assumptionOfMeasure, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
     int updateTemporaryIL1(@Param("id") Long id,
                            @Param("measureCustomizedCode") String measureCustomizedCode,
+                           @Param("measureFrequencyCode") String measureFrequencyCode,
                            @Param("measureAccountCode") String measureAccountCode,
                            @Param("description") String description,
                            @Param("assumptionOfMeasure") String assumptionOfMeasure,

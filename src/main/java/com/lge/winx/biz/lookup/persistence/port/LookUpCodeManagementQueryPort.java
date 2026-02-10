@@ -5,7 +5,6 @@ import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
-import com.lge.winx.biz.lookup.persistence.entity.MeasurePeriod;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -25,8 +24,6 @@ public interface LookUpCodeManagementQueryPort {
 
     List<MeasureAccount> findAllMeasureAccountOrderBySortOrderAsc();
 
-    List<MeasurePeriod> findAllMeasurePeriodOrderByYearAsc();
-
     Page<MeasureType> findMeasureTypeForManagement(ManagementListFilter filter, Pageable pageable);
 
     Page<MeasureFrequency> findMeasureFrequencyForManagement(ManagementListFilter filter, Pageable pageable);
@@ -34,6 +31,4 @@ public interface LookUpCodeManagementQueryPort {
     Page<MeasureCustomized> findMeasureCustomizedForManagement(ManagementListFilter filter, Pageable pageable);
 
     Page<MeasureAccount> findMeasureAccountForManagement(MeasureAccountListFilter filter, Pageable pageable);
-
-    Page<MeasurePeriod> findMeasurePeriodForManagement(ManagementListFilter filter, Pageable pageable);
 }

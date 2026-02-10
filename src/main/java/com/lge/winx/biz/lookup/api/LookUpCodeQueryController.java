@@ -2,7 +2,6 @@ package com.lge.winx.biz.lookup.api;
 
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
-import com.lge.winx.biz.lookup.api.dto.MeasurePeriodItemResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.shared.logging.LogTraceAop;
 import com.lge.winx.shared.res.BaseResDto;
@@ -16,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = " V2 Lookup Code", description = "V2 메저 Lookup 코드 조회 API (Measure Type, Frequency, Account, Period 등)")
+@Tag(name = " V2 Lookup Code", description = "V2 메저 Lookup 코드 조회 API (Measure Type, Frequency, Account 등)")
 @RestController
 @RequestMapping("/v2/lookup")
 @RequiredArgsConstructor
@@ -58,13 +57,6 @@ public class LookUpCodeQueryController {
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang);
-        return BaseResDto.success(result);
-    }
-
-    @Operation(summary = "Measure Period 목록 조회", description = "Measure Period(기간) 목록을 반환합니다. 연도·시작/종료 연도 여부를 포함합니다.")
-    @GetMapping("/measure-period")
-    public BaseResDto<List<MeasurePeriodItemResponse>> getMeasurePeriod() {
-        List<MeasurePeriodItemResponse> result = lookUpCodeQueryUseCase.getMeasurePeriod();
         return BaseResDto.success(result);
     }
 }
