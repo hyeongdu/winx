@@ -68,7 +68,8 @@ public class NodeDeleteService implements NodeDeleteUseCase {
             default -> throw new CustomApiException(BaseErrorCode.NODE_DELETE_UNSUPPORTED_TYPE);
         };
 
-        NodeDeleteHistory saved = nodeDeleteHistoryPort.saveHistory(NodeDeleteHistory.create(regId, now));
+        NodeDeleteHistory saved = nodeDeleteHistoryPort.saveHistory(
+                NodeDeleteHistory.create(command.getBusinessId(), regId, now));
 
         List<NodeDeleteHistoryDetail> details = new ArrayList<>();
         for (DeleteTarget target : result.targets) {
