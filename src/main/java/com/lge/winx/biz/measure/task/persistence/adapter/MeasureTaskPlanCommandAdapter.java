@@ -67,7 +67,7 @@ public class MeasureTaskPlanCommandAdapter implements MeasureTaskPlanCommandPort
         entity.setTaskStatusCode(cmd.getTaskStatusCode());
         entity.setStartDate(cmd.getStartDate());
         entity.setEndDate(cmd.getEndDate());
-        entity.setRemarks(cmd.getComment());
+        entity.setRemarks(cmd.getRemarks());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setUpdId(updId);
         entity.setUpdDtm(AppClock.nowDateTime());
@@ -80,7 +80,7 @@ public class MeasureTaskPlanCommandAdapter implements MeasureTaskPlanCommandPort
         entity.setTaskStatusCode(cmd.getTaskStatusCode());
         entity.setStartDate(cmd.getStartDate());
         entity.setEndDate(cmd.getEndDate());
-        entity.setRemarks(cmd.getComment());
+        entity.setRemarks(cmd.getRemarks());
         entity.setTrackingId(cmd.getTrackingId());
         entity.setIsActive(ACTIVE);
         entity.setRegId(regId);

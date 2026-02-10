@@ -25,7 +25,7 @@ public class TaskPlanItemRequest {
     private LocalDate endDate;
 
     @Schema(description = "코멘트")
-    private String comment;
+    private String remarks;
 
     @Schema(description = "정렬/추적용 ID")
     private Integer trackingId;
