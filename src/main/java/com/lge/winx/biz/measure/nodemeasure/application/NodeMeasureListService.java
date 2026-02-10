@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.biz.measure.approval.application.dto.MeasureListApprovalInfoDto;
+import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInfoUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
@@ -16,6 +18,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,6 +26,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -36,6 +40,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserQueryPort userQueryPort;
+    private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
 
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm");
 
@@ -114,11 +119,15 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return response;
     }
 
-    private NodeMeasureListResponse.ApprovalInfo toApprovalInfo(NodeMeasureListItemDto dto) {
-        NodeMeasureListResponse.ApprovalInfo approvalInfo = new NodeMeasureListResponse.ApprovalInfo();
-        approvalInfo.setLevelCode(toGateLevel(dto.getMeasureLevelCode()));
-        approvalInfo.setDate(LocalDate.now());
-        return approvalInfo;
+    private NodeMeasureListResponse.ApprovalInfo toApprovalInfo(NodeMeasureListItemDto dto, MeasureListApprovalInfoDto approvalInfo) {
+        NodeMeasureListResponse.ApprovalInfo info = new NodeMeasureListResponse.ApprovalInfo();
+        info.setLevelCode(toGateLevel(dto.getMeasureLevelCode()));
+        if (approvalInfo != null && approvalInfo.getLevelApprovalDtm() != null) {
+            info.setDate(approvalInfo.getLevelApprovalDtm().toLocalDate());
+        } else {
+            info.setDate(null);
+        }
+        return info;
     }
 
     private String toGateLevel(String measureLevelCode) {
