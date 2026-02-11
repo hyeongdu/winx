@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.shared.persistence.repository;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,15 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
     boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
+
+    @Query("select new com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto(" +
+            "min(n.startYear), max(n.endYear)) " +
+            "from NodeMeasure n " +
+            "where n.nodeBusinessId = :businessId " +
+            "and n.isActive = true " +
+            "and n.startYear is not null " +
+            "and n.endYear is not null")
+    NodeMeasureYearRangeDto findYearRangeByBusinessId(@Param("businessId") Long businessId);
 
     @Modifying
     @Query("update NodeMeasure n set n.name = :name, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")

@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureYearRangeResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasureResponse;
@@ -12,6 +13,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUs
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureYearRangeUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
@@ -40,6 +42,7 @@ public class NodeMeasureQueryController {
     private final NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;
     private final NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
     private final NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
+    private final NodeMeasureYearRangeUseCase nodeMeasureYearRangeUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -88,6 +91,13 @@ public class NodeMeasureQueryController {
     public RealizationSectionResponse getRealization(@PathVariable Long id,
                                                      @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureRealizationUseCase.getRealization(id, lang);
+    }
+
+
+    @GetMapping("/year-range")
+    @Operation(summary = "Measure year range by businessId", description = "")
+    public NodeMeasureYearRangeResponse getMeasureYearRange(@RequestParam Long businessId) {
+        return nodeMeasureYearRangeUseCase.getYearRange(businessId);
     }
 
 }
