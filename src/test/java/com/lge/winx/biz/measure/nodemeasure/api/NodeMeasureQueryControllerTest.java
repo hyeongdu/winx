@@ -4,6 +4,8 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUs
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,12 @@ class NodeMeasureQueryControllerTest {
 
     @MockBean
     private NodeMeasureSpecificationUseCase nodeMeasureSpecificationUseCase;
+
+    @MockBean
+    private NodeMeasureSpecificationMeasureUseCase nodeMeasureSpecificationMeasureUseCase;
+
+    @MockBean
+    private NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
 
     @MockBean
     private NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;

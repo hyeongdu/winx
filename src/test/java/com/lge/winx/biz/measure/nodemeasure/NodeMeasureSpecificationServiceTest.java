@@ -3,6 +3,10 @@ package com.lge.winx.biz.measure.nodemeasure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureSpecificationService;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
@@ -45,6 +49,9 @@ class NodeMeasureSpecificationServiceTest {
     @Mock
     private MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
 
+    @Mock
+    private LookUpCodeQueryPort lookUpCodeQueryPort;
+
     @InjectMocks
     private NodeMeasureSpecificationService nodeMeasureSpecificationService;
 
@@ -56,11 +63,16 @@ class NodeMeasureSpecificationServiceTest {
         MeasurePotentialPlanDetail detail = createPotentialPlanDetail();
 
         when(nodeMeasureRepository.findById(1L)).thenReturn(Optional.of(measure));
-        when(userQueryPort.findById(10L)).thenReturn(Optional.of(createUser(10L, "Leader")));
-        when(userQueryPort.findById(11L)).thenReturn(Optional.of(createUser(11L, "Controller")));
-        when(measureTaskPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(task));
-        when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(plan));
+        when(userQueryPort.findAllById(List.of(10L, 11L))).thenReturn(List.of(
+                createUser(10L, "Leader"),
+                createUser(11L, "Controller")
+        ));
+        when(measureTaskPlanQueryPort.findByNodeMeasureId(1L)).thenReturn(List.of(task));
+        when(measurePotentialPlanQueryPort.findByNodeMeasureId(1L)).thenReturn(List.of(plan));
         when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(100L)).thenReturn(List.of(detail));
+        when(lookUpCodeQueryPort.findMeasureFrequencyByCode("FREQ01")).thenReturn(Optional.of(createFrequency()));
+        when(lookUpCodeQueryPort.findMeasureCustomizedByCode("CUST01")).thenReturn(Optional.of(createCustomized()));
+        when(lookUpCodeQueryPort.findMeasureAccountByCode("ACC01")).thenReturn(Optional.of(createAccount()));
 
         SpecificationSectionResponse response = nodeMeasureSpecificationService.getSpecification(1L, "ko");
 
@@ -72,6 +84,7 @@ class NodeMeasureSpecificationServiceTest {
     private NodeMeasure createMeasure() {
         NodeMeasure measure = new NodeMeasure();
         measure.setId(1L);
+        measure.setTrackingId("M00001");
         measure.setModuleLeaderId(10L);
         measure.setModuleControllerId(11L);
         measure.setMeasureFrequencyCode("FREQ01");
@@ -120,5 +133,28 @@ class NodeMeasureSpecificationServiceTest {
         user.setId(id);
         user.setName(name);
         return user;
+    }
+
+    private MeasureFrequency createFrequency() {
+        MeasureFrequency frequency = new MeasureFrequency();
+        frequency.setCode("FREQ01");
+        frequency.setName("Monthly");
+        frequency.setNameEn("Monthly");
+        return frequency;
+    }
+
+    private MeasureCustomized createCustomized() {
+        MeasureCustomized customized = new MeasureCustomized();
+        customized.setCode("CUST01");
+        customized.setName("Not applicable");
+        return customized;
+    }
+
+    private MeasureAccount createAccount() {
+        MeasureAccount account = new MeasureAccount();
+        account.setCode("ACC01");
+        account.setName("Operation Income");
+        account.setNameEn("Operation Income");
+        return account;
     }
 }
