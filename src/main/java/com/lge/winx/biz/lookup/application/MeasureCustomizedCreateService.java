@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.application.dto.MeasureCustomizedCreateCommand;
 import com.lge.winx.biz.lookup.application.port.MeasureCustomizedCreateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.port.MeasureCustomizedCommandPort;
+import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -32,6 +33,7 @@ public class MeasureCustomizedCreateService implements MeasureCustomizedCreateUs
         entity.setSortOrder(command.getSortOrder());
         entity.setIsActive(command.getIsActive() != null ? command.getIsActive() : true);
         entity.setRegId(regId);
+        entity.setRegDtm(AppClock.nowDateTime());
         measureCustomizedCommandPort.save(entity);
         return code;
     }

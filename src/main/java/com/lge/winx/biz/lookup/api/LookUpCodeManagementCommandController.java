@@ -39,8 +39,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Lookup 테이블 관리용 등록/수정 API.
- * 등록 시 sortOrder 필수, 해당 값 이상인 기존 건의 sortOrder는 +1 밀림.
- * 수정은 name, nameEn, sortOrder, isActive만 가능.
+ *
+ * <p><b>공통</b> 등록 시 sortOrder 필수. 해당 sortOrder 이상인 기존 건은 +1 밀린 뒤 새 행 저장.
+ * 수정은 name, nameEn(해당되는 경우), sortOrder, isActive만 가능.
+ *
+ * <p><b>Create</b> Measure Type/Frequency/Customized: 전부 동일. sortOrder 이상 +1 후 등록.
+ * Measure Account: level 1이면 level 1만 밀고(기타 KPI 포함), level 2면 같은 부모 밑만 밀고 등록.
+ *
+ * <p><b>Update</b> Measure Type/Frequency/Customized: sortOrder 변경 시 해당 값 이상인 건 제외하고 +1, 저장 후 전체 1..n 재부여.
+ * Measure Account: level 1은 level 1만 밀고 저장 후 level 1 전체 1..n 재부여(기타 KPI=맨 뒤). level 2는 같은 부모만 밀고 저장 후 해당 부모 밑 1..n 재부여.
  */
 @Tag(name = "V2 Lookup Code (관리) 등록/수정", description = "Lookup 테이블 등록·수정 API")
 @RestController
@@ -70,7 +77,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Type 수정", description = "name, nameEn, sortOrder, isActive만 수정 가능. sortOrder 변경 시 해당 값 이상인 건은 뒤로 밀림.")
+    @Operation(summary = "Measure Type 수정", description = "name, nameEn, sortOrder, isActive만 수정. sortOrder 변경 시 해당 값 이상인 건 뒤로 밀고, 저장 후 전체 1..n 재부여.")
     @PostMapping("/measure-type/{code}")
     public BaseResDto<LookupCommandResponse> updateMeasureType(
             @Parameter(description = "Measure Type 코드") @PathVariable String code,
@@ -98,7 +105,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Frequency 수정", description = "name, nameEn, sortOrder, isActive만 수정 가능.")
+    @Operation(summary = "Measure Frequency 수정", description = "name, nameEn, sortOrder, isActive만 수정. sortOrder 변경 시 해당 값 이상인 건 뒤로 밀고, 저장 후 전체 1..n 재부여.")
     @PostMapping("/measure-frequency/{code}")
     public BaseResDto<LookupCommandResponse> updateMeasureFrequency(
             @Parameter(description = "Measure Frequency 코드") @PathVariable String code,
@@ -125,7 +132,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Customized 수정", description = "name, sortOrder, isActive만 수정 가능.")
+    @Operation(summary = "Measure Customized 수정", description = "name, sortOrder, isActive만 수정. sortOrder 변경 시 해당 값 이상인 건 뒤로 밀고, 저장 후 전체 1..n 재부여.")
     @PostMapping("/measure-customized/{code}")
     public BaseResDto<LookupCommandResponse> updateMeasureCustomized(
             @Parameter(description = "Measure Customized 코드") @PathVariable String code,
@@ -140,7 +147,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Account 등록", description = "코드는 AC0001 형식 자동 생성. level( depth), 자식인 경우 parentCode 필수. 기타 KPI(AC0000)보다 작은 sortOrder만 허용.")
+    @Operation(summary = "Measure Account 등록", description = "코드 AC0001 형식 자동 생성. level 1(부모)/2(자식), 자식이면 parentCode 필수. sortOrder 그대로 사용하고, level 1은 level 1만·level 2는 같은 부모만 밀어서 자리 확보. 기타 KPI(AC0000)는 level 1 중 맨 뒤 유지.")
     @PostMapping("/measure-account")
     public BaseResDto<LookupCommandResponse> createMeasureAccount(@Valid @RequestBody CreateMeasureAccountRequest request) {
         String code = measureAccountCreateUseCase.create(MeasureAccountCreateCommand.builder()
@@ -158,7 +165,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Account 수정", description = "name, nameEn, sortOrder, isActive만 수정 가능. AC0000(기타 KPI)은 코드·sortOrder 수정 불가.")
+    @Operation(summary = "Measure Account 수정", description = "name, nameEn, sortOrder, isActive만 수정. level 1은 level 1만 밀고 수정 후 1..n 재부여(기타 KPI=맨 뒤). level 2는 같은 부모만 밀고 수정 후 해당 부모 밑 1..n 재부여. AC0000(기타 KPI)은 sortOrder 변경 불가.")
     @PostMapping("/measure-account/{code}")
     public BaseResDto<LookupCommandResponse> updateMeasureAccount(
             @Parameter(description = "Measure Account 코드") @PathVariable String code,

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.lookup.persistence.port;
 
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
+import java.util.List;
 import java.util.Optional;
 
 /** Measure Type 등록/수정용 Port. */
@@ -14,6 +15,9 @@ public interface MeasureTypeCommandPort {
 
     /** sortOrder >= fromInclusive 이고 code != excludeCode 인 행의 sortOrder를 1씩 증가. (수정 시 사용) */
     void shiftSortOrderFromExcept(int fromInclusive, String excludeCode);
+
+    /** 전체 sortOrder 오름차순. 수정 후 1..n 재부여 시 사용. */
+    List<MeasureType> findAllOrderBySortOrderAsc();
 
     MeasureType save(MeasureType entity);
 

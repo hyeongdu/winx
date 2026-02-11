@@ -16,6 +16,10 @@ public interface MeasureCustomizedJpaRepository extends JpaRepository<MeasureCus
 
     List<MeasureCustomized> findByIsActiveTrueOrderBySortOrderAsc();
 
+    /** 전체 sortOrder 오름차순. 수정 후 1..n 재부여 시 사용. */
+    @Query("SELECT e FROM MeasureCustomized e ORDER BY e.sortOrder ASC")
+    List<MeasureCustomized> findAllOrderBySortOrderAsc();
+
     Optional<MeasureCustomized> findFirstByCodeStartingWithOrderByCodeDesc(String prefix);
 
     boolean existsByNameIgnoreCase(String name);

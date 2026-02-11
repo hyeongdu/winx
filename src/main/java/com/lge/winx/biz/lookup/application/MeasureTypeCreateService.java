@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.application.dto.MeasureTypeCreateCommand;
 import com.lge.winx.biz.lookup.application.port.MeasureTypeCreateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.MeasureTypeCommandPort;
+import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -37,6 +38,7 @@ public class MeasureTypeCreateService implements MeasureTypeCreateUseCase {
         entity.setSortOrder(command.getSortOrder());
         entity.setIsActive(command.getIsActive() != null ? command.getIsActive() : true);
         entity.setRegId(regId);
+        entity.setRegDtm(AppClock.nowDateTime());
         measureTypeCommandPort.save(entity);
         return code;
     }

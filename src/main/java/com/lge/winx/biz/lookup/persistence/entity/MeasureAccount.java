@@ -50,7 +50,7 @@ public class MeasureAccount {
     @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm", insertable = false)
+    @Column(name = "reg_dtm")
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)

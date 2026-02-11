@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.LookupConstants;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureAccountJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -40,14 +41,26 @@ public class MeasureAccountCommandAdapter implements MeasureAccountCommandPort {
 
     @Override
     @Transactional
-    public void shiftSortOrderFrom(int fromInclusive) {
-        measureAccountJpaRepository.incrementSortOrderFromExcludeOtherKpi(fromInclusive);
+    public void shiftSortOrderFromIncludingOtherKpi(int fromInclusive) {
+        measureAccountJpaRepository.incrementSortOrderFrom(fromInclusive);
     }
 
     @Override
     @Transactional
-    public void shiftSortOrderFromExcept(int fromInclusive, String excludeCode) {
-        measureAccountJpaRepository.incrementSortOrderFromExceptExcludeOtherKpi(fromInclusive, excludeCode);
+    public void shiftSortOrderFromForParent(int fromInclusive, String parentCode) {
+        measureAccountJpaRepository.incrementSortOrderFromForParent(fromInclusive, parentCode);
+    }
+
+    @Override
+    @Transactional
+    public void shiftSortOrderFromIncludingOtherKpiExcept(int fromInclusive, String excludeCode) {
+        measureAccountJpaRepository.incrementSortOrderFromExcept(fromInclusive, excludeCode);
+    }
+
+    @Override
+    @Transactional
+    public void shiftSortOrderFromForParentExcept(int fromInclusive, String parentCode, String excludeCode) {
+        measureAccountJpaRepository.incrementSortOrderFromForParentExcept(fromInclusive, parentCode, excludeCode);
     }
 
     @Override
@@ -64,6 +77,16 @@ public class MeasureAccountCommandAdapter implements MeasureAccountCommandPort {
     public Optional<Integer> getOtherKpiSortOrder() {
         return measureAccountJpaRepository.findById(LookupConstants.MEASURE_ACCOUNT_OTHER_KPI_CODE)
                 .map(MeasureAccount::getSortOrder);
+    }
+
+    @Override
+    public List<MeasureAccount> findLevel1OrderBySortOrderAscOtherKpiLast() {
+        return measureAccountJpaRepository.findLevel1OrderBySortOrderAscOtherKpiLast();
+    }
+
+    @Override
+    public List<MeasureAccount> findChildrenByParentCodeOrderBySortOrderAsc(String parentCode) {
+        return measureAccountJpaRepository.findChildrenByParentCodeOrderBySortOrderAsc(parentCode);
     }
 
     @Override
