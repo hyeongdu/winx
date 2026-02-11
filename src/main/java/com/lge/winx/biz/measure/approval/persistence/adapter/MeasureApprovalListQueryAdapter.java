@@ -91,26 +91,52 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .filter(ap -> ComApprovalApproverStatusCode.APPROVED.getCode().equals(ap.getApprovalApproverStatusCode()))
                 .collect(Collectors.groupingBy(MeasureApprover::getMeasureApprovalId,
                         Collectors.collectingAndThen(Collectors.reducing((x, y) -> compareApprovalOrderMax(x, y)), opt -> opt.orElse(null))));
+        // approval_id 별 해당 건의 모든 승인자 (PMO/Admin 표시용: 전체 단계가 다 승인됐을 때만 "승인" 표시)
+        Map<Long, List<MeasureApprover>> approversByApprovalId = allApprovers.stream()
+                .collect(Collectors.groupingBy(MeasureApprover::getMeasureApprovalId));
 
         Long contextUserId = filter != null ? filter.getContextUserId() : null;
+        // 서비스에서 역할(PMO/Admin) 기준으로 설정한 플래그 사용. true면 표시용 승인상태는 measure_approver 전체 기준
+        boolean viewerIsPmoOrAdmin = filter != null && filter.isViewerIsPmoOrAdmin();
         // 조회자가 승인한 행(APPROVED, actualApproverId=조회자): 완료 건 또는 미완료인데 내가 이미 승인한 건 → "승인자=나, 승인일=내가 승인한 날짜" 표시
         Map<Long, MeasureApprover> viewerApprovedByApprovalId = (contextUserId != null ? allApprovers.stream()
                 .filter(ap -> ComApprovalApproverStatusCode.APPROVED.getCode().equals(ap.getApprovalApproverStatusCode())
                         && contextUserId.equals(ap.getActualApproverId()))
                 .collect(Collectors.toMap(MeasureApprover::getMeasureApprovalId, ap -> ap, (x, y) -> compareApprovalOrderMax(x, y))) : Map.of());
 
-        // 승인 건별: 완료면 viewer승인행 또는 마지막 승인자. 미완료면 조회자가 이미 승인한 행 있으면 그걸로 표시(단계2·3에서 Controller가 "승인/내 승인일"로 보이게), 없으면 현재 승인대기자
+        // 승인 건별: PMO/Admin이면 먼저 measure_approver 기준으로 전체 상태(effectiveStatus) 계산 후, 그 기준으로 표시 승인자·표시 상태 결정. 그 외는 기존대로 measure_approval 기준.
         List<ApprovalListRawItem> content = approvals.stream()
                 .map(a -> {
+                    List<MeasureApprover> approversForThis = approversByApprovalId.getOrDefault(a.getId(), List.of());
+                    String effectiveStatus = a.getApprovalStatusCode();
+                    if (viewerIsPmoOrAdmin && !approversForThis.isEmpty()) {
+                        boolean anyRequest = approversForThis.stream().anyMatch(ap -> ComApprovalApproverStatusCode.REQUEST.getCode().equals(ap.getApprovalApproverStatusCode()));
+                        boolean allApproved = approversForThis.stream().allMatch(ap -> ComApprovalApproverStatusCode.APPROVED.getCode().equals(ap.getApprovalApproverStatusCode()));
+                        if (anyRequest) {
+                            effectiveStatus = ComApprovalStatusCode.REQUEST.getCode();
+                        } else if (allApproved) {
+                            effectiveStatus = ComApprovalStatusCode.APPROVED.getCode();
+                        }
+                    }
+                    // effectiveStatus 기준으로 표시할 승인자 선택
+                    // 완료(01)=마지막 승인자. 요청(00)= PMO/Admin/Owner/BoardCoach는 현재 승인 대기자만, Controller/Leader만 "내가 승인한 행" 표시 가능
                     MeasureApprover displayApprover;
-                    if (ComApprovalStatusCode.APPROVED.getCode().equals(a.getApprovalStatusCode())) {
+                    if (ComApprovalStatusCode.APPROVED.getCode().equals(effectiveStatus)) {
                         displayApprover = viewerApprovedByApprovalId.getOrDefault(a.getId(), lastApprovedByApprovalId.get(a.getId()));
                     } else {
-                        displayApprover = viewerApprovedByApprovalId.containsKey(a.getId())
-                                ? viewerApprovedByApprovalId.get(a.getId())
-                                : currentApproverByApprovalId.get(a.getId());
+                        NodeMeasure mForRole = measureMap.get(a.getNodeMeasureId());
+                        String roleOnMeasure = computeViewerRoleOnMeasure(mForRole, contextUserId);
+                        boolean viewerIsControllerOrLeader = "CONTROLLER".equals(roleOnMeasure) || "LEADER".equals(roleOnMeasure);
+                        if (viewerIsPmoOrAdmin || !viewerIsControllerOrLeader) {
+                            displayApprover = currentApproverByApprovalId.get(a.getId());
+                        } else {
+                            displayApprover = viewerApprovedByApprovalId.containsKey(a.getId())
+                                    ? viewerApprovedByApprovalId.get(a.getId())
+                                    : currentApproverByApprovalId.get(a.getId());
+                        }
                     }
-                    return toRawItem(a, measureMap.get(a.getNodeMeasureId()), levelByApprovalId.get(a.getId()), displayApprover, contextUserId);
+                    return toRawItem(a, measureMap.get(a.getNodeMeasureId()), levelByApprovalId.get(a.getId()), displayApprover,
+                            contextUserId, effectiveStatus, viewerIsPmoOrAdmin);
                 })
                 .toList();
 
@@ -129,20 +155,22 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
      * @param la             레벨상향 건일 때 MeasureLevelApproval (from/to)
      * @param displayApprover 화면에 표시할 승인자 (요청 중=현재 승인대기자, 완료=마지막 승인자)
      * @param contextUserId  조회자 사용자 ID (viewerRoleOnMeasure 계산용, null이면 역할 미설정)
+     * @param effectiveStatus 호출부에서 이미 계산한 표시용 전체 상태 (PMO/Admin이면 measure_approver 기준, 아니면 measure_approval 기준)
+     * @param viewerIsPmoOrAdmin true면 표시 상태는 항상 effectiveStatus 유지 (PMO/Admin은 전체 단계 기준으로만 "요청/승인" 표시)
      */
     private static ApprovalListRawItem toRawItem(MeasureApproval a, NodeMeasure m,
                                                  MeasureLevelApproval la, MeasureApprover displayApprover,
-                                                 Long contextUserId) {
+                                                 Long contextUserId, String effectiveStatus, boolean viewerIsPmoOrAdmin) {
         // 최종 승인 시 실제 승인한 사람(actualApproverId) 우선, 아니면 승인대기자(approverId)
         Long displayApproverUserId = displayApprover != null
                 ? (displayApprover.getActualApproverId() != null ? displayApprover.getActualApproverId() : displayApprover.getApproverId())
                 : null;
-        // 미완료인데 조회자가 이미 승인한 행을 표시할 때 → "승인상태=승인, 승인일=내가 승인한 날짜"로 보이게 (문서 Controller 단계2·3)
-        boolean showingViewerApprovedRow = !ComApprovalStatusCode.APPROVED.getCode().equals(a.getApprovalStatusCode())
+        // 미완료인데 "내가 승인한 행"을 표시할 때 → 일반 사용자만 "승인상태=승인, 승인일=내가 승인한 날짜"로 보이게. PMO/Admin은 전체 상태(effectiveStatus) 유지.
+        boolean showingViewerApprovedRow = !viewerIsPmoOrAdmin && !ComApprovalStatusCode.APPROVED.getCode().equals(effectiveStatus)
                 && displayApprover != null && contextUserId != null
                 && ComApprovalApproverStatusCode.APPROVED.getCode().equals(displayApprover.getApprovalApproverStatusCode())
                 && contextUserId.equals(displayApprover.getActualApproverId());
-        String displayApprovalStatusCode = showingViewerApprovedRow ? ComApprovalStatusCode.APPROVED.getCode() : a.getApprovalStatusCode();
+        String displayApprovalStatusCode = showingViewerApprovedRow ? ComApprovalStatusCode.APPROVED.getCode() : effectiveStatus;
         LocalDateTime displayApprovedDate = showingViewerApprovedRow ? displayApprover.getApprovedDate() : a.getApprovedDate();
         // from = 요청 당시 레벨. to = 상향 목표 레벨 (IL1→IL2 표시용)
         return ApprovalListRawItem.builder()
@@ -163,6 +191,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .viewerRoleOnMeasure(computeViewerRoleOnMeasure(m, contextUserId))
                 .currentApproverOrder(displayApprover != null ? displayApprover.getApprovalOrder() : null)
                 .requestDate(a.getRequestDate())
+                .approverRequestedDate(displayApprover != null ? displayApprover.getRequestedDate() : null)
                 .approvedDate(displayApprovedDate)
                 .boardCoachId(m != null ? m.getBoardCoachId() : null)
                 .pmoId(m != null ? m.getPmoId() : null)
