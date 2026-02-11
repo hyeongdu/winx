@@ -2,6 +2,9 @@ package com.lge.winx.biz.biznodes.api;
 
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistoryItemResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistorySearchRequest;
+import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
@@ -14,11 +17,13 @@ import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
@@ -28,6 +33,7 @@ import com.lge.winx.biz.biznodes.application.port.NodeTreeQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeUpdateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.shared.logging.LogTraceAop;
+import com.lge.winx.shared.paging.PageRes;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -59,6 +65,7 @@ public class NodeController {
     private final NodeUpdateUseCase nodeUpdateUseCase;
     private final NodeDeleteUseCase nodeDeleteUseCase;
     private final NodeRestoreUseCase nodeRestoreUseCase;
+    private final NodeDeleteHistoryQueryUseCase nodeDeleteHistoryQueryUseCase;
 
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
             + "폴더/모듈/워크스트림/프로젝트/이니셔티브/메저 순서로 구성되며, "
@@ -221,6 +228,35 @@ public class NodeController {
                 request.getHistoryIds());
         nodeRestoreUseCase.restore(command);
         return BaseResDto.success(null);
+    }
+
+    @Operation(summary = "삭제 히스토리 목록 조회",
+            description = "삭제된 항목 복구 팝업에 노출될 히스토리 목록을 조회합니다. "
+                    + "히스토리 단위로 조회되며, 각 히스토리 내 detail 중 최상위 계층 노드 정보를 대표로 제공합니다. "
+                    + "검색은 노드명 기준 부분일치이며, 삭제일(reg_dtm) 범위를 사용할 수 있습니다. "
+                    + "복구 완료(is_rollback=TRUE) 항목은 제외되고, 최신 삭제일 내림차순으로 정렬됩니다. "
+                    + "권한은 Admin/PMO만 가능합니다.")
+    @PostMapping("/delete-histories/search")
+    public BaseResDto<PageRes<List<NodeDeleteHistoryItemResponse>>> searchDeleteHistories(
+            @Valid @RequestBody NodeDeleteHistorySearchRequest request) {
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
+        NodeDeleteHistorySearchCommand command = new NodeDeleteHistorySearchCommand(
+                request.getBusinessId(),
+                request.getKeyword(),
+                request.getStartDate(),
+                request.getEndDate(),
+                request.getPage(),
+                request.getSize());
+        PageRes<List<NodeDeleteHistoryItemDto>> result =
+                nodeDeleteHistoryQueryUseCase.search(command);
+        List<NodeDeleteHistoryItemResponse> content = result.getContent().stream()
+                .map(NodeDeleteHistoryItemResponse::from)
+                .toList();
+        PageRes<List<NodeDeleteHistoryItemResponse>> page = PageRes.<List<NodeDeleteHistoryItemResponse>>builder()
+                .content(content)
+                .pageInfo(result.getPageInfo())
+                .build();
+        return BaseResDto.success(page);
     }
 
 }

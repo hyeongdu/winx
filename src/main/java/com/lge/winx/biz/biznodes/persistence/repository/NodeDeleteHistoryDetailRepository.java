@@ -7,5 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface NodeDeleteHistoryDetailRepository extends JpaRepository<NodeDeleteHistoryDetail, Long> {
     List<NodeDeleteHistoryDetail> findByNodeDeleteHistoryId(Long nodeDeleteHistoryId);
 
+    List<NodeDeleteHistoryDetail> findByNodeDeleteHistoryIdIn(List<Long> nodeDeleteHistoryIds);
+
     long countByNodeDeleteHistoryId(Long nodeDeleteHistoryId);
 }
