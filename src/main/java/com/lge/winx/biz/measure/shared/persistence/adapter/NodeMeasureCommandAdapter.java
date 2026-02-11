@@ -57,6 +57,26 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
+    public void updateForIL2(Long businessId,
+                             Long measureId,
+                             String measureCustomizedCode,
+                             String measureFrequencyCode,
+                             String description,
+                             String assumptionOfMeasure,
+                             String updId) {
+        nodeMeasureRepository.updateForIL2(
+                businessId,
+                measureId,
+                measureCustomizedCode,
+                measureFrequencyCode,
+                description,
+                assumptionOfMeasure,
+                updId,
+                AppClock.nowDateTime()
+        );
+    }
+
+    @Override
     public void updateName(Long measureId, String name, String updId) {
         nodeMeasureRepository.updateName(measureId, name, updId, AppClock.nowDateTime());
     }

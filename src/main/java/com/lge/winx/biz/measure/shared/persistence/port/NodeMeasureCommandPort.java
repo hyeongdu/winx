@@ -11,6 +11,14 @@ public interface NodeMeasureCommandPort {
 
     void updateTemporaryForIL1(Long measureId, String measureCustomizedCode, String measureFrequencyCode, String measureAccountCode, String description, String assumptionOfMeasure, String updId);
 
+    void updateForIL2(Long businessId,
+                      Long measureId,
+                      String measureCustomizedCode,
+                      String measureFrequencyCode,
+                      String description,
+                      String assumptionOfMeasure,
+                      String updId);
+
     void updateName(Long measureId, String name, String updId);
 
     void updateMeasureOwnerId(Long nodeMeasureId, Long measureOwnerId, String updId);

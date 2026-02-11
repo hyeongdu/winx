@@ -102,6 +102,23 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                            @Param("updDtm") LocalDateTime updDtm);
 
     @Modifying
+    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, " +
+            "n.measureFrequencyCode = :measureFrequencyCode, " +
+            "n.description = :description, " +
+            "n.assumptionOfMeasure = :assumptionOfMeasure, " +
+            "n.updId = :updId, " +
+            "n.updDtm = :updDtm " +
+            "where n.id = :id and n.nodeBusinessId = :businessId")
+    int updateForIL2(@Param("businessId") Long businessId,
+                     @Param("id") Long id,
+                     @Param("measureCustomizedCode") String measureCustomizedCode,
+                     @Param("measureFrequencyCode") String measureFrequencyCode,
+                     @Param("description") String description,
+                     @Param("assumptionOfMeasure") String assumptionOfMeasure,
+                     @Param("updId") String updId,
+                     @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying
     @Query("update NodeMeasure n set n.isActive = :isActive, n.updId = :updId, n.updDtm = :updDtm " +
             "where n.id = :id and n.nodeBusinessId = :businessId")
     int updateIsActive(@Param("businessId") Long businessId,

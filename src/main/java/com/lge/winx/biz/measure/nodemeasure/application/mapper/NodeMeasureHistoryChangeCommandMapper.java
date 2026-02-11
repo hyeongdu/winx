@@ -1,7 +1,10 @@
 package com.lge.winx.biz.measure.nodemeasure.application.mapper;
 
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
+import java.util.Objects;
 
 /**
  * NodeMeasure → NodeMeasureHistoryChangeCommand 변환. 변경 이력 저장 서비스에서 공통 사용.
@@ -61,6 +64,34 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         c.setIsChangedAssumptionOfMeasure(false);
         c.setIsChangedNodeModuleId(false);
         c.setIsChangedNodeInitiativeId(false);
+        return c;
+    }
+
+    public static NodeMeasureHistoryChangeCommand fromIl2Save(NodeMeasure m, SaveNodeMeasureIl2Request request) {
+        NodeMeasureHistoryChangeCommand c = from(m);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());
+
+        c.setDescription(request.getDescription());
+        c.setMeasureFrequencyCode(request.getMeasureFrequencyCode());
+        c.setMeasureCustomizedCode(request.getMeasureCustomizedCode());
+        c.setAssumptionOfMeasure(request.getAssumptionOfMeasure());
+
+
+        // 변경 여부 설정
+        c.setIsChangedDescription(!Objects.equals(m.getDescription(), request.getDescription()));
+        c.setIsChangedMeasureFrequencyCode(!Objects.equals(m.getMeasureFrequencyCode(), request.getMeasureFrequencyCode()));
+        c.setIsChangedMeasureCustomizedCode(!Objects.equals(m.getMeasureCustomizedCode(), request.getMeasureCustomizedCode()));
+        c.setIsChangedAssumptionOfMeasure(!Objects.equals(m.getAssumptionOfMeasure(), request.getAssumptionOfMeasure()));
+
+        c.setIsChangedMeasureLevelCode(false);
+        c.setIsChangedMeasureOwnerId(false);
+        c.setIsChangedPmoId(false);
+        c.setIsChangedModuleControllerId(false);
+        c.setIsChangedModuleLeaderId(false);
+        c.setIsChangedBoardCoachId(false);
+        c.setIsChangedIsActive(false);
+        c.setIsChangedMeasureStatusCode(false);
+        c.setIsChangedMeasureTypeCode(false);
         return c;
     }
 }
