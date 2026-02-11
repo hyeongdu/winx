@@ -75,6 +75,10 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         section.setMeasureType(resolveMeasureType(measure.getMeasureTypeCode(), lang));
         section.setStatus(resolveMeasureStatus(measure.getMeasureStatusCode()));
         section.setMeasureOwner(resolveMeasureOwner(measure.getMeasureOwnerId()));
+        section.setPmo(resolveMeasureOwner(measure.getPmoId()));
+        section.setModuleLeader(resolveMeasureOwner(measure.getModuleLeaderId()));
+        section.setModuleController(resolveMeasureOwner(measure.getModuleControllerId()));
+        section.setBoardCoach(resolveMeasureOwner(measure.getBoardCoachId()));
         section.setPeriodStart(measure.getStartYear());
         section.setPeriodEnd(measure.getEndYear());
         section.setLegalEntity(resolveLegalEntity(measure.getMeasureLegalEntityCode(), lang));
