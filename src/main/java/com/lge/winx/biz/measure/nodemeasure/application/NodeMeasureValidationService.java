@@ -51,12 +51,12 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
 
         List<String> missingFields = new ArrayList<>();
 
-        // Ensure requested level matches current measure status
-        if (!StringUtils.hasText(nodeMeasure.getMeasureStatusCode())
-                || !nodeMeasure.getMeasureStatusCode().equals(measureLevelCode)) {
-            log.error("validation failed: reason=status_mismatch nodeMeasureId={} status={} level={}",
-                    nodeMeasureId, nodeMeasure.getMeasureStatusCode(), measureLevelCode);
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Measure status code mismatch");
+        // Ensure requested level matches current measure level
+        if (!StringUtils.hasText(nodeMeasure.getMeasureLevelCode())
+                || !nodeMeasure.getMeasureLevelCode().equals(measureLevelCode)) {
+            log.error("validation failed: reason=level_mismatch nodeMeasureId={} measureLevel={} requestLevel={}",
+                    nodeMeasureId, nodeMeasure.getMeasureLevelCode(), measureLevelCode);
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Measure level code mismatch");
         }
 
         if (MeasureLevelCode.IL0.getCode().equals(measureLevelCode)) {
