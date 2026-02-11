@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
+import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
@@ -33,5 +34,14 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     @Override
     public Optional<NodeMeasure> findById(Long id) {
         return nodeMeasureRepository.findById(id);
+    }
+
+    @Override
+    public Optional<NodeMeasureYearRangeDto> findYearRangeByBusinessId(Long businessId) {
+        NodeMeasureYearRangeDto range = nodeMeasureRepository.findYearRangeByBusinessId(businessId);
+        if (range == null || range.getStartYear() == null || range.getEndYear() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(range);
     }
 }
