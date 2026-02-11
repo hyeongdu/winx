@@ -6,7 +6,10 @@ import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResp
 import com.lge.winx.biz.lookup.api.dto.management.MeasureTypeManagementResponse;
 import com.lge.winx.biz.lookup.application.dto.ManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
-import com.lge.winx.biz.lookup.application.port.LookUpCodeManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureAccountManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureCustomizedManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureFrequencyManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureTypeManagementQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -32,7 +35,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class LookUpCodeManagementQueryController {
 
-    private final LookUpCodeManagementQueryUseCase lookUpCodeManagementQueryUseCase;
+    private final MeasureTypeManagementQueryUseCase measureTypeManagementQueryUseCase;
+    private final MeasureFrequencyManagementQueryUseCase measureFrequencyManagementQueryUseCase;
+    private final MeasureCustomizedManagementQueryUseCase measureCustomizedManagementQueryUseCase;
+    private final MeasureAccountManagementQueryUseCase measureAccountManagementQueryUseCase;
 
     @Operation(summary = "Measure Type 관리 목록", description = "Measure Type(과제유형) 목록. 페이지네이션 필수. 키워드(한글명/영문명)·활성여부 옵션, 조건 없으면 전체 조회.")
     @GetMapping("/measure-type")
@@ -41,8 +47,7 @@ public class LookUpCodeManagementQueryController {
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
             @Parameter(description = "페이징·정렬 (page, size, sort). 기본: size=20, sort=sortOrder,asc")
             @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
-        ManagementListFilter filter = ManagementListFilter.builder().keyword(keyword).isActive(isActive).build();
-        return BaseResDto.success(lookUpCodeManagementQueryUseCase.getMeasureTypeForManagement(filter, pageable));
+        return BaseResDto.success(measureTypeManagementQueryUseCase.getMeasureTypeForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
     @Operation(summary = "Measure Frequency 관리 목록", description = "Measure Frequency(빈도) 목록. 페이지네이션 필수. 키워드(한글명/영문명)·활성여부 옵션.")
@@ -51,8 +56,7 @@ public class LookUpCodeManagementQueryController {
             @Parameter(description = "키워드 (한글명/영문명 검색, 옵션)") @RequestParam(required = false) String keyword,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
             @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
-        ManagementListFilter filter = ManagementListFilter.builder().keyword(keyword).isActive(isActive).build();
-        return BaseResDto.success(lookUpCodeManagementQueryUseCase.getMeasureFrequencyForManagement(filter, pageable));
+        return BaseResDto.success(measureFrequencyManagementQueryUseCase.getMeasureFrequencyForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
     @Operation(summary = "Measure Customized 관리 목록", description = "Measure Customized(특화구분) 목록. 페이지네이션 필수. 키워드(한글명)·활성여부 옵션.")
@@ -61,8 +65,7 @@ public class LookUpCodeManagementQueryController {
             @Parameter(description = "키워드 (한글명 검색, 옵션)") @RequestParam(required = false) String keyword,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
             @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
-        ManagementListFilter filter = ManagementListFilter.builder().keyword(keyword).isActive(isActive).build();
-        return BaseResDto.success(lookUpCodeManagementQueryUseCase.getMeasureCustomizedForManagement(filter, pageable));
+        return BaseResDto.success(measureCustomizedManagementQueryUseCase.getMeasureCustomizedForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
     @Operation(summary = "Measure Account 관리 목록", description = "Measure Account(계정) 목록. 페이지네이션 필수. 키워드(영문명/한글명)·부모 Account·자식 Account·활성여부 옵션, 모든 조건 선택 사항.")
@@ -80,6 +83,10 @@ public class LookUpCodeManagementQueryController {
                 .isActive(isActive)
                 .build();
         return BaseResDto.success(
-                lookUpCodeManagementQueryUseCase.getMeasureAccountForManagement(accountFilter, pageable));
+                measureAccountManagementQueryUseCase.getMeasureAccountForManagement(accountFilter, pageable));
+    }
+
+    private static ManagementListFilter managementListFilter(String keyword, Boolean isActive) {
+        return ManagementListFilter.builder().keyword(keyword).isActive(isActive).build();
     }
 }

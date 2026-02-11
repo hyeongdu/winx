@@ -1,0 +1,88 @@
+package com.lge.winx.biz.lookup.persistence.adapter;
+
+import com.lge.winx.biz.lookup.LookupConstants;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;
+import com.lge.winx.biz.lookup.persistence.repository.MeasureAccountJpaRepository;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+@RequiredArgsConstructor
+public class MeasureAccountCommandAdapter implements MeasureAccountCommandPort {
+
+    private static final String PREFIX = "AC";
+    private static final int DIGITS = 4;
+
+    private final MeasureAccountJpaRepository measureAccountJpaRepository;
+
+    @Override
+    public String generateNextCode() {
+        int nextNum = measureAccountJpaRepository
+                .findTop1ByCodeLikeAcExcludeOtherKpiOrderByCodeDesc(PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .map(MeasureAccount::getCode)
+                .map(c -> c.length() > PREFIX.length() ? c.substring(PREFIX.length()) : "0")
+                .map(s -> {
+                    try {
+                        return Integer.parseInt(s);
+                    } catch (NumberFormatException e) {
+                        return 0;
+                    }
+                })
+                .orElse(0) + 1;
+        return PREFIX + String.format("%0" + DIGITS + "d", nextNum);
+    }
+
+    @Override
+    @Transactional
+    public void shiftSortOrderFrom(int fromInclusive) {
+        measureAccountJpaRepository.incrementSortOrderFromExcludeOtherKpi(fromInclusive);
+    }
+
+    @Override
+    @Transactional
+    public void shiftSortOrderFromExcept(int fromInclusive, String excludeCode) {
+        measureAccountJpaRepository.incrementSortOrderFromExceptExcludeOtherKpi(fromInclusive, excludeCode);
+    }
+
+    @Override
+    public MeasureAccount save(MeasureAccount entity) {
+        return measureAccountJpaRepository.save(entity);
+    }
+
+    @Override
+    public Optional<MeasureAccount> findByCode(String code) {
+        return measureAccountJpaRepository.findById(code);
+    }
+
+    @Override
+    public Optional<Integer> getOtherKpiSortOrder() {
+        return measureAccountJpaRepository.findById(LookupConstants.MEASURE_ACCOUNT_OTHER_KPI_CODE)
+                .map(MeasureAccount::getSortOrder);
+    }
+
+    @Override
+    public boolean existsByNameIgnoreCase(String name) {
+        return measureAccountJpaRepository.existsByNameIgnoreCase(name);
+    }
+
+    @Override
+    public boolean existsByNameEnIgnoreCase(String nameEn) {
+        return measureAccountJpaRepository.existsByNameEnIgnoreCase(nameEn);
+    }
+
+    @Override
+    public boolean existsByNameIgnoreCaseAndCodeNot(String name, String code) {
+        return measureAccountJpaRepository.existsByNameIgnoreCaseAndCodeNot(name, code);
+    }
+
+    @Override
+    public boolean existsByNameEnIgnoreCaseAndCodeNot(String nameEn, String code) {
+        return measureAccountJpaRepository.existsByNameEnIgnoreCaseAndCodeNot(nameEn, code);
+    }
+}

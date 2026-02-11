@@ -20,7 +20,7 @@ public enum BaseErrorCode {
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
     MEASURE_STATUS_INVALID(103, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
 
-    // 200 승현 (approval)
+    // 200 승현 
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     APPROVAL_APPROVER_REQUIRED(202, "승인자 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_NOT_IN_REQUEST_STATUS(203, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
@@ -37,6 +37,12 @@ public enum BaseErrorCode {
     APPROVAL_DROP_NOT_ALLOWED_FOR_LEVEL(213, "DROP 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_OWNER_TRANSFER_NOT_ALLOWED_FOR_LEVEL(214, "권한 이관 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_PROCESS_FAILURE(215, "승인 처리 중 실패하여 롤백되었습니다.", HttpStatus.BAD_REQUEST),
+
+    // 200 Lookup (승현 뒷번호)
+    LOOKUP_DUPLICATE_NAME(216, "이미 사용 중인 한글명입니다.", HttpStatus.CONFLICT),
+    LOOKUP_DUPLICATE_NAME_EN(217, "이미 사용 중인 영문명입니다.", HttpStatus.CONFLICT),
+    LOOKUP_NOT_FOUND(218, "Lookup 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    LOOKUP_ACCOUNT_PARENT_REQUIRED(219, "자식 계정은 parentCode가 필수입니다.", HttpStatus.BAD_REQUEST),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

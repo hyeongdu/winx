@@ -5,6 +5,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import java.util.List;
+import java.util.Optional;
 
 public interface LookUpCodeQueryPort {
 
@@ -15,4 +16,12 @@ public interface LookUpCodeQueryPort {
     List<MeasureCustomized> getActiveMeasureCustomized();
 
     List<MeasureAccount> getActiveMeasureAccount();
+
+    Optional<MeasureType> findMeasureTypeByCode(String code);
+
+    Optional<MeasureFrequency> findMeasureFrequencyByCode(String code);
+
+    Optional<MeasureCustomized> findMeasureCustomizedByCode(String code);
+
+    Optional<MeasureAccount> findMeasureAccountByCode(String code);
 }

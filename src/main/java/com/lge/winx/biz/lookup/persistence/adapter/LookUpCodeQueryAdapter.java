@@ -10,6 +10,7 @@ import com.lge.winx.biz.lookup.persistence.repository.MeasureCustomizedJpaReposi
 import com.lge.winx.biz.lookup.persistence.repository.MeasureFrequencyJpaRepository;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureTypeJpaRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -42,4 +43,23 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
         return measureAccountJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
     }
 
+    @Override
+    public Optional<MeasureType> findMeasureTypeByCode(String code) {
+        return measureTypeJpaRepository.findById(code);
+    }
+
+    @Override
+    public Optional<MeasureFrequency> findMeasureFrequencyByCode(String code) {
+        return measureFrequencyJpaRepository.findById(code);
+    }
+
+    @Override
+    public Optional<MeasureCustomized> findMeasureCustomizedByCode(String code) {
+        return measureCustomizedJpaRepository.findById(code);
+    }
+
+    @Override
+    public Optional<MeasureAccount> findMeasureAccountByCode(String code) {
+        return measureAccountJpaRepository.findById(code);
+    }
 }

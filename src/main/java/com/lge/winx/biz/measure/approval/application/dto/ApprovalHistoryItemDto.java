@@ -30,7 +30,7 @@ public class ApprovalHistoryItemDto {
     /** 행위자 직책 (position_code, reg_id로 사용자 조회) */
     private String actorPosition;
     private LocalDateTime regDtm;
-    /** 해당 행위가 속한 measure level code */
+    /** 해당 행위가 속한 measure level code  -> toMeasureLevelCode  */
     private String measureLevelCode;
     /** 행위자 역할 코드 (Role.code, 예: 02 Measure Owner, 05 PMO) */
     private String actorRoleCode;
