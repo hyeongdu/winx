@@ -43,6 +43,18 @@ public class RegistrationSectionResponse {
     @Schema(description = "Measure owner")
     private UserRefResponse measureOwner;
 
+    @Schema(description = "PMO")
+    private UserRefResponse pmo;
+
+    @Schema(description = "Module leader")
+    private UserRefResponse moduleLeader;
+
+    @Schema(description = "Module controller")
+    private UserRefResponse moduleController;
+
+    @Schema(description = "Board coach")
+    private UserRefResponse boardCoach;
+
     @Schema(description = "Period start", example = "2025")
     private Integer periodStart;
 

@@ -38,6 +38,18 @@ public class SpecificationHistoryItemResponse {
     @Schema(description = "측정방법")
     private String assumptionOfMeasure;
 
+    @Schema(description = "Module Leader")
+    private UserRefResponse moduleLeader;
+
+    @Schema(description = "Module Controller")
+    private UserRefResponse moduleController;
+
+    @Schema(hidden = true)
+    private Long moduleLeaderId;
+
+    @Schema(hidden = true)
+    private Long moduleControllerId;
+
     @Schema(description = "수정일시")
     private LocalDateTime updatedAt;
 
@@ -52,6 +64,8 @@ public class SpecificationHistoryItemResponse {
                                             String measureCustomizedCode,
                                             String description,
                                             String assumptionOfMeasure,
+                                            Long moduleLeaderId,
+                                            Long moduleControllerId,
                                             LocalDateTime updatedAt,
                                             String updatedBy) {
         this.version = version;
@@ -62,6 +76,8 @@ public class SpecificationHistoryItemResponse {
         this.measureCustomizedCode = measureCustomizedCode;
         this.description = description;
         this.assumptionOfMeasure = assumptionOfMeasure;
+        this.moduleLeaderId = moduleLeaderId;
+        this.moduleControllerId = moduleControllerId;
         this.updatedAt = updatedAt;
         this.updatedBy = updatedBy;
     }

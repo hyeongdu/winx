@@ -33,6 +33,8 @@ public class NodeMeasureSpecificationHistoryQueryRepositoryImpl implements NodeM
                                 "h.measureCustomizedCode, " +
                                 "h.description, " +
                                 "h.assumptionOfMeasure, " +
+                                "h.moduleLeaderId, " +
+                                "h.moduleControllerId, " +
                                 "l.regDtm, " +
                                 "l.regId" +
                                 ")" +

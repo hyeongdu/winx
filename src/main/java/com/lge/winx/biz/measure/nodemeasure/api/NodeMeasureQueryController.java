@@ -2,23 +2,30 @@ package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasureResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUseCase;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
@@ -29,6 +36,7 @@ public class NodeMeasureQueryController {
     private final NodeMeasureListUseCase nodeMeasureListUseCase;
     private final NodeMeasureDetailUseCase nodeMeasureDetailUseCase;
     private final NodeMeasureSpecificationUseCase nodeMeasureSpecificationUseCase;
+    private final NodeMeasureSpecificationMeasureUseCase nodeMeasureSpecificationMeasureUseCase;
     private final NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;
     private final NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
     private final NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
@@ -53,6 +61,21 @@ public class NodeMeasureQueryController {
         return nodeMeasureSpecificationUseCase.getSpecification(id, lang);
     }
 
+    @GetMapping("/{id}/specification/measure")
+    @Operation(summary = "Measure 구체화 섹션 Measure 정보 조회 (id)", description = "")
+    public SpecificationMeasureResponse getSpecificationMeasure(@PathVariable Long id,
+                                                                @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return nodeMeasureSpecificationMeasureUseCase.getSpecificationMeasure(id, lang);
+    }
+
+    @GetMapping("/{id}/specification/measure-history")
+    @Operation(summary = "Measure 구체화 수정 이력 조회 (id)", description = "")
+    public Page<SpecificationHistoryItemResponse> getSpecificationHistory(@PathVariable Long id,
+                                                                          @RequestParam(name = "lang", defaultValue = "ko") String lang,
+                                                                          Pageable pageable) {
+        return nodeMeasureSpecificationHistoryUseCase.getHistory(id, lang, pageable);
+    }
+
     @GetMapping("/{id}/execution")
     @Operation(summary = "Measure 실행 섹션 조회 (id)", description = "")
     public ExecutionSectionResponse getExecution(@PathVariable Long id,
@@ -65,14 +88,6 @@ public class NodeMeasureQueryController {
     public RealizationSectionResponse getRealization(@PathVariable Long id,
                                                      @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureRealizationUseCase.getRealization(id, lang);
-    }
-
-    @GetMapping("/{id}/specification/history")
-    @Operation(summary = "Measure 구체화 수정 이력 조회 (id) - 개발중", description = "")
-    public Page<SpecificationHistoryItemResponse> getSpecificationHistory(@PathVariable Long id,
-                                                                          @RequestParam(name = "lang", defaultValue = "ko") String lang,
-                                                                          Pageable pageable) {
-        return nodeMeasureSpecificationHistoryUseCase.getHistory(id, lang, pageable);
     }
 
 }

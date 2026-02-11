@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
@@ -29,6 +31,9 @@ class NodeMeasureSpecificationHistoryServiceTest {
     @Mock
     private NodeMeasureSpecificationHistoryQueryRepository nodeMeasureSpecificationHistoryQueryRepository;
 
+    @Mock
+    private UserQueryPort userQueryPort;
+
     @InjectMocks
     private NodeMeasureSpecificationHistoryService nodeMeasureSpecificationHistoryService;
 
@@ -49,6 +54,8 @@ class NodeMeasureSpecificationHistoryServiceTest {
                 "CUST01",
                 "desc",
                 "assumption",
+                10L,
+                11L,
                 LocalDateTime.now(),
                 "tester"
         );
@@ -58,6 +65,10 @@ class NodeMeasureSpecificationHistoryServiceTest {
         when(nodeMeasureRepository.findById(1L)).thenReturn(Optional.of(measure));
         when(nodeMeasureSpecificationHistoryQueryRepository.findSpecificationHistory(1L, PageRequest.of(0, 10)))
                 .thenReturn(page);
+        when(userQueryPort.findAllById(List.of(10L, 11L))).thenReturn(List.of(
+                createUser(10L, "Leader"),
+                createUser(11L, "Controller")
+        ));
 
         Page<SpecificationHistoryItemResponse> result =
                 nodeMeasureSpecificationHistoryService.getHistory(1L, "ko", PageRequest.of(0, 10));
@@ -78,5 +89,16 @@ class NodeMeasureSpecificationHistoryServiceTest {
         assertNotNull(item.getAssumptionOfMeasure());
         assertNotNull(item.getUpdatedAt());
         assertNotNull(item.getUpdatedBy());
+        assertNotNull(item.getModuleLeader());
+        assertNotNull(item.getModuleController());
+        assertEquals("Leader", item.getModuleLeader().getName());
+        assertEquals("Controller", item.getModuleController().getName());
+    }
+
+    private User createUser(Long id, String name) {
+        User user = new User();
+        user.setId(id);
+        user.setName(name);
+        return user;
     }
 }

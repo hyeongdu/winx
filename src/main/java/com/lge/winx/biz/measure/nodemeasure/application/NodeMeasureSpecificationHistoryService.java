@@ -1,11 +1,17 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureSpecificationHistoryQueryRepository;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -19,6 +25,7 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
 
     private final NodeMeasureRepository nodeMeasureRepository;
     private final NodeMeasureSpecificationHistoryQueryRepository nodeMeasureSpecificationHistoryQueryRepository;
+    private final UserQueryPort userQueryPort;
 
     @Override
     public Page<SpecificationHistoryItemResponse> getHistory(Long id, String lang, Pageable pageable) {
@@ -30,7 +37,7 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
 
 
-        Page<SpecificationHistoryItemResponse> map = nodeMeasureSpecificationHistoryQueryRepository.findSpecificationHistory(
+        Page<SpecificationHistoryItemResponse> page = nodeMeasureSpecificationHistoryQueryRepository.findSpecificationHistory(
                         id, pageable)
                 .map(item -> {
                     item.setMeasureTypeCode(measure.getMeasureTypeCode());
@@ -39,8 +46,32 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
                     return item;
                 });
 
-        log.info("test: {}", map.getContent().toString());
+        var userIds = page.getContent().stream()
+                .flatMap(item -> java.util.stream.Stream.of(item.getModuleLeaderId(), item.getModuleControllerId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
 
-        return map;
+        Map<Long, String> userNameMap = userQueryPort.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+
+        page.getContent().forEach(item -> {
+            item.setModuleLeader(toUserRef(item.getModuleLeaderId(), userNameMap));
+            item.setModuleController(toUserRef(item.getModuleControllerId(), userNameMap));
+        });
+
+        log.debug("Result: {}", page.getContent());
+
+        return page;
+    }
+
+    private UserRefResponse toUserRef(Long userId, Map<Long, String> userNameMap) {
+        if (userId == null) {
+            return null;
+        }
+        UserRefResponse ref = new UserRefResponse();
+        ref.setId(userId);
+        ref.setName(userNameMap.get(userId));
+        return ref;
     }
 }

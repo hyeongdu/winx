@@ -3,8 +3,13 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationFinancialEffectResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasureResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
@@ -24,7 +29,11 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,21 +47,24 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+    private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @Override
     public SpecificationSectionResponse getSpecification(Long id, String lang) {
         NodeMeasure measure = loadMeasure(id);
 
+        SpecificationMeasureResponse measureResponse = toSpecificationMeasureResponse(measure, lang);
+
         SpecificationSectionResponse response = new SpecificationSectionResponse();
-        response.setId(measure.getId());
-        response.setTrackingId(measure.getTrackingId());
-        response.setModuleLeader(resolveUser(measure.getModuleLeaderId()));
-        response.setMeasureFrequency(resolveComCode(measure.getMeasureFrequencyCode()));
-        response.setMeasureCustomized(resolveComCode(measure.getMeasureCustomizedCode()));
-        response.setDescription(measure.getDescription());
-        response.setModuleController(resolveUser(measure.getModuleControllerId()));
-        response.setMeasureAccount(resolveComCode(measure.getMeasureAccountCode()));
-        response.setAssumptionOfMeasure(measure.getAssumptionOfMeasure());
+        response.setId(measureResponse.getId());
+        response.setTrackingId(measureResponse.getTrackingId());
+        response.setModuleLeader(measureResponse.getModuleLeader());
+        response.setMeasureFrequency(measureResponse.getMeasureFrequency());
+        response.setMeasureCustomized(measureResponse.getMeasureCustomized());
+        response.setDescription(measureResponse.getDescription());
+        response.setModuleController(measureResponse.getModuleController());
+        response.setMeasureAccount(measureResponse.getMeasureAccount());
+        response.setAssumptionOfMeasure(measureResponse.getAssumptionOfMeasure());
         response.setTasks(toTaskResponses(measure.getId()));
         response.setFinancialEffects(toFinancialEffects(measure.getId()));
         response.setApprovalHistories(
@@ -65,7 +77,26 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         return response;
     }
 
+    private SpecificationMeasureResponse toSpecificationMeasureResponse(NodeMeasure measure, String lang) {
+        var userIds = Stream.of(measure.getModuleLeaderId(), measure.getModuleControllerId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> userNameMap = userQueryPort.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
+        SpecificationMeasureResponse response = new SpecificationMeasureResponse();
+        response.setId(measure.getId());
+        response.setTrackingId(measure.getTrackingId());
+        response.setModuleLeader(toUserRef(measure.getModuleLeaderId(), userNameMap));
+        response.setMeasureFrequency(resolveMeasureFrequency(measure.getMeasureFrequencyCode(), lang));
+        response.setMeasureCustomized(resolveMeasureCustomized(measure.getMeasureCustomizedCode(), lang));
+        response.setDescription(measure.getDescription());
+        response.setModuleController(toUserRef(measure.getModuleControllerId(), userNameMap));
+        response.setMeasureAccount(resolveMeasureAccount(measure.getMeasureAccountCode(), lang));
+        response.setAssumptionOfMeasure(measure.getAssumptionOfMeasure());
+        return response;
+    }
 
     private NodeMeasure loadMeasure(Long id) {
         return nodeMeasureRepository.findById(id)
@@ -137,34 +168,65 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         return response;
     }
 
-    private ComCodeResponse resolveCost() {
-        return ComCodeResponse.builder()
-                .code("TODO")
-                .name("TODO")
-                .build();
-    }
-
-    private UserRefResponse resolveUser(Long userId) {
+    private UserRefResponse toUserRef(Long userId, Map<Long, String> userNameMap) {
         if (userId == null) {
             return null;
         }
-        Optional<User> user = userQueryPort.findById(userId);
-        if (user.isEmpty()) {
-            return null;
-        }
         UserRefResponse ref = new UserRefResponse();
-        ref.setId(user.get().getId());
-        ref.setName(user.get().getName());
+        ref.setId(userId);
+        ref.setName(userNameMap.get(userId));
         return ref;
     }
 
-    private ComCodeResponse resolveComCode(String code) {
+    private ComCodeResponse resolveMeasureFrequency(String code, String lang) {
         if (code == null || code.isBlank()) {
             return null;
         }
+        Optional<MeasureFrequency> optional = lookUpCodeQueryPort.findMeasureFrequencyByCode(code);
+        if (optional == null || optional.isEmpty()) {
+            return ComCodeResponse.builder().code(code).name(null).build();
+        }
+        MeasureFrequency entity = optional.get();
         return ComCodeResponse.builder()
-                .code(code)
-                .name("TODO")
+                .code(entity.getCode())
+                .name(resolveName(entity.getName(), entity.getNameEn(), lang))
                 .build();
+    }
+
+    private ComCodeResponse resolveMeasureCustomized(String code, String lang) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        Optional<MeasureCustomized> optional = lookUpCodeQueryPort.findMeasureCustomizedByCode(code);
+        if (optional == null || optional.isEmpty()) {
+            return ComCodeResponse.builder().code(code).name(null).build();
+        }
+        MeasureCustomized entity = optional.get();
+        return ComCodeResponse.builder()
+                .code(entity.getCode())
+                .name(entity.getName())
+                .build();
+    }
+
+    private ComCodeResponse resolveMeasureAccount(String code, String lang) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        Optional<MeasureAccount> optional = lookUpCodeQueryPort.findMeasureAccountByCode(code);
+        if (optional == null || optional.isEmpty()) {
+            return ComCodeResponse.builder().code(code).name(null).build();
+        }
+        MeasureAccount entity = optional.get();
+        return ComCodeResponse.builder()
+                .code(entity.getCode())
+                .name(resolveName(entity.getName(), entity.getNameEn(), lang))
+                .build();
+    }
+
+    private String resolveName(String name, String nameEn, String lang) {
+        if ("en".equalsIgnoreCase(lang) && nameEn != null && !nameEn.isBlank()) {
+            return nameEn;
+        }
+        return name;
     }
 }
