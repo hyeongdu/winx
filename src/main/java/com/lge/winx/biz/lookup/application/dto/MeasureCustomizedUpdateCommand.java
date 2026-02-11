@@ -1,0 +1,16 @@
+package com.lge.winx.biz.lookup.application.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class MeasureCustomizedUpdateCommand {
+    private String name;
+    private Integer sortOrder;
+    private Boolean isActive;
+}

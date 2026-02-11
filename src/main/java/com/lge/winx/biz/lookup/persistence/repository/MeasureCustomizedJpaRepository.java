@@ -2,12 +2,31 @@ package com.lge.winx.biz.lookup.persistence.repository;
 
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.querydsl.QuerydslPredicateExecutor;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface MeasureCustomizedJpaRepository extends JpaRepository<MeasureCustomized, String>, JpaSpecificationExecutor<MeasureCustomized> {
+public interface MeasureCustomizedJpaRepository extends JpaRepository<MeasureCustomized, String>, JpaSpecificationExecutor<MeasureCustomized>, QuerydslPredicateExecutor<MeasureCustomized> {
 
     List<MeasureCustomized> findByIsActiveTrueOrderBySortOrderAsc();
+
+    Optional<MeasureCustomized> findFirstByCodeStartingWithOrderByCodeDesc(String prefix);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndCodeNot(String name, String code);
+
+    @Modifying
+    @Query("UPDATE MeasureCustomized e SET e.sortOrder = e.sortOrder + 1 WHERE e.sortOrder >= :fromInclusive")
+    void incrementSortOrderFrom(@Param("fromInclusive") int fromInclusive);
+
+    @Modifying
+    @Query("UPDATE MeasureCustomized e SET e.sortOrder = e.sortOrder + 1 WHERE e.sortOrder >= :fromInclusive AND e.code <> :excludeCode")
+    void incrementSortOrderFromExcept(@Param("fromInclusive") int fromInclusive, @Param("excludeCode") String excludeCode);
 }
