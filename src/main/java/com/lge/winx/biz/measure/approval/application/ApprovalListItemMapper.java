@@ -75,6 +75,7 @@ public final class ApprovalListItemMapper {
                 .currentApproverTitleCode(approverUser != null ? approverUser.getPositionCode() : null)
                 .currentApproverTitleName(null)
                 .requestDate(raw.getRequestDate())
+                .approverRequestedDate(raw.getApproverRequestedDate())
                 .approvedDate(raw.getApprovedDate())
                 .viewerRoleOnMeasure(raw.getViewerRoleOnMeasure())
                 .currentApproverOrder(raw.getCurrentApproverOrder())

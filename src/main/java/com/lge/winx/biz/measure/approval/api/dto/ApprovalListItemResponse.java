@@ -78,8 +78,10 @@ public class ApprovalListItemResponse {
     @Schema(description = "승인자 직급 명 (com_code.position_code 명)")
     private String approverUserTitleName;
 
-    @Schema(description = "요청일 (measure_approval.request_date)")
+    @Schema(description = "최초 요청일 (measure_approval.request_date)")
     private LocalDateTime requestDate;
+    @Schema(description = "표시 중인 승인자 행의 요청일 (measure_approver.requested_date)")
+    private LocalDateTime approverRequestedDate;
     @Schema(description = "승인일 (measure_approval.approved_date)")
     private LocalDateTime approvedDate;
 
@@ -127,6 +129,7 @@ public class ApprovalListItemResponse {
                 .approverUserTitleCode(dto.getCurrentApproverTitleCode())
                 .approverUserTitleName(dto.getCurrentApproverTitleName())
                 .requestDate(dto.getRequestDate())
+                .approverRequestedDate(dto.getApproverRequestedDate())
                 .approvedDate(dto.getApprovedDate())
                 .boardCoachId(dto.getBoardCoachId())
                 .pmoId(dto.getPmoId())

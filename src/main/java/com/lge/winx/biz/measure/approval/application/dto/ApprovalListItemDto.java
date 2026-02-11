@@ -82,6 +82,8 @@ public class ApprovalListItemDto {
 
     /** 최초 요청일 (measure_approval.request_date) */
     private LocalDateTime requestDate;
+    /** 표시 중인 승인자 행의 요청일 (measure_approver.requested_date). 역할별: PMO/Admin/Owner/BoardCoach=approval_order 최대(현재 대기자), Controller/Leader=자기 차례 행 */
+    private LocalDateTime approverRequestedDate;
     /** 승인일 (measure_approval.approved_date). 최종 승인 완료 시 값 존재 */
     private LocalDateTime approvedDate;
 

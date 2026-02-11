@@ -41,7 +41,10 @@ public class ApprovalListRawItem {
     private String viewerRoleOnMeasure;
     /** 현재(또는 마지막) 승인자의 approval_order. UI에서 controller=1만, leader=2,3만 노출 등에 사용 */
     private Integer currentApproverOrder;
+    /** 최초 요청일 (measure_approval.request_date) */
     private LocalDateTime requestDate;
+    /** 표시 중인 승인자 행의 요청일 (measure_approver.requested_date). PMO/Admin/Owner/BoardCoach=현재 대기자, Controller/Leader=자기 차례 행 */
+    private LocalDateTime approverRequestedDate;
     private LocalDateTime approvedDate;
     /** 해당 measure의 Board Coach 사용자 ID (node_measure.board_coach_id) */
     private Long boardCoachId;

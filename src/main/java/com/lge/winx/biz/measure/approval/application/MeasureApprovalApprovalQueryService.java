@@ -71,14 +71,12 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
         if (roleCodeOpt.isEmpty()) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED);
         }
-        // admin,pmo는 business 기준 권한 , 나머지는 각 measure의 권한 확인
+        // admin,pmo는 business 기준 권한, 나머지는 각 measure의 권한 확인
         boolean isPmoOrAdmin = roleCodeOpt
                 .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
                 .isPresent();
-        boolean restrictToMyMeasures = !isPmoOrAdmin;
-        // 페이지네이션 조건 검증
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
-        ApprovalListQueryFilter filter = toFilter(request, businessId, contextUserId, restrictToMyMeasures);
+        ApprovalListQueryFilter filter = toFilter(request, businessId, contextUserId, isPmoOrAdmin);
         // 데이터 찾기 - 조건 필터링
         Page<ApprovalListRawItem> rawPage = measureApprovalListQueryPort.findAll(pageable, filter);
         List<ApprovalListRawItem> rawContent = rawPage.getContent();
@@ -137,11 +135,12 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
      * </ul>
      */
     private static ApprovalListQueryFilter toFilter(ApprovalListRequest request,
-                                                    Long businessId, Long contextUserId, boolean restrictToMyMeasures) {
+                                                    Long businessId, Long contextUserId, boolean isPmoOrAdmin) {
         return ApprovalListQueryFilter.builder()
                 .businessId(businessId)
                 .contextUserId(contextUserId)
-                .restrictToMyMeasures(restrictToMyMeasures)
+                .restrictToMyMeasures(!isPmoOrAdmin)
+                .viewerIsPmoOrAdmin(isPmoOrAdmin)
                 .measureIds(request.getMeasureIds())
                 .measureOwnerIds(request.getMeasureOwnerIds())
                 .approverIds(request.getApproverIds())

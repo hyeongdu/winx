@@ -27,6 +27,8 @@ public class ApprovalListQueryFilter {
     private Long businessId;
     /** true: contextUserId가 measure_owner_id / module_leader_id / module_controller_id 중 하나인 Measure의 승인 건만 조회 (일반 사용자). false: 해당 사업 전체 (PMO/Admin) */
     private boolean restrictToMyMeasures;
+    /** true: 조회자가 해당 비즈니스(businessId)의 PMO 또는 Admin. 이 경우 표시용 승인상태는 measure_approver 전체가 모두 승인(01)일 때만 "승인", 하나라도 요청(00)이면 "요청". */
+    private boolean viewerIsPmoOrAdmin;
     /** 로그인 사용자 ID (member_no). restrictToMyMeasures=true일 때 본인 Measure 조건에 사용 */
     private Long contextUserId;
     /** Measure ID 목록 필터 (node_measure.id) */
