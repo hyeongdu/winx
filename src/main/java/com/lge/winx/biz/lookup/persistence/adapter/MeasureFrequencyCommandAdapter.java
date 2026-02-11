@@ -3,6 +3,7 @@ package com.lge.winx.biz.lookup.persistence.adapter;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.port.MeasureFrequencyCommandPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureFrequencyJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -43,6 +44,11 @@ public class MeasureFrequencyCommandAdapter implements MeasureFrequencyCommandPo
     @Transactional
     public void shiftSortOrderFromExcept(int fromInclusive, String excludeCode) {
         measureFrequencyJpaRepository.incrementSortOrderFromExcept(fromInclusive, excludeCode);
+    }
+
+    @Override
+    public List<MeasureFrequency> findAllOrderBySortOrderAsc() {
+        return measureFrequencyJpaRepository.findAllOrderBySortOrderAsc();
     }
 
     @Override

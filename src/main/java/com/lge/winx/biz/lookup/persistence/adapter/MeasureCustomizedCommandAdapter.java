@@ -3,6 +3,7 @@ package com.lge.winx.biz.lookup.persistence.adapter;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.port.MeasureCustomizedCommandPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureCustomizedJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -43,6 +44,11 @@ public class MeasureCustomizedCommandAdapter implements MeasureCustomizedCommand
     @Transactional
     public void shiftSortOrderFromExcept(int fromInclusive, String excludeCode) {
         measureCustomizedJpaRepository.incrementSortOrderFromExcept(fromInclusive, excludeCode);
+    }
+
+    @Override
+    public List<MeasureCustomized> findAllOrderBySortOrderAsc() {
+        return measureCustomizedJpaRepository.findAllOrderBySortOrderAsc();
     }
 
     @Override

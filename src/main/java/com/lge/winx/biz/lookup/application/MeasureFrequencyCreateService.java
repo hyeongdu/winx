@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.application.dto.MeasureFrequencyCreateCommand;
 import com.lge.winx.biz.lookup.application.port.MeasureFrequencyCreateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.port.MeasureFrequencyCommandPort;
+import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -37,6 +38,7 @@ public class MeasureFrequencyCreateService implements MeasureFrequencyCreateUseC
         entity.setSortOrder(command.getSortOrder());
         entity.setIsActive(command.getIsActive() != null ? command.getIsActive() : true);
         entity.setRegId(regId);
+        entity.setRegDtm(AppClock.nowDateTime());
         measureFrequencyCommandPort.save(entity);
         return code;
     }

@@ -4,10 +4,11 @@ import com.lge.winx.biz.lookup.application.dto.MeasureCustomizedUpdateCommand;
 import com.lge.winx.biz.lookup.application.port.MeasureCustomizedUpdateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.port.MeasureCustomizedCommandPort;
+import java.util.List;
+import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,8 +35,23 @@ public class MeasureCustomizedUpdateService implements MeasureCustomizedUpdateUs
         entity.setSortOrder(newSort);
         entity.setIsActive(command.getIsActive());
         entity.setUpdId(ContextInfoUtil.getContextMemberNoToString());
-        entity.setUpdDtm(LocalDateTime.now());
+        entity.setUpdDtm(AppClock.nowDateTime());
         measureCustomizedCommandPort.save(entity);
+        renumberSortOrder();
         return code;
+    }
+
+    /** 전체 행을 현재 순서대로 1..n 재부여. */
+    private void renumberSortOrder() {
+        String updId = ContextInfoUtil.getContextMemberNoToString();
+        var now = AppClock.nowDateTime();
+        List<MeasureCustomized> list = measureCustomizedCommandPort.findAllOrderBySortOrderAsc();
+        for (int i = 0; i < list.size(); i++) {
+            MeasureCustomized e = list.get(i);
+            e.setSortOrder(i + 1);
+            e.setUpdId(updId);
+            e.setUpdDtm(now);
+            measureCustomizedCommandPort.save(e);
+        }
     }
 }

@@ -27,9 +27,37 @@ public interface MeasureAccountJpaRepository extends JpaRepository<MeasureAccoun
 
     boolean existsByNameEnIgnoreCaseAndCodeNot(String nameEn, String code);
 
+    /** level=1 행들만 sortOrder 오름차순, 동일 시 기타 KPI(AC0000)는 맨 뒤. level 1 순서 재부여(1..n) 시 사용. */
+    @Query("SELECT e FROM MeasureAccount e WHERE e.level = 1 ORDER BY e.sortOrder ASC, CASE WHEN e.code = 'AC0000' THEN 1 ELSE 0 END ASC")
+    List<MeasureAccount> findLevel1OrderBySortOrderAscOtherKpiLast();
+
+    /** 같은 부모(parentCode) 밑 자식(level 2)만 sortOrder 오름차순. level 2 순서 재부여(1..n) 시 사용. */
+    @Query("SELECT e FROM MeasureAccount e WHERE e.parentCode = :parentCode ORDER BY e.sortOrder ASC")
+    List<MeasureAccount> findChildrenByParentCodeOrderBySortOrderAsc(@Param("parentCode") String parentCode);
+
+    /** level=1 행만: sortOrder >= fromInclusive 인 행(AC0000 포함) sortOrder +1. 부모(level 1) 등록 시 사용. */
+    @Modifying
+    @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.level = 1 AND e.sortOrder >= :fromInclusive")
+    void incrementSortOrderFrom(@Param("fromInclusive") int fromInclusive);
+
     @Modifying
     @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.sortOrder >= :fromInclusive AND e.code <> 'AC0000'")
     void incrementSortOrderFromExcludeOtherKpi(@Param("fromInclusive") int fromInclusive);
+
+    /** 같은 부모(parentCode) 안에서 sortOrder >= fromInclusive 인 행만 +1. 자식(level 2) 등록 시 형제들만 밀 때 사용. 기타 KPI(level 1)는 영향 없음. */
+    @Modifying
+    @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.parentCode = :parentCode AND e.sortOrder >= :fromInclusive")
+    void incrementSortOrderFromForParent(@Param("fromInclusive") int fromInclusive, @Param("parentCode") String parentCode);
+
+    /** level=1 행만: sortOrder >= fromInclusive 이고 code != excludeCode 인 행 +1. 부모(level 1) 수정 시 level 1 내에서만 밀기. */
+    @Modifying
+    @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.level = 1 AND e.sortOrder >= :fromInclusive AND e.code <> :excludeCode")
+    void incrementSortOrderFromExcept(@Param("fromInclusive") int fromInclusive, @Param("excludeCode") String excludeCode);
+
+    /** 같은 부모(parentCode) 안에서 sortOrder >= fromInclusive 이고 code != excludeCode 인 행만 +1. 자식(level 2) 수정 시 형제만 밀기, 이동 대상 행 제외. */
+    @Modifying
+    @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.parentCode = :parentCode AND e.sortOrder >= :fromInclusive AND e.code <> :excludeCode")
+    void incrementSortOrderFromForParentExcept(@Param("fromInclusive") int fromInclusive, @Param("parentCode") String parentCode, @Param("excludeCode") String excludeCode);
 
     @Modifying
     @Query("UPDATE MeasureAccount e SET e.sortOrder = e.sortOrder + 1 WHERE e.sortOrder >= :fromInclusive AND e.code <> :excludeCode AND e.code <> 'AC0000'")

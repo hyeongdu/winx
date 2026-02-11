@@ -3,6 +3,7 @@ package com.lge.winx.biz.lookup.persistence.adapter;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.MeasureTypeCommandPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureTypeJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -43,6 +44,11 @@ public class MeasureTypeCommandAdapter implements MeasureTypeCommandPort {
     @Transactional
     public void shiftSortOrderFromExcept(int fromInclusive, String excludeCode) {
         measureTypeJpaRepository.incrementSortOrderFromExcept(fromInclusive, excludeCode);
+    }
+
+    @Override
+    public List<MeasureType> findAllOrderBySortOrderAsc() {
+        return measureTypeJpaRepository.findAllOrderBySortOrderAsc();
     }
 
     @Override

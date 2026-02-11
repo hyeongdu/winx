@@ -16,6 +16,10 @@ public interface MeasureFrequencyJpaRepository extends JpaRepository<MeasureFreq
 
     List<MeasureFrequency> findByIsActiveTrueOrderBySortOrderAsc();
 
+    /** 전체 sortOrder 오름차순. 수정 후 1..n 재부여 시 사용. */
+    @Query("SELECT e FROM MeasureFrequency e ORDER BY e.sortOrder ASC")
+    List<MeasureFrequency> findAllOrderBySortOrderAsc();
+
     Optional<MeasureFrequency> findFirstByCodeStartingWithOrderByCodeDesc(String prefix);
 
     boolean existsByNameIgnoreCase(String name);
