@@ -135,41 +135,40 @@ public class NodeDeleteHistoryQueryService implements NodeDeleteHistoryQueryUseC
 
     private NodeInfo resolveFolderInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.folderPath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName());
         return new NodeInfo(NodeType.FOLDER, nodeId, ctx.getBusinessId(), ctx.getFolderName(), path);
     }
 
     private NodeInfo resolveModuleInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.modulePath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName());
         return new NodeInfo(NodeType.MODULE, nodeId, ctx.getBusinessId(), ctx.getModuleName(), path);
     }
 
     private NodeInfo resolveWorkstreamInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.workstreamPath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
-                ctx.getWorkstreamName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(), ctx.getWorkstreamName());
         return new NodeInfo(NodeType.WORKSTREAM, nodeId, ctx.getBusinessId(), ctx.getWorkstreamName(), path);
     }
 
     private NodeInfo resolveProjectInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.projectPath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
-                ctx.getWorkstreamName(), ctx.getProjectName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
+                ctx.getWorkstreamName(), ctx.getProjectName());
         return new NodeInfo(NodeType.PROJECT, nodeId, ctx.getBusinessId(), ctx.getProjectName(), path);
     }
 
     private NodeInfo resolveInitiativeInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.initiativePath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
-                ctx.getWorkstreamName(), ctx.getProjectName(), ctx.getInitiativeName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
+                ctx.getWorkstreamName(), ctx.getProjectName(), ctx.getInitiativeName());
         return new NodeInfo(NodeType.INITIATIVE, nodeId, ctx.getBusinessId(), ctx.getInitiativeName(), path);
     }
 
     private NodeInfo resolveMeasureInfo(Long nodeId, ResolveCache cache) {
         NodePathContextDto ctx = cache.measurePath(nodeId);
-        String path = joinPath(List.of(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
-                ctx.getWorkstreamName(), ctx.getProjectName(), ctx.getInitiativeName(), ctx.getMeasureName()));
+        String path = joinPath(ctx.getBusinessName(), ctx.getFolderName(), ctx.getModuleName(),
+                ctx.getWorkstreamName(), ctx.getProjectName(), ctx.getInitiativeName(), ctx.getMeasureName());
         return new NodeInfo(NodeType.MEASURE, nodeId, ctx.getBusinessId(), ctx.getMeasureName(), path);
     }
 
@@ -184,7 +183,7 @@ public class NodeDeleteHistoryQueryService implements NodeDeleteHistoryQueryUseC
         return cache.userName(userId, userExistenceUseCase).orElse(regId);
     }
 
-    private String joinPath(List<String> parts) {
+    private String joinPath(String... parts) {
         StringJoiner joiner = new StringJoiner(" > ");
         for (String part : parts) {
             if (part != null && !part.isBlank()) {
