@@ -71,8 +71,8 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
     private static MeasurePotential toPotential(MeasurePotentialPlan plan, String regId, LocalDateTime now) {
         MeasurePotential p = new MeasurePotential();
         p.setNodeMeasureId(plan.getNodeMeasureId());
-        p.setAccountCode(plan.getMeasureAccountCode());
-        p.setAccountName(plan.getMeasureAccountName());
+        p.setMeasureAccountCode(plan.getMeasureAccountCode());
+        p.setMeasureAccountName(plan.getMeasureAccountName());
         p.setTrackingId(plan.getTrackingId());
         p.setIsActive(plan.getIsActive());
         p.setRegId(regId);
@@ -85,8 +85,8 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
     private static MeasurePotentialHistory toPotentialHistory(MeasurePotential potential, String regId, LocalDateTime now) {
         MeasurePotentialHistory h = new MeasurePotentialHistory();
         h.setMeasurePotentialId(potential.getId());
-        h.setAccountCode(potential.getAccountCode());
-        h.setAccountName(potential.getAccountName());
+        h.setMeasureAccountCode(potential.getMeasureAccountCode());
+        h.setMeasureAccountName(potential.getMeasureAccountName());
         h.setTrackingId(potential.getTrackingId());
         h.setVersion(VERSION_ZERO);
         h.setRegId(regId);
@@ -137,6 +137,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         h.setAmountNov(detail.getAmountNov());
         h.setAmountDec(detail.getAmountDec());
         h.setTotalAmount(detail.getTotalAmount());
+        h.setIsChangedTotalAmount(Boolean.FALSE);
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;

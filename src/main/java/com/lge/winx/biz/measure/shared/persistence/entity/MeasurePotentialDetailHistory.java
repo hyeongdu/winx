@@ -111,6 +111,9 @@ public class MeasurePotentialDetailHistory {
     @Column(name = "is_changed_dec")
     private Boolean isChangedDec;
 
+    @Column(name = "is_changed_total_amount")
+    private Boolean isChangedTotalAmount;
+
     @Column(name = "reg_id", length = 255)
     private String regId;
 

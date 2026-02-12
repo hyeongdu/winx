@@ -89,8 +89,8 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setDetailId(detail.getId());
         response.setMeasureId(potential.getNodeMeasureId());
         response.setTrackingId(String.valueOf(potential.getTrackingId()));
-        response.setAccountCode(potential.getAccountCode());
-        response.setAccountName(potential.getAccountName());
+        response.setAccountCode(potential.getMeasureAccountCode());
+        response.setAccountName(potential.getMeasureAccountName());
         response.setYear(detail.getYear());
         response.setJan(detail.getAmountJan());
         response.setFeb(detail.getAmountFeb());

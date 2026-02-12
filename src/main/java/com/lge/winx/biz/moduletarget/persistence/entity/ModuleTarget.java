@@ -27,6 +27,9 @@ public class ModuleTarget {
     @Column(name = "node_module_id")
     private Long nodeModuleId;
 
+    @Column(name = "node_business_id")
+    private Long nodeBusinessId;
+
     @Column(name = "year")
     private Integer year;
 
@@ -65,6 +68,9 @@ public class ModuleTarget {
 
     @Column(name = "amount_dec", precision = 15, scale = 2)
     private BigDecimal amountDec;
+
+    @Column(name = "total_amount", precision = 15, scale = 2)
+    private BigDecimal totalAmount;
 
     @Column(name = "is_active")
     private Boolean isActive;
