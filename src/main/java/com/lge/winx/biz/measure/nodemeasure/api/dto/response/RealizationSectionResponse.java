@@ -9,12 +9,24 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-/**
- * 패키지 내부 전용 DTO (외부에서 직접 사용하지 않음).
- */
-@Schema(description = "수익화 섹션 DTO (필드 추가 예정)")
+@Schema(description = "Realization section response")
 public class RealizationSectionResponse {
 
-    @Schema(description = "승인 내역 목록")
+    @Schema(description = "반영시작시점", example = "2026-02")
+    private String realizationStartPoint;
+
+    @Schema(description = "누적개월수", example = "27")
+    private Integer cumulativeMonths;
+
+    @Schema(description = "누적손익효과", example = "1.0")
+    private String cumulativeProfitEffect;
+
+    @Schema(description = "Currency", example = "KRW")
+    private String currency;
+
+    @Schema(description = "Plan vs realization rows")
+    private List<RealizationRowResponse> rows;
+
+    @Schema(description = "Approval histories")
     private List<ApprovalHistoryDto> approvalHistories;
 }
