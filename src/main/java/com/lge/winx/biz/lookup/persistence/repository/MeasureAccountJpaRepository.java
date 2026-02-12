@@ -16,6 +16,8 @@ public interface MeasureAccountJpaRepository extends JpaRepository<MeasureAccoun
 
     List<MeasureAccount> findByIsActiveTrueOrderBySortOrderAsc();
 
+    List<MeasureAccount> findByIsActiveFalseOrderBySortOrderAsc();
+
     @Query("SELECT e FROM MeasureAccount e WHERE e.code LIKE 'AC%' AND e.code <> 'AC0000' ORDER BY e.code DESC")
     List<MeasureAccount> findTop1ByCodeLikeAcExcludeOtherKpiOrderByCodeDesc(Pageable pageable);
 

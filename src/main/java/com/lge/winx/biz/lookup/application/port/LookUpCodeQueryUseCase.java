@@ -13,4 +13,7 @@ public interface LookUpCodeQueryUseCase {
     List<LookupCodeResponse> getMeasureCustomized(String lang);
 
     List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang);
+
+    /** isActive null: 전체, true: 활성만, false: 비활성만. null이면 기존 getMeasureAccount(lang)와 동일(전체). */
+    List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Boolean isActive);
 }

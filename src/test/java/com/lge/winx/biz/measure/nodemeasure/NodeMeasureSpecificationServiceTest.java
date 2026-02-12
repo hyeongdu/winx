@@ -7,6 +7,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureSpecificationService;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
@@ -52,6 +53,9 @@ class NodeMeasureSpecificationServiceTest {
     @Mock
     private LookUpCodeQueryPort lookUpCodeQueryPort;
 
+    @Mock
+    private MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+
     @InjectMocks
     private NodeMeasureSpecificationService nodeMeasureSpecificationService;
 
@@ -73,6 +77,8 @@ class NodeMeasureSpecificationServiceTest {
         when(lookUpCodeQueryPort.findMeasureFrequencyByCode("FREQ01")).thenReturn(Optional.of(createFrequency()));
         when(lookUpCodeQueryPort.findMeasureCustomizedByCode("CUST01")).thenReturn(Optional.of(createCustomized()));
         when(lookUpCodeQueryPort.findMeasureAccountByCode("ACC01")).thenReturn(Optional.of(createAccount()));
+        when(measureApprovalHistoryQueryUseCase.getApprovalHistoryByMeasureAndLevel(1L, "01", "ko"))
+                .thenReturn(List.of());
 
         SpecificationSectionResponse response = nodeMeasureSpecificationService.getSpecification(1L, "ko");
 

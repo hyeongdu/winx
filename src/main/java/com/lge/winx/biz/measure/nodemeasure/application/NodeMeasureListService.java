@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -112,17 +113,17 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
 
-        //TODO: 수정필요
-        response.setStatus("In Progress");
+        response.setStatus(toMeasureStatusName(dto.getMeasureStatusCode()));
         response.setDepartment(new ComCodeResponse("01", "IT Dept"));
         response.setApprovalInfo(toApprovalInfo(dto, approvalInfo.get(dto.getId())));
         response.setMeasureOwner(dto.getMeasureOwnerId() != null
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
                 : null);
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
-        response.setTasks(dto.getTasks() == null
+        response.setUpdDtm(dto.getUpdDtm());
+        response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
                 ? null
-                : dto.getTasks().stream().map(this::toTaskResponse).toList());
+                : toTaskResponse(dto.getTasks().get(0)));
         return response;
     }
 
@@ -144,6 +145,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
             return null;
         }
         return MeasureLevelCode.fromCode(measureLevelCode).getGateLevelName();
+    }
+
+    private String toMeasureStatusName(String measureStatusCode) {
+        return ComMeasureStatusCode.fromCode(measureStatusCode).getName();
     }
 
     private NodeMeasureListResponse.SubmissionResponse toSubmissionResponse(MeasureSubmissionBriefDto dto) {

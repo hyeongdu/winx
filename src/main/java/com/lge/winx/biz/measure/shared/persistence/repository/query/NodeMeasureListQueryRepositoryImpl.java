@@ -66,7 +66,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         Map<Long, MeasureSubmissionBriefDto> submissionByMeasureId =
                 findSubmissionByMeasureId(ids, today);
         Map<Long, List<MeasureTaskBriefDto>> tasksByMeasureId =
-                findTasksByMeasureId(ids, today);
+                findTasksByMeasureId(ids);
 
         List<NodeMeasureListItemDto> content = measures.stream()
                 .map(measure -> toDto(measure,
@@ -110,22 +110,27 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 ));
     }
 
-    private Map<Long, List<MeasureTaskBriefDto>> findTasksByMeasureId(List<Long> ids, LocalDate today) {
+    private Map<Long, List<MeasureTaskBriefDto>> findTasksByMeasureId(List<Long> ids) {
         if (ids.isEmpty()) {
             return Map.of();
         }
         List<MeasureTask> tasks = entityManager.createQuery(
                         "select t from MeasureTask t " +
-                                "where t.nodeMeasureId in :ids and t.startDate <= :today and t.endDate >= :today",
+                                "where t.nodeMeasureId in :ids " +
+                                "and not exists (" +
+                                "  select 1 from MeasureTask t2 " +
+                                "  where t2.nodeMeasureId = t.nodeMeasureId " +
+                                "    and (t2.regDtm > t.regDtm or (t2.regDtm = t.regDtm and t2.id > t.id))" +
+                                ")",
                         MeasureTask.class)
                 .setParameter("ids", ids)
-                .setParameter("today", today)
                 .getResultList();
 
         return tasks.stream()
-                .collect(Collectors.groupingBy(
+                .collect(Collectors.toMap(
                         MeasureTask::getNodeMeasureId,
-                        Collectors.mapping(this::toTaskDto, Collectors.toList())
+                        task -> List.of(toTaskDto(task)),
+                        (existing, replacement) -> existing
                 ));
     }
 
@@ -137,8 +142,10 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         dto.setTrackingId(measure.getTrackingId());
         dto.setName(measure.getName());
         dto.setMeasureLevelCode(measure.getMeasureLevelCode());
+        dto.setMeasureStatusCode(measure.getMeasureStatusCode());
         dto.setMeasureOwnerId(measure.getMeasureOwnerId());
         dto.setRegDtm(measure.getRegDtm());
+        dto.setUpdDtm(measure.getUpdDtm());
         dto.setSubmission(submission);
         dto.setTasks(tasks);
         return dto;
