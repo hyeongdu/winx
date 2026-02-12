@@ -26,11 +26,11 @@ public class MeasurePotential {
     @Column(name = "node_measure_id")
     private Long nodeMeasureId;
 
-    @Column(name = "account_code", length = 50)
-    private String accountCode;
+    @Column(name = "measure_account_code", length = 50)
+    private String measureAccountCode;
 
-    @Column(name = "account_name", length = 200)
-    private String accountName;
+    @Column(name = "measure_account_name", length = 200)
+    private String measureAccountName;
 
     @Column(name = "tracking_id")
     private Integer trackingId;

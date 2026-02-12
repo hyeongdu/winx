@@ -224,7 +224,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 for (int i = 0; i < potentials.size(); i++) {
                     MeasurePotential potential = potentials.get(i);
                     String row = String.valueOf(i + 1);
-                    validateField(missingFields, "Potential Account (row " + row + ")", potential.getAccountCode());
+                    validateField(missingFields, "Potential Account (row " + row + ")", potential.getMeasureAccountCode());
 
                     if (potential.getId() == null) {
                         missingFields.add("Potential Detail (row " + row + ")");
