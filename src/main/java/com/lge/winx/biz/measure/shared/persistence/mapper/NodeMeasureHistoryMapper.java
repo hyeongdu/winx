@@ -29,9 +29,26 @@ public class NodeMeasureHistoryMapper {
         history.setIsActive(command.getIsActive());
         history.setVersion(command.getVersion());
         history.setMeasureChangeTypeCode(command.getMeasureChangeTypeCode());
+        history.setIsChangedDescription(defaultFalse(command.getIsChangedDescription()));
+        history.setIsChangedMeasureLevelCode(defaultFalse(command.getIsChangedMeasureLevelCode()));
+        history.setIsChangedMeasureOwnerId(defaultFalse(command.getIsChangedMeasureOwnerId()));
+        history.setIsChangedPmoId(defaultFalse(command.getIsChangedPmoId()));
+        history.setIsChangedModuleControllerId(defaultFalse(command.getIsChangedModuleControllerId()));
+        history.setIsChangedModuleLeaderId(defaultFalse(command.getIsChangedModuleLeaderId()));
+        history.setIsChangedBoardCoachId(defaultFalse(command.getIsChangedBoardCoachId()));
+        history.setIsChangedIsActive(defaultFalse(command.getIsChangedIsActive()));
+        history.setIsChangedMeasureStatusCode(defaultFalse(command.getIsChangedMeasureStatusCode()));
+        history.setIsChangedMeasureTypeCode(defaultFalse(command.getIsChangedMeasureTypeCode()));
+        history.setIsChangedMeasureFrequencyCode(defaultFalse(command.getIsChangedMeasureFrequencyCode()));
+        history.setIsChangedMeasureCustomizedCode(defaultFalse(command.getIsChangedMeasureCustomizedCode()));
+        history.setIsChangedAssumptionOfMeasure(defaultFalse(command.getIsChangedAssumptionOfMeasure()));
         history.setRegId(regId);
         history.setRegDtm(AppClock.nowDateTime());
         return history;
+    }
+
+    private static Boolean defaultFalse(Boolean value) {
+        return value != null ? value : Boolean.FALSE;
     }
 
     /** 변경 이력 전용: version=null, is_changed_* 매핑 */

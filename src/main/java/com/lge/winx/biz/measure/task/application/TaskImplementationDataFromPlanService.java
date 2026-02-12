@@ -67,15 +67,21 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
     private static MeasureTaskHistory toTaskHistory(MeasureTask task, String regId, LocalDateTime now) {
         MeasureTaskHistory h = new MeasureTaskHistory();
         h.setMeasureTaskId(task.getId());
-        h.setName(task.getAction());
+        h.setAction(task.getAction());
         h.setTaskStatusCode(task.getTaskStatusCode());
         h.setStartDate(task.getStartDate());
         h.setEndDate(task.getEndDate());
         h.setDiffEndDay(task.getDiffEndDay());
-        h.setComment(task.getRemarks());
+        h.setRemarks(task.getRemarks());
         h.setTrackingId(task.getTrackingId());
         h.setVersion(VERSION_ZERO);
         h.setTaskChangeTypeCode(ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode());
+        h.setIsChangedAction(Boolean.FALSE);
+        h.setIsChangedTaskStatusCode(Boolean.FALSE);
+        h.setIsChangedStartDate(Boolean.FALSE);
+        h.setIsChangedEndDate(Boolean.FALSE);
+        h.setIsChangedDiffEndDay(Boolean.FALSE);
+        h.setIsChangedRemarks(Boolean.FALSE);
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;
