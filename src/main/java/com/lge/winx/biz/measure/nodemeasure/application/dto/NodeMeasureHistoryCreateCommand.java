@@ -28,6 +28,21 @@ public class NodeMeasureHistoryCreateCommand {
     private Integer version;
     private String measureChangeTypeCode;
 
+    /** 외부에서 주입. null이면 mapper에서 false 처리 */
+    private Boolean isChangedDescription;
+    private Boolean isChangedMeasureLevelCode;
+    private Boolean isChangedMeasureOwnerId;
+    private Boolean isChangedPmoId;
+    private Boolean isChangedModuleControllerId;
+    private Boolean isChangedModuleLeaderId;
+    private Boolean isChangedBoardCoachId;
+    private Boolean isChangedIsActive;
+    private Boolean isChangedMeasureStatusCode;
+    private Boolean isChangedMeasureTypeCode;
+    private Boolean isChangedMeasureFrequencyCode;
+    private Boolean isChangedMeasureCustomizedCode;
+    private Boolean isChangedAssumptionOfMeasure;
+
     public static NodeMeasureHistoryCreateCommand of(CreateNodeMeasureRequest request,
                                                      Long nodeMeasureId,
                                                      String trackingId,

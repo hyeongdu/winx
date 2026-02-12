@@ -139,6 +139,18 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         h.setAmountNov(detail.getAmountNov());
         h.setAmountDec(detail.getAmountDec());
         h.setTotalAmount(detail.getTotalAmount());
+        h.setIsChangedJan(Boolean.FALSE);
+        h.setIsChangedFeb(Boolean.FALSE);
+        h.setIsChangedMar(Boolean.FALSE);
+        h.setIsChangedApr(Boolean.FALSE);
+        h.setIsChangedMay(Boolean.FALSE);
+        h.setIsChangedJun(Boolean.FALSE);
+        h.setIsChangedJul(Boolean.FALSE);
+        h.setIsChangedAug(Boolean.FALSE);
+        h.setIsChangedSep(Boolean.FALSE);
+        h.setIsChangedOct(Boolean.FALSE);
+        h.setIsChangedNov(Boolean.FALSE);
+        h.setIsChangedDec(Boolean.FALSE);
         h.setIsChangedTotalAmount(Boolean.FALSE);
         h.setRegId(regId);
         h.setRegDtm(now);

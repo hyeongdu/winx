@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryCreateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureVersionZeroSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -53,6 +54,7 @@ public class NodeMeasureVersionZeroSaveService implements NodeMeasureVersionZero
         c.setMeasureCustomizedCode(m.getMeasureCustomizedCode());
         c.setAssumptionOfMeasure(m.getAssumptionOfMeasure());
         c.setIsActive(m.getIsActive());
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.CREATE_PLAN.getCode());
         return c;
     }
 }

@@ -5,7 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,8 +27,8 @@ public class MeasureTaskHistory {
     @Column(name = "measure_task_id")
     private Long measureTaskId;
 
-    @Column(name = "name", length = 200)
-    private String name;
+    @Column(name = "action", length = 200)
+    private String action;
 
     @Column(name = "task_status_code", length = 50)
     private String taskStatusCode;
@@ -43,9 +42,8 @@ public class MeasureTaskHistory {
     @Column(name = "diff_end_day")
     private Integer diffEndDay;
 
-    @Lob
-    @Column(name = "comment")
-    private String comment;
+    @Column(name = "remarks", columnDefinition = "TEXT")
+    private String remarks;
 
     @Column(name = "tracking_id")
     private Integer trackingId;
@@ -56,8 +54,8 @@ public class MeasureTaskHistory {
     @Column(name = "task_change_type_code", length = 20)
     private String taskChangeTypeCode;
 
-    @Column(name = "is_changed_name")
-    private Boolean isChangedName;
+    @Column(name = "is_changed_action")
+    private Boolean isChangedAction;
 
     @Column(name = "is_changed_task_status_code")
     private Boolean isChangedTaskStatusCode;
@@ -68,8 +66,11 @@ public class MeasureTaskHistory {
     @Column(name = "is_changed_end_date")
     private Boolean isChangedEndDate;
 
-    @Column(name = "is_changed_comment")
-    private Boolean isChangedComment;
+    @Column(name = "is_changed_diff_end_day")
+    private Boolean isChangedDiffEndDay;
+
+    @Column(name = "is_changed_remarks")
+    private Boolean isChangedRemarks;
 
     @Column(name = "reg_id", length = 255)
     private String regId;
