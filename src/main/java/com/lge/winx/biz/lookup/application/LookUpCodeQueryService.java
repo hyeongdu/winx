@@ -59,8 +59,16 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
-        List<LookupCodeTreeNodeResponse> result = buildAccountTree(nodes);
-        return result;
+        return buildAccountTree(nodes);
+    }
+
+    @Override
+    public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Boolean isActive) {
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive);
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
+                .map(e -> toTreeNode(e, lang))
+                .toList();
+        return buildAccountTree(nodes);
     }
 
     private List<LookupCodeTreeNodeResponse> buildAccountTree(List<LookupCodeTreeNodeResponse> nodes) {
