@@ -1,5 +1,7 @@
 package com.lge.winx.common.enums;
 
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -20,11 +22,17 @@ public enum ComMeasureStatusCode {
     private final String name;
 
     public static ComMeasureStatusCode fromCode(String code) {
+        if (code == null) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID, "measure_status_code must not be null");
+        }
+        if (code.isBlank()) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID, "measure_status_code must not be blank");
+        }
         for (ComMeasureStatusCode e : values()) {
             if (e.getCode().equals(code)) {
                 return e;
             }
         }
-        throw new IllegalArgumentException("Unknown measure_status_code: " + code);
+        throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID, "Unknown measure_status_code: " + code);
     }
 }
