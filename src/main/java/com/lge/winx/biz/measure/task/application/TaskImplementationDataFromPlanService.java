@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskPlanQueryPort;
 import com.lge.winx.biz.measure.task.application.port.TaskImplementationDataFromPlanUseCase;
+import com.lge.winx.common.enums.ComTaskChangeTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDateTime;
@@ -74,6 +75,7 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         h.setComment(task.getRemarks());
         h.setTrackingId(task.getTrackingId());
         h.setVersion(VERSION_ZERO);
+        h.setTaskChangeTypeCode(ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode());
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;
