@@ -101,7 +101,6 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
             }
             validateField(missingFields, "Frequency", nodeMeasure.getMeasureFrequencyCode());
             validateField(missingFields, "Customized", nodeMeasure.getMeasureCustomizedCode());
-            validateField(missingFields, "Measure Description", nodeMeasure.getDescription());
             if (nodeMeasure.getModuleControllerId() == null) {
                 missingFields.add("Controller");
             }
@@ -137,7 +136,8 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 for (int i = 0; i < potentialPlans.size(); i++) {
                     MeasurePotentialPlan plan = potentialPlans.get(i);
                     String row = String.valueOf(i + 1);
-                    validateField(missingFields, "Potential Plan Account (row " + row + ")", plan.getMeasureAccountCode());
+                    validateField(missingFields, "Potential Plan Account (row " + row + ")",
+                            plan.getMeasureAccountCode());
 
                     if (plan.getId() == null) {
                         missingFields.add("Potential Plan Detail (row " + row + ")");
@@ -224,7 +224,8 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                 for (int i = 0; i < potentials.size(); i++) {
                     MeasurePotential potential = potentials.get(i);
                     String row = String.valueOf(i + 1);
-                    validateField(missingFields, "Potential Account (row " + row + ")", potential.getMeasureAccountCode());
+                    validateField(missingFields, "Potential Account (row " + row + ")",
+                            potential.getMeasureAccountCode());
 
                     if (potential.getId() == null) {
                         missingFields.add("Potential Detail (row " + row + ")");
