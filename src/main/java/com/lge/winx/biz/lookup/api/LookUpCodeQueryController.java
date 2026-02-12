@@ -51,7 +51,7 @@ public class LookUpCodeQueryController {
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "Measure Account 계층 목록 조회", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. 최상위 노드의 children에 하위 노드가 재귀적으로 포함됩니다.")
+    @Operation(summary = "Measure Account 계층 목록 조회", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. 활성(is_active=true) 계정만 조회합니다.")
     @GetMapping("/measure-account")
     public BaseResDto<List<LookupCodeTreeNodeResponse>> getMeasureAccount(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
@@ -59,4 +59,17 @@ public class LookUpCodeQueryController {
         List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang);
         return BaseResDto.success(result);
     }
+
+    @Operation(summary = "Measure Account 계층 목록 조회 (isActive 필터)", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. isActive 미입력 시 전체, true: 활성만, false: 비활성만 조회.")
+    @GetMapping("/measure-account/by-active")
+    public BaseResDto<List<LookupCodeTreeNodeResponse>> getMeasureAccountByActive(
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            @Parameter(description = "활성 여부 (미입력: 전체, true: 활성만, false: 비활성만)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive) {
+        List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang, isActive);
+        return BaseResDto.success(result);
+    }
+
+
 }

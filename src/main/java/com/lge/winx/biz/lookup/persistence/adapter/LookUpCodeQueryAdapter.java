@@ -12,6 +12,7 @@ import com.lge.winx.biz.lookup.persistence.repository.MeasureTypeJpaRepository;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -41,6 +42,16 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
     @Override
     public List<MeasureAccount> getActiveMeasureAccount() {
         return measureAccountJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+
+    @Override
+    public List<MeasureAccount> getMeasureAccountByIsActive(Boolean isActive) {
+        if (isActive == null) {
+            return measureAccountJpaRepository.findAll(Sort.by("sortOrder"));
+        }
+        return isActive
+                ? measureAccountJpaRepository.findByIsActiveTrueOrderBySortOrderAsc()
+                : measureAccountJpaRepository.findByIsActiveFalseOrderBySortOrderAsc();
     }
 
     @Override

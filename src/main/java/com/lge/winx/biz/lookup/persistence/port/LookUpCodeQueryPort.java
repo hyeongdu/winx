@@ -17,6 +17,9 @@ public interface LookUpCodeQueryPort {
 
     List<MeasureAccount> getActiveMeasureAccount();
 
+    /** isActive null: 전체, true: 활성만, false: 비활성만. sortOrder 오름차순. */
+    List<MeasureAccount> getMeasureAccountByIsActive(Boolean isActive);
+
     Optional<MeasureType> findMeasureTypeByCode(String code);
 
     Optional<MeasureFrequency> findMeasureFrequencyByCode(String code);
