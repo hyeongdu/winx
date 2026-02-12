@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryC
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
+import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDateTime;
@@ -89,6 +90,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         h.setMeasureAccountName(potential.getMeasureAccountName());
         h.setTrackingId(potential.getTrackingId());
         h.setVersion(VERSION_ZERO);
+        h.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode());
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;
