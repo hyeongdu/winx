@@ -16,16 +16,10 @@ import lombok.Setter;
 @Schema(description = "Measure Account(계정) 관리 목록 항목")
 public class MeasureAccountManagementResponse {
 
-    @Schema(description = "코드")
-    private String code;
-    @Schema(description = "계층 레벨")
-    private Integer level;
-    @Schema(description = "상위 코드")
-    private String parentCode;
-    @Schema(description = "한글 명칭")
-    private String name;
-    @Schema(description = "영문 명칭")
-    private String nameEn;
+    @Schema(description = "Level 1 계정 정보 (level1 행: 본인, level2 행: 부모)")
+    private MeasureAccountLevelInfo level1;
+    @Schema(description = "Level 2 계정 정보 (level1 행: 없음, level2 행: 본인)")
+    private MeasureAccountLevelInfo level2;
     @Schema(description = "설명")
     private String description;
     @Schema(description = "정렬 순서")

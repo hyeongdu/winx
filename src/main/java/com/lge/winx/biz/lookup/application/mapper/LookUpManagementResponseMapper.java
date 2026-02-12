@@ -1,5 +1,6 @@
 package com.lge.winx.biz.lookup.application.mapper;
 
+import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountLevelInfo;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureCustomizedManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResponse;
@@ -58,13 +59,23 @@ public class LookUpManagementResponseMapper {
                 .build();
     }
 
-    public MeasureAccountManagementResponse toMeasureAccountResponse(MeasureAccount e) {
+    /**
+     * @param e 계정 (level1 또는 level2)
+     * @param parent level2인 경우 부모 계정, level1인 경우 null
+     */
+    public MeasureAccountManagementResponse toMeasureAccountResponse(MeasureAccount e, MeasureAccount parent) {
+        MeasureAccountLevelInfo level1Info;
+        MeasureAccountLevelInfo level2Info;
+        if (e.getLevel() != null && e.getLevel() == 2 && parent != null) {
+            level1Info = toLevelInfo(parent);
+            level2Info = toLevelInfo(e);
+        } else {
+            level1Info = toLevelInfo(e);
+            level2Info = null;
+        }
         return MeasureAccountManagementResponse.builder()
-                .code(e.getCode())
-                .level(e.getLevel())
-                .parentCode(e.getParentCode())
-                .name(e.getName())
-                .nameEn(e.getNameEn())
+                .level1(level1Info)
+                .level2(level2Info)
                 .description(e.getDescription())
                 .sortOrder(e.getSortOrder())
                 .isTotal(e.getIsTotal())
@@ -74,6 +85,14 @@ public class LookUpManagementResponseMapper {
                 .regDtm(e.getRegDtm())
                 .updId(e.getUpdId())
                 .updDtm(e.getUpdDtm())
+                .build();
+    }
+
+    private static MeasureAccountLevelInfo toLevelInfo(MeasureAccount e) {
+        return MeasureAccountLevelInfo.builder()
+                .code(e.getCode())
+                .name(e.getName())
+                .nameEn(e.getNameEn())
                 .build();
     }
 }

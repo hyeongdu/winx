@@ -45,8 +45,8 @@ public class LookUpCodeManagementQueryController {
     public BaseResDto<Page<MeasureTypeManagementResponse>> getMeasureTypeForManagement(
             @Parameter(description = "키워드 (한글명/영문명 검색, 옵션)") @RequestParam(required = false) String keyword,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
-            @Parameter(description = "페이징·정렬 (page, size, sort). 기본: size=20, sort=sortOrder,asc")
-            @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
+            @Parameter(description = "페이징·정렬 (page, size, sort). 기본: size=20, sort=sortOrder,asc / isActive,asc")
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
         return BaseResDto.success(measureTypeManagementQueryUseCase.getMeasureTypeForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
@@ -55,7 +55,7 @@ public class LookUpCodeManagementQueryController {
     public BaseResDto<Page<MeasureFrequencyManagementResponse>> getMeasureFrequencyForManagement(
             @Parameter(description = "키워드 (한글명/영문명 검색, 옵션)") @RequestParam(required = false) String keyword,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
-            @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
         return BaseResDto.success(measureFrequencyManagementQueryUseCase.getMeasureFrequencyForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
@@ -64,7 +64,7 @@ public class LookUpCodeManagementQueryController {
     public BaseResDto<Page<MeasureCustomizedManagementResponse>> getMeasureCustomizedForManagement(
             @Parameter(description = "키워드 (한글명 검색, 옵션)") @RequestParam(required = false) String keyword,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
-            @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
         return BaseResDto.success(measureCustomizedManagementQueryUseCase.getMeasureCustomizedForManagement(managementListFilter(keyword, isActive), pageable));
     }
 
@@ -75,7 +75,7 @@ public class LookUpCodeManagementQueryController {
             @Parameter(description = "부모 Account 코드 (선택 시 해당 부모의 직계 자식만 조회, 옵션)") @RequestParam(required = false) String parentCode,
             @Parameter(description = "자식 Account 코드 (선택 시 해당 계정만 조회, 옵션)") @RequestParam(required = false) String childCode,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
-            @ParameterObject @PageableDefault(size = 20, sort = "sortOrder", direction = Sort.Direction.ASC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrderParentChild", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
         MeasureAccountListFilter accountFilter = MeasureAccountListFilter.builder()
                 .keyword(keyword)
                 .parentCode(parentCode)
