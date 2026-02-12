@@ -3,13 +3,15 @@ package com.lge.winx.biz.measure.nodemeasure.api.dto;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
-import java.util.List;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 @Getter
 @Setter
+@ToString
 @NoArgsConstructor
 @Schema(description = "NodeMeasure list response")
 public class NodeMeasureListResponse {
@@ -20,7 +22,7 @@ public class NodeMeasureListResponse {
     @Schema(description = "Tracking ID", example = "TRK-2025-0001")
     private String trackingId;
 
-    @Schema(description = "Measure Name", example = "Cost Optimization")
+    @Schema(description = "Measure name", example = "Cost Optimization")
     private String name;
 
     @Schema(description = "Status", example = "Started")
@@ -29,32 +31,34 @@ public class NodeMeasureListResponse {
     @Schema(description = "Department")
     private ComCodeResponse department;
 
-    @Schema(description = "IL (승인일시)")
+    @Schema(description = "Approval info")
     private ApprovalInfo approvalInfo;
 
-    @Schema(description = "Owner", example = "10001")
+    @Schema(description = "Owner name", example = "Tester")
     private String measureOwner;
 
-    @Schema(description = "Monthly Submission")
+    @Schema(description = "Monthly submission")
     private SubmissionResponse submission;
 
-    @Schema(description = "Annual Potential(백만원)")
+    @Schema(description = "Annual potential")
     private Long annualPotential;
 
-    @Schema(description = "Current Task (started기준)")
-    private List<TaskResponse> tasks;
+    @Schema(description = "Current task")
+    private TaskResponse tasks;
 
+    @Schema(description = "최근 수정일", example = "2026-02-20T10:30:00")
+    private LocalDateTime updDtm;
 
     @Getter
     @Setter
     @NoArgsConstructor
-    @Schema(description = "승인일시")
+    @Schema(description = "Approval info")
     public static class ApprovalInfo {
 
-        @Schema(description = "IL", example = "IL1")
+        @Schema(description = "Level code", example = "IL1")
         private String levelCode;
 
-        @Schema(description = "승인일시", example = "2025-01-15")
+        @Schema(description = "Approval date", example = "2025-01-15")
         private LocalDate date;
     }
 
@@ -64,10 +68,10 @@ public class NodeMeasureListResponse {
     @Schema(description = "Submission info")
     public static class SubmissionResponse {
 
-        @Schema(description = "제출 상태", example = "제출대기")
+        @Schema(description = "Submission status", example = "SUBMITTED")
         private String submissionStatus;
 
-        @Schema(description = "승인일시", example = "2025-01-15")
+        @Schema(description = "Submission date", example = "2025-01-15")
         private LocalDate date;
     }
 
