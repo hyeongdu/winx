@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureRealizationService;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
@@ -19,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +45,8 @@ class NodeMeasureRealizationServiceTest {
     private MeasurePotentialQueryPort measurePotentialQueryPort;
     @Mock
     private MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
+    @Mock
+    private MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
 
     @InjectMocks
     private NodeMeasureRealizationService nodeMeasureRealizationService;
@@ -79,6 +83,9 @@ class NodeMeasureRealizationServiceTest {
         when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(10L)).thenReturn(List.of(planDetail));
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(realization));
         when(measurePotentialDetailQueryPort.findByMeasurePotentialId(20L)).thenReturn(List.of(realizationDetail));
+        when(measureApprovalHistoryQueryUseCase.getApprovalHistoryByMeasureAndLevel(
+                1L, MeasureLevelCode.IL3.getCode(), "ko"
+        )).thenReturn(List.of());
 
         RealizationSectionResponse response = nodeMeasureRealizationService.getRealization(1L, "ko");
 

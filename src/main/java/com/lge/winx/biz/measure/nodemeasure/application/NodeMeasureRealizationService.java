@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
@@ -14,6 +16,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQuer
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
@@ -39,6 +42,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
+    private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
 
     @Override
     public RealizationSectionResponse getRealization(Long id, String lang) {
@@ -69,7 +73,13 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
                 toRow("GAP", gapValues),
                 toRateRow("GAP", rateValues, yearTotalRate)
         ));
-        response.setApprovalHistories(List.of());
+        response.setApprovalHistories(
+                measureApprovalHistoryQueryUseCase
+                        .getApprovalHistoryByMeasureAndLevel(id, MeasureLevelCode.IL3.getCode(), lang)
+                        .stream()
+                        .map(ApprovalHistoryDto::from)
+                        .toList()
+        );
         return response;
     }
 
