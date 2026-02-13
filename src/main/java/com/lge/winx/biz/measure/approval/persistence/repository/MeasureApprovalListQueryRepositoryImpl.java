@@ -130,4 +130,25 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         Long total = countQuery.getSingleResult();
         return total != null ? total : 0L;
     }
+
+    @Override
+    public long countPendingApprovalsForApprover(Long businessId, Integer year, Long approverUserId) {
+        if (businessId == null || year == null || approverUserId == null) {
+            return 0L;
+        }
+        String jpql =
+                "select count(distinct a) from MeasureApproval a " +
+                        "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
+                        "where m.nodeBusinessId = :businessId " +
+                        "and m.startYear <= :year and (m.endYear is null or m.endYear >= :year) " +
+                        "and a.approvalStatusCode = '00' " +
+                        "and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id " +
+                        "and ap.approvalApproverStatusCode = '00' and ap.approverId = :approverUserId)";
+        TypedQuery<Long> query = entityManager.createQuery(jpql, Long.class);
+        query.setParameter("businessId", businessId);
+        query.setParameter("year", year);
+        query.setParameter("approverUserId", approverUserId);
+        Long result = query.getSingleResult();
+        return result != null ? result : 0L;
+    }
 }
