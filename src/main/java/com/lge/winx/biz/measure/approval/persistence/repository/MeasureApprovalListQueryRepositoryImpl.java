@@ -39,11 +39,12 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         params.put("businessId", filter.getBusinessId());
 
         // 조회 조건: measure는 반드시 파라미터 businessId 소속으로 한정 (m.nodeBusinessId = :businessId)
+        // MeasureLevelApproval은 레벨상향(00)일 때만 존재하므로 LEFT JOIN (DROP·권한이관도 목록에 포함)
         // 현재 차례 승인자(REQUEST): 역할별로 "지금 내가 볼 수 있는 단계"만 조회·count에 포함
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
-                        "inner join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
+                        "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
                         "where m.nodeBusinessId = :businessId ");
         if (filter != null) {
