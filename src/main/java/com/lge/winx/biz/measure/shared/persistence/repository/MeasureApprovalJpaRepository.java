@@ -33,4 +33,11 @@ public interface MeasureApprovalJpaRepository extends JpaRepository<MeasureAppro
      * 해당 measure의 레벨상향 승인 건 목록 (이력 조회용).
      */
     List<MeasureApproval> findByNodeMeasureIdAndApprovalTypeCode(Long nodeMeasureId, String approvalTypeCode);
+
+    /**
+     * 해당 measure의 지정 타입 승인 건 중 가장 최근 요청일 기준 1건.
+     * DROP 등 타입별 "가장 마지막에 요청한 건" 조회용.
+     */
+    java.util.Optional<MeasureApproval> findFirstByNodeMeasureIdAndApprovalTypeCodeOrderByRequestDateDesc(
+            Long nodeMeasureId, String approvalTypeCode);
 }

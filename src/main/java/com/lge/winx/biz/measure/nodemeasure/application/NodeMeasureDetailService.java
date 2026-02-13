@@ -7,8 +7,10 @@ import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureDropApprovalStatusQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalStatusQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.DropApprovalStatusResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureApprovalStatusResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeRefResponse;
@@ -44,6 +46,7 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
     private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
     private final MeasureApprovalStatusQueryPort measureApprovalStatusQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+    private final MeasureDropApprovalStatusQueryUseCase measureDropApprovalStatusQueryUseCase;
 
     @Override
     public NodeMeasureDetailResponse getMeasure(Long id, String lang) {
@@ -53,12 +56,14 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         NodeMeasure measure = loadMeasure(id);
 
         MeasureApprovalStatusResponse approvalStatus = toApprovalStatus(measure.getId(), measure.getMeasureLevelCode());
+        DropApprovalStatusResponse dropApprovalStatus = toDropApprovalStatus(measure.getId());
         RegistrationSectionResponse registration = toRegistrationSection(measure, lang);
 
         return NodeMeasureDetailResponse.builder()
                 .id(measure.getId())
                 .trackingId(measure.getTrackingId())
                 .approvalStatus(approvalStatus)
+                .dropApprovalStatus(dropApprovalStatus)
                 .registration(registration)
                 .build();
     }
@@ -176,6 +181,13 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         return ref;
     }
 
+
+    private DropApprovalStatusResponse toDropApprovalStatus(Long measureId) {
+        var dto = measureDropApprovalStatusQueryUseCase.getStatus(measureId);
+        DropApprovalStatusResponse response = new DropApprovalStatusResponse();
+        response.setApprovalStatusCode(dto != null ? dto.getApprovalStatusCode() : null);
+        return response;
+    }
 
     private MeasureApprovalStatusResponse toApprovalStatus(Long measureId, String measureLevelCode) {
         MeasureApprovalStatusResponse response = new MeasureApprovalStatusResponse();
