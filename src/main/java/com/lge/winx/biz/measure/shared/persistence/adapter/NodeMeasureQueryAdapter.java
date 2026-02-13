@@ -44,4 +44,9 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
         }
         return Optional.of(range);
     }
+
+    @Override
+    public java.util.List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(Long businessId, Integer year, Boolean isActive, String keyword) {
+        return nodeMeasureRepository.findByNodeBusinessIdAndYearAndIsActive(businessId, year, isActive, keyword);
+    }
 }
