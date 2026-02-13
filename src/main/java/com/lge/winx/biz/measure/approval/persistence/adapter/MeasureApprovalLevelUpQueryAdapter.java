@@ -46,6 +46,12 @@ public class MeasureApprovalLevelUpQueryAdapter implements MeasureApprovalLevelU
     }
 
     @Override
+    public boolean existsRequestApprovalByMeasureIdAndApprovalTypeCode(Long nodeMeasureId, String approvalTypeCode) {
+        return measureApprovalJpaRepository.existsByNodeMeasureIdAndApprovalTypeCodeAndApprovalStatusCode(
+                nodeMeasureId, approvalTypeCode, ComApprovalStatusCode.REQUEST.getCode());
+    }
+
+    @Override
     public int countLevelUpApprovalRequestsByNodeMeasureIdAndFromLevel(Long nodeMeasureId, String fromMeasureLevelCode) {
         List<Long> approvalIds = measureApprovalJpaRepository
                 .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode())

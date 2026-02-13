@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferAppro
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
+import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureOwnerTransferApprovalRequestCommandService implements MeasureOwnerTransferApprovalRequestUseCase {
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
+    private final MeasureApprovalLevelUpQueryPort measureApprovalLevelUpQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
@@ -46,6 +48,10 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
             NodeMeasure measure = measureQueryPort.findById(measureId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
             validateMeasureOwnerTransferRequestPermission(measure);
+            if (measureApprovalLevelUpQueryPort.existsRequestApprovalByMeasureIdAndApprovalTypeCode(measureId, ComApprovalTypeCode.PERMISSION_TRANSFER.getCode())) {
+                log.warn("이중 요청 차단: 해당 measure에 진행 중인 권한이관 승인 요청 존재 measureId={}", measureId);
+                throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
+            }
             executeOwnerTransferApprovalRequest(measure, toOwnerId, comment, requesterId);
         }
     }

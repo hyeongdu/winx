@@ -28,6 +28,16 @@ public interface MeasureApprovalLevelUpQueryPort {
     boolean existsRequestApprovalByMeasureId(Long nodeMeasureId);
 
     /**
+     * 해당 measure + 요청구분에 대해 요청(REQUEST) 상태인 승인 건이 있는지 여부.
+     * 이중 요청 방지 검증용 (레벨상향·권한이관·DROP 등 타입별).
+     *
+     * @param nodeMeasureId    node_measure.id
+     * @param approvalTypeCode ComApprovalTypeCode (00:레벨상향, 01:DROP, 02:권한이관)
+     * @return 존재 시 true
+     */
+    boolean existsRequestApprovalByMeasureIdAndApprovalTypeCode(Long nodeMeasureId, String approvalTypeCode);
+
+    /**
      * 해당 measure + from 레벨 기준 기존 레벨상향(LEVEL_UP) 승인 요청 건수.
      * 재승인 요청 횟수(request_count) 설정용. 0 = 첫 요청, 1 = 첫 재요청, ...
      *
