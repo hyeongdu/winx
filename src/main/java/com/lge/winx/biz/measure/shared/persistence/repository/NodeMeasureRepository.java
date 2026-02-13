@@ -102,4 +102,15 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                        @Param("isActive") boolean isActive,
                        @Param("updId") String updId,
                        @Param("updDtm") LocalDateTime updDtm);
+
+    @Query("select n from NodeMeasure n where n.nodeBusinessId = :businessId " +
+            "and (:year is null or (n.startYear <= :year and (n.endYear is null or n.endYear >= :year))) " +
+            "and (:isActive is null or n.isActive = :isActive) " +
+            "and (:keyword is null or :keyword = '' or lower(n.name) like lower(concat('%', :keyword, '%')) or lower(n.trackingId) like lower(concat('%', :keyword, '%'))) " +
+            "order by n.id")
+    List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(
+            @Param("businessId") Long businessId,
+            @Param("year") Integer year,
+            @Param("isActive") Boolean isActive,
+            @Param("keyword") String keyword);
 }

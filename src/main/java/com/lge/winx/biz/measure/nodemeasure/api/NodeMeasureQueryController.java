@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.api;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureSimpleItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureYearRangeResponse;
@@ -17,11 +18,16 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureYearRang
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSimpleListUseCase;
+import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/v2/measure/node-measures")
 @RequiredArgsConstructor
+@Tag(name = "V2 Node measure query", description = "node measure 정보 조회")
 public class NodeMeasureQueryController {
 
     private final NodeMeasureListUseCase nodeMeasureListUseCase;
@@ -43,6 +50,7 @@ public class NodeMeasureQueryController {
     private final NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
     private final NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
     private final NodeMeasureYearRangeUseCase nodeMeasureYearRangeUseCase;
+    private final NodeMeasureSimpleListUseCase nodeMeasureSimpleListUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -100,4 +108,14 @@ public class NodeMeasureQueryController {
         return nodeMeasureYearRangeUseCase.getYearRange(businessId);
     }
 
+    @GetMapping("/search/keyword")
+    @Operation(summary = "Measure 간단 목록 (id, trackingId, name)", description = "businessId 필수, year·isActive·keyword 선택. keyword 있으면 name 또는 trackingId에 포함된 경우만 반환.")
+    public BaseResDto<List<NodeMeasureSimpleItemResponse>> getMeasureByKeyword(
+            @Parameter(description = "Business ID", required = true) @RequestParam Long businessId,
+            @Parameter(description = "연도 (선택, 해당 연도가 measure의 startYear~endYear에 포함되는 경우만)") @RequestParam(required = false) Integer year,
+            @Parameter(description = "사용 여부 (선택, true/false)") @RequestParam(required = false) Boolean isActive,
+            @Parameter(description = "검색어 (선택, name 또는 trackingId에 포함된 경우만)") @RequestParam(required = false) String keyword) {
+        List<NodeMeasureSimpleItemResponse> result = nodeMeasureSimpleListUseCase.getMeasureByKeyword(businessId, year, isActive, keyword);
+        return BaseResDto.success(result);
+    }
 }

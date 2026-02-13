@@ -1,5 +1,7 @@
 package com.lge.winx.common.api;
 
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureLevelItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelQueryUseCase;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
 import com.lge.winx.common.api.dto.CurrencyResponse;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ComCodeQueryController {
 
     private final ComCodeQueryUseCase comCodeQueryUseCase;
+    private final MeasureLevelQueryUseCase measureLevelQueryUseCase;
 
     @Operation(summary = "공통코드 목록 조회", description = "groupCode에 해당하는 com_code 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
     @GetMapping("/code")
@@ -61,6 +64,13 @@ public class ComCodeQueryController {
     public BaseResDto<List<CurrencyResponse>> getCurrencyList(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         List<CurrencyResponse> result = comCodeQueryUseCase.getCurrencyList(lang);
+        return BaseResDto.success(result);
+    }
+
+    @Operation(summary = "Measure Level 목록 조회", description = "measure_level 테이블의 code, levelup_action_name, gate_level_name 목록을 반환합니다. (is_active=true, code 오름차순)")
+    @GetMapping("/measure-level")
+    public BaseResDto<List<MeasureLevelItemResponse>> getMeasureLevelList() {
+        List<MeasureLevelItemResponse> result = measureLevelQueryUseCase.getMeasureLevelList();
         return BaseResDto.success(result);
     }
 }
