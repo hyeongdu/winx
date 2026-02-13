@@ -20,6 +20,9 @@ public class NodeMeasureDetailResponse {
     @Schema(description = "승인 상태 정보")
     private MeasureApprovalStatusResponse approvalStatus;
 
+    @Schema(description = "DROP 승인 요청 상태 (요청 중이면 해당 건, 없으면 최근 요청 건)")
+    private DropApprovalStatusResponse dropApprovalStatus;
+
     /** 패키지 내부 전용 DTO (섹션 타입은 외부에서 직접 사용하지 않음). */
     @Schema(description = "등록 섹션")
     private RegistrationSectionResponse registration;
