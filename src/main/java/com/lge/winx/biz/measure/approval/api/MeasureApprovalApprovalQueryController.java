@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.api.dto.ApprovalListItemResponse;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalApprovalQueryUseCase;
+import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalCountForApproverUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -63,4 +64,6 @@ public class MeasureApprovalApprovalQueryController {
         Page<ApprovalListItemResponse> response = result.map(ApprovalListItemResponse::from);
         return BaseResDto.success(response);
     }
+
+
 }

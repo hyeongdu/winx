@@ -22,4 +22,14 @@ public interface MeasureApprovalListQueryRepository {
      * @return 승인 엔티티 페이지 (요청취소 제외)
      */
     Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter);
+
+    /**
+     * 사업·연도·승인대상자 기준 요청(REQUEST) 상태 승인 건수.
+     *
+     * @param businessId      사업 ID
+     * @param year            연도 (measure startYear~endYear 포함)
+     * @param approverUserId  승인 대상자 사용자 ID
+     * @return 건수
+     */
+    long countPendingApprovalsForApprover(Long businessId, Integer year, Long approverUserId);
 }
