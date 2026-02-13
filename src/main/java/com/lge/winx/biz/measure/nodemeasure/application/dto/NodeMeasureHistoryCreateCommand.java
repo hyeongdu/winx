@@ -23,6 +23,9 @@ public class NodeMeasureHistoryCreateCommand {
     private String measureStatusCode;
     private String measureFrequencyCode;
     private String measureCustomizedCode;
+    private Long fromNodeModuleId;
+    private Long toNodeModuleId;
+    private Long nodeInitiativeId;
     private String assumptionOfMeasure;
     private Boolean isActive;
     private Integer version;
@@ -42,6 +45,8 @@ public class NodeMeasureHistoryCreateCommand {
     private Boolean isChangedMeasureFrequencyCode;
     private Boolean isChangedMeasureCustomizedCode;
     private Boolean isChangedAssumptionOfMeasure;
+    private Boolean isChangedNodeModuleId;
+    private Boolean isChangedNodeInitiativeId;
 
     public static NodeMeasureHistoryCreateCommand of(CreateNodeMeasureRequest request,
                                                      Long nodeMeasureId,
@@ -61,6 +66,7 @@ public class NodeMeasureHistoryCreateCommand {
         command.setBoardCoachId(request.getBoardCoachId());
         command.setMeasureStatusCode(measureStatusCode);
         command.setMeasureChangeTypeCode(measureChangeTypeCode);
+        command.setNodeInitiativeId(request.getInitiativeId());
         return command;
     }
 }

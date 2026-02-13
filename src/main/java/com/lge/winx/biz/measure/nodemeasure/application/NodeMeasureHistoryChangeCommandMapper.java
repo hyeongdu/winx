@@ -27,6 +27,9 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         c.setMeasureStatusCode(m.getMeasureStatusCode());
         c.setMeasureFrequencyCode(m.getMeasureFrequencyCode());
         c.setMeasureCustomizedCode(m.getMeasureCustomizedCode());
+        c.setFromNodeModuleId(null);
+        c.setToNodeModuleId(null);
+        c.setNodeInitiativeId(m.getNodeInitiativeId());
         c.setAssumptionOfMeasure(m.getAssumptionOfMeasure());
         c.setIsActive(m.getIsActive());
         // 변경된 필드만 true로 설정할 것이므로, 나머지는 false로 초기화
@@ -43,6 +46,8 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         c.setIsChangedMeasureFrequencyCode(false);
         c.setIsChangedMeasureCustomizedCode(false);
         c.setIsChangedAssumptionOfMeasure(false);
+        c.setIsChangedNodeModuleId(false);
+        c.setIsChangedNodeInitiativeId(false);
         return c;
     }
 }
