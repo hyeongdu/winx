@@ -17,6 +17,8 @@ public enum ComMeasureChangeTypeCode {
     CHANGE_STATUS("05", "상태변경"),
     DELETE("06", "삭제"),
     CREATE_PLAN("07", "Plan 등록"),
+    RESTORE("08", "복구"),
+    MOVE_NODE("09", "노드 이동"),
     ;
 
     private final String code;

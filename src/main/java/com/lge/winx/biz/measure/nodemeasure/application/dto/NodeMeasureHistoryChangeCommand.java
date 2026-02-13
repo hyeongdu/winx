@@ -27,6 +27,9 @@ public class NodeMeasureHistoryChangeCommand {
     private String measureStatusCode;
     private String measureFrequencyCode;
     private String measureCustomizedCode;
+    private Long fromNodeModuleId;
+    private Long toNodeModuleId;
+    private Long nodeInitiativeId;
     private String assumptionOfMeasure;
     private Boolean isActive;
 
@@ -46,4 +49,6 @@ public class NodeMeasureHistoryChangeCommand {
     private Boolean isChangedMeasureFrequencyCode;
     private Boolean isChangedMeasureCustomizedCode;
     private Boolean isChangedAssumptionOfMeasure;
+    private Boolean isChangedNodeModuleId;
+    private Boolean isChangedNodeInitiativeId;
 }

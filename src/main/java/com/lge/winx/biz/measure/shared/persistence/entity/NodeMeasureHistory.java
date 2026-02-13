@@ -13,6 +13,14 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicInsert;
 
+/**
+ * measure history (node_measure_history).
+ * <ul>
+ *   <li>그 시점에 저장된 모든 데이터를 그대로 보관한다 (스냅샷).</li>
+ *   <li>변경된 항목은 is_changed_* 로 구분한다.</li>
+ *   <li>당시에 없던 컬럼(추가된 필드 등)만 null 로 둔다.</li>
+ * </ul>
+ */
 @Entity
 @Table(name = "node_measure_history")
 @Getter
@@ -69,6 +77,15 @@ public class NodeMeasureHistory {
     @Column(name = "measure_customized_code", length = 50)
     private String measureCustomizedCode;
 
+    @Column(name = "from_node_module_id")
+    private Long fromNodeModuleId;
+
+    @Column(name = "to_node_module_id")
+    private Long toNodeModuleId;
+
+    @Column(name = "node_initiative_id")
+    private Long nodeInitiativeId;
+
     @Lob
     @Column(name = "assumption_of_measure")
     private String assumptionOfMeasure;
@@ -120,6 +137,12 @@ public class NodeMeasureHistory {
 
     @Column(name = "is_changed_assumption_of_measure")
     private Boolean isChangedAssumptionOfMeasure;
+
+    @Column(name = "is_changed_node_module_id")
+    private Boolean isChangedNodeModuleId;
+
+    @Column(name = "is_changed_node_initiative_id")
+    private Boolean isChangedNodeInitiativeId;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

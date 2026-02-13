@@ -6,6 +6,9 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasureHistory;
 import com.lge.winx.shared.AppClock;
 import org.springframework.stereotype.Component;
 
+/**
+ * node_measure_history 매핑: 당시 데이터 전부를 history 에 옮기고, is_changed_* 로 변경 여부만 구분. 당시 없던 값만 null.
+ */
 @Component
 public class NodeMeasureHistoryMapper {
 
@@ -25,6 +28,9 @@ public class NodeMeasureHistoryMapper {
         history.setMeasureStatusCode(command.getMeasureStatusCode());
         history.setMeasureFrequencyCode(command.getMeasureFrequencyCode());
         history.setMeasureCustomizedCode(command.getMeasureCustomizedCode());
+        history.setFromNodeModuleId(command.getFromNodeModuleId());
+        history.setToNodeModuleId(command.getToNodeModuleId());
+        history.setNodeInitiativeId(command.getNodeInitiativeId());
         history.setAssumptionOfMeasure(command.getAssumptionOfMeasure());
         history.setIsActive(command.getIsActive());
         history.setVersion(command.getVersion());
@@ -42,6 +48,8 @@ public class NodeMeasureHistoryMapper {
         history.setIsChangedMeasureFrequencyCode(defaultFalse(command.getIsChangedMeasureFrequencyCode()));
         history.setIsChangedMeasureCustomizedCode(defaultFalse(command.getIsChangedMeasureCustomizedCode()));
         history.setIsChangedAssumptionOfMeasure(defaultFalse(command.getIsChangedAssumptionOfMeasure()));
+        history.setIsChangedNodeModuleId(defaultFalse(command.getIsChangedNodeModuleId()));
+        history.setIsChangedNodeInitiativeId(defaultFalse(command.getIsChangedNodeInitiativeId()));
         history.setRegId(regId);
         history.setRegDtm(AppClock.nowDateTime());
         return history;
@@ -68,6 +76,9 @@ public class NodeMeasureHistoryMapper {
         history.setMeasureStatusCode(command.getMeasureStatusCode());
         history.setMeasureFrequencyCode(command.getMeasureFrequencyCode());
         history.setMeasureCustomizedCode(command.getMeasureCustomizedCode());
+        history.setFromNodeModuleId(command.getFromNodeModuleId());
+        history.setToNodeModuleId(command.getToNodeModuleId());
+        history.setNodeInitiativeId(command.getNodeInitiativeId());
         history.setAssumptionOfMeasure(command.getAssumptionOfMeasure());
         history.setIsActive(command.getIsActive());
         history.setVersion(null);
@@ -85,6 +96,8 @@ public class NodeMeasureHistoryMapper {
         history.setIsChangedMeasureFrequencyCode(command.getIsChangedMeasureFrequencyCode());
         history.setIsChangedMeasureCustomizedCode(command.getIsChangedMeasureCustomizedCode());
         history.setIsChangedAssumptionOfMeasure(command.getIsChangedAssumptionOfMeasure());
+        history.setIsChangedNodeModuleId(command.getIsChangedNodeModuleId());
+        history.setIsChangedNodeInitiativeId(command.getIsChangedNodeInitiativeId());
         history.setRegId(regId);
         history.setRegDtm(AppClock.nowDateTime());
         return history;

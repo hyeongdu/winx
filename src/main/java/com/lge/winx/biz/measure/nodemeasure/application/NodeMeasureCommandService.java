@@ -80,6 +80,12 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_STATUS_CODE.getCode(),
                 INIT_MEASURE_CHANGE_TYPE_CODE.getCode()
         );
+        // create 시 initiative 기준 module id로 from/to 동일 설정, nodeInitiativeId는 of()에서 이미 설정됨
+        InitiativeContextDto initiativeContext = initiativeContextQueryPort.findContextByInitiativeId(request.getInitiativeId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+        Long moduleId = initiativeContext.getModuleId();
+        historyCommand.setFromNodeModuleId(moduleId);
+        historyCommand.setToNodeModuleId(moduleId);
 
         Long historyId = nodeMeasureHistoryCommandPort.save(historyCommand, creatorId);
 

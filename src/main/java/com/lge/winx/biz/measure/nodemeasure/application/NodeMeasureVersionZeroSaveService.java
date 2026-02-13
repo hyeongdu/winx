@@ -52,6 +52,7 @@ public class NodeMeasureVersionZeroSaveService implements NodeMeasureVersionZero
         c.setMeasureStatusCode(m.getMeasureStatusCode());
         c.setMeasureFrequencyCode(m.getMeasureFrequencyCode());
         c.setMeasureCustomizedCode(m.getMeasureCustomizedCode());
+        c.setNodeInitiativeId(m.getNodeInitiativeId());
         c.setAssumptionOfMeasure(m.getAssumptionOfMeasure());
         c.setIsActive(m.getIsActive());
         c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.CREATE_PLAN.getCode());
