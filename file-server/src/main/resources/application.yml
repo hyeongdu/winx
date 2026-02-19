@@ -1,0 +1,42 @@
+spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MariaDBDialect
+    database-platform: org.hibernate.dialect.MariaDBDialect
+
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+server:
+  port: 9002
+  servlet:
+    context-path: /api/file/
+
+app:
+  file:
+    storage-root: /var/lib/winx/attachments
+    max-file-count: 10
+    allowed-extensions:
+      - jpg
+      - jpeg
+      - png
+      - gif
+      - bmp
+      - webp
+      - pdf
+      - xls
+      - xlsx
+      - doc
+      - docx
+      - ppt
+      - pptx
