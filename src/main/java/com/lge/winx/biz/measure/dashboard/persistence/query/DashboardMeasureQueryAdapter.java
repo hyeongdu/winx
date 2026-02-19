@@ -6,6 +6,7 @@ import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProj
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeWorkstream.nodeWorkstream;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotential.measurePotential;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetail.measurePotentialDetail;
+import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureSubmission.measureSubmission;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasureHistory.nodeMeasureHistory;
 
@@ -105,6 +106,20 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .where(
                         snapshotScope(nodeMeasure, businessId, year),
                         nodeMeasure.measureOwnerId.eq(ownerId))
+                .fetchOne();
+        return count == null ? 0L : count;
+    }
+
+    @Override
+    public long countMonthlySubmittedMeasures(Long businessId, int year, int month) {
+        Long count = queryFactory
+                .select(measureSubmission.nodeMeasureId.countDistinct())
+                .from(measureSubmission)
+                .join(nodeMeasure).on(nodeMeasure.id.eq(measureSubmission.nodeMeasureId))
+                .where(
+                        snapshotScope(nodeMeasure, businessId, year),
+                        measureSubmission.year.eq(year),
+                        measureSubmission.month.eq(month))
                 .fetchOne();
         return count == null ? 0L : count;
     }

@@ -85,6 +85,7 @@ class DashboardMeasuresQueryServiceTest {
         when(dashboardMeasureQueryPort.countSnapshotMeasuresByOwner(10L, currentYear, 1001L)).thenReturn(4L);
         when(dashboardMeasureQueryPort.sumSnapshotPotentialByOwner(10L, currentYear, 1001L))
                 .thenReturn(new BigDecimal("140"));
+        when(dashboardMeasureQueryPort.countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue())).thenReturn(18L);
         when(measureApprovalCountForApproverUseCase.myApprovalCount(10L, currentYear)).thenReturn(6L);
 
         List<DashboardMeasureQueryPort.MomHistoryEventRow> events = List.of(
@@ -107,6 +108,9 @@ class DashboardMeasuresQueryServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getTotalMeasures().getMomDelta()).isEqualTo(1L);
         assertThat(response.getMyApprovals().getMyApprovalCount()).isEqualTo(6L);
+        assertThat(response.getMonthlyUpdateSubmission().getTotalCount()).isEqualTo(30L);
+        assertThat(response.getMonthlyUpdateSubmission().getSubmittedCount()).isEqualTo(18L);
+        assertThat(response.getMonthlyUpdateSubmission().getSubmissionRate()).isEqualTo(60);
 
         DashboardMeasuresResponse.LevelItem il1 = response.getLevelDonut().getItems().stream()
                 .filter(i -> MeasureLevelCode.IL1.getCode().equals(i.getLevelCode()))
@@ -134,6 +138,7 @@ class DashboardMeasuresQueryServiceTest {
 
         verify(dashboardMeasureQueryPort).findMomHistoryEvents(eq(10L), eq(currentYear), any(), any());
         verify(dashboardMeasureQueryPort).findModuleNamesByIds(List.of(202L));
+        verify(dashboardMeasureQueryPort).countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue());
         verify(measureApprovalCountForApproverUseCase).myApprovalCount(10L, currentYear);
     }
 }
