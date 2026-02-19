@@ -41,7 +41,6 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .where(
                         nodeModule.nodeBusinessId.eq(businessId),
                         nodeModule.isActive.isTrue())
-                .orderBy(nodeModule.name.asc())
                 .fetch();
 
         Map<Long, String> result = new LinkedHashMap<>();
@@ -97,6 +96,7 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
                 .where(
                         snapshotScope(businessId, year),
+                        nodeModule.id.isNotNull(),
                         measurePotential.isActive.isTrue(),
                         measurePotentialDetail.year.eq(year))
                 .groupBy(nodeModule.id, nodeModule.name)

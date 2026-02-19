@@ -7,10 +7,19 @@ import java.util.Map;
 
 public interface DashboardMeasureQueryPort {
 
+    /**
+     * Snapshot potential 합계를 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
+     */
     BigDecimal sumSnapshotPotential(Long businessId, int year);
 
+    /**
+     * Snapshot potential 합계를 owner 기준으로 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
+     */
     BigDecimal sumSnapshotPotentialByOwner(Long businessId, int year, Long ownerId);
 
+    /**
+     * Module target 합계를 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
+     */
     BigDecimal sumModuleTarget(Long businessId, int year);
 
     long countSnapshotMeasures(Long businessId, int year);

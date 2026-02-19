@@ -32,7 +32,8 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
 
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
             ComMeasureStatusCode.COMPLETED.getCode(),
-            ComMeasureStatusCode.DROP.getCode());
+            ComMeasureStatusCode.DROP.getCode(),
+            ComMeasureStatusCode.Ready.getCode());
     private static final List<String> DASHBOARD_LEVEL_CODES = List.of(
             MeasureLevelCode.IL1.getCode(),
             MeasureLevelCode.IL2.getCode(),

@@ -42,7 +42,7 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
         }
 
         ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
-        int resolvedYear = year == null ? now.getYear() : year;
+        int resolvedYear = resolveAndValidateYear(year, now.getYear());
         List<String> monthWindow = resolveMonths(now, resolvedYear, resolvedMonths);
         log.info(
                 "===> [DashboardModuleTrends] start. businessId={}, year={}, months={}, window={}",
@@ -53,9 +53,6 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
         Map<Long, DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow> monthlyPotentialByModule = new HashMap<>();
         for (DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow row
                 : dashboardModuleTrendQueryPort.findSnapshotMonthlyPotentialByModule(businessId, resolvedYear)) {
-            if (row.getModuleId() == null) {
-                continue;
-            }
             monthlyPotentialByModule.put(row.getModuleId(), row);
         }
 
@@ -105,6 +102,18 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
             result.add(String.format("%04d-%02d", year, month));
         }
         return result;
+    }
+
+    private int resolveAndValidateYear(Integer requestYear, int currentYear) {
+        if (requestYear == null) {
+            return currentYear;
+        }
+        if (requestYear != currentYear) {
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    String.format("Only current year is supported. currentYear=%d, requestYear=%d", currentYear, requestYear));
+        }
+        return requestYear;
     }
 
     private BigDecimal amountByMonth(DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow row, int month) {

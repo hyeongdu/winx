@@ -1,18 +1,26 @@
 package com.lge.winx.biz.measure.dashboard.api.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.ZonedDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
+@Schema(description = "대시보드 집계 스코프 메타 정보")
 public class DashboardScopeMeta {
 
+    @Schema(description = "사업 ID")
     private Long businessId;
+    @Schema(description = "조회 연도")
     private Integer year;
+    @Schema(description = "타임존")
     private String timezone;
+    @Schema(description = "스냅샷 집계 조건")
     private SnapshotScope snapshot;
+    @Schema(description = "MoM 집계 모수 조건")
     private MomPopulationScope momPopulation;
+    @Schema(description = "MoM 집계 윈도우")
     private MomWindow momWindow;
 
     public static DashboardScopeMeta ofCommon(Long businessId, Integer year, ZonedDateTime now) {
@@ -22,7 +30,7 @@ public class DashboardScopeMeta {
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
-        snapshotScope.setStatusExcluded(java.util.List.of("01", "02"));
+        snapshotScope.setStatusExcluded(java.util.List.of("01", "02", "04"));
         snapshotScope.setIsActiveOnly(true);
         scope.snapshot = snapshotScope;
 
@@ -45,7 +53,7 @@ public class DashboardScopeMeta {
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
-        snapshotScope.setStatusExcluded(java.util.List.of("01", "02"));
+        snapshotScope.setStatusExcluded(java.util.List.of("01", "02", "04"));
         snapshotScope.setIsActiveOnly(true);
         scope.snapshot = snapshotScope;
         return scope;
@@ -53,22 +61,31 @@ public class DashboardScopeMeta {
 
     @Getter
     @Setter
+    @Schema(description = "스냅샷 집계 조건")
     public static class SnapshotScope {
+        @Schema(description = "제외 상태 코드 목록")
         private java.util.List<String> statusExcluded;
+        @Schema(description = "활성 데이터만 포함 여부")
         private Boolean isActiveOnly;
     }
 
     @Getter
     @Setter
+    @Schema(description = "MoM 집계 모수 조건")
     public static class MomPopulationScope {
+        @Schema(description = "상태 필터 정책")
         private String statusFilter;
+        @Schema(description = "활성 여부 필터 정책")
         private String isActiveFilter;
     }
 
     @Getter
     @Setter
+    @Schema(description = "MoM 집계 윈도우")
     public static class MomWindow {
+        @Schema(description = "윈도우 타입")
         private String type;
+        @Schema(description = "기준 월(yyyy-MM)")
         private String month;
     }
 }
