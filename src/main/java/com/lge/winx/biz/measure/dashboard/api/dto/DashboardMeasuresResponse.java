@@ -14,20 +14,30 @@ public class DashboardMeasuresResponse {
 
     @Schema(description = "응답 시각")
     private OffsetDateTime asOf;
+
     @Schema(description = "집계 스코프 메타 정보")
     private DashboardScopeMeta scope;
+
     @Schema(description = "Total Potential Act/FC 위젯")
     private TotalPotentialActFc totalPotentialActFc;
+
     @Schema(description = "Total Measures 위젯")
     private TotalMeasures totalMeasures;
+
     @Schema(description = "레벨별 Measure 도넛 위젯")
     private LevelDonut levelDonut;
+
     @Schema(description = "모듈별 Measure 도넛 위젯")
     private ModuleDonut moduleDonut;
+
     @Schema(description = "My Measures 위젯")
     private MyMeasures myMeasures;
+
     @Schema(description = "My Approvals 위젯")
     private MyApprovals myApprovals;
+
+    @Schema(description = "Monthly Update Submission 위젯")
+    private MonthlyUpdateSubmission monthlyUpdateSubmission;
 
     @Getter
     @Setter
@@ -117,5 +127,17 @@ public class DashboardMeasuresResponse {
     public static class MyApprovals {
         @Schema(description = "내 승인 대상 건수")
         private long myApprovalCount;
+    }
+
+    @Getter
+    @Setter
+    @Schema(description = "월간 업데이트 제출 현황 데이터")
+    public static class MonthlyUpdateSubmission {
+        @Schema(description = "이번달 제출된 Measure 수")
+        private long submittedCount;
+        @Schema(description = "이번달 제출 대상 Measure 총수")
+        private long totalCount;
+        @Schema(description = "제출률(%)")
+        private int submissionRate;
     }
 }

@@ -26,6 +26,8 @@ public interface DashboardMeasureQueryPort {
 
     long countSnapshotMeasuresByOwner(Long businessId, int year, Long ownerId);
 
+    long countMonthlySubmittedMeasures(Long businessId, int year, int month);
+
     List<LevelCountRow> findSnapshotLevelCounts(Long businessId, int year);
 
     List<ModuleCountRow> findSnapshotModuleCounts(Long businessId, int year);

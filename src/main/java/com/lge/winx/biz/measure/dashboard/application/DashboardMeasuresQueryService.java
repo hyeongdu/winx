@@ -65,6 +65,12 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         response.setModuleDonut(buildModuleDonut(snapshot.totalMeasures, snapshot.moduleSnapshot, snapshot.moduleNames, momDelta.moduleDelta));
         response.setMyMeasures(buildMyMeasures(businessId, context.resolvedYear, currentUserId));
         response.setMyApprovals(buildMyApprovals(businessId, context.resolvedYear));
+        response.setMonthlyUpdateSubmission(
+                buildMonthlyUpdateSubmission(
+                        businessId,
+                        context.resolvedYear,
+                        context.now.getMonthValue(),
+                        snapshot.totalMeasures));
 
         log.info(
                 "===> [DashboardCommon] done. businessId={}, year={}, totalMeasures={}, momDelta={}, moduleCount={}",
@@ -377,6 +383,18 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     private DashboardMeasuresResponse.MyApprovals buildMyApprovals(Long businessId, int year) {
         DashboardMeasuresResponse.MyApprovals dto = new DashboardMeasuresResponse.MyApprovals();
         dto.setMyApprovalCount(measureApprovalCountForApproverUseCase.myApprovalCount(businessId, year));
+        return dto;
+    }
+
+    private DashboardMeasuresResponse.MonthlyUpdateSubmission buildMonthlyUpdateSubmission(
+            Long businessId, int year, int month, long totalCount) {
+        DashboardMeasuresResponse.MonthlyUpdateSubmission dto = new DashboardMeasuresResponse.MonthlyUpdateSubmission();
+        long submittedCount = dashboardMeasureQueryPort.countMonthlySubmittedMeasures(businessId, year, month);
+        int submissionRate = totalCount == 0 ? 0 : (int) Math.round((submittedCount * 100.0) / totalCount);
+
+        dto.setTotalCount(totalCount);
+        dto.setSubmittedCount(submittedCount);
+        dto.setSubmissionRate(submissionRate);
         return dto;
     }
 
