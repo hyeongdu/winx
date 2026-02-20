@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureVersionZeroSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelChangeHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureVersionZeroSaveUseCase;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureLevelUpPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
@@ -27,6 +29,8 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
 
     private final MeasureLevelUpPort measureLevelUpPort;
     private final MeasureStatusPort measureStatusPort;
+    private final MeasureLevelChangeHistoryUseCase measureLevelChangeHistoryUseCase;
+    private final MeasureStatusChangeHistoryUseCase measureStatusChangeHistoryUseCase;
     private final PotentialImplementationDataFromPlanUseCase potentialImplementationDataFromPlan;
     private final TaskImplementationDataFromPlanUseCase taskImplementationDataFromPlan;
     private final NodeMeasureVersionZeroSaveUseCase nodeMeasureVersionZeroSaveUseCase;
@@ -38,14 +42,23 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
         switch (levelCode) {
             case IL1 -> {
                 measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
+                measureLevelChangeHistoryUseCase.changeLevel(nodeMeasureId, code);
                 measureStatusPort.updateMeasureStatusCode(nodeMeasureId, ComMeasureStatusCode.START.getCode());  // READY -> START 전환
+                measureStatusChangeHistoryUseCase.saveMeasureStatusChangeToHistory(nodeMeasureId);
             }
             case IL2 -> {
                 measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
+                measureLevelChangeHistoryUseCase.changeLevel(nodeMeasureId, code);
                 requestImplementationDataInput(nodeMeasureId);  // 01→02: Service에서 추가 처리
             }
-            case IL3 -> measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
-            case IL4 -> measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
+            case IL3 -> {
+                measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
+                measureLevelChangeHistoryUseCase.changeLevel(nodeMeasureId, code);
+            }
+            case IL4 -> {
+                measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
+                measureLevelChangeHistoryUseCase.changeLevel(nodeMeasureId, code);
+            }
             case IL0 -> {
                 log.error("레벨 상승 요청 불가: IL0은 상향 대상 아님 nodeMeasureId={} toMeasureLevelCode={}", nodeMeasureId, toMeasureLevelCode);
                 throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);

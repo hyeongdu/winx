@@ -1,7 +1,8 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class MeasureStatusChangeHistoryService implements NodeMeasureHistoryUseCase {
+public class MeasureStatusChangeChangeHistoryService implements MeasureStatusChangeHistoryUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;

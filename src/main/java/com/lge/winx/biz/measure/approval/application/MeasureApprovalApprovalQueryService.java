@@ -5,6 +5,7 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
+import com.lge.winx.biz.measure.approval.application.mapper.ApprovalListItemMapper;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComCodeGroup;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;

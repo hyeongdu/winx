@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.nodemeasure.application;
+package com.lge.winx.biz.measure.nodemeasure.application.mapper;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
