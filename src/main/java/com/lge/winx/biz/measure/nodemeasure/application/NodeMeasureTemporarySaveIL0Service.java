@@ -96,10 +96,8 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
 
             NodeMeasure updatedMeasure = nodeMeasureQueryPort.findById(request.getMeasureId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
-            NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper.from(updatedMeasure);
+            NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper.from(updatedMeasure, fromNodeModuleId, toNodeModuleId);
             historyCommand.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
-            historyCommand.setFromNodeModuleId(fromNodeModuleId);
-            historyCommand.setToNodeModuleId(toNodeModuleId);
             historyCommand.setIsChangedNodeModuleId(!Objects.equals(fromNodeModuleId, toNodeModuleId));
             historyCommand.setIsChangedNodeInitiativeId(true);
             nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, updId);

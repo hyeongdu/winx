@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
@@ -24,12 +23,13 @@ public class MeasureStatusChangeChangeHistoryService implements MeasureStatusCha
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
+    private final NodeMeasureHistoryChangeCommandFactory nodeMeasureHistoryChangeCommandFactory;
 
     @Override
     public void saveMeasureStatusChangeToHistory(Long nodeMeasureId) {
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
-        NodeMeasureHistoryChangeCommand command = NodeMeasureHistoryChangeCommandMapper.from(measure);
+        NodeMeasureHistoryChangeCommand command = nodeMeasureHistoryChangeCommandFactory.fromWithContext(measure);
         command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.CHANGE_STATUS.getCode());
         command.setIsChangedMeasureStatusCode(true);
         String regId = ContextInfoUtil.getContextUser().id();
