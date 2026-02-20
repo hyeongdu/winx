@@ -116,4 +116,16 @@ public class NodeModule {
         this.updId = updId;
         this.updDtm = updDtm;
     }
+
+    public void moveToBusiness(String updId, LocalDateTime updDtm) {
+        this.nodeFolderId = null;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
+    public void moveToFolder(Long folderId, String updId, LocalDateTime updDtm) {
+        this.nodeFolderId = folderId;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

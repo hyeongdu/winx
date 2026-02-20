@@ -26,6 +26,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
     boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
+    boolean existsByNodeInitiativeIdAndNameAndIdNot(Long initiativeId, String name, Long id);
 
     @Query("select new com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto(" +
             "min(n.startYear), max(n.endYear)) " +
