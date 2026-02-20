@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.approval.application;
+package com.lge.winx.biz.measure.approval.application.mapper;
 
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;

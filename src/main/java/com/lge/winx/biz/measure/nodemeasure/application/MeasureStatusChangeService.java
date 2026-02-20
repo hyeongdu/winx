@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeUseCase;
-import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,13 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureStatusChangeService implements MeasureStatusChangeUseCase {
 
     private final MeasureStatusPort measureStatusPort;
-    private final NodeMeasureHistoryUseCase nodeMeasureHistoryUseCase;
+    private final MeasureStatusChangeHistoryUseCase measureStatusChangeHistoryUseCase;
 
     @Override
     public void changeStatus(Long nodeMeasureId, String measureStatusCode) {
         // measure drop 수행
         measureStatusPort.updateMeasureStatusCode(nodeMeasureId, measureStatusCode);
         // 히스토리에 insert
-        nodeMeasureHistoryUseCase.saveMeasureStatusChangeToHistory(nodeMeasureId);
+        measureStatusChangeHistoryUseCase.saveMeasureStatusChangeToHistory(nodeMeasureId);
     }
 }
