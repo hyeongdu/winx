@@ -97,7 +97,10 @@ class DashboardMeasuresQueryServiceTest {
                         101L, 202L, false, true, false, ComMeasureStatusCode.START.getCode(), now.minusHours(1)),
                 new DashboardMeasureQueryPort.MomHistoryEventRow(
                         3L, 10001L, ComMeasureChangeTypeCode.CHANGE_LEVEL_STATUS.getCode(), MeasureLevelCode.IL1.getCode(),
-                        null, null, true, false, true, ComMeasureStatusCode.START.getCode(), now.minusMinutes(30))
+                        null, null, true, false, false, ComMeasureStatusCode.START.getCode(), now.minusMinutes(30)),
+                new DashboardMeasureQueryPort.MomHistoryEventRow(
+                        4L, 10001L, ComMeasureChangeTypeCode.CHANGE_STATUS.getCode(), MeasureLevelCode.IL1.getCode(),
+                        null, null, false, false, true, ComMeasureStatusCode.START.getCode(), now.minusMinutes(20))
         );
         when(dashboardMeasureQueryPort.findMomHistoryEvents(eq(10L), eq(currentYear), any(), any())).thenReturn(events);
         when(dashboardMeasureQueryPort.findModuleIdsByMeasureIds(anyList())).thenReturn(Map.of(10001L, 202L));
