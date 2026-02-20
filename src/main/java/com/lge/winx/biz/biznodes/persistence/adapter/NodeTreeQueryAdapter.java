@@ -74,10 +74,10 @@ public class NodeTreeQueryAdapter implements NodeTreeQueryPort {
     }
 
     @Override
-    public List<NodeMeasure> findMeasuresByInitiativeIds(List<Long> initiativeIds) {
-        if (initiativeIds == null || initiativeIds.isEmpty()) {
+    public List<NodeMeasure> findMeasuresByBusinessIdAndYear(Long businessId, Integer year) {
+        if (businessId == null || year == null) {
             return Collections.emptyList();
         }
-        return nodeMeasureRepository.findByNodeInitiativeIdInAndIsActiveTrue(initiativeIds);
+        return nodeMeasureRepository.findByNodeBusinessIdAndYearForTree(businessId, year);
     }
 }

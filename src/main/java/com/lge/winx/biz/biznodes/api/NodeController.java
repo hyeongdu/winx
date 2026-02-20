@@ -4,7 +4,6 @@ import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistoryItemResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistorySearchRequest;
-import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
@@ -17,6 +16,7 @@ import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
@@ -68,13 +68,14 @@ public class NodeController {
     private final NodeDeleteHistoryQueryUseCase nodeDeleteHistoryQueryUseCase;
 
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
-            + "폴더/모듈/워크스트림/프로젝트/이니셔티브/메저 순서로 구성되며, "
-            + "정렬은 알파벳(name) 기준입니다. "
-            + "모듈 중 is_tmp=TRUE는 같은 레벨에서 가장 아래로 정렬됩니다. ")
+            + "상위 노드(folder/module/workstream/project/initiative)는 사업부 기준 전체 노출됩니다. "
+            + "하위 measure만 요청 연도(year)가 start_year~end_year 범위에 포함되는 항목으로 필터링되어 노출됩니다. "
+            + "정렬은 이름(name) 기준이며, 모듈의 is_tmp=TRUE는 동일 레벨에서 하단 배치됩니다.")
     @GetMapping("/tree")
     public BaseResDto<NodeTreeResponse> getNodeTree(
-            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
-        return BaseResDto.success(nodeTreeQueryUseCase.getTree(businessId));
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
+            @Parameter(description = "조회 연도", example = "2026") @RequestParam Integer year) {
+        return BaseResDto.success(nodeTreeQueryUseCase.getTree(businessId, year));
     }
 
     @Operation(summary = "모듈 목록 조회", description = "사업 하위(직접 또는 폴더 하위)의 모듈 목록을 조회합니다. "
@@ -112,13 +113,13 @@ public class NodeController {
     }
 
     @Operation(summary = "노드 담당자 컨텍스트 조회", description = "nodeType과 nodeId로 담당자/경로 정보를 조회합니다. "
-            + "후보자는 role 계층(상위 권한이 하위 역할 수행 가능)을 반영해 역할별로 분기됩니다. "
-            + "measure인 경우에만 measureOwner 후보가 제공됩니다.")
+            + "후보자는 role 계층(상위 권한이 하위 역할 수행 가능)을 반영하여 역할별로 분기됩니다. "
+            + "measure의 경우에만 measureOwner 후보가 제공됩니다.")
     @GetMapping("/staffing-context")
     public BaseResDto<NodeStaffingContextResponse> getStaffingContext(
             @Parameter(description = "노드 타입", example = "module") @RequestParam String type,
             @Parameter(description = "노드 ID", example = "1") @RequestParam Long id,
-            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam String lang) {
+            @Parameter(description = "언어 (ko: 국문, en: 영문)", example = "ko") @RequestParam String lang) {
         return BaseResDto.success(
                 NodeStaffingContextMapper.toResponse(
                         nodeStaffingContextQueryUseCase.getContext(type, id, lang)));
@@ -126,17 +127,17 @@ public class NodeController {
 
     @Operation(summary = "노드 담당자 수정",
             description = "노드 담당자(PMO/Module Leader/Module Controller/Board Coach)를 수정합니다. "
-                    + "요청에 businessId를 포함해야 하며, 해당 노드의 businessId와 일치해야 합니다. "
+                    + "요청은 businessId를 포함해야 하고, 해당 노드의 businessId와 일치해야 합니다. "
                     + "권한은 Admin/PMO만 허용됩니다. "
-                    + "staffing 4명(pmo/module_leader/module_controller/board_coach)은 필수이며 중복될 수 없습니다. "
-                    + "노드 타입(type)은 쿼리 파라미터로 전달합니다. "
+                    + "staffing 4명(pmo/module_leader/module_controller/board_coach)은 필수이고 중복될 수 없습니다. "
+                    + "노드 타입(type)은 쿼리 파라미터로 전달됩니다. "
                     + "Measure Owner는 수정 대상이 아닙니다.")
     @PutMapping("/{id}/staffing")
     public BaseResDto<Void> updateStaffing(
             @Parameter(description = "노드 ID", example = "1") @PathVariable Long id,
             @Parameter(description = "노드 타입", example = "module") @RequestParam String type,
             @Valid @RequestBody NodeStaffingUpdateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
                 id,
                 NodeType.from(type),
@@ -151,14 +152,14 @@ public class NodeController {
 
     @Operation(summary = "노드 생성",
             description = "module/workstream/project/initiative/measure 노드를 생성합니다. "
-                    + "요청에 businessId를 포함해야 하며, 부모 경로로 산출한 businessId와 일치해야 합니다. "
+                    + "요청은 businessId를 포함해야 하고, 부모 경로로 도출한 businessId와 일치해야 합니다. "
                     + "권한은 Admin/PMO만 허용됩니다. "
-                    + "staffing 4명(pmo/module_leader/module_controller/board_coach)은 필수이며 중복될 수 없습니다. "
+                    + "staffing 4명(pmo/module_leader/module_controller/board_coach)은 필수이고 중복될 수 없습니다. "
                     + "is_tmp는 생성 시 false로 고정됩니다. "
                     + "measure 생성 시 measureOwnerId/moduleId/workstreamId/projectId/initiativeId는 필수입니다.")
     @PostMapping
     public BaseResDto<NodeCreateResponse> createNode(@Valid @RequestBody NodeCreateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeCreateCommand command = new NodeCreateCommand(
                 NodeType.from(request.getType()),
                 request.getName(),
@@ -178,16 +179,16 @@ public class NodeController {
     }
 
     @Operation(summary = "노드 수정", description = "module/workstream/project/initiative/measure 노드의 이름을 수정합니다. "
-            + "요청에 businessId를 포함해야 하며, 부모 경로로 산출한 businessId와 일치해야 합니다. "
+            + "요청은 businessId를 포함해야 하고, 부모 경로로 도출한 businessId와 일치해야 합니다. "
             + "권한은 Admin/PMO만 허용됩니다. "
-            + "같은 parent 아래 이름은 유니크해야 합니다. "
+            + "같은 parent 아래 이름은 중복될 수 없습니다. "
             + "is_tmp는 수정할 수 없습니다. "
-            + "upd_id/upd_dtm이 갱신됩니다.")
+            + "upd_id/upd_dtm은 갱신됩니다.")
     @PutMapping("/{id}")
     public BaseResDto<NodeUpdateResponse> updateNode(
             @Parameter(description = "노드 ID", example = "1") @PathVariable Long id,
             @RequestBody NodeUpdateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
+        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeUpdateCommand command = new NodeUpdateCommand(
                 id,
                 NodeType.from(request.getType()),
@@ -218,8 +219,8 @@ public class NodeController {
     @Operation(summary = "노드 복구",
             description = "삭제 이력(historyId) 목록 기준으로 노드를 복구합니다. "
                     + "선택한 삭제 이력의 detail들을 모두 복구 대상으로 포함합니다. "
-                    + "복구는 선택 노드와 필요한 상위 경로만 활성화하며, "
-                    + "이미 활성화된 상위 노드는 건너뜁니다. ")
+                    + "복구 시 선택 노드에 필요한 상위 경로만 활성화하며 "
+                    + "이미 활성화된 상위 노드는 건너뜁니다.")
     @PostMapping("/restore")
     public BaseResDto<Void> restoreNode(@Valid @RequestBody NodeRestoreRequest request) {
         // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경

@@ -226,7 +226,9 @@ class NodeDeleteRestoreServiceIntegrationTest {
             List<NodeInitiative> withMeasures = new ArrayList<>();
             for (NodeInitiative initiative : initiatives) {
                 boolean hasActive = nodeMeasureRepository
-                        .existsByNodeInitiativeIdInAndIsActiveTrue(List.of(initiative.getId()));
+                        .findByNodeBusinessIdAndYearAndIsActive(BUSINESS_ID, null, true, null)
+                        .stream()
+                        .anyMatch(m -> initiative.getId().equals(m.getNodeInitiativeId()));
                 if (hasActive) {
                     withMeasures.add(initiative);
                 }
@@ -235,11 +237,15 @@ class NodeDeleteRestoreServiceIntegrationTest {
                 continue;
             }
             Long measureId1 = nodeMeasureRepository
-                    .findByNodeInitiativeIdInAndIsActiveTrue(List.of(withMeasures.get(0).getId()))
-                    .stream().findFirst().orElseThrow().getId();
+                    .findByNodeBusinessIdAndYearAndIsActive(BUSINESS_ID, null, true, null)
+                    .stream()
+                    .filter(m -> withMeasures.get(0).getId().equals(m.getNodeInitiativeId()))
+                    .findFirst().orElseThrow().getId();
             Long measureId2 = nodeMeasureRepository
-                    .findByNodeInitiativeIdInAndIsActiveTrue(List.of(withMeasures.get(1).getId()))
-                    .stream().findFirst().orElseThrow().getId();
+                    .findByNodeBusinessIdAndYearAndIsActive(BUSINESS_ID, null, true, null)
+                    .stream()
+                    .filter(m -> withMeasures.get(1).getId().equals(m.getNodeInitiativeId()))
+                    .findFirst().orElseThrow().getId();
             return new WorkstreamFixture(workstream.getId(),
                     withMeasures.get(0).getId(),
                     withMeasures.get(1).getId(),
@@ -282,7 +288,9 @@ class NodeDeleteRestoreServiceIntegrationTest {
         List<NodeInitiative> initiatives = nodeInitiativeRepository.findByNodeBusinessIdAndIsActiveTrue(businessId);
         for (NodeInitiative initiative : initiatives) {
             boolean hasActiveMeasure = nodeMeasureRepository
-                    .existsByNodeInitiativeIdInAndIsActiveTrue(List.of(initiative.getId()));
+                    .findByNodeBusinessIdAndYearAndIsActive(businessId, null, true, null)
+                    .stream()
+                    .anyMatch(m -> initiative.getId().equals(m.getNodeInitiativeId()));
             if (!hasActiveMeasure) {
                 return Optional.of(initiative);
             }

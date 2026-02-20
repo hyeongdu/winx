@@ -30,7 +30,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
     private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
-    public NodeTreeResponse getTree(Long businessId) {
+    public NodeTreeResponse getTree(Long businessId, Integer year) {
         // business
         NodeBusiness business = nodeTreeQueryPort.findBusinessById(businessId)
                 .orElseThrow(() -> new CustomApiException(
@@ -148,8 +148,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         }
 
         // measures (initiative 하위)
-        List<Long> initiativeIds = initiatives.stream().map(NodeInitiative::getId).toList();
-        List<NodeMeasure> measures = nodeTreeQueryPort.findMeasuresByInitiativeIds(initiativeIds).stream()
+        List<NodeMeasure> measures = nodeTreeQueryPort.findMeasuresByBusinessIdAndYear(businessId, year).stream()
                 .sorted(Comparator.comparing(NodeMeasure::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         for (NodeMeasure measure : measures) {
@@ -165,18 +164,6 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
 
         NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
-        sortChildrenByName(root);
         return dto;
-    }
-
-    private void sortChildrenByName(NodeTreeNodeDto node) {
-        if (node.getChildren() == null || node.getChildren().isEmpty()) {
-            return;
-        }
-        node.getChildren().sort(Comparator.comparing(
-                NodeTreeNodeDto::getName, Comparator.nullsLast(String::compareToIgnoreCase)));
-        for (NodeTreeNodeDto child : node.getChildren()) {
-            sortChildrenByName(child);
-        }
     }
 }
