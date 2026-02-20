@@ -1,0 +1,54 @@
+package com.lge.winx.biz.measure.nodemeasure.application;
+
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.enums.ComTaskStatusCode;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class TaskExecutionQueryService implements TaskExecutionQueryUseCase {
+
+    private final MeasureTaskQueryPort measureTaskQueryPort;
+
+    @Override
+    public List<TaskExecutionItemResponse> getTasks(Long nodeMeasureId) {
+        return measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private TaskExecutionItemResponse toResponse(MeasureTask task) {
+        return TaskExecutionItemResponse.builder()
+                .id(task.getId())
+                .trackingId(task.getTrackingId())
+                .action(task.getAction())
+                .remarks(task.getRemarks())
+                .taskStatus(toComCodeResponse(task.getTaskStatusCode()))
+                .planStartDate(task.getPlanStartDate())
+                .planEndDate(task.getPlanEndDate())
+                .actFcStartDate(task.getStartDate())
+                .actFcEndDate(task.getEndDate())
+                .diffEndDay(task.getDiffEndDay())
+                .build();
+    }
+
+    private ComCodeResponse toComCodeResponse(String code) {
+        if (code == null) {
+            return null;
+        }
+        ComTaskStatusCode statusCode = ComTaskStatusCode.fromCode(code);
+        return ComCodeResponse.builder()
+                .code(statusCode.getCode())
+                .name(statusCode.getName())
+                .build();
+    }
+}

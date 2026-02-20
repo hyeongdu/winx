@@ -19,6 +19,10 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecific
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSimpleListUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -51,6 +55,8 @@ public class NodeMeasureQueryController {
     private final NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
     private final NodeMeasureYearRangeUseCase nodeMeasureYearRangeUseCase;
     private final NodeMeasureSimpleListUseCase nodeMeasureSimpleListUseCase;
+    private final TaskExecutionQueryUseCase taskExecutionQueryUseCase;
+    private final TaskExecutionHistoryUseCase taskExecutionHistoryUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -61,46 +67,45 @@ public class NodeMeasureQueryController {
     @GetMapping("/{id}")
     @Operation(summary = "Measure 상세조회 (id)", description = "")
     public NodeMeasureDetailResponse getMeasure(@PathVariable Long id,
-                                                @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureDetailUseCase.getMeasure(id, lang);
     }
 
     @GetMapping("/{id}/specification")
     @Operation(summary = "Measure 구체화 섹션 조회 (id)", description = "")
     public SpecificationSectionResponse getSpecification(@PathVariable Long id,
-                                                         @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureSpecificationUseCase.getSpecification(id, lang);
     }
 
     @GetMapping("/{id}/specification/measure")
     @Operation(summary = "Measure 구체화 섹션 Measure 정보 조회 (id)", description = "")
     public SpecificationMeasureResponse getSpecificationMeasure(@PathVariable Long id,
-                                                                @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureSpecificationMeasureUseCase.getSpecificationMeasure(id, lang);
     }
 
     @GetMapping("/{id}/specification/measure-history")
     @Operation(summary = "Measure 구체화 수정 이력 조회 (id)", description = "")
     public Page<SpecificationHistoryItemResponse> getSpecificationHistory(@PathVariable Long id,
-                                                                          @RequestParam(name = "lang", defaultValue = "ko") String lang,
-                                                                          Pageable pageable) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            Pageable pageable) {
         return nodeMeasureSpecificationHistoryUseCase.getHistory(id, lang, pageable);
     }
 
     @GetMapping("/{id}/execution")
     @Operation(summary = "Measure 실행 섹션 조회 (id)", description = "")
     public ExecutionSectionResponse getExecution(@PathVariable Long id,
-                                                 @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureExecutionUseCase.getExecution(id, lang);
     }
 
     @GetMapping("/{id}/realization")
     @Operation(summary = "Measure 수익화 섹션 조회 (id)", description = "")
     public RealizationSectionResponse getRealization(@PathVariable Long id,
-                                                     @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         return nodeMeasureRealizationUseCase.getRealization(id, lang);
     }
-
 
     @GetMapping("/year-range")
     @Operation(summary = "Measure year range by businessId", description = "")
@@ -115,7 +120,20 @@ public class NodeMeasureQueryController {
             @Parameter(description = "연도 (선택, 해당 연도가 measure의 startYear~endYear에 포함되는 경우만)") @RequestParam(required = false) Integer year,
             @Parameter(description = "사용 여부 (선택, true/false)") @RequestParam(required = false) Boolean isActive,
             @Parameter(description = "검색어 (선택, name 또는 trackingId에 포함된 경우만)") @RequestParam(required = false) String keyword) {
-        List<NodeMeasureSimpleItemResponse> result = nodeMeasureSimpleListUseCase.getMeasureByKeyword(businessId, year, isActive, keyword);
+        List<NodeMeasureSimpleItemResponse> result = nodeMeasureSimpleListUseCase.getMeasureByKeyword(businessId, year,
+                isActive, keyword);
         return BaseResDto.success(result);
+    }
+
+    @GetMapping("/{id}/execution/tasks")
+    @Operation(summary = "실행 Task 목록 조회 (id)", description = "실행 Task 현황 조회 - PLAN 날짜 및 Act/FC 날짜 포함")
+    public BaseResDto<List<TaskExecutionItemResponse>> getExecutionTasks(@PathVariable Long id) {
+        return BaseResDto.success(taskExecutionQueryUseCase.getTasks(id));
+    }
+
+    @GetMapping("/{id}/execution/tasks/history")
+    @Operation(summary = "실행 Task 수정 이력 조회 (id)", description = "실행 Task 수정 이력 페이징 조회")
+    public Page<TaskHistoryItemResponse> getExecutionTaskHistory(@PathVariable Long id, Pageable pageable) {
+        return taskExecutionHistoryUseCase.getTaskHistory(id, pageable);
     }
 }
