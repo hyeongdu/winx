@@ -277,10 +277,8 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         if (ComMeasureChangeTypeCode.RESTORE.getCode().equals(changeType)) {
             return 1;
         }
-        if (ComMeasureChangeTypeCode.CHANGE_LEVEL_STATUS.getCode().equals(changeType)
-                && Boolean.TRUE.equals(event.getChangedLevel())
+        if (ComMeasureChangeTypeCode.CHANGE_STATUS.getCode().equals(changeType)
                 && Boolean.TRUE.equals(event.getChangedStatus())
-                && MeasureLevelCode.IL1.getCode().equals(event.getLevelCode())
                 && ComMeasureStatusCode.START.getCode().equals(event.getStatusCode())) {
             return 1;
         }
