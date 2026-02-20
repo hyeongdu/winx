@@ -4,10 +4,12 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureIl2SaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +30,7 @@ public class NodeMeasureCommandController {
     private final NodeMeasureTemporarySaveIL0UseCase nodeMeasureTemporarySaveIL0UseCase;
     private final NodeMeasureTemporarySaveIL1UseCase nodeMeasureTemporarySaveIL1UseCase;
     private final NodeMeasureIl2SaveUseCase nodeMeasureIl2SaveUseCase;
+    private final TaskExecutionSaveUseCase taskExecutionSaveUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
@@ -53,5 +56,11 @@ public class NodeMeasureCommandController {
     @Operation(summary = "Measure IL2 저장", description = "")
     public void saveExecution(@Valid @RequestBody SaveNodeMeasureIl2Request request) {
         nodeMeasureIl2SaveUseCase.save(request);
+    }
+
+    @PostMapping("/save/execution/tasks")
+    @Operation(summary = "실행 Task 저장", description = "실행 Task 현황 일괄 저장 (Act/FC 날짜, Status, Action Plan, Issues & Remark 수정)")
+    public void saveExecutionTasks(@Valid @RequestBody SaveTaskExecutionRequest request) {
+        taskExecutionSaveUseCase.saveTasks(request);
     }
 }

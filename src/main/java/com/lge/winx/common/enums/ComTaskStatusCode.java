@@ -1,5 +1,7 @@
 package com.lge.winx.common.enums;
 
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +27,6 @@ public enum ComTaskStatusCode {
                 return e;
             }
         }
-        throw new IllegalArgumentException("Unknown task_status_code: " + code);
+        throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
     }
 }
