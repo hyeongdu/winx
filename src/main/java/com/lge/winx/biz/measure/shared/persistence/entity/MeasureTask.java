@@ -34,6 +34,12 @@ public class MeasureTask {
     @Column(name = "task_status_code", length = 50)
     private String taskStatusCode;
 
+    @Column(name = "plan_start_date")
+    private LocalDate planStartDate;
+
+    @Column(name = "plan_end_date")
+    private LocalDate planEndDate;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
