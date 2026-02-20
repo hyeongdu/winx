@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelChangeHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
@@ -26,6 +25,7 @@ public class MeasureLevelChangeHistoryService implements MeasureLevelChangeHisto
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     /** node_measure_history 이력 저장 */
     private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
+    private final NodeMeasureHistoryChangeCommandFactory nodeMeasureHistoryChangeCommandFactory;
 
     /**
      * measure 레벨 변경 이력을 node_measure_history에 저장한다.
@@ -38,7 +38,7 @@ public class MeasureLevelChangeHistoryService implements MeasureLevelChangeHisto
     public void changeLevel(Long nodeMeasureId, String measureLevelCode) {
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
-        NodeMeasureHistoryChangeCommand command = NodeMeasureHistoryChangeCommandMapper.from(measure);
+        NodeMeasureHistoryChangeCommand command = nodeMeasureHistoryChangeCommandFactory.fromWithContext(measure);
         command.setMeasureLevelCode(measureLevelCode);
         command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.CHANGE_LEVEL_STATUS.getCode());
         command.setIsChangedMeasureLevelCode(true);
