@@ -116,4 +116,10 @@ public class NodeProject {
         this.updId = updId;
         this.updDtm = updDtm;
     }
+
+    public void moveToWorkstream(Long workstreamId, String updId, LocalDateTime updDtm) {
+        this.nodeWorkstreamId = workstreamId;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

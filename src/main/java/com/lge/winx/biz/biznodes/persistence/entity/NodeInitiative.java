@@ -120,4 +120,18 @@ public class NodeInitiative {
         this.updId = updId;
         this.updDtm = updDtm;
     }
+
+    public void moveToWorkstream(Long workstreamId, String updId, LocalDateTime updDtm) {
+        this.nodeWorkstreamId = workstreamId;
+        this.nodeProjectId = null;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
+    public void moveToProject(Long projectId, String updId, LocalDateTime updDtm) {
+        this.nodeProjectId = projectId;
+        this.nodeWorkstreamId = null;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }
