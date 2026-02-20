@@ -33,6 +33,12 @@ public class MeasureTaskHistory {
     @Column(name = "task_status_code", length = 50)
     private String taskStatusCode;
 
+    @Column(name = "plan_start_date")
+    private LocalDate planStartDate;
+
+    @Column(name = "plan_end_date")
+    private LocalDate planEndDate;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
@@ -71,6 +77,12 @@ public class MeasureTaskHistory {
 
     @Column(name = "is_changed_remarks")
     private Boolean isChangedRemarks;
+
+    @Column(name = "is_changed_plan_start_date")
+    private Boolean isChangedPlanStartDate;
+
+    @Column(name = "is_changed_plan_end_date")
+    private Boolean isChangedPlanEndDate;
 
     @Column(name = "reg_id", length = 255)
     private String regId;
