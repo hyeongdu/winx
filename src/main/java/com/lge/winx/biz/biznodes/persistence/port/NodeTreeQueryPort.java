@@ -23,5 +23,5 @@ public interface NodeTreeQueryPort {
 
     List<NodeInitiative> findInitiativesByBusinessId(Long businessId);
 
-    List<NodeMeasure> findMeasuresByInitiativeIds(List<Long> initiativeIds);
+    List<NodeMeasure> findMeasuresByBusinessIdAndYear(Long businessId, Integer year);
 }

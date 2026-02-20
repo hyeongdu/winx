@@ -14,7 +14,14 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
     boolean existsByTrackingId(String trackingId);
     Optional<NodeMeasure> findByTrackingId(String trackingId);
 
-    List<NodeMeasure> findByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
+    @Query("select n from NodeMeasure n " +
+            "where n.nodeBusinessId = :businessId " +
+            "and n.isActive = true " +
+            "and (n.startYear is null or n.startYear <= :year) " +
+            "and (n.endYear is null or n.endYear >= :year) " +
+            "order by n.id")
+    List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
+                                                          @Param("year") Integer year);
 
     boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 

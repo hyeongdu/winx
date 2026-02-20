@@ -20,7 +20,7 @@ class NodeTreeQueryServiceIntegrationTest {
     @Test
     @DisplayName("Local DB lookup for node tree (businessId=1)")
     void getTree_localDb() {
-        NodeTreeResponse tree = nodeTreeQueryUseCase.getTree(1L);
+        NodeTreeResponse tree = nodeTreeQueryUseCase.getTree(1L, 2026);
         System.out.println("nodeTree=" + tree);
     }
 }
