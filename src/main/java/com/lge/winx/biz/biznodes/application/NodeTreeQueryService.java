@@ -12,6 +12,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Comparator;
@@ -152,8 +153,11 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .sorted(Comparator.comparing(NodeMeasure::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
         for (NodeMeasure measure : measures) {
-            NodeTreeNodeDto measureNode = NodeTreeNodeDto.of(
-                    measure.getId(), NodeType.MEASURE.value(), measure.getName());
+            NodeTreeNodeDto measureNode = NodeTreeNodeDto.ofMeasure(
+                    measure.getId(),
+                    NodeType.MEASURE.value(),
+                    measure.getName(),
+                    resolveMeasureLevel(measure.getMeasureLevelCode()));
             NodeTreeNodeDto initiativeNode = initiativeNodeById.get(measure.getNodeInitiativeId());
             if (initiativeNode == null) {
                 throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,
@@ -165,5 +169,27 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
         return dto;
+    }
+
+    private Integer resolveMeasureLevel(String measureLevelCode) {
+        if (measureLevelCode == null || measureLevelCode.isBlank()) {
+            return null;
+        }
+
+        try {
+            MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measureLevelCode);
+            return extractLevelNumber(levelCode.name());
+        } catch (IllegalArgumentException ignore) {
+            // If the stored value is not a com_code value (e.g. \"IL1\"), parse it directly.
+            return extractLevelNumber(measureLevelCode);
+        }
+    }
+
+    private Integer extractLevelNumber(String value) {
+        String digits = value.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) {
+            return null;
+        }
+        return Integer.parseInt(digits);
     }
 }
