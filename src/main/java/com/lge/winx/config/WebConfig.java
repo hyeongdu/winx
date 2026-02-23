@@ -13,6 +13,7 @@ import org.springframework.core.Ordered;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.filter.ForwardedHeaderFilter;
 
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +24,18 @@ public class WebConfig {
 
     @Value("${cors.allowed-origins:}")
     private String allowedOrigins;
+
+    /**
+     * X-Forwarded-* / Forwarded 헤더를 처리해 요청을 원래 클라이언트 기준으로 보이게 함.
+     * 적용 후 request.getRemoteAddr()가 실제 클라이언트 IP를 반환함.
+     */
+    @Bean
+    public FilterRegistrationBean<ForwardedHeaderFilter> forwardedHeaderFilterRegistration() {
+        FilterRegistrationBean<ForwardedHeaderFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(new ForwardedHeaderFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE - 1); // CORS보다 먼저 실행
+        return registration;
+    }
 
     private final JwtUtil jwtUtil;
 

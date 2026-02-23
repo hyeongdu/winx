@@ -44,6 +44,9 @@ public enum BaseErrorCode {
     LOOKUP_NOT_FOUND(218, "Lookup 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     LOOKUP_ACCOUNT_PARENT_REQUIRED(219, "자식 계정은 parentCode가 필수입니다.", HttpStatus.BAD_REQUEST),
 
+    // 200 시스템 로그
+    SYSLOG_INVALID_PARAM(220, "시스템 로그 에러", HttpStatus.BAD_REQUEST),
+
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_INITIATIVE_NOT_FOUND(302, "INITIATIVE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
