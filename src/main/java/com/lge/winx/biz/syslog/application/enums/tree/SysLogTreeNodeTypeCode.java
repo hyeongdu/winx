@@ -19,4 +19,9 @@ public enum SysLogTreeNodeTypeCode {
     ;
 
     private final String displayName;
+
+    /** log_detail_en용. 노드타입은 한/영 동일 */
+    public String getDisplayNameEn() {
+        return displayName;
+    }
 }

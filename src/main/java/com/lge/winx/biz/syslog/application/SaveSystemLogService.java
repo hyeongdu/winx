@@ -29,6 +29,7 @@ public class SaveSystemLogService implements SaveSystemLogUseCase {
         entity.setSystemLogActionTypeCode(command.getSystemLogActionTypeCode());
         entity.setSystemLogMenuTypeCode(command.getSystemLogMenuTypeCode());
         entity.setLogDetail(command.getLogDetail());
+        entity.setLogDetailEn(command.getLogDetailEn());
         entity.setRegDtm(AppClock.nowDateTime());
         entity.setRegId(command.getRegId() != null ? command.getRegId() : "SYSTEM");
         systemLogCommandPort.save(entity);

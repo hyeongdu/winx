@@ -22,34 +22,37 @@ public class TreeSystemLogService implements TreeSystemLogUseCase {
     @Override
     public void save(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName,
                     String regId, Long nodeBusinessId, Long nodeMeasureId) {
-        SystemLogActionTypeCode actionType = toActionType(kind);
-        String logDetail = buildLogDetail(kind, actionType, nodeType, nodeName);
+        TreeLogDetail detail = buildTreeLogDetail(kind, nodeType, nodeName);
         SystemLogSaveCommand command = SystemLogSaveCommand.builder()
                 .nodeBusinessId(nodeBusinessId)
                 .nodeMeasureId(nodeMeasureId)
-                .systemLogActionTypeCode(actionType.getCode())
+                .systemLogActionTypeCode(detail.actionType.getCode())
                 .systemLogMenuTypeCode(SystemLogMenuTypeCode.TREE.getCode())
-                .logDetail(logDetail)
+                .logDetail(detail.logDetail)
+                .logDetailEn(detail.logDetailEn)
                 .regId(regId)
                 .build();
         saveSystemLogUseCase.save(command);
     }
 
-    private static SystemLogActionTypeCode toActionType(SysLogTreeDetailKindCode kind) {
+    /** kind 한 번만 switch 하고 actionType / logDetail / logDetailEn 한꺼번에 채움 */
+    private static TreeLogDetail buildTreeLogDetail(SysLogTreeDetailKindCode kind,
+                                                    SysLogTreeNodeTypeCode nodeType, String nodeName) {
         return switch (kind) {
-            case NODE_CREATE -> SystemLogActionTypeCode.CREATE;
-            case NODE_DELETE -> SystemLogActionTypeCode.DELETE;
-            case NODE_NAME_CHANGE, NODE_MOVE, NODE_RESTORE, STAFFING -> SystemLogActionTypeCode.UPDATE;
+            case NODE_CREATE -> new TreeLogDetail(
+                    SystemLogActionTypeCode.CREATE,
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.CREATE, nodeType, nodeName, false),
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.CREATE, nodeType, nodeName, true));
+            case NODE_DELETE -> new TreeLogDetail(
+                    SystemLogActionTypeCode.DELETE,
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.DELETE, nodeType, nodeName, false),
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.DELETE, nodeType, nodeName, true));
+            case NODE_NAME_CHANGE, NODE_MOVE, NODE_RESTORE, STAFFING -> new TreeLogDetail(
+                    SystemLogActionTypeCode.UPDATE,
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.UPDATE, kind, nodeType, nodeName, false),
+                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.UPDATE, kind, nodeType, nodeName, true));
         };
     }
 
-    private static String buildLogDetail(SysLogTreeDetailKindCode kind, SystemLogActionTypeCode actionType,
-                                        SysLogTreeNodeTypeCode nodeType, String nodeName) {
-        return switch (kind) {
-            case NODE_CREATE -> SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.CREATE, nodeType, nodeName);
-            case NODE_DELETE -> SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.DELETE, nodeType, nodeName);
-            case NODE_NAME_CHANGE, NODE_MOVE, NODE_RESTORE, STAFFING ->
-                    SystemLogDetailBuilder.build(SystemLogMenuTypeCode.TREE, SystemLogActionTypeCode.UPDATE, kind, nodeType, nodeName);
-        };
-    }
+    private record TreeLogDetail(SystemLogActionTypeCode actionType, String logDetail, String logDetailEn) {}
 }

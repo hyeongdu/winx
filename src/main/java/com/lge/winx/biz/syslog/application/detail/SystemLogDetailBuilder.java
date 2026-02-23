@@ -23,28 +23,28 @@ public final class SystemLogDetailBuilder {
 
     // ---------- 진입점: 메뉴 타입 + 액션 타입에 따라 분기 ----------
 
-    /** Tree 메뉴: 생성 / 삭제. 상세: 노드생성(노드타입, 노드이름), 노드삭제(노드타입, 노드이름) */
+    /** Tree 메뉴: 생성/삭제. forEn true면 log_detail_en용 */
     public static String build(SystemLogMenuTypeCode menuType, SystemLogActionTypeCode actionType,
-                               SysLogTreeNodeTypeCode nodeType, String nodeName) {
+                               SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
         if (menuType != SystemLogMenuTypeCode.TREE) {
             throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
         }
         if (actionType == SystemLogActionTypeCode.CREATE) {
-            return buildTreeCreate(nodeType, nodeName);
+            return buildTreeCreate(nodeType, nodeName, forEn);
         }
         if (actionType == SystemLogActionTypeCode.DELETE) {
-            return buildTreeDelete(nodeType, nodeName);
+            return buildTreeDelete(nodeType, nodeName, forEn);
         }
         throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
     }
 
-    /** Tree 메뉴: 수정 - 노드명변경/노드이동/노드복구/staffing */
+    /** Tree 메뉴: 수정. forEn true면 log_detail_en용 */
     public static String build(SystemLogMenuTypeCode menuType, SystemLogActionTypeCode actionType,
-                               SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName) {
+                               SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
         if (menuType != SystemLogMenuTypeCode.TREE || actionType != SystemLogActionTypeCode.UPDATE) {
             throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
         }
-        return buildTreeUpdate(kind, nodeType, nodeName);
+        return buildTreeUpdate(kind, nodeType, nodeName, forEn);
     }
 
     /** System 메뉴: 로그인/로그아웃 */
@@ -69,12 +69,22 @@ public final class SystemLogDetailBuilder {
         return format(menuType.getName(), detail.getDisplayName());
     }
 
+    /** 위와 동일, 영문(log_detail_en)용 */
+    public static String buildEn(SystemLogMenuTypeCode menuType, SysLogDetail detail) {
+        return format(menuType.getNameEn(), detail.getDisplayNameEn());
+    }
+
     /**
      * 메뉴 + 레벨 파라미터 + 접미사(SysLogDetail). Process 요청 취소, My Approvals, 레벨상향/Drop 등.
      * 예: build(MY_APPROVALS, "IL1", SysLogDetail.LEVEL_UP_SUFFIX) → "My Approvals: IL1 레벨상향"
      */
     public static String build(SystemLogMenuTypeCode menuType, String level, SysLogDetail levelSuffix) {
         return format(menuType.getName(), level + levelSuffix.getDisplayName());
+    }
+
+    /** 위와 동일, 영문(log_detail_en)용 */
+    public static String buildEn(SystemLogMenuTypeCode menuType, String level, SysLogDetail levelSuffix) {
+        return format(menuType.getNameEn(), level + levelSuffix.getDisplayNameEn());
     }
 
     /**
@@ -85,11 +95,21 @@ public final class SystemLogDetailBuilder {
         return format(menuType.getName(), detail);
     }
 
+    /** 위와 동일, 영문(log_detail_en)용. 동적 문구는 호출 측에서 영문 문자열을 넘긴다. */
+    public static String buildEn(SystemLogMenuTypeCode menuType, String detailEn) {
+        return format(menuType.getNameEn(), detailEn);
+    }
+
     /**
      * 메뉴 없이 상세 문구만. "Measure 생성" 등 (메뉴 없음) 경우. 고정 문구는 SysLogDetail 사용.
      */
     public static String buildDetailOnly(SysLogDetail detail) {
         return detail.getDisplayName();
+    }
+
+    /** 위와 동일, 영문(log_detail_en)용 */
+    public static String buildDetailOnlyEn(SysLogDetail detail) {
+        return detail.getDisplayNameEn();
     }
 
     /** 동적 상세만 (고정이 아닐 때) */
@@ -105,30 +125,41 @@ public final class SystemLogDetailBuilder {
         return format(prefix, detail);
     }
 
+    /** 위와 동일, 영문(log_detail_en)용. prefixEn, detailEn는 호출 측에서 넘긴다. */
+    public static String buildWithPrefixEn(String prefixEn, String detailEn) {
+        return format(prefixEn, detailEn);
+    }
+
     // ---------- Tree ----------
     // Tree: 노드생성(노드타입, 노드이름), 노드삭제(노드타입, 노드이름), 수정 시 kind(노드타입, 노드이름)
 
-    /** Tree 상세 공통 형식: 라벨(노드타입, 노드이름) */
+    /** Tree 상세 공통 형식: 라벨(노드타입, 노드이름). 한/영 동일 포맷이라 하나로 통일 */
     private static String treeDetailWithParams(String label, String nodeTypeDisplay, String nodeName) {
         return label + "(" + nodeTypeDisplay + ", " + nodeName + ")";
     }
 
-    /** Tree 노드 생성. 예: "Tree: 노드생성(Module, 청소기 사업개선)" */
-    public static String buildTreeCreate(SysLogTreeNodeTypeCode nodeType, String nodeName) {
-        return format(SystemLogMenuTypeCode.TREE.getName(),
-                treeDetailWithParams(SysLogTreeDetailKindCode.NODE_CREATE.getDisplayName(), nodeType.getDisplayName(), nodeName));
+    /** Tree 노드 생성. forEn true면 영문(메뉴·라벨·노드타입 모두 getXxxEn() 사용) */
+    private static String buildTreeCreate(SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
+        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
+        String kindLabel = forEn ? SysLogTreeDetailKindCode.NODE_CREATE.getDisplayNameEn() : SysLogTreeDetailKindCode.NODE_CREATE.getDisplayName();
+        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
+        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
     }
 
-    /** Tree 노드 삭제. 예: "Tree: 노드삭제(Module, 청소기 사업개선)" */
-    public static String buildTreeDelete(SysLogTreeNodeTypeCode nodeType, String nodeName) {
-        return format(SystemLogMenuTypeCode.TREE.getName(),
-                treeDetailWithParams(SysLogTreeDetailKindCode.NODE_DELETE.getDisplayName(), nodeType.getDisplayName(), nodeName));
+    /** Tree 노드 삭제. forEn true면 영문 */
+    private static String buildTreeDelete(SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
+        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
+        String kindLabel = forEn ? SysLogTreeDetailKindCode.NODE_DELETE.getDisplayNameEn() : SysLogTreeDetailKindCode.NODE_DELETE.getDisplayName();
+        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
+        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
     }
 
-    /** Tree 노드 수정. 상세: SysLogTreeDetailKindCode 사용. 예: "Tree: 노드명변경(Module, 청소기 사업개선)" */
-    public static String buildTreeUpdate(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName) {
-        return format(SystemLogMenuTypeCode.TREE.getName(),
-                treeDetailWithParams(kind.getDisplayName(), nodeType.getDisplayName(), nodeName));
+    /** Tree 노드 수정. forEn true면 영문 */
+    private static String buildTreeUpdate(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
+        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
+        String kindLabel = forEn ? kind.getDisplayNameEn() : kind.getDisplayName();
+        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
+        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
     }
 
     // ---------- System ----------
@@ -141,5 +172,15 @@ public final class SystemLogDetailBuilder {
     /** System 로그아웃. 예: "System: 로그아웃" */
     public static String buildSystemLogout() {
         return format("System", SystemLogActionTypeCode.LOGOUT.getName());
+    }
+
+    /** System 로그인 영문 (log_detail_en). 저장 시 한국어·영문 둘 다 넣을 때 사용 */
+    public static String buildSystemLoginEn() {
+        return format("System", "Login");
+    }
+
+    /** System 로그아웃 영문 (log_detail_en). 저장 시 한국어·영문 둘 다 넣을 때 사용 */
+    public static String buildSystemLogoutEn() {
+        return format("System", "Logout");
     }
 }

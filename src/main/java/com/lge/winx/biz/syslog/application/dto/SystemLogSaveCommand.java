@@ -23,5 +23,6 @@ public class SystemLogSaveCommand {
     private String systemLogActionTypeCode;
     private String systemLogMenuTypeCode;
     private String logDetail;
+    private String logDetailEn;
     private String regId;
 }
