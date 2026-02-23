@@ -21,11 +21,12 @@ public class TreeSystemLogService implements TreeSystemLogUseCase {
 
     @Override
     public void save(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName,
-                    String regId, Long nodeBusinessId) {
+                    String regId, Long nodeBusinessId, Long nodeMeasureId) {
         SystemLogActionTypeCode actionType = toActionType(kind);
         String logDetail = buildLogDetail(kind, actionType, nodeType, nodeName);
         SystemLogSaveCommand command = SystemLogSaveCommand.builder()
                 .nodeBusinessId(nodeBusinessId)
+                .nodeMeasureId(nodeMeasureId)
                 .systemLogActionTypeCode(actionType.getCode())
                 .systemLogMenuTypeCode(SystemLogMenuTypeCode.TREE.getCode())
                 .logDetail(logDetail)
