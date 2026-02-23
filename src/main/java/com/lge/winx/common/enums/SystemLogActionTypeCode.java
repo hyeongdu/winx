@@ -1,14 +1,12 @@
 package com.lge.winx.common.enums;
 
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 시스템 로그 액션 타입 코드 (com_code.group_code = 'system_log_action_type_code').
  * system_log.system_log_action_type_code 저장 시 사용.
  */
 @Getter
-@RequiredArgsConstructor
 public enum SystemLogActionTypeCode {
 
     LOGIN("00", "로그인"),
@@ -23,9 +21,13 @@ public enum SystemLogActionTypeCode {
     APPROVAL_CANCEL("09", "승인 취소"),
     ;
 
-    /** DB/com_code에 저장하는 코드 값 */
     private final String code;
     private final String name;
+
+    SystemLogActionTypeCode(String code, String name) {
+        this.code = code;
+        this.name = name;
+    }
 
     public static SystemLogActionTypeCode fromCode(String code) {
         if (code == null || code.isBlank()) {

@@ -46,6 +46,9 @@ public class SystemLog {
     @Column(name = "log_detail", length = 500)
     private String logDetail;
 
+    @Column(name = "log_detail_en", length = 500)
+    private String logDetailEn;
+
     @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
