@@ -44,4 +44,30 @@ public class ContextInfoUtil {
         headers.set(HttpHeaders.AUTHORIZATION, authHeader);
         return headers;
     }
+
+    /**
+     * 현재 요청(스레드 컨텍스트)의 클라이언트 IP.
+     * ForwardedHeaderFilter 적용 시 getRemoteAddr()가 이미 원격 클라이언트 IP를 반환함.
+     * 요청 컨텍스트가 없으면 null.
+     */
+    public static String getClientIp() {
+        try {
+            Object attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs == null) {
+                return null;
+            }
+            HttpServletRequest request = ((ServletRequestAttributes) attrs).getRequest();
+            return getClientIpFromRequest(request);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 요청에서 클라이언트 IP 반환.
+     * ForwardedHeaderFilter가 등록되어 있으면 getRemoteAddr()가 이미 X-Forwarded-For 등을 반영한 값임.
+     */
+    public static String getClientIpFromRequest(HttpServletRequest request) {
+        return request != null ? request.getRemoteAddr() : null;
+    }
 }
