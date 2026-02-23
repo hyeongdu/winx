@@ -29,7 +29,9 @@ public class AlarmCreateAdapter implements AlarmCreatePort {
             alarm.setAlarmActionCode(command.getAlarmActionCode());
             alarm.setReceiverId(command.getReceiverId());
             alarm.setTitle(command.getTitle());
+            alarm.setTitleEn(command.getTitleEn());
             alarm.setMessage(command.getMessage());
+            alarm.setMessageEn(command.getMessageEn());
             alarm.setIsRead(command.getIsRead());
             alarm.setReadDtm(command.getReadDtm());
             alarm.setRegDtm(command.getRegDtm());

@@ -13,7 +13,9 @@ public class AlarmCreateCommand {
     private final Long nodeMeasureId;
     private final ComAlarmActionCode alarmActionCode;
     private final String title;
+    private final String titleEn;
     private final String message;
+    private final String messageEn;
     private final List<String> receiverIds;
     private final String regId;
 }

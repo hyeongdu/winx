@@ -13,7 +13,9 @@ public class AlarmSaveRowCommand {
     private final String alarmActionCode;
     private final String receiverId;
     private final String title;
+    private final String titleEn;
     private final String message;
+    private final String messageEn;
     private final Boolean isRead;
     private final LocalDateTime readDtm;
     private final LocalDateTime regDtm;
