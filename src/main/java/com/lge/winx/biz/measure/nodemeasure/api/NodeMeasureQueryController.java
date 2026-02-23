@@ -21,6 +21,10 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecific
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSimpleListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.shared.res.BaseResDto;
@@ -34,6 +38,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -57,10 +62,12 @@ public class NodeMeasureQueryController {
     private final NodeMeasureSimpleListUseCase nodeMeasureSimpleListUseCase;
     private final TaskExecutionQueryUseCase taskExecutionQueryUseCase;
     private final TaskExecutionHistoryUseCase taskExecutionHistoryUseCase;
+    private final PotentialExecutionQueryUseCase potentialExecutionQueryUseCase;
+    private final PotentialExecutionHistoryUseCase potentialExecutionHistoryUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
-    public Page<NodeMeasureListResponse> getMeasures(@ModelAttribute NodeMeasureListRequest request) {
+    public Page<NodeMeasureListResponse> getMeasures(@Valid @ModelAttribute NodeMeasureListRequest request) {
         return nodeMeasureListUseCase.getMeasures(request);
     }
 
@@ -135,5 +142,17 @@ public class NodeMeasureQueryController {
     @Operation(summary = "실행 Task 수정 이력 조회 (id)", description = "실행 Task 수정 이력 페이징 조회")
     public Page<TaskHistoryItemResponse> getExecutionTaskHistory(@PathVariable Long id, Pageable pageable) {
         return taskExecutionHistoryUseCase.getTaskHistory(id, pageable);
+    }
+
+    @GetMapping("/{id}/execution/potentials")
+    @Operation(summary = "실행 Potential 섹션 조회 (id)", description = "실행 Potential 현황 조회 - Plan 및 Act/FC 목록 포함")
+    public BaseResDto<PotentialExecutionSectionResponse> getExecutionPotentials(@PathVariable Long id) {
+        return BaseResDto.success(potentialExecutionQueryUseCase.getPotentials(id));
+    }
+
+    @GetMapping("/{id}/execution/potentials/history")
+    @Operation(summary = "실행 Potential 수정 이력 조회 (id)", description = "실행 Potential 수정 이력 페이징 조회")
+    public Page<PotentialHistoryItemResponse> getExecutionPotentialHistory(@PathVariable Long id, Pageable pageable) {
+        return potentialExecutionHistoryUseCase.getPotentialHistory(id, pageable);
     }
 }

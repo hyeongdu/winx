@@ -11,6 +11,9 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +48,9 @@ class TaskExecutionSaveServiceTest {
         private MeasureTaskHistoryCommandPort measureTaskHistoryCommandPort;
         @Mock
         private MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
+        @Mock
+        private NodeMeasureQueryPort nodeMeasureQueryPort;
+
         @Spy
         private MeasureTaskHistoryMapper measureTaskHistoryMapper = new MeasureTaskHistoryMapper();
 
@@ -68,6 +74,11 @@ class TaskExecutionSaveServiceTest {
                                         LocalDate.of(2025, 1, 1), LocalDate.of(2025, 4, 10), "진행 중 리마크");
 
                         SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task));
@@ -117,6 +128,11 @@ class TaskExecutionSaveServiceTest {
 
                         SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
 
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task));
                         given(measureTaskHistoryQueryPort.findMaxVersionByMeasureTaskId(101L))
@@ -153,6 +169,11 @@ class TaskExecutionSaveServiceTest {
                                         LocalDate.of(2025, 4, 1), LocalDate.of(2025, 7, 15), null);
 
                         SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item1, item2));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task1, task2));
@@ -191,6 +212,11 @@ class TaskExecutionSaveServiceTest {
                                         LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
 
                         SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task));

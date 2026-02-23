@@ -11,6 +11,9 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -22,9 +25,11 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -35,12 +40,25 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
     private final MeasureTaskHistoryCommandPort measureTaskHistoryCommandPort;
     private final MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
     private final MeasureTaskHistoryMapper measureTaskHistoryMapper;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
     @Override
     public void saveTasks(SaveTaskExecutionRequest request) {
         Long nodeMeasureId = request.getNodeMeasureId();
         String userId = ContextInfoUtil.getContextMemberNoToString();
+
+        int taskSize = request.getTasks() != null ? request.getTasks().size() : 0;
+        log.info("saveExecutionTasks request: requesterId={}, nodeMeasureId={}, taskSize={}", userId, nodeMeasureId,
+                taskSize);
+
         LocalDateTime now = AppClock.nowDateTime();
+
+        NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+
+        if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+        }
 
         // 현재 활성 Task/Plan 목록을 Map으로 변환 (루프 내 N+1 방지)
         Map<Long, MeasureTask> taskMap = measureTaskQueryPort

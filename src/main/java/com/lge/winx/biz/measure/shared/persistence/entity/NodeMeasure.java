@@ -108,4 +108,7 @@ public class NodeMeasure {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+
+
 }

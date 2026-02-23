@@ -7,11 +7,17 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizat
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureYearRangeUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSimpleListUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,26 +30,44 @@ class NodeMeasureQueryControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureListUseCase nodeMeasureListUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureDetailUseCase nodeMeasureDetailUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureSpecificationUseCase nodeMeasureSpecificationUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureSpecificationMeasureUseCase nodeMeasureSpecificationMeasureUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureSpecificationHistoryUseCase nodeMeasureSpecificationHistoryUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureExecutionUseCase nodeMeasureExecutionUseCase;
 
-    @MockBean
+    @MockitoBean
     private NodeMeasureRealizationUseCase nodeMeasureRealizationUseCase;
+
+    @MockitoBean
+    private NodeMeasureYearRangeUseCase nodeMeasureYearRangeUseCase;
+
+    @MockitoBean
+    private NodeMeasureSimpleListUseCase nodeMeasureSimpleListUseCase;
+
+    @MockitoBean
+    private TaskExecutionQueryUseCase taskExecutionQueryUseCase;
+
+    @MockitoBean
+    private TaskExecutionHistoryUseCase taskExecutionHistoryUseCase;
+
+    @MockitoBean
+    private PotentialExecutionQueryUseCase potentialExecutionQueryUseCase;
+
+    @MockitoBean
+    private PotentialExecutionHistoryUseCase potentialExecutionHistoryUseCase;
 
     @Test
     void getMeasures_withoutBusinessId_returnsBadRequest() throws Exception {
@@ -54,7 +78,7 @@ class NodeMeasureQueryControllerTest {
     @Test
     void getMeasures_withBusinessId_returnsOk() throws Exception {
         mockMvc.perform(get("/v2/measure/node-measures")
-                        .param("businessId", "1"))
+                .param("businessId", "1"))
                 .andExpect(status().isOk());
     }
 }
