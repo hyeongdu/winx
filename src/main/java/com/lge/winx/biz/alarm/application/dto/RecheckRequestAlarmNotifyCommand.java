@@ -1,0 +1,21 @@
+package com.lge.winx.biz.alarm.application.dto;
+
+import com.lge.winx.common.enums.MeasureLevelCode;
+import lombok.Builder;
+import lombok.Getter;
+
+/**
+ * 재검토 요청 알림 전송 명령.
+ */
+@Getter
+@Builder
+public class RecheckRequestAlarmNotifyCommand {
+
+    private final Long nodeBusinessId;
+    private final Long nodeMeasureId;
+    private final String measureId;
+    private final String measureName;
+    private final MeasureLevelCode measureLevelCode;
+    private final String receiverMeasureOwnerId;  // 수신자 (Measure Owner) ID
+    private final String comment;     // 재검토 사유
+}
