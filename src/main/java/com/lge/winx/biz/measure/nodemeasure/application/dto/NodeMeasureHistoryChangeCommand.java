@@ -14,6 +14,7 @@ import lombok.Setter;
 public class NodeMeasureHistoryChangeCommand {
 
     private Long nodeMeasureId;
+    private Integer version;
     private Long nodeBusinessId;
     private String trackingId;
     private String description;
