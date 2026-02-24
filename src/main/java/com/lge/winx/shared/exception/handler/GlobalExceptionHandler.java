@@ -8,6 +8,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -29,6 +32,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         logException(req, e.getErrorCode(), e);
         BaseErrorCode errorCode = e.getErrorCode();
         return new ResponseEntity<>(BaseResDto.error(errorCode, e.getMessage()), errorCode.getHttpStatus());
+    }
+
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ResponseEntity<Object> handleAuthorizationDeniedException(AuthorizationDeniedException e, HttpServletRequest req) {
+        logExceptionWithoutStackTrace(req, BaseErrorCode.ACCESS_DENIED, e);
+        return new ResponseEntity<>(BaseResDto.error(BaseErrorCode.ACCESS_DENIED),
+                BaseErrorCode.ACCESS_DENIED.getHttpStatus());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException e, HttpServletRequest req) {
+        logExceptionWithoutStackTrace(req, BaseErrorCode.ACCESS_DENIED, e);
+        return new ResponseEntity<>(BaseResDto.error(BaseErrorCode.ACCESS_DENIED),
+                BaseErrorCode.ACCESS_DENIED.getHttpStatus());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> handleAuthenticationException(AuthenticationException e, HttpServletRequest req) {
+        logExceptionWithoutStackTrace(req, BaseErrorCode.UNAUTHORIZED, e);
+        return new ResponseEntity<>(BaseResDto.error(BaseErrorCode.UNAUTHORIZED),
+                BaseErrorCode.UNAUTHORIZED.getHttpStatus());
     }
 
     @ExceptionHandler({ RuntimeException.class })
@@ -65,5 +89,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String uri = request.getRequestURI();
         String method = request.getMethod();
         log.error("uri={} method={} code={} message={}", uri, method, errorCode.name(), e.getMessage(), e);
+    }
+
+    private void logExceptionWithoutStackTrace(HttpServletRequest request, BaseErrorCode errorCode, Exception e) {
+        String uri = request.getRequestURI();
+        String method = request.getMethod();
+        log.error("uri={} method={} code={} message={}", uri, method, errorCode.name(), e.getMessage());
     }
 }

@@ -160,12 +160,4 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                 """)
         Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
 
-        @Query("select n from NodeMeasure n " +
-                "where n.nodeBusinessId = :businessId " +
-                "and n.isActive = true " +
-                "and (n.startYear is null or n.startYear <= :year) " +
-                "and (n.endYear is null or n.endYear >= :year) " +
-                "order by n.id")
-        List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
-                                                                @Param("year") Integer year);
 }
