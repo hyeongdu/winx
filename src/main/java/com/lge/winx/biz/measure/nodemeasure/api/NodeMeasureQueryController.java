@@ -21,8 +21,16 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecific
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSimpleListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureHistoryQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureOptionResponse;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,6 +42,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -57,10 +66,13 @@ public class NodeMeasureQueryController {
     private final NodeMeasureSimpleListUseCase nodeMeasureSimpleListUseCase;
     private final TaskExecutionQueryUseCase taskExecutionQueryUseCase;
     private final TaskExecutionHistoryUseCase taskExecutionHistoryUseCase;
+    private final PotentialExecutionQueryUseCase potentialExecutionQueryUseCase;
+    private final PotentialExecutionHistoryUseCase potentialExecutionHistoryUseCase;
+    private final MeasureHistoryQueryUseCase measureHistoryQueryUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
-    public Page<NodeMeasureListResponse> getMeasures(@ModelAttribute NodeMeasureListRequest request) {
+    public Page<NodeMeasureListResponse> getMeasures(@Valid @ModelAttribute NodeMeasureListRequest request) {
         return nodeMeasureListUseCase.getMeasures(request);
     }
 
@@ -125,6 +137,13 @@ public class NodeMeasureQueryController {
         return BaseResDto.success(result);
     }
 
+    @GetMapping("/search/options")
+    @Operation(summary = "Measure 콤보박스 옵션 조회 (no, trackingId, name)", description = "businessId 조건 없이 전체 활성 Measure 대상.")
+    public BaseResDto<List<NodeMeasureOptionResponse>> getMeasureOptions() {
+        List<NodeMeasureOptionResponse> result = nodeMeasureSimpleListUseCase.getMeasureOptions();
+        return BaseResDto.success(result);
+    }
+
     @GetMapping("/{id}/execution/tasks")
     @Operation(summary = "실행 Task 목록 조회 (id)", description = "실행 Task 현황 조회 - PLAN 날짜 및 Act/FC 날짜 포함")
     public BaseResDto<List<TaskExecutionItemResponse>> getExecutionTasks(@PathVariable Long id) {
@@ -135,5 +154,25 @@ public class NodeMeasureQueryController {
     @Operation(summary = "실행 Task 수정 이력 조회 (id)", description = "실행 Task 수정 이력 페이징 조회")
     public Page<TaskHistoryItemResponse> getExecutionTaskHistory(@PathVariable Long id, Pageable pageable) {
         return taskExecutionHistoryUseCase.getTaskHistory(id, pageable);
+    }
+
+    @GetMapping("/{id}/execution/potentials")
+    @Operation(summary = "실행 Potential 섹션 조회 (id)", description = "실행 Potential 현황 조회 - Plan 및 Act/FC 목록 포함")
+    public BaseResDto<PotentialExecutionSectionResponse> getExecutionPotentials(@PathVariable Long id) {
+        return BaseResDto.success(potentialExecutionQueryUseCase.getPotentials(id));
+    }
+
+    @GetMapping("/{id}/execution/potentials/history")
+    @Operation(summary = "실행 Potential 수정 이력 조회 (id)", description = "실행 Potential 수정 이력 페이징 조회")
+    public Page<PotentialHistoryItemResponse> getExecutionPotentialHistory(@PathVariable Long id, Pageable pageable) {
+        return potentialExecutionHistoryUseCase.getPotentialHistory(id, pageable);
+    }
+
+    @GetMapping("/{id}/history")
+    @Operation(summary = "Measure 전체 이력 페이징 조회  (개발중) ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
+    public Page<MeasureHistoryItemResponse> getMeasureHistory(
+            @PathVariable Long id,
+            @Valid @ModelAttribute MeasureHistorySearchRequest request) {
+        return measureHistoryQueryUseCase.getMeasureHistory(id, request);
     }
 }

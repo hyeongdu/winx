@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureTaskHistoryRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,5 +25,10 @@ public class MeasureTaskHistoryQueryAdapter implements MeasureTaskHistoryQueryPo
     @Override
     public Optional<Integer> findMaxVersionByMeasureTaskId(Long measureTaskId) {
         return measureTaskHistoryRepository.findMaxVersionByMeasureTaskId(measureTaskId);
+    }
+
+    @Override
+    public List<MeasureTaskHistory> findByIdIn(List<Long> ids) {
+        return measureTaskHistoryRepository.findAllById(ids);
     }
 }

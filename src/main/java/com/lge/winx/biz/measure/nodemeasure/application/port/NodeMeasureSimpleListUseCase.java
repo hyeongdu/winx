@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application.port;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureSimpleItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureOptionResponse;
 import java.util.List;
 
 /**
@@ -18,5 +19,13 @@ public interface NodeMeasureSimpleListUseCase {
      * @param keyword    검색어 (선택, null/공백이면 미적용. name 또는 trackingId에 포함된 경우만)
      * @return id, trackingId, name 목록
      */
-    List<NodeMeasureSimpleItemResponse> getMeasureByKeyword(Long businessId, Integer year, Boolean isActive, String keyword);
+    List<NodeMeasureSimpleItemResponse> getMeasureByKeyword(Long businessId, Integer year, Boolean isActive,
+            String keyword);
+
+    /**
+     * Measure 콤보박스 옵션 조회 (전체 활성 Measure 대상).
+     *
+     * @return no, trackingId, name 목록
+     */
+    List<NodeMeasureOptionResponse> getMeasureOptions();
 }

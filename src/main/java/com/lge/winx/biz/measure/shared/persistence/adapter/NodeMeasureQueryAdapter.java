@@ -46,7 +46,13 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
-    public java.util.List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(Long businessId, Integer year, Boolean isActive, String keyword) {
+    public java.util.List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(Long businessId, Integer year,
+            Boolean isActive, String keyword) {
         return nodeMeasureRepository.findByNodeBusinessIdAndYearAndIsActive(businessId, year, isActive, keyword);
+    }
+
+    @Override
+    public java.util.List<NodeMeasure> findOptions() {
+        return nodeMeasureRepository.findOptions();
     }
 }
