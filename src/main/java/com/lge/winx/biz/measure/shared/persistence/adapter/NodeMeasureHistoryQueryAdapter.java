@@ -5,6 +5,11 @@ import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureHistory
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasureHistory;
+
+import java.util.Optional;
+
 @Repository
 @RequiredArgsConstructor
 public class NodeMeasureHistoryQueryAdapter implements NodeMeasureHistoryQueryPort {
@@ -12,9 +17,13 @@ public class NodeMeasureHistoryQueryAdapter implements NodeMeasureHistoryQueryPo
     private final NodeMeasureHistoryRepository nodeMeasureHistoryRepository;
 
     @Override
-    public int getNextVersion(Long nodeMeasureId) {
+    public Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId) {
         return nodeMeasureHistoryRepository.findTopByNodeMeasureIdOrderByVersionDesc(nodeMeasureId)
-                .map(h -> (h.getVersion() == null ? 0 : h.getVersion()) + 1)
-                .orElse(0);
+                .map(NodeMeasureHistory::getVersion);
+    }
+
+    @Override
+    public List<NodeMeasureHistory> findByIdIn(List<Long> ids) {
+        return nodeMeasureHistoryRepository.findAllById(ids);
     }
 }

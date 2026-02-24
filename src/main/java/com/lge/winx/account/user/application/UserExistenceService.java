@@ -4,6 +4,7 @@ import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import java.util.Optional;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,5 +19,10 @@ public class UserExistenceService implements UserExistenceUseCase {
     @Override
     public Optional<User> findById(Long id) {
         return userQueryPort.findById(id);
+    }
+
+    @Override
+    public List<User> findAllById(Iterable<Long> ids) {
+        return userQueryPort.findAllById(ids);
     }
 }

@@ -24,5 +24,11 @@ public interface NodeMeasureQueryPort {
      * businessId 기준 조회, year/isActive/keyword 선택 조건.
      * keyword가 있으면 name 또는 trackingId에 포함된 경우만 반환.
      */
-    java.util.List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(Long businessId, Integer year, Boolean isActive, String keyword);
+    java.util.List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(Long businessId, Integer year, Boolean isActive,
+            String keyword);
+
+    /**
+     * Measure 콤보박스용 옵션 조회 (전체 businessId 대상, 활성 상태만 조회).
+     */
+    java.util.List<NodeMeasure> findOptions();
 }

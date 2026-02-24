@@ -1,0 +1,137 @@
+package com.lge.winx.biz.measure.nodemeasure.application.dto;
+
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import lombok.Builder;
+import lombok.Getter;
+
+@Getter
+@Builder
+public class MeasurePotentialHistoryCreateCommand {
+    private final Long measurePotentialId;
+    private final String measureAccountCode;
+    private final String measureAccountName;
+    private final Integer trackingId;
+    private final int version;
+    private final String regId;
+    private final LocalDateTime regDtm;
+
+    private final DetailCommand detail;
+
+    @Getter
+    @Builder
+    public static class DetailCommand {
+        private final Long measurePotentialDetailId;
+        private final Integer year;
+
+        private final BigDecimal amountJan;
+        private final BigDecimal amountFeb;
+        private final BigDecimal amountMar;
+        private final BigDecimal amountApr;
+        private final BigDecimal amountMay;
+        private final BigDecimal amountJun;
+        private final BigDecimal amountJul;
+        private final BigDecimal amountAug;
+        private final BigDecimal amountSep;
+        private final BigDecimal amountOct;
+        private final BigDecimal amountNov;
+        private final BigDecimal amountDec;
+        private final BigDecimal totalAmount;
+
+        private final boolean isChangedJan;
+        private final boolean isChangedFeb;
+        private final boolean isChangedMar;
+        private final boolean isChangedApr;
+        private final boolean isChangedMay;
+        private final boolean isChangedJun;
+        private final boolean isChangedJul;
+        private final boolean isChangedAug;
+        private final boolean isChangedSep;
+        private final boolean isChangedOct;
+        private final boolean isChangedNov;
+        private final boolean isChangedDec;
+        private final boolean isChangedTotalAmount;
+    }
+
+    public static MeasurePotentialHistoryCreateCommand of(
+            MeasurePotential originalPotential,
+            MeasurePotentialDetail originalDetail,
+            SavePotentialExecutionItemRequest itemReq,
+            int version,
+            String regId,
+            LocalDateTime regDtm) {
+
+        DetailCommand detailCommand = null;
+        if (originalDetail != null || itemReq != null) {
+            BigDecimal origJan = originalDetail != null ? originalDetail.getAmountJan() : null;
+            BigDecimal origFeb = originalDetail != null ? originalDetail.getAmountFeb() : null;
+            BigDecimal origMar = originalDetail != null ? originalDetail.getAmountMar() : null;
+            BigDecimal origApr = originalDetail != null ? originalDetail.getAmountApr() : null;
+            BigDecimal origMay = originalDetail != null ? originalDetail.getAmountMay() : null;
+            BigDecimal origJun = originalDetail != null ? originalDetail.getAmountJun() : null;
+            BigDecimal origJul = originalDetail != null ? originalDetail.getAmountJul() : null;
+            BigDecimal origAug = originalDetail != null ? originalDetail.getAmountAug() : null;
+            BigDecimal origSep = originalDetail != null ? originalDetail.getAmountSep() : null;
+            BigDecimal origOct = originalDetail != null ? originalDetail.getAmountOct() : null;
+            BigDecimal origNov = originalDetail != null ? originalDetail.getAmountNov() : null;
+            BigDecimal origDec = originalDetail != null ? originalDetail.getAmountDec() : null;
+            BigDecimal origTotal = originalDetail != null ? originalDetail.getTotalAmount() : null;
+
+            Long detailId = originalDetail != null ? originalDetail.getId() : itemReq.getDetailId();
+            Integer year = originalDetail != null ? originalDetail.getYear() : itemReq.getYear();
+
+            detailCommand = DetailCommand.builder()
+                    .measurePotentialDetailId(detailId)
+                    .year(year)
+                    .amountJan(itemReq.getAmountJan())
+                    .amountFeb(itemReq.getAmountFeb())
+                    .amountMar(itemReq.getAmountMar())
+                    .amountApr(itemReq.getAmountApr())
+                    .amountMay(itemReq.getAmountMay())
+                    .amountJun(itemReq.getAmountJun())
+                    .amountJul(itemReq.getAmountJul())
+                    .amountAug(itemReq.getAmountAug())
+                    .amountSep(itemReq.getAmountSep())
+                    .amountOct(itemReq.getAmountOct())
+                    .amountNov(itemReq.getAmountNov())
+                    .amountDec(itemReq.getAmountDec())
+                    .totalAmount(itemReq.getTotalAmount())
+                    .isChangedJan(isChanged(origJan, itemReq.getAmountJan()))
+                    .isChangedFeb(isChanged(origFeb, itemReq.getAmountFeb()))
+                    .isChangedMar(isChanged(origMar, itemReq.getAmountMar()))
+                    .isChangedApr(isChanged(origApr, itemReq.getAmountApr()))
+                    .isChangedMay(isChanged(origMay, itemReq.getAmountMay()))
+                    .isChangedJun(isChanged(origJun, itemReq.getAmountJun()))
+                    .isChangedJul(isChanged(origJul, itemReq.getAmountJul()))
+                    .isChangedAug(isChanged(origAug, itemReq.getAmountAug()))
+                    .isChangedSep(isChanged(origSep, itemReq.getAmountSep()))
+                    .isChangedOct(isChanged(origOct, itemReq.getAmountOct()))
+                    .isChangedNov(isChanged(origNov, itemReq.getAmountNov()))
+                    .isChangedDec(isChanged(origDec, itemReq.getAmountDec()))
+                    .isChangedTotalAmount(isChanged(origTotal, itemReq.getTotalAmount()))
+                    .build();
+        }
+
+        return MeasurePotentialHistoryCreateCommand.builder()
+                .measurePotentialId(originalPotential.getId())
+                .measureAccountCode(originalPotential.getMeasureAccountCode())
+                .measureAccountName(originalPotential.getMeasureAccountName())
+                .trackingId(originalPotential.getTrackingId())
+                .version(version)
+                .regId(regId)
+                .regDtm(regDtm)
+                .detail(detailCommand)
+                .build();
+    }
+
+    private static boolean isChanged(BigDecimal orig, BigDecimal req) {
+        if (orig == null && req == null)
+            return false;
+        if (orig == null || req == null)
+            return true;
+        return orig.compareTo(req) != 0;
+    }
+}

@@ -12,82 +12,71 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
-    boolean existsByTrackingId(String trackingId);
-    Optional<NodeMeasure> findByTrackingId(String trackingId);
+        boolean existsByTrackingId(String trackingId);
 
-    @Query("""
-            select n.id as id,
-                   n.nodeBusinessId as nodeBusinessId,
-                   n.pmoId as pmoId,
-                   n.moduleLeaderId as moduleLeaderId,
-                   n.moduleControllerId as moduleControllerId,
-                   n.boardCoachId as boardCoachId,
-                   n.measureOwnerId as measureOwnerId
-            from NodeMeasure n
-            where n.id = :measureId
-            """)
-    Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
 
-    @Query("select n from NodeMeasure n " +
-            "where n.nodeBusinessId = :businessId " +
-            "and n.isActive = true " +
-            "and (n.startYear is null or n.startYear <= :year) " +
-            "and (n.endYear is null or n.endYear >= :year) " +
-            "order by n.id")
-    List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
-                                                          @Param("year") Integer year);
 
-    boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
+        @Query("select n from NodeMeasure n " +
+                        "where n.nodeBusinessId = :businessId " +
+                        "and n.isActive = true " +
+                        "and (n.startYear is null or n.startYear <= :year) " +
+                        "and (n.endYear is null or n.endYear >= :year) " +
+                        "order by n.id")
+        List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
+                        @Param("year") Integer year);
 
-    boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
+        boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
-    @Query("select new com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto(" +
-            "min(n.startYear), max(n.endYear)) " +
-            "from NodeMeasure n " +
-            "where n.nodeBusinessId = :businessId " +
-            "and n.isActive = true " +
-            "and n.startYear is not null " +
-            "and n.endYear is not null")
-    NodeMeasureYearRangeDto findYearRangeByBusinessId(@Param("businessId") Long businessId);
+        boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.name = :name, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
-    int updateName(@Param("id") Long id,
-                   @Param("name") String name,
-                   @Param("updId") String updId,
-                   @Param("updDtm") LocalDateTime updDtm);
+        @Query("select new com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto(" +
+                        "min(n.startYear), max(n.endYear)) " +
+                        "from NodeMeasure n " +
+                        "where n.nodeBusinessId = :businessId " +
+                        "and n.isActive = true " +
+                        "and n.startYear is not null " +
+                        "and n.endYear is not null")
+        NodeMeasureYearRangeDto findYearRangeByBusinessId(@Param("businessId") Long businessId);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.measureOwnerId = :measureOwnerId, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
-    int updateMeasureOwnerId(@Param("id") Long id,
-                             @Param("measureOwnerId") Long measureOwnerId,
-                             @Param("updId") String updId,
-                             @Param("updDtm") LocalDateTime updDtm);
+        @Modifying
+        @Query("update NodeMeasure n set n.name = :name, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+        int updateName(@Param("id") Long id,
+                        @Param("name") String name,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
-            "n.moduleLeaderId = :moduleLeaderId, " +
-            "n.moduleControllerId = :moduleControllerId, " +
-            "n.boardCoachId = :boardCoachId, " +
-            "n.updId = :updId, " +
-            "n.updDtm = :updDtm " +
-            "where n.id = :id")
-    int updateStaffing(@Param("id") Long id,
-                       @Param("pmoId") Long pmoId,
-                       @Param("moduleLeaderId") Long moduleLeaderId,
-                       @Param("moduleControllerId") Long moduleControllerId,
-                       @Param("boardCoachId") Long boardCoachId,
-                       @Param("updId") String updId,
-                       @Param("updDtm") LocalDateTime updDtm);
+        @Modifying
+        @Query("update NodeMeasure n set n.measureOwnerId = :measureOwnerId, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+        int updateMeasureOwnerId(@Param("id") Long id,
+                        @Param("measureOwnerId") Long measureOwnerId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
-            "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, " +
-            "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
-            "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
-            "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
-            "n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
-    int updateTemporary(@Param("id") Long id,
+        @Modifying
+        @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
+                        "n.moduleLeaderId = :moduleLeaderId, " +
+                        "n.moduleControllerId = :moduleControllerId, " +
+                        "n.boardCoachId = :boardCoachId, " +
+                        "n.updId = :updId, " +
+                        "n.updDtm = :updDtm " +
+                        "where n.id = :id")
+        int updateStaffing(@Param("id") Long id,
+                        @Param("pmoId") Long pmoId,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
+        @Modifying
+        @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
+                        "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, "
+                        +
+                        "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
+                        "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
+                        "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
+                        "n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+        int updateTemporary(@Param("id") Long id,
                         @Param("nodeInitiativeId") Long nodeInitiativeId,
                         @Param("name") String name,
                         @Param("measureLegalEntityCode") String measureLegalEntityCode,
@@ -103,52 +92,80 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updId") String updId,
                         @Param("updDtm") LocalDateTime updDtm);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, n.measureFrequencyCode = :measureFrequencyCode, n.measureAccountCode = :measureAccountCode, " +
-            "n.description = :description, n.assumptionOfMeasure = :assumptionOfMeasure, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
-    int updateTemporaryIL1(@Param("id") Long id,
-                           @Param("measureCustomizedCode") String measureCustomizedCode,
-                           @Param("measureFrequencyCode") String measureFrequencyCode,
-                           @Param("measureAccountCode") String measureAccountCode,
-                           @Param("description") String description,
-                           @Param("assumptionOfMeasure") String assumptionOfMeasure,
-                           @Param("updId") String updId,
-                           @Param("updDtm") LocalDateTime updDtm);
+        @Modifying
+        @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, n.measureFrequencyCode = :measureFrequencyCode, n.measureAccountCode = :measureAccountCode, "
+                        +
+                        "n.description = :description, n.assumptionOfMeasure = :assumptionOfMeasure, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+        int updateTemporaryIL1(@Param("id") Long id,
+                        @Param("measureCustomizedCode") String measureCustomizedCode,
+                        @Param("measureFrequencyCode") String measureFrequencyCode,
+                        @Param("measureAccountCode") String measureAccountCode,
+                        @Param("description") String description,
+                        @Param("assumptionOfMeasure") String assumptionOfMeasure,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, " +
-            "n.measureFrequencyCode = :measureFrequencyCode, " +
-            "n.description = :description, " +
-            "n.assumptionOfMeasure = :assumptionOfMeasure, " +
-            "n.updId = :updId, " +
-            "n.updDtm = :updDtm " +
-            "where n.id = :id and n.nodeBusinessId = :businessId")
-    int updateForIL2(@Param("businessId") Long businessId,
-                     @Param("id") Long id,
-                     @Param("measureCustomizedCode") String measureCustomizedCode,
-                     @Param("measureFrequencyCode") String measureFrequencyCode,
-                     @Param("description") String description,
-                     @Param("assumptionOfMeasure") String assumptionOfMeasure,
-                     @Param("updId") String updId,
-                     @Param("updDtm") LocalDateTime updDtm);
+        @Modifying
+        @Query("update NodeMeasure n set n.measureCustomizedCode = :measureCustomizedCode, " +
+                        "n.measureFrequencyCode = :measureFrequencyCode, " +
+                        "n.description = :description, " +
+                        "n.assumptionOfMeasure = :assumptionOfMeasure, " +
+                        "n.updId = :updId, " +
+                        "n.updDtm = :updDtm " +
+                        "where n.id = :id and n.nodeBusinessId = :businessId")
+        int updateForIL2(@Param("businessId") Long businessId,
+                        @Param("id") Long id,
+                        @Param("measureCustomizedCode") String measureCustomizedCode,
+                        @Param("measureFrequencyCode") String measureFrequencyCode,
+                        @Param("description") String description,
+                        @Param("assumptionOfMeasure") String assumptionOfMeasure,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
-    @Modifying
-    @Query("update NodeMeasure n set n.isActive = :isActive, n.updId = :updId, n.updDtm = :updDtm " +
-            "where n.id = :id and n.nodeBusinessId = :businessId")
-    int updateIsActive(@Param("businessId") Long businessId,
-                       @Param("id") Long id,
-                       @Param("isActive") boolean isActive,
-                       @Param("updId") String updId,
-                       @Param("updDtm") LocalDateTime updDtm);
+        @Modifying
+        @Query("update NodeMeasure n set n.isActive = :isActive, n.updId = :updId, n.updDtm = :updDtm " +
+                        "where n.id = :id and n.nodeBusinessId = :businessId")
+        int updateIsActive(@Param("businessId") Long businessId,
+                        @Param("id") Long id,
+                        @Param("isActive") boolean isActive,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
-    @Query("select n from NodeMeasure n where n.nodeBusinessId = :businessId " +
-            "and (:year is null or (n.startYear <= :year and (n.endYear is null or n.endYear >= :year))) " +
-            "and (:isActive is null or n.isActive = :isActive) " +
-            "and (:keyword is null or :keyword = '' or lower(n.name) like lower(concat('%', :keyword, '%')) or lower(n.trackingId) like lower(concat('%', :keyword, '%'))) " +
-            "order by n.id")
-    List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(
-            @Param("businessId") Long businessId,
-            @Param("year") Integer year,
-            @Param("isActive") Boolean isActive,
-            @Param("keyword") String keyword);
+        @Query("select n from NodeMeasure n where n.nodeBusinessId = :businessId " +
+                        "and (:year is null or (n.startYear <= :year and (n.endYear is null or n.endYear >= :year))) " +
+                        "and (:isActive is null or n.isActive = :isActive) " +
+                        "and (:keyword is null or :keyword = '' or lower(n.name) like lower(concat('%', :keyword, '%')) or lower(n.trackingId) like lower(concat('%', :keyword, '%'))) "
+                        +
+                        "order by n.id")
+        List<NodeMeasure> findByNodeBusinessIdAndYearAndIsActive(
+                        @Param("businessId") Long businessId,
+                        @Param("year") Integer year,
+                        @Param("isActive") Boolean isActive,
+                        @Param("keyword") String keyword);
+
+        @Query("select n from NodeMeasure n where n.isActive = true " +
+                        "order by n.trackingId desc")
+        List<NodeMeasure> findOptions();
+
+        @Query("""
+                select n.id as id,
+                        n.nodeBusinessId as nodeBusinessId,
+                        n.pmoId as pmoId,
+                        n.moduleLeaderId as moduleLeaderId,
+                        n.moduleControllerId as moduleControllerId,
+                        n.boardCoachId as boardCoachId,
+                        n.measureOwnerId as measureOwnerId
+                from NodeMeasure n
+                where n.id = :measureId
+                """)
+        Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
+
+        @Query("select n from NodeMeasure n " +
+                "where n.nodeBusinessId = :businessId " +
+                "and n.isActive = true " +
+                "and (n.startYear is null or n.startYear <= :year) " +
+                "and (n.endYear is null or n.endYear >= :year) " +
+                "order by n.id")
+        List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
+                                                                @Param("year") Integer year);
 }

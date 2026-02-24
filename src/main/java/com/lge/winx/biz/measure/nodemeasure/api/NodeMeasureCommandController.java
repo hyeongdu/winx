@@ -9,7 +9,9 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandU
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureIl2SaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +33,7 @@ public class NodeMeasureCommandController {
     private final NodeMeasureTemporarySaveIL1UseCase nodeMeasureTemporarySaveIL1UseCase;
     private final NodeMeasureIl2SaveUseCase nodeMeasureIl2SaveUseCase;
     private final TaskExecutionSaveUseCase taskExecutionSaveUseCase;
+    private final PotentialExecutionSaveUseCase potentialExecutionSaveUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
@@ -62,5 +65,11 @@ public class NodeMeasureCommandController {
     @Operation(summary = "실행 Task 저장", description = "실행 Task 현황 일괄 저장 (Act/FC 날짜, Status, Action Plan, Issues & Remark 수정)")
     public void saveExecutionTasks(@Valid @RequestBody SaveTaskExecutionRequest request) {
         taskExecutionSaveUseCase.saveTasks(request);
+    }
+
+    @PostMapping("/save/execution/potentials")
+    @Operation(summary = "실행 Potential 저장", description = "실행 Potential 현황 일괄 저장 (월별 금액 수정)")
+    public void saveExecutionPotentials(@Valid @RequestBody SavePotentialExecutionRequest request) {
+        potentialExecutionSaveUseCase.savePotentials(request);
     }
 }
