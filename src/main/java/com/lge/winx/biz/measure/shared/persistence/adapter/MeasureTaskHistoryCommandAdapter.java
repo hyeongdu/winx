@@ -13,7 +13,7 @@ public class MeasureTaskHistoryCommandAdapter implements MeasureTaskHistoryComma
     private final MeasureTaskHistoryRepository measureTaskHistoryRepository;
 
     @Override
-    public void save(MeasureTaskHistory entity) {
-        measureTaskHistoryRepository.save(entity);
+    public MeasureTaskHistory save(MeasureTaskHistory entity) {
+        return measureTaskHistoryRepository.save(entity);
     }
 }

@@ -24,7 +24,10 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryC
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -70,6 +73,9 @@ class PotentialExecutionSaveServiceTest {
 
     @Mock
     private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+    @Mock
+    private MeasureLogCommandPort measureLogCommandPort;
 
     @InjectMocks
     private PotentialExecutionSaveService potentialExecutionSaveService;
@@ -230,5 +236,13 @@ class PotentialExecutionSaveServiceTest {
         assertThat(detailCmd.isChangedJan()).isTrue();
         assertThat(detailCmd.isChangedFeb()).isFalse(); // 동일하므로 변경안됨
         assertThat(detailCmd.isChangedTotalAmount()).isTrue();
+
+        // 3. MeasureLog 저장 확인 (POTENTIAL_UPDATE)
+        verify(measureLogCommandPort).save(
+                nodeMeasureId,
+                MeasureLevelCode.IL2.getCode(),
+                ComMeasureLogTargetCode.POTENTIAL.getCode(),
+                ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode(),
+                300L);
     }
 }

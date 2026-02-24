@@ -3,9 +3,11 @@ package com.lge.winx.biz.measure.shared.persistence.adapter;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialHistoryRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.MeasurePotentialHistoryQuerydslRepository;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
 import com.querydsl.core.Tuple;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,5 +30,10 @@ public class MeasurePotentialHistoryQueryAdapter implements MeasurePotentialHist
             Pageable pageable) {
         return measurePotentialHistoryQuerydslRepository.findHistoryWithDetailByMeasurePotentialIds(measurePotentialIds,
                 pageable);
+    }
+
+    @Override
+    public List<MeasurePotentialHistory> findByIdIn(List<Long> ids) {
+        return measurePotentialHistoryRepository.findAllById(ids);
     }
 }

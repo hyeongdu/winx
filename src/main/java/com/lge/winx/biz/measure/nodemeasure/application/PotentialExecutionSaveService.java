@@ -16,7 +16,10 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryC
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -46,6 +49,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialDetailHistoryCommandPort measurePotentialDetailHistoryCommandPort;
         private final MeasurePotentialHistoryMapper measurePotentialHistoryMapper;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
+        private final MeasureLogCommandPort measureLogCommandPort;
 
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -73,19 +77,20 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 for (SavePotentialExecutionItemRequest item : request.getPotentials()) {
                         if (item.getId() == null) {
-                                createPotentialExecution(nodeMeasureId, item, userId, now);
+                                createPotentialExecution(measure, item, userId, now);
                         } else {
                                 MeasurePotential potential = getValidPotential(potentialMap, item.getId());
-                                processPotentialExecution(potential, item, userId, now);
+                                processPotentialExecution(potential, measure, item, userId, now);
                         }
                 }
         }
 
-        private void createPotentialExecution(Long nodeMeasureId, SavePotentialExecutionItemRequest item, String userId,
+        private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
+                        String userId,
                         LocalDateTime now) {
                 // 1. MeasurePotential 신규 생성
                 MeasurePotential potential = new MeasurePotential();
-                potential.setNodeMeasureId(nodeMeasureId);
+                potential.setNodeMeasureId(measure.getId());
                 potential.setMeasureAccountCode(item.getMeasureAccountCode());
                 potential.setMeasureAccountName(item.getMeasureAccountName());
                 potential.setIsActive(true);
@@ -95,7 +100,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 potential.setUpdId(userId);
                 potential.setUpdDtm(now);
 
-                measurePotentialQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId).ifPresent(maxTrackingId -> {
+                measurePotentialQueryPort.findMaxTrackingIdByNodeMeasureId(measure.getId()).ifPresent(maxTrackingId -> {
                         potential.setTrackingId(Math.max(potential.getTrackingId(), maxTrackingId) + 1);
                 });
 
@@ -141,10 +146,18 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                         .toDetailHistoryEntity(savedHistory.getId(), 1, detailCmd, userId, now);
                         measurePotentialDetailHistoryCommandPort.save(detailHistory);
                 }
+
+                measureLogCommandPort.save(
+                                measure.getId(),
+                                measure.getMeasureLevelCode(),
+                                ComMeasureLogTargetCode.POTENTIAL.getCode(),
+                                ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode(),
+                                savedHistory.getId());
         }
 
         private void processPotentialExecution(
                         MeasurePotential potential,
+                        NodeMeasure measure,
                         SavePotentialExecutionItemRequest item,
                         String userId,
                         LocalDateTime now) {
@@ -177,6 +190,13 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                         .toDetailHistoryEntity(savedHistory.getId(), version, detailCmd, userId, now);
                         measurePotentialDetailHistoryCommandPort.save(detailHistory);
                 }
+
+                measureLogCommandPort.save(
+                                measure.getId(),
+                                measure.getMeasureLevelCode(),
+                                ComMeasureLogTargetCode.POTENTIAL.getCode(),
+                                ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode(),
+                                savedHistory.getId());
         }
 
         private MeasurePotential getValidPotential(Map<Long, MeasurePotential> map, Long id) {
