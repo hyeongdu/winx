@@ -42,6 +42,8 @@ public class MeasureTaskHistoryCreateCommand {
     private final boolean isChangedEndDate;
     private final boolean isChangedDiffEndDay;
     private final boolean isChangedRemarks;
+    private final boolean isChangedPlanStartDate;
+    private final boolean isChangedPlanEndDate;
 
     // 감사 정보
     private final String regId;
@@ -56,6 +58,7 @@ public class MeasureTaskHistoryCreateCommand {
             SaveTaskExecutionItemRequest item,
             int version,
             Integer diffEndDay,
+            String taskChangeTypeCode,
             String regId,
             LocalDateTime regDtm) {
         return MeasureTaskHistoryCreateCommand.builder()
@@ -70,12 +73,15 @@ public class MeasureTaskHistoryCreateCommand {
                 .planEndDate(originalTask.getPlanEndDate())
                 .diffEndDay(diffEndDay)
                 .remarks(item.getRemarks())
+                .taskChangeTypeCode(taskChangeTypeCode)
                 .isChangedAction(!Objects.equals(originalTask.getAction(), item.getAction()))
                 .isChangedTaskStatusCode(!Objects.equals(originalTask.getTaskStatusCode(), item.getTaskStatusCode()))
                 .isChangedStartDate(!Objects.equals(originalTask.getStartDate(), item.getActFcStartDate()))
                 .isChangedEndDate(!Objects.equals(originalTask.getEndDate(), item.getActFcEndDate()))
                 .isChangedDiffEndDay(!Objects.equals(originalTask.getDiffEndDay(), diffEndDay))
                 .isChangedRemarks(!Objects.equals(originalTask.getRemarks(), item.getRemarks()))
+                .isChangedPlanStartDate(false) // 실행 API에서는 수정하지 않으므로 변경점 없음
+                .isChangedPlanEndDate(false) // 실행 API에서는 수정하지 않으므로 변경점 없음
                 .regId(regId)
                 .regDtm(regDtm)
                 .build();
