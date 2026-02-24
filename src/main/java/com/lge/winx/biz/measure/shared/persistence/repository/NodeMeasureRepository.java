@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
         boolean existsByTrackingId(String trackingId);
 
-
+        Optional<NodeMeasure> findByTrackingId(String trackingId);
 
         @Query("select n from NodeMeasure n " +
                         "where n.nodeBusinessId = :businessId " +
