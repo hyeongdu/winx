@@ -32,6 +32,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 @ExtendWith(MockitoExtension.class)
 class NodeMeasureIl2SaveServiceTest {
 
@@ -43,6 +46,9 @@ class NodeMeasureIl2SaveServiceTest {
 
     @Mock
     private NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
+
+    @Mock
+    private NodeMeasureHistoryQueryPort nodeMeasureHistoryQueryPort;
 
     @Mock
     private MeasureLogCommandPort measureLogCommandPort;
@@ -67,7 +73,9 @@ class NodeMeasureIl2SaveServiceTest {
         NodeMeasure measure = createMeasure();
 
         when(nodeMeasureQueryPort.findById(10L)).thenReturn(Optional.of(measure));
-        when(nodeMeasureHistoryCommandPort.saveChangeRecord(org.mockito.ArgumentMatchers.any(NodeMeasureHistoryChangeCommand.class), anyString()))
+        when(nodeMeasureHistoryQueryPort.findMaxVersionByNodeMeasureId(10L)).thenReturn(Optional.of(5));
+        when(nodeMeasureHistoryCommandPort
+                .saveChangeRecord(org.mockito.ArgumentMatchers.any(NodeMeasureHistoryChangeCommand.class), anyString()))
                 .thenReturn(99L);
 
         nodeMeasureIl2SaveService.save(request);
@@ -79,12 +87,14 @@ class NodeMeasureIl2SaveServiceTest {
                 eq("FREQ_NEW"),
                 eq("desc-new"),
                 eq("assumption-new"),
-                anyString()
-        );
+                anyString());
 
-        ArgumentCaptor<NodeMeasureHistoryChangeCommand> captor = ArgumentCaptor.forClass(NodeMeasureHistoryChangeCommand.class);
+        ArgumentCaptor<NodeMeasureHistoryChangeCommand> captor = ArgumentCaptor
+                .forClass(NodeMeasureHistoryChangeCommand.class);
         verify(nodeMeasureHistoryCommandPort).saveChangeRecord(captor.capture(), anyString());
         NodeMeasureHistoryChangeCommand history = captor.getValue();
+
+        assertEquals(6, history.getVersion());
 
         assertTrue(Boolean.TRUE.equals(history.getIsChangedDescription()));
         assertTrue(Boolean.TRUE.equals(history.getIsChangedMeasureFrequencyCode()));
@@ -106,8 +116,7 @@ class NodeMeasureIl2SaveServiceTest {
                 eq(MeasureLevelCode.IL2.getCode()),
                 eq(ComMeasureLogTargetCode.MEASURE.getCode()),
                 eq(ComMeasureLogTypeCode.MEASURE_UPDATE_INFO.getCode()),
-                eq(99L)
-        );
+                eq(99L));
     }
 
     @Test
@@ -126,19 +135,16 @@ class NodeMeasureIl2SaveServiceTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any()
-        );
+                org.mockito.ArgumentMatchers.any());
         verify(nodeMeasureHistoryCommandPort, never()).saveChangeRecord(
                 org.mockito.ArgumentMatchers.any(NodeMeasureHistoryChangeCommand.class),
-                org.mockito.ArgumentMatchers.anyString()
-        );
+                org.mockito.ArgumentMatchers.anyString());
         verify(measureLogCommandPort, never()).save(
                 org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyLong()
-        );
+                org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
@@ -157,8 +163,7 @@ class NodeMeasureIl2SaveServiceTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any()
-        );
+                org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -175,8 +180,7 @@ class NodeMeasureIl2SaveServiceTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any()
-        );
+                org.mockito.ArgumentMatchers.any());
     }
 
     private SaveNodeMeasureIl2Request createRequest() {

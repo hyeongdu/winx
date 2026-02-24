@@ -81,7 +81,7 @@ public class NodeMeasureHistoryMapper {
         history.setNodeInitiativeId(command.getNodeInitiativeId());
         history.setAssumptionOfMeasure(command.getAssumptionOfMeasure());
         history.setIsActive(command.getIsActive());
-        history.setVersion(null);
+        history.setVersion(command.getVersion());
         history.setMeasureChangeTypeCode(command.getMeasureChangeTypeCode());
         history.setIsChangedDescription(command.getIsChangedDescription());
         history.setIsChangedMeasureLevelCode(command.getIsChangedMeasureLevelCode());
