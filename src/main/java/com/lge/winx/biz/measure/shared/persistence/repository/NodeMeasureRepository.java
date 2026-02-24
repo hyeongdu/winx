@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.shared.persistence.repository;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
+import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -145,4 +146,26 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
         @Query("select n from NodeMeasure n where n.isActive = true " +
                         "order by n.trackingId desc")
         List<NodeMeasure> findOptions();
+
+        @Query("""
+                select n.id as id,
+                        n.nodeBusinessId as nodeBusinessId,
+                        n.pmoId as pmoId,
+                        n.moduleLeaderId as moduleLeaderId,
+                        n.moduleControllerId as moduleControllerId,
+                        n.boardCoachId as boardCoachId,
+                        n.measureOwnerId as measureOwnerId
+                from NodeMeasure n
+                where n.id = :measureId
+                """)
+        Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
+
+        @Query("select n from NodeMeasure n " +
+                "where n.nodeBusinessId = :businessId " +
+                "and n.isActive = true " +
+                "and (n.startYear is null or n.startYear <= :year) " +
+                "and (n.endYear is null or n.endYear >= :year) " +
+                "order by n.id")
+        List<NodeMeasure> findByNodeBusinessIdAndYearForTree(@Param("businessId") Long businessId,
+                                                                @Param("year") Integer year);
 }

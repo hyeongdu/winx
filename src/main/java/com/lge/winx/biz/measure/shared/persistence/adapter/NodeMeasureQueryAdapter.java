@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
+import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureListQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -34,6 +35,11 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     @Override
     public Optional<NodeMeasure> findById(Long id) {
         return nodeMeasureRepository.findById(id);
+    }
+
+    @Override
+    public Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(Long id) {
+        return nodeMeasureRepository.findStaffingByMeasureId(id);
     }
 
     @Override
