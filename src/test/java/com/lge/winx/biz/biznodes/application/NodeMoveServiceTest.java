@@ -15,6 +15,7 @@ import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.port.NodeMovePort;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureMoveHistorySaveUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Collections;
@@ -34,6 +35,8 @@ class NodeMoveServiceTest {
 
     @Mock
     private NodeMovePort nodeMovePort;
+    @Mock
+    private MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock

@@ -7,6 +7,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import java.util.List;
 import java.util.Optional;
 
 public interface NodeMovePort {
@@ -17,6 +18,10 @@ public interface NodeMovePort {
     Optional<NodeProject> findProjectById(Long id);
     Optional<NodeInitiative> findInitiativeById(Long id);
     Optional<NodeMeasure> findMeasureById(Long id);
+    List<NodeMeasure> findActiveMeasuresByModuleId(Long moduleId);
+    List<NodeMeasure> findActiveMeasuresByWorkstreamId(Long workstreamId);
+    List<NodeMeasure> findActiveMeasuresByProjectId(Long projectId);
+    List<NodeMeasure> findActiveMeasuresByInitiativeId(Long initiativeId);
 
     boolean existsModuleNameByBusinessId(Long businessId, String name, Long excludeId);
     boolean existsModuleNameByFolderId(Long folderId, String name, Long excludeId);

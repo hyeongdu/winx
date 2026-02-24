@@ -14,12 +14,18 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeMovePort;
+import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureHistoryChangeCommandMapper;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureMoveHistorySaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeMoveService implements NodeMoveUseCase {
 
     private final NodeMovePort nodeMovePort;
+    private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
@@ -65,7 +72,7 @@ public class NodeMoveService implements NodeMoveUseCase {
 
         if (log.isInfoEnabled()) {
             log.info(
-                    "===> [NodeMove] done. businessId={}, nodeType={}, nodeId={}, toParentType={}, toParentId={}, changed={}",
+                    "===> [NodeMove] done. businessId={}, nodeType={}, nodeId={}, toParentType={}, toParentId={}, changed= {}",
                     command.getBusinessId(),
                     command.getNodeType(),
                     command.getNodeId(),
@@ -93,7 +100,6 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             module.moveToBusiness(updId, updDtm);
-            // TODO: module 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
             return true;
         }
 
@@ -109,7 +115,6 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             module.moveToFolder(command.getToParentId(), updId, updDtm);
-            // TODO: module 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
             return true;
         }
 
@@ -123,6 +128,8 @@ public class NodeMoveService implements NodeMoveUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), workstream.getNodeBusinessId(), workstream.getIsActive());
         validateTmpSource(workstream.getIsTmp());
+        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByWorkstreamId(workstream.getId());
+        Long fromModuleId = workstream.getNodeModuleId();
 
         NodeModule targetModule = nodeMovePort.findModuleById(command.getToParentId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
@@ -135,7 +142,7 @@ public class NodeMoveService implements NodeMoveUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
         workstream.moveToModule(command.getToParentId(), updId, updDtm);
-        // TODO: workstream 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
+        saveMoveHistories(impactedMeasures, fromModuleId, targetModule.getId(), false, null, updId);
         return true;
     }
 
@@ -146,10 +153,13 @@ public class NodeMoveService implements NodeMoveUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), project.getNodeBusinessId(), project.getIsActive());
         validateTmpSource(project.getIsTmp());
+        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByProjectId(project.getId());
+        Long fromModuleId = resolveModuleIdByWorkstreamId(project.getNodeWorkstreamId());
 
         NodeWorkstream targetWorkstream = nodeMovePort.findWorkstreamById(command.getToParentId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
         validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+        Long toModuleId = targetWorkstream.getNodeModuleId();
 
         if (command.getToParentId().equals(project.getNodeWorkstreamId())) {
             return false;
@@ -158,7 +168,9 @@ public class NodeMoveService implements NodeMoveUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
         project.moveToWorkstream(command.getToParentId(), updId, updDtm);
-        // TODO: project 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
+        if (!fromModuleId.equals(toModuleId)) {
+            saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+        }
         return true;
     }
 
@@ -167,11 +179,14 @@ public class NodeMoveService implements NodeMoveUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), initiative.getNodeBusinessId(), initiative.getIsActive());
         validateTmpSource(initiative.getIsTmp());
+        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByInitiativeId(initiative.getId());
+        Long fromModuleId = resolveModuleIdByInitiative(initiative);
 
         if (command.getToParentType() == NodeType.PROJECT) {
             NodeProject targetProject = nodeMovePort.findProjectById(command.getToParentId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), targetProject.getNodeBusinessId(), targetProject.getIsActive());
+            Long toModuleId = resolveModuleIdByWorkstreamId(targetProject.getNodeWorkstreamId());
 
             if (command.getToParentId().equals(initiative.getNodeProjectId())) {
                 return false;
@@ -180,7 +195,9 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             initiative.moveToProject(command.getToParentId(), updId, updDtm);
-            // TODO: initiative 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
+            if (!fromModuleId.equals(toModuleId)) {
+                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+            }
             return true;
         }
 
@@ -188,6 +205,7 @@ public class NodeMoveService implements NodeMoveUseCase {
             NodeWorkstream targetWorkstream = nodeMovePort.findWorkstreamById(command.getToParentId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+            Long toModuleId = targetWorkstream.getNodeModuleId();
 
             if (command.getToParentId().equals(initiative.getNodeWorkstreamId()) && initiative.getNodeProjectId() == null) {
                 return false;
@@ -196,7 +214,9 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             initiative.moveToWorkstream(command.getToParentId(), updId, updDtm);
-            // TODO: initiative 하위 active measure 중 실제 상위 경로 변경 건만 history(MOVE_NODE) batch 기록
+            if (!fromModuleId.equals(toModuleId)) {
+                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+            }
             return true;
         }
 
@@ -209,13 +229,16 @@ public class NodeMoveService implements NodeMoveUseCase {
         NodeMeasure measure = nodeMovePort.findMeasureById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), measure.getNodeBusinessId(), measure.getIsActive());
+        Long fromInitiativeId = measure.getNodeInitiativeId();
+        Long fromModuleId = resolveModuleIdByInitiativeId(fromInitiativeId);
 
         NodeInitiative targetInitiative = nodeMovePort.findInitiativeById(command.getToParentId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
         validateTargetBusinessAndActive(
                 command.getBusinessId(), targetInitiative.getNodeBusinessId(), targetInitiative.getIsActive());
+        Long toModuleId = resolveModuleIdByInitiative(targetInitiative);
 
-        if (command.getToParentId().equals(measure.getNodeInitiativeId())) {
+        if (command.getToParentId().equals(fromInitiativeId)) {
             return false;
         }
         if (nodeMovePort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
@@ -224,10 +247,55 @@ public class NodeMoveService implements NodeMoveUseCase {
         measure.setNodeInitiativeId(command.getToParentId());
         measure.setUpdId(updId);
         measure.setUpdDtm(updDtm);
-        // TODO: measure 이동 history(MOVE_NODE) batch 기록 로직 연결
-        // - 대상: is_active=true + 실제 상위 경로 변경 건
-        // - is_changed_node_initiative_id=true, is_changed_node_module_id는 실제 변경 여부 기준
+        saveMoveHistories(List.of(measure), fromModuleId, toModuleId, true, command.getToParentId(), updId);
         return true;
+    }
+
+    private void saveMoveHistories(List<NodeMeasure> measures, Long fromModuleId, Long toModuleId,
+            boolean isInitiativeChanged, Long toInitiativeId, String regId) {
+        if (measures == null || measures.isEmpty()) {
+            return;
+        }
+        boolean isModuleChanged = !fromModuleId.equals(toModuleId);
+        if (!isModuleChanged && !isInitiativeChanged) {
+            return;
+        }
+
+        List<NodeMeasureHistoryChangeCommand> commands = new ArrayList<>();
+        for (NodeMeasure measure : measures) {
+            NodeMeasureHistoryChangeCommand command = NodeMeasureHistoryChangeCommandMapper.from(measure);
+            command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
+            command.setFromNodeModuleId(fromModuleId);
+            command.setToNodeModuleId(toModuleId);
+            command.setIsChangedNodeModuleId(isModuleChanged);
+            command.setIsChangedNodeInitiativeId(isInitiativeChanged);
+            if (toInitiativeId != null) {
+                command.setNodeInitiativeId(toInitiativeId);
+            }
+            commands.add(command);
+        }
+        measureMoveHistorySaveUseCase.saveMoveHistories(commands, regId);
+    }
+
+    private Long resolveModuleIdByInitiativeId(Long initiativeId) {
+        NodeInitiative initiative = nodeMovePort.findInitiativeById(initiativeId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
+        return resolveModuleIdByInitiative(initiative);
+    }
+
+    private Long resolveModuleIdByInitiative(NodeInitiative initiative) {
+        if (initiative.getNodeProjectId() != null) {
+            NodeProject project = nodeMovePort.findProjectById(initiative.getNodeProjectId())
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
+            return resolveModuleIdByWorkstreamId(project.getNodeWorkstreamId());
+        }
+        return resolveModuleIdByWorkstreamId(initiative.getNodeWorkstreamId());
+    }
+
+    private Long resolveModuleIdByWorkstreamId(Long workstreamId) {
+        NodeWorkstream workstream = nodeMovePort.findWorkstreamById(workstreamId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
+        return workstream.getNodeModuleId();
     }
 
     private void requireParentType(NodeType actual, NodeType expected) {
@@ -263,23 +331,23 @@ public class NodeMoveService implements NodeMoveUseCase {
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND);
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_USER_NOT_FOUND);
         }
         return userId;
     }
 
     private User resolveUser(Long userId) {
         return userExistenceUseCase.findById(userId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_USER_NOT_FOUND));
     }
 
     private void validatePermission(User user, Long userId, Long businessId) {
         if (Boolean.TRUE.equals(user.getIsAdmin())) {
             return;
         }
-        // TODO: Spring Security 적용 시 @PreAuthorize 기반 권한 검증으로 변경
-        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId).orElse(null);
-        Role role = Role.fromCode(roleCode);
+        Role role = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
+                .map(Role::fromCode)
+                .orElse(null);
         if (role != Role.PMO) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_UNAUTHORIZED);
         }

@@ -1,11 +1,15 @@
 package com.lge.winx.biz.biznodes.persistence.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -32,8 +36,19 @@ public class NodeWorkstream {
     @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
+    // FK id를 쓰기 기준으로 유지하고, 연관객체는 조회 전용으로만 사용한다.
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_business_id", insertable = false, updatable = false)
+    private NodeBusiness nodeBusiness;
+
     @Column(name = "node_module_id", nullable = false)
     private Long nodeModuleId;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_module_id", insertable = false, updatable = false)
+    private NodeModule nodeModule;
 
     @Column(name = "pmo_id")
     private Long pmoId;

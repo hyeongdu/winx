@@ -236,8 +236,8 @@ public class NodeController {
                     + "이름 중복 규칙은 기존 생성/수정 규칙과 동일하게 적용되며, 이동 대상 노드 기준으로만 검증합니다. "
                     + "실제 DB 변경은 이동 대상 노드의 부모 FK 및 수정자/수정일시만 갱신합니다. "
                     + "상위 노드 이동 시 하위 구조는 FK 체인에 의해 함께 이동됩니다. "
-                    + "Measure 이력(node_measure_history)은 이번 단계에서 구현하지 않으며, "
-                    + "추후 정책에 따라 '실제로 상위 경로가 변경된 measure + is_active=true'만 대상으로 batch 기록합니다. "
+                    + "Measure 이력(node_measure_history)은 measure의 initiative/module 값이 실제 변경된 경우에만 기록합니다. "
+                    + "module의 folder/business 직속 변경은 measure initiative/module 값 변경이 없으므로 이력을 남기지 않습니다. "
                     + "권한은 Admin/PMO만 허용하며, 단일 트랜잭션으로 처리합니다.")
     @PostMapping("/move")
     public BaseResDto<Void> moveNode(@Valid @RequestBody NodeMoveRequest request) {
