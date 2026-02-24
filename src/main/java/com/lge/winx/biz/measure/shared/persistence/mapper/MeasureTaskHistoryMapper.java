@@ -31,6 +31,8 @@ public class MeasureTaskHistoryMapper {
         history.setIsChangedEndDate(command.isChangedEndDate());
         history.setIsChangedDiffEndDay(command.isChangedDiffEndDay());
         history.setIsChangedRemarks(command.isChangedRemarks());
+        history.setIsChangedPlanStartDate(command.isChangedPlanStartDate());
+        history.setIsChangedPlanEndDate(command.isChangedPlanEndDate());
         history.setRegId(command.getRegId());
         history.setRegDtm(command.getRegDtm());
         return history;

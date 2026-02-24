@@ -15,6 +15,7 @@ import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPor
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.common.enums.ComTaskChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.shared.AppClock;
@@ -94,9 +95,13 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 .map(v -> v + 1)
                 .orElse(1);
 
+        String changeTypeCode = (version == 1)
+                ? ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode()
+                : ComTaskChangeTypeCode.UPDATE.getCode();
+
         // ⬇ Command는 task 업데이트 전에 생성 (isChanged 원본 비교)
         MeasureTaskHistoryCreateCommand command = MeasureTaskHistoryCreateCommand.of(task, item, version, diffEndDay,
-                userId, now);
+                changeTypeCode, userId, now);
 
         // Task 필드 업데이트 및 저장
         applyTaskUpdate(task, item, diffEndDay, userId, now);
