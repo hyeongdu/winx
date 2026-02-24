@@ -14,7 +14,11 @@ public enum BaseErrorCode {
     ERROR_ID_PASSWORD_INVALID(11, "아이디 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
     INVALID_REQUEST(12, "요청 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
     INVALID_ORDER_BY(13, "정렬 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
-
+    UNAUTHORIZED(14, "인증 정보가 없습니다.", HttpStatus.UNAUTHORIZED),
+    ACCESS_DENIED(15, "요청 자원에 대한 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    AUTHZ_USER_BUSINESS_ROLE_INVALID(16, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    AUTHZ_FUNCTION_ROLE_INVALID(17, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    AUTHZ_FUNCTION_POLICY_MISSING(18, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),

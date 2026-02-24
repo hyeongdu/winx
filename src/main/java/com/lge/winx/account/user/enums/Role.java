@@ -2,6 +2,9 @@ package com.lge.winx.account.user.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 역할 코드 (role.code).
@@ -29,5 +32,14 @@ public enum Role {
             if (r.code.equals(code)) return r;
         }
         return null;
+    }
+
+    public static Set<Role> valuesByLevelLessOrEqual(Role role) {
+        if (role == null) {
+            return Set.of();
+        }
+        return Arrays.stream(values())
+                .filter(candidate -> candidate.level <= role.level)
+                .collect(Collectors.toSet());
     }
 }
