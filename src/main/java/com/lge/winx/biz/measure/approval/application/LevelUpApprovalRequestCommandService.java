@@ -12,6 +12,8 @@ import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureValidationUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.syslog.application.enums.shared.ApprovalRequestTypeCode;
+import com.lge.winx.biz.syslog.application.port.ProcessRequestSystemLogUseCase;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -40,6 +42,7 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
     private final UserBusinessQueryPort userBusinessQueryPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
+    private final ProcessRequestSystemLogUseCase processRequestSystemLogUseCase;
 
     @Override
     public NodeMeasureResponse execute(LevelUpApprovalRequestCommand command) {
@@ -86,6 +89,11 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
         approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measureId, measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measureId);
+        processRequestSystemLogUseCase.save(
+                fromLevel,
+                ApprovalRequestTypeCode.LEVEL_UP,
+                measure.getNodeBusinessId(),
+                measure.getId());
 
         return NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
     }
