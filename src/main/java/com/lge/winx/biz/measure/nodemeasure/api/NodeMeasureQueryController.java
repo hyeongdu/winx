@@ -169,7 +169,7 @@ public class NodeMeasureQueryController {
     }
 
     @GetMapping("/{id}/history")
-    @Operation(summary = "Measure 전체 이력 페이징 조회  (개발중) ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
+    @Operation(summary = "Measure Log 페이징 조회  ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
     public Page<MeasureHistoryItemResponse> getMeasureHistory(
             @PathVariable Long id,
             @Valid @ModelAttribute MeasureHistorySearchRequest request,

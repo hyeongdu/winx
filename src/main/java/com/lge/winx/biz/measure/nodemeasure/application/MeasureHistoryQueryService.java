@@ -20,7 +20,6 @@ import com.lge.winx.common.enums.ComTaskStatusCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.*;
-import org.springframework.data.domain.Sort.Direction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -124,6 +123,7 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
                             approvalHistoryMap, approvalMap))
                     .regName(regName)
                     .regRole(roleMapping)
+                    .regPosition("-") // TODO: 추후 직급 매핑 원천 데이터 추가 시 변경
                     .comment(comment)
                     .build();
         }).collect(Collectors.toList());

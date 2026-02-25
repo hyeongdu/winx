@@ -39,6 +39,9 @@ public class MeasureHistoryItemResponse {
     @Schema(description = "작성자 역할 (예: Measure Owner, System)")
     private String regRole;
 
+    @Schema(description = "작성자 직급 (하드코딩 임시 값)")
+    private String regPosition;
+
     @Schema(description = "코멘트 또는 비고")
     private String comment;
 }
