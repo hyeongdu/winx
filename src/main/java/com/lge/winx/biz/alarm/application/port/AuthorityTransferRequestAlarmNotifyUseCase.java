@@ -1,0 +1,12 @@
+package com.lge.winx.biz.alarm.application.port;
+
+import com.lge.winx.biz.alarm.application.dto.AuthorityTransferRequestAlarmNotifyCommand;
+
+/**
+ * 권한 이관 요청 시 PMO에게 알림 전송 UseCase.
+ */
+public interface AuthorityTransferRequestAlarmNotifyUseCase {
+
+    void notify(AuthorityTransferRequestAlarmNotifyCommand command);
+}
+

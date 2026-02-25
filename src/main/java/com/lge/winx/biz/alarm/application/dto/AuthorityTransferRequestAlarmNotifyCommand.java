@@ -8,7 +8,7 @@ import lombok.Getter;
  */
 @Getter
 @Builder
-public class PermissionTransferRequestAlarmNotifyCommand {
+public class AuthorityTransferRequestAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
     private final Long nodeMeasureId;    // Measure PK (id)
@@ -18,3 +18,4 @@ public class PermissionTransferRequestAlarmNotifyCommand {
     private final String comment;         // 이관 사유
     private final String receiverPmoId;   // 수신자 (PMO) ID
 }
+
