@@ -10,6 +10,8 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.syslog.application.enums.shared.ApprovalRequestTypeCode;
+import com.lge.winx.biz.syslog.application.port.ProcessRequestSystemLogUseCase;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -37,6 +39,7 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final UserBusinessQueryPort userBusinessQueryPort;
+    private final ProcessRequestSystemLogUseCase processRequestSystemLogUseCase;
 
     @Override
     public NodeMeasureResponse execute(CreateMeasureDropApprovalRequest request) {
@@ -72,6 +75,11 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
         approvalHistoryLogService.recordDropRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measure.getId(), measure.getMeasureLevelCode(), dropReason);
         measureUpdateTimePort.updateTime(measure.getId());
+        processRequestSystemLogUseCase.save(
+                MeasureLevelCode.fromCode(measure.getMeasureLevelCode()),
+                ApprovalRequestTypeCode.DROP,
+                measure.getNodeBusinessId(),
+                measure.getId());
         return NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
     }
 
