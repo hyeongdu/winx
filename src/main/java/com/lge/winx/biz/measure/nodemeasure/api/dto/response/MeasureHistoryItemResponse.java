@@ -8,6 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -29,13 +31,16 @@ public class MeasureHistoryItemResponse {
     private String historyTypeLabel;
 
     @Schema(description = "이력 상세/설명 (예: IL3 상태: In Progress)")
-    private String description;
+    private List<String> description;
 
     @Schema(description = "작성자 이름 (없으면 ID)")
     private String regName;
 
     @Schema(description = "작성자 역할 (예: Measure Owner, System)")
     private String regRole;
+
+    @Schema(description = "작성자 직급 (하드코딩 임시 값)")
+    private String regPosition;
 
     @Schema(description = "코멘트 또는 비고")
     private String comment;
