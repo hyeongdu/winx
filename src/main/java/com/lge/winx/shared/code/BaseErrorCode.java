@@ -8,35 +8,39 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum BaseErrorCode {
 
-    // 0 -100 怨듯넻
-    SUCCESS(0, "?깃났", HttpStatus.OK),
-    ETC_ERROR(1, "湲고? ?먮윭", HttpStatus.INTERNAL_SERVER_ERROR),
-    ERROR_ID_PASSWORD_INVALID(11, "?꾩씠???먮뒗 鍮꾨?踰덊샇媛 ?щ컮瑜댁? ?딆뒿?덈떎.", HttpStatus.UNAUTHORIZED),
-    INVALID_REQUEST(12, "?붿껌 ?곗씠?곕? ?뺤씤??二쇱꽭??", HttpStatus.BAD_REQUEST),
-    INVALID_ORDER_BY(13, "?뺣젹 ?곗씠?곕? ?뺤씤??二쇱꽭??", HttpStatus.BAD_REQUEST),
+    // 0 -100 공통
+    SUCCESS(0, "성공", HttpStatus.OK),
+    ETC_ERROR(1, "기타 에러", HttpStatus.INTERNAL_SERVER_ERROR),
+    ERROR_ID_PASSWORD_INVALID(11, "아이디 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
+    INVALID_REQUEST(12, "요청 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
+    INVALID_ORDER_BY(13, "정렬 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
+    UNAUTHORIZED(14, "인증 정보가 없습니다.", HttpStatus.UNAUTHORIZED),
+    ACCESS_DENIED(15, "요청 자원에 대한 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    AUTHZ_USER_BUSINESS_ROLE_INVALID(16, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    AUTHZ_FUNCTION_ROLE_INVALID(17, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    AUTHZ_FUNCTION_POLICY_MISSING(18, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    // 100 형두
+    MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
+    MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
+    MEASURE_STATUS_INVALID(103, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
 
-    // 100 ?뺣몢
-    MEASURE_EXIST(101, "以묐났?섎뒗 Measure Name ?낅땲?? ", HttpStatus.CONFLICT),
-    MEASURE_NOT_FOUND(102, "Measure ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎. ", HttpStatus.NOT_FOUND),
-    MEASURE_STATUS_INVALID(103, "Measure ?곹깭瑜??뺤씤?댁＜?몄슂.", HttpStatus.BAD_REQUEST),
-
-    // 200 ?뱁쁽 
-    APPROVAL_MEASURE_NOT_FOUND(201, "?뱀씤 ???measure ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎.", HttpStatus.NOT_FOUND),
-    APPROVAL_APPROVER_REQUIRED(202, "?뱀씤??staffing ?뺣낫媛 ?꾩슂?⑸땲??", HttpStatus.BAD_REQUEST),
-    APPROVAL_NOT_IN_REQUEST_STATUS(203, "?뱀씤?????녿뒗 嫄댁씠 ?ы븿?섏뼱 ?덉뒿?덈떎.", HttpStatus.BAD_REQUEST),
-    APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "?뱀씤?????녿뒗 嫄댁씠 ?ы븿?섏뼱 ?덉뒿?덈떎.", HttpStatus.BAD_REQUEST),
-    APPROVAL_UNAUTHORIZED_APPROVER(205, "?뱀씤 沅뚰븳???놁뒿?덈떎.", HttpStatus.FORBIDDEN),
-    APPROVAL_NOT_FOUND(206, "?뱀씤 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎.", HttpStatus.NOT_FOUND),
-    APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "?뱀씤 ?붿껌 ?덈꺼怨?measure???④퀎媛 ?쇱튂?섏? ?딆뒿?덈떎.", HttpStatus.BAD_REQUEST),
-    APPROVAL_DUPLICATE_REQUEST(208, "?대? 吏꾪뻾 以묒씤 ?뱀씤 ?붿껌???덉뒿?덈떎.", HttpStatus.BAD_REQUEST),
-    APPROVAL_ALREADY_DECIDED(209, "?대? 泥섎━???뱀씤 嫄댁엯?덈떎.", HttpStatus.BAD_REQUEST),
-    APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "?덈꺼 ?곸듅???꾩슂???뺣낫媛믪씠 異⑹”?섏? ?딆븯?듬땲??", HttpStatus.BAD_REQUEST),
-    APPROVAL_UNAUTHORIZED_REQUESTER(211, "?뱀씤 ?붿껌 沅뚰븳???놁뒿?덈떎. Measure Owner ?먮뒗 ?대떦 ?ъ뾽 PMO留??붿껌?????덉뒿?덈떎.",
+    // 200 승현 
+    APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    APPROVAL_APPROVER_REQUIRED(202, "승인자 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_NOT_IN_REQUEST_STATUS(203, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_MEASURE_INACTIVE_OR_LEVEL_MISMATCH(204, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_UNAUTHORIZED_APPROVER(205, "승인 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_NOT_FOUND(206, "승인 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    APPROVAL_REQUEST_LEVEL_STAGE_MISMATCH(207, "승인 요청 레벨과 measure의 단계가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_DUPLICATE_REQUEST(208, "이미 진행 중인 승인 요청이 있습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_ALREADY_DECIDED(209, "이미 처리된 승인 건입니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_LEVEL_UP_ELIGIBILITY_NOT_MET(210, "레벨 상승에 필요한 정보값이 충족되지 않았습니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_UNAUTHORIZED_REQUESTER(211, "승인 요청 권한이 없습니다. Measure Owner 또는 해당 사업 PMO만 요청할 수 있습니다.",
             HttpStatus.FORBIDDEN),
-    APPROVAL_BUSINESS_ACCESS_DENIED(212, "?대떦 鍮꾩쫰?덉뒪?????議고쉶 沅뚰븳???놁뒿?덈떎.", HttpStatus.FORBIDDEN),
-    APPROVAL_DROP_NOT_ALLOWED_FOR_LEVEL(213, "DROP ?붿껌?????녿뒗 ?④퀎?낅땲??", HttpStatus.BAD_REQUEST),
-    APPROVAL_OWNER_TRANSFER_NOT_ALLOWED_FOR_LEVEL(214, "沅뚰븳 ?닿? ?붿껌?????녿뒗 ?④퀎?낅땲??", HttpStatus.BAD_REQUEST),
-    APPROVAL_PROCESS_FAILURE(215, "?뱀씤 泥섎━ 以??ㅽ뙣?섏뿬 濡ㅻ갚?섏뿀?듬땲??", HttpStatus.BAD_REQUEST),
+    APPROVAL_BUSINESS_ACCESS_DENIED(212, "해당 비즈니스에 대한 조회 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    APPROVAL_DROP_NOT_ALLOWED_FOR_LEVEL(213, "DROP 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_OWNER_TRANSFER_NOT_ALLOWED_FOR_LEVEL(214, "권한 이관 요청할 수 없는 단계입니다.", HttpStatus.BAD_REQUEST),
+    APPROVAL_PROCESS_FAILURE(215, "승인 처리 중 실패하여 롤백되었습니다.", HttpStatus.BAD_REQUEST),
 
     // 200 Lookup (승현 뒷번호)
     LOOKUP_DUPLICATE_NAME(216, "이미 사용 중인 한글명입니다.", HttpStatus.CONFLICT),

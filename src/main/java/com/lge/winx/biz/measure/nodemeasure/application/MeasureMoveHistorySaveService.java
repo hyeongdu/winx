@@ -17,6 +17,11 @@ public class MeasureMoveHistorySaveService implements MeasureMoveHistorySaveUseC
 
     @Override
     public void saveMoveHistories(List<NodeMeasureHistoryChangeCommand> commands, String regId) {
-        nodeMeasureHistoryCommandPort.saveChangeRecords(commands, regId);
+        if (commands == null || commands.isEmpty()) {
+            return;
+        }
+        for (NodeMeasureHistoryChangeCommand command : commands) {
+            nodeMeasureHistoryCommandPort.saveChangeRecord(command, regId);
+        }
     }
 }

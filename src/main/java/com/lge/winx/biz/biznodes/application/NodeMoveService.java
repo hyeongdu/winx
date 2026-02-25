@@ -13,9 +13,11 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biznodes.persistence.port.NodeMovePort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNameCheckPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureImpactQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureMoveHistorySaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
@@ -37,7 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class NodeMoveService implements NodeMoveUseCase {
 
-    private final NodeMovePort nodeMovePort;
+    private final NodeMoveNodeQueryPort nodeMoveNodeQueryPort;
+    private final NodeMoveNameCheckPort nodeMoveNameCheckPort;
+    private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
     private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
@@ -82,36 +86,43 @@ public class NodeMoveService implements NodeMoveUseCase {
         }
     }
 
+    // 모듈 이동 (measure history 기록 불필요 - module, ini 변경 없음)
     private boolean moveModule(NodeMoveCommand command, String updId, LocalDateTime updDtm) {
-        NodeModule module = nodeMovePort.findModuleById(command.getNodeId())
+        NodeModule module = nodeMoveNodeQueryPort.findModuleById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), module.getNodeBusinessId(), module.getIsActive());
         validateTmpSource(module.getIsTmp());
 
+        // move: folder 하위 -> business 하위
         if (command.getToParentType() == NodeType.BUSINESS) {
-            NodeBusiness business = nodeMovePort.findBusinessById(command.getToParentId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-            validateTargetBusinessAndActive(command.getBusinessId(), business.getId(), business.getIsActive());
-
+            // 이미 business 직속(module.folderId == null)인 경우는 실제 변경이 없으므로 no-op 처리
+            // No-op: already business-direct (module.folderId == null).
             if (module.getNodeFolderId() == null) {
                 return false;
             }
-            if (nodeMovePort.existsModuleNameByBusinessId(command.getBusinessId(), module.getName(), module.getId())) {
+
+            NodeBusiness business = nodeMoveNodeQueryPort.findBusinessById(command.getToParentId())
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+            validateTargetBusinessAndActive(command.getBusinessId(), business.getId(), business.getIsActive());
+            if (nodeMoveNameCheckPort.existsModuleNameByBusinessId(command.getBusinessId(), module.getName(), module.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             module.moveToBusiness(updId, updDtm);
             return true;
         }
 
+        // move: business 하위 -> folder 하위
         if (command.getToParentType() == NodeType.FOLDER) {
-            NodeFolder folder = nodeMovePort.findFolderById(command.getToParentId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-            validateTargetBusinessAndActive(command.getBusinessId(), folder.getNodeBusinessId(), folder.getIsActive());
-
+            // No-op: already under the same folder.
             if (command.getToParentId().equals(module.getNodeFolderId())) {
                 return false;
             }
-            if (nodeMovePort.existsModuleNameByFolderId(command.getToParentId(), module.getName(), module.getId())) {
+
+            NodeFolder folder = nodeMoveNodeQueryPort.findFolderById(command.getToParentId())
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+            validateTargetBusinessAndActive(command.getBusinessId(), folder.getNodeBusinessId(), folder.getIsActive());
+
+            if (nodeMoveNameCheckPort.existsModuleNameByFolderId(command.getToParentId(), module.getName(), module.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             module.moveToFolder(command.getToParentId(), updId, updDtm);
@@ -121,138 +132,159 @@ public class NodeMoveService implements NodeMoveUseCase {
         throw new CustomApiException(BaseErrorCode.NODE_MOVE_INVALID_PARENT_TYPE);
     }
 
+    // 워크스트림 이동 (measure history 기록 필요 - module 변경 있음, ini 변경 없음)
     private boolean moveWorkstream(NodeMoveCommand command, String updId, LocalDateTime updDtm) {
         requireParentType(command.getToParentType(), NodeType.MODULE);
 
-        NodeWorkstream workstream = nodeMovePort.findWorkstreamById(command.getNodeId())
+        NodeWorkstream workstream = nodeMoveNodeQueryPort.findWorkstreamById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), workstream.getNodeBusinessId(), workstream.getIsActive());
         validateTmpSource(workstream.getIsTmp());
-        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByWorkstreamId(workstream.getId());
-        Long fromModuleId = workstream.getNodeModuleId();
 
-        NodeModule targetModule = nodeMovePort.findModuleById(command.getToParentId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-        validateTargetBusinessAndActive(command.getBusinessId(), targetModule.getNodeBusinessId(), targetModule.getIsActive());
-
+        // No-op: already under the same module.
         if (command.getToParentId().equals(workstream.getNodeModuleId())) {
             return false;
         }
-        if (nodeMovePort.existsWorkstreamNameByModuleId(command.getToParentId(), workstream.getName(), workstream.getId())) {
+
+        Long fromModuleId = workstream.getNodeModuleId();
+        
+        NodeModule targetModule = nodeMoveNodeQueryPort.findModuleById(command.getToParentId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+        validateTargetBusinessAndActive(command.getBusinessId(), targetModule.getNodeBusinessId(), targetModule.getIsActive());
+        
+        if (nodeMoveNameCheckPort.existsWorkstreamNameByModuleId(command.getToParentId(), workstream.getName(), workstream.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
         workstream.moveToModule(command.getToParentId(), updId, updDtm);
-        saveMoveHistories(impactedMeasures, fromModuleId, targetModule.getId(), false, null, updId);
+        // moveWorkstream target parent is module, so parentId itself is the toModuleId.
+        Long toModuleId = command.getToParentId();
+        if (!fromModuleId.equals(toModuleId)) {
+            List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByWorkstreamId(workstream.getId());
+            saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
+        }
         return true;
     }
 
+    // 프로젝트 이동 (measure history 기록 필요 - module 변경 있을 수도 있음 (다른 module 하위의 workstream으로 이동 시), ini 변경 없음)
     private boolean moveProject(NodeMoveCommand command, String updId, LocalDateTime updDtm) {
         requireParentType(command.getToParentType(), NodeType.WORKSTREAM);
 
-        NodeProject project = nodeMovePort.findProjectById(command.getNodeId())
+        NodeProject project = nodeMoveNodeQueryPort.findProjectById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), project.getNodeBusinessId(), project.getIsActive());
         validateTmpSource(project.getIsTmp());
-        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByProjectId(project.getId());
-        Long fromModuleId = resolveModuleIdByWorkstreamId(project.getNodeWorkstreamId());
 
-        NodeWorkstream targetWorkstream = nodeMovePort.findWorkstreamById(command.getToParentId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-        validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
-        Long toModuleId = targetWorkstream.getNodeModuleId();
-
+        // No-op: already under the same workstream.
         if (command.getToParentId().equals(project.getNodeWorkstreamId())) {
             return false;
         }
-        if (nodeMovePort.existsProjectNameByWorkstreamId(command.getToParentId(), project.getName(), project.getId())) {
+
+        Long fromModuleId = requireModuleIdByWorkstreamId(project.getNodeWorkstreamId());
+        
+        NodeWorkstream targetWorkstream = nodeMoveNodeQueryPort.findWorkstreamById(command.getToParentId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+        validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+        Long toModuleId = targetWorkstream.getNodeModuleId();
+        
+        if (nodeMoveNameCheckPort.existsProjectNameByWorkstreamId(command.getToParentId(), project.getName(), project.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
         project.moveToWorkstream(command.getToParentId(), updId, updDtm);
+
         if (!fromModuleId.equals(toModuleId)) {
-            saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+            List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByProjectId(project.getId());
+            saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
         }
         return true;
     }
 
+    // 이니셔티브 이동 (measure history 기록 필요 - module 변경 있울 수도, ini 변경 없음)
     private boolean moveInitiative(NodeMoveCommand command, String updId, LocalDateTime updDtm) {
-        NodeInitiative initiative = nodeMovePort.findInitiativeById(command.getNodeId())
+        NodeInitiative initiative = nodeMoveNodeQueryPort.findInitiativeById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), initiative.getNodeBusinessId(), initiative.getIsActive());
         validateTmpSource(initiative.getIsTmp());
-        List<NodeMeasure> impactedMeasures = nodeMovePort.findActiveMeasuresByInitiativeId(initiative.getId());
-        Long fromModuleId = resolveModuleIdByInitiative(initiative);
 
         if (command.getToParentType() == NodeType.PROJECT) {
-            NodeProject targetProject = nodeMovePort.findProjectById(command.getToParentId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-            validateTargetBusinessAndActive(command.getBusinessId(), targetProject.getNodeBusinessId(), targetProject.getIsActive());
-            Long toModuleId = resolveModuleIdByWorkstreamId(targetProject.getNodeWorkstreamId());
-
+            // No-op: already under the same project.
             if (command.getToParentId().equals(initiative.getNodeProjectId())) {
                 return false;
             }
-            if (nodeMovePort.existsInitiativeNameByProjectId(command.getToParentId(), initiative.getName(), initiative.getId())) {
+
+            NodeProject targetProject = nodeMoveNodeQueryPort.findProjectById(command.getToParentId())
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+            validateTargetBusinessAndActive(command.getBusinessId(), targetProject.getNodeBusinessId(), targetProject.getIsActive());
+            Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
+            Long toModuleId = requireModuleIdByWorkstreamId(targetProject.getNodeWorkstreamId());
+            if (nodeMoveNameCheckPort.existsInitiativeNameByProjectId(command.getToParentId(), initiative.getName(), initiative.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             initiative.moveToProject(command.getToParentId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
-                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+                List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByInitiativeId(initiative.getId());
+                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
             }
             return true;
         }
 
         if (command.getToParentType() == NodeType.WORKSTREAM) {
-            NodeWorkstream targetWorkstream = nodeMovePort.findWorkstreamById(command.getToParentId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-            validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
-            Long toModuleId = targetWorkstream.getNodeModuleId();
-
+            // No-op: already under the same workstream (and not project-bound).
             if (command.getToParentId().equals(initiative.getNodeWorkstreamId()) && initiative.getNodeProjectId() == null) {
                 return false;
             }
-            if (nodeMovePort.existsInitiativeNameByWorkstreamId(command.getToParentId(), initiative.getName(), initiative.getId())) {
+
+            NodeWorkstream targetWorkstream = nodeMoveNodeQueryPort.findWorkstreamById(command.getToParentId())
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+            validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+            Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
+            Long toModuleId = targetWorkstream.getNodeModuleId();
+            if (nodeMoveNameCheckPort.existsInitiativeNameByWorkstreamId(command.getToParentId(), initiative.getName(), initiative.getId())) {
                 throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
             }
             initiative.moveToWorkstream(command.getToParentId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
-                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, null, updId);
+                List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByInitiativeId(initiative.getId());
+                saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
             }
             return true;
         }
 
         throw new CustomApiException(BaseErrorCode.NODE_MOVE_INVALID_PARENT_TYPE);
     }
-
+    // 매저 이동 (measure history 기록 필요 - module 변경 있울 수도, ini 변경 있음)
     private boolean moveMeasure(NodeMoveCommand command, String updId, LocalDateTime updDtm) {
         requireParentType(command.getToParentType(), NodeType.INITIATIVE);
 
-        NodeMeasure measure = nodeMovePort.findMeasureById(command.getNodeId())
+        NodeMeasure measure = measureImpactQueryUseCase.findMeasureById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
         validateSourceBusinessAndActive(command.getBusinessId(), measure.getNodeBusinessId(), measure.getIsActive());
         Long fromInitiativeId = measure.getNodeInitiativeId();
-        Long fromModuleId = resolveModuleIdByInitiativeId(fromInitiativeId);
 
-        NodeInitiative targetInitiative = nodeMovePort.findInitiativeById(command.getToParentId())
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
-        validateTargetBusinessAndActive(
-                command.getBusinessId(), targetInitiative.getNodeBusinessId(), targetInitiative.getIsActive());
-        Long toModuleId = resolveModuleIdByInitiative(targetInitiative);
-
+        // No-op: already under the same initiative.
         if (command.getToParentId().equals(fromInitiativeId)) {
             return false;
         }
-        if (nodeMovePort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
+
+        Long fromModuleId = requireModuleIdByInitiativeId(fromInitiativeId);
+
+        NodeInitiative targetInitiative = nodeMoveNodeQueryPort.findInitiativeById(command.getToParentId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
+        validateTargetBusinessAndActive(
+                command.getBusinessId(), targetInitiative.getNodeBusinessId(), targetInitiative.getIsActive());
+        Long toModuleId = requireModuleIdByInitiativeId(targetInitiative.getId());
+
+        if (nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
         measure.setNodeInitiativeId(command.getToParentId());
         measure.setUpdId(updId);
         measure.setUpdDtm(updDtm);
-        saveMoveHistories(List.of(measure), fromModuleId, toModuleId, true, command.getToParentId(), updId);
+        saveMoveHistories(List.of(measure), fromModuleId, toModuleId, true, updId);
         return true;
     }
 
     private void saveMoveHistories(List<NodeMeasure> measures, Long fromModuleId, Long toModuleId,
-            boolean isInitiativeChanged, Long toInitiativeId, String regId) {
+            boolean isInitiativeChanged, String regId) {
         if (measures == null || measures.isEmpty()) {
             return;
         }
@@ -263,39 +295,30 @@ public class NodeMoveService implements NodeMoveUseCase {
 
         List<NodeMeasureHistoryChangeCommand> commands = new ArrayList<>();
         for (NodeMeasure measure : measures) {
-            NodeMeasureHistoryChangeCommand command = NodeMeasureHistoryChangeCommandMapper.from(measure);
+            NodeMeasureHistoryChangeCommand command =
+                    NodeMeasureHistoryChangeCommandMapper.from(measure, fromModuleId, toModuleId);
             command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
-            command.setFromNodeModuleId(fromModuleId);
-            command.setToNodeModuleId(toModuleId);
             command.setIsChangedNodeModuleId(isModuleChanged);
             command.setIsChangedNodeInitiativeId(isInitiativeChanged);
-            if (toInitiativeId != null) {
-                command.setNodeInitiativeId(toInitiativeId);
-            }
             commands.add(command);
         }
         measureMoveHistorySaveUseCase.saveMoveHistories(commands, regId);
     }
 
-    private Long resolveModuleIdByInitiativeId(Long initiativeId) {
-        NodeInitiative initiative = nodeMovePort.findInitiativeById(initiativeId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
-        return resolveModuleIdByInitiative(initiative);
-    }
-
-    private Long resolveModuleIdByInitiative(NodeInitiative initiative) {
-        if (initiative.getNodeProjectId() != null) {
-            NodeProject project = nodeMovePort.findProjectById(initiative.getNodeProjectId())
-                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
-            return resolveModuleIdByWorkstreamId(project.getNodeWorkstreamId());
+    private Long requireModuleIdByInitiativeId(Long initiativeId) {
+        Long moduleId = nodeMoveNodeQueryPort.findModuleIdByInitiativeId(initiativeId);
+        if (moduleId == null) {
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND);
         }
-        return resolveModuleIdByWorkstreamId(initiative.getNodeWorkstreamId());
+        return moduleId;
     }
 
-    private Long resolveModuleIdByWorkstreamId(Long workstreamId) {
-        NodeWorkstream workstream = nodeMovePort.findWorkstreamById(workstreamId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND));
-        return workstream.getNodeModuleId();
+    private Long requireModuleIdByWorkstreamId(Long workstreamId) {
+        Long moduleId = nodeMoveNodeQueryPort.findModuleIdByWorkstreamId(workstreamId);
+        if (moduleId == null) {
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_SOURCE_NOT_FOUND);
+        }
+        return moduleId;
     }
 
     private void requireParentType(NodeType actual, NodeType expected) {
