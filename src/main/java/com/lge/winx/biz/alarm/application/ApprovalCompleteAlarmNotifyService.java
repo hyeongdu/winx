@@ -29,8 +29,8 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
     @Override
     public void notify(ApprovalCompleteAlarmNotifyCommand command) {
         String levelName = command.getMeasureLevelCode().getGateLevelName();
-        String title = String.format("%s %s 승인 완료", command.getMeasureId(), levelName);
-        String titleEn = String.format("%s %s Approval Complete", command.getMeasureId(), levelName);
+        String title = String.format("%s %s 승인 완료", command.getMeasureTrackingId(), levelName);
+        String titleEn = String.format("%s %s Approval Complete", command.getMeasureTrackingId(), levelName);
         String message = buildApprovalCompleteMessage(command);
         String messageEn = buildApprovalCompleteMessageEn(command);
 
@@ -45,9 +45,12 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
             case IL1 -> "IL2 단계가 활성화되었습니다.";
             case IL2 -> "IL3 단계가 활성화되었습니다.";
             case IL3 -> "IL4 단계가 활성화되었습니다.";
-            case IL4 -> "Measure가 종료 처리되었습니다.";
+            case IL4 -> "";
             default -> "";
         };
+        if (command.getMeasureLevelCode() == MeasureLevelCode.IL4) {
+            return String.format("%s %s %s 단계가 승인되었습니다.", command.getMeasureName(), levelName, stageName);
+        }
         return String.format("%s %s %s 단계가 승인되었습니다. %s", command.getMeasureName(), levelName, stageName, suffix);
     }
 
@@ -58,9 +61,12 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
             case IL1 -> "IL2 stage has been activated.";
             case IL2 -> "IL3 stage has been activated.";
             case IL3 -> "IL4 stage has been activated.";
-            case IL4 -> "Measure has been closed.";
+            case IL4 -> "";
             default -> "";
         };
+        if (command.getMeasureLevelCode() == MeasureLevelCode.IL4) {
+            return String.format("%s %s %s stage has been approved.", command.getMeasureName(), levelName, stageName);
+        }
         return String.format("%s %s %s stage has been approved. %s", command.getMeasureName(), levelName, stageName, suffix);
     }
 

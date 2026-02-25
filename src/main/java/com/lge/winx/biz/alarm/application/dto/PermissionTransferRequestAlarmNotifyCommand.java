@@ -11,8 +11,8 @@ import lombok.Getter;
 public class PermissionTransferRequestAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
-    private final Long nodeMeasureId;
-    private final String measureId;      // 표시용 (trackingId 등)
+    private final Long nodeMeasureId;    // Measure PK (id)
+    private final String measureTrackingId;     // Measure Tracking ID (예: M00001)
     private final String measureName;
     private final Long toOwnerId;         // 이관 대상자 ID
     private final String comment;         // 이관 사유

@@ -12,8 +12,8 @@ import lombok.Getter;
 public class ApprovalRequestAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
-    private final Long nodeMeasureId;
-    private final String measureId;      // 표시용 (trackingId 등)
+    private final Long nodeMeasureId;    // Measure PK (id)
+    private final String measureTrackingId;     // Measure Tracking ID (예: M00001)
     private final String measureName;
     private final MeasureLevelCode measureLevelCode;
     private final String receiverApproverId;     // 수신자 (승인자) ID

@@ -25,8 +25,8 @@ public class ApprovalRejectedAlarmNotifyService implements ApprovalRejectedAlarm
         String levelName = command.getMeasureLevelCode().getGateLevelName();
         String comment = command.getComment() != null ? command.getComment() : "";
         
-        String title = String.format("%s %s 승인 반려", command.getMeasureId(), levelName);
-        String titleEn = String.format("%s %s Approval Rejected", command.getMeasureId(), levelName);
+        String title = String.format("%s %s 승인 반려", command.getMeasureTrackingId(), levelName);
+        String titleEn = String.format("%s %s Approval Rejected", command.getMeasureTrackingId(), levelName);
         String message = String.format("%s %s 단계 승인이 반려되었습니다. 사유: %s",
                 command.getMeasureName(), levelName, comment);
         String messageEn = String.format("Approval for %s %s stage has been rejected. Reason: %s",

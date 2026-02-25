@@ -22,8 +22,8 @@ public class DropApprovalAlarmNotifyService implements DropApprovalAlarmNotifyUs
 
     @Override
     public void notify(DropApprovalAlarmNotifyCommand command) {
-        String title = String.format("%s Drop 승인 완료", command.getMeasureId());
-        String titleEn = String.format("%s Drop Approval Complete", command.getMeasureId());
+        String title = String.format("%s Drop 승인 완료", command.getMeasureTrackingId());
+        String titleEn = String.format("%s Drop Approval Complete", command.getMeasureTrackingId());
         String message = String.format("%s Drop 요청이 승인되었습니다. Measure가 Drop 상태로 변경되었습니다.",
                 command.getMeasureName());
         String messageEn = String.format("Drop request for %s has been approved. Measure status has been changed to DROP.",

@@ -11,8 +11,8 @@ import lombok.Getter;
 public class DropRequestAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
-    private final Long nodeMeasureId;
-    private final String measureId;      // 표시용 (trackingId 등)
+    private final Long nodeMeasureId;    // Measure PK (id)
+    private final String measureTrackingId;     // Measure Tracking ID (예: M00001)
     private final String measureName;
     private final String comment;        // Drop 사유
     private final String receiverPmoId;          // 수신자 (PMO) ID

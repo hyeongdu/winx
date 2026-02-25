@@ -22,8 +22,8 @@ public class DropRequestAlarmNotifyService implements DropRequestAlarmNotifyUseC
 
     @Override
     public void notify(DropRequestAlarmNotifyCommand command) {
-        String title = String.format("%s Drop 요청", command.getMeasureId());
-        String titleEn = String.format("%s Drop Request", command.getMeasureId());
+        String title = String.format("%s Drop 요청", command.getMeasureTrackingId());
+        String titleEn = String.format("%s Drop Request", command.getMeasureTrackingId());
         String message = String.format("%s Drop(취소) 요청이 있습니다. 사유: %s",
                 command.getMeasureName(), command.getComment() != null ? command.getComment() : "");
         String messageEn = String.format("Drop request for %s. Reason: %s",

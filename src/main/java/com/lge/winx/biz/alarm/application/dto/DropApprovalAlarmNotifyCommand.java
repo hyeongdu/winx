@@ -11,8 +11,8 @@ import lombok.Getter;
 public class DropApprovalAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
-    private final Long nodeMeasureId;
-    private final String measureId;
+    private final Long nodeMeasureId;    // Measure PK (id)
+    private final String measureTrackingId;     // Measure Tracking ID (예: M00001)
     private final String measureName;
     private final String receiverMeasureOwnerId;  // 수신자 (Measure Owner) ID
 }
