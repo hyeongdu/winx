@@ -9,11 +9,6 @@ import lombok.Getter;
 @Getter
 public enum SysLogDetail {
 
-    // 사업 카드
-    BUSINESS_CARD_BIZ("사업", "Business"),
-    BUSINESS_CARD_NAME_UPDATE("사업명수정", "Business Name Update"),
-    BUSINESS_CARD_BG_IMAGE_UPDATE("배경이미지 수정", "Background Image Update"),
-
     // Process (레벨은 파라미터로 전달)
     PROCESS_INFORMATION_FIELDS("Information Fields", "Information Fields"),
     PROCESS_TASK("Task", "Task"),

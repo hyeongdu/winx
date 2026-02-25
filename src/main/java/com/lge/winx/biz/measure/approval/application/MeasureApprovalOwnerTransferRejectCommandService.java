@@ -86,7 +86,7 @@ public class MeasureApprovalOwnerTransferRejectCommandService implements Measure
         measureApprovalCommandPort.updateApprovalAsRejected(approvalId);
         approvalHistoryLogService.recordHistoryAndLog(
                 approvalId, currentApprover.getId(), nodeMeasureId,
-                ComApprovalTypeCode.PERMISSION_TRANSFER.getCode(), ComApprovalLogTypeCode.RE_REVIEW.getCode(),
+                ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), ComApprovalLogTypeCode.RE_REVIEW.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.TRANSFER_RE_REVIEW.getCode(), comment);
     }
@@ -97,7 +97,7 @@ public class MeasureApprovalOwnerTransferRejectCommandService implements Measure
     private void validateOwnerTransferReject(Long approvalId, Long actualApproverIdLong) {
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
-        if (!ComApprovalTypeCode.PERMISSION_TRANSFER.getCode().equals(approval.getApprovalTypeCode())) {
+        if (!ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode().equals(approval.getApprovalTypeCode())) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
         if (!ComApprovalStatusCode.REQUEST.getCode().equals(approval.getApprovalStatusCode())) {

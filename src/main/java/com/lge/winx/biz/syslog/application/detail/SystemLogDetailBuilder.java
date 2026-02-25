@@ -1,7 +1,5 @@
 package com.lge.winx.biz.syslog.application.detail;
 
-import com.lge.winx.biz.syslog.application.enums.tree.SysLogTreeDetailKindCode;
-import com.lge.winx.biz.syslog.application.enums.tree.SysLogTreeNodeTypeCode;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.enums.SystemLogMenuTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -9,6 +7,7 @@ import com.lge.winx.shared.exception.CustomApiException;
 
 /**
  * log_detail 문구 조합. 메뉴·액션에 따라 상세 문구를 한 곳에서 관리한다.
+ * Tree / 사업 카드 전용 상세는 각 서비스(TreeSystemLogService, BusinessCardCreateSystemLogService, BusinessCardUpdateSystemLogService)에서 관리.
  */
 public final class SystemLogDetailBuilder {
 
@@ -19,33 +18,7 @@ public final class SystemLogDetailBuilder {
         return prefix + ": " + detail;
     }
 
-
-
     // ---------- 진입점: 메뉴 타입 + 액션 타입에 따라 분기 ----------
-
-    /** Tree 메뉴: 생성/삭제. forEn true면 log_detail_en용 */
-    public static String build(SystemLogMenuTypeCode menuType, SystemLogActionTypeCode actionType,
-                               SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
-        if (menuType != SystemLogMenuTypeCode.TREE) {
-            throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
-        }
-        if (actionType == SystemLogActionTypeCode.CREATE) {
-            return buildTreeCreate(nodeType, nodeName, forEn);
-        }
-        if (actionType == SystemLogActionTypeCode.DELETE) {
-            return buildTreeDelete(nodeType, nodeName, forEn);
-        }
-        throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
-    }
-
-    /** Tree 메뉴: 수정. forEn true면 log_detail_en용 */
-    public static String build(SystemLogMenuTypeCode menuType, SystemLogActionTypeCode actionType,
-                               SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
-        if (menuType != SystemLogMenuTypeCode.TREE || actionType != SystemLogActionTypeCode.UPDATE) {
-            throw new CustomApiException(BaseErrorCode.SYSLOG_INVALID_PARAM);
-        }
-        return buildTreeUpdate(kind, nodeType, nodeName, forEn);
-    }
 
     /** System 메뉴: 로그인/로그아웃 */
     public static String build(SystemLogMenuTypeCode menuType, SystemLogActionTypeCode actionType) {
@@ -128,38 +101,6 @@ public final class SystemLogDetailBuilder {
     /** 위와 동일, 영문(log_detail_en)용. prefixEn, detailEn는 호출 측에서 넘긴다. */
     public static String buildWithPrefixEn(String prefixEn, String detailEn) {
         return format(prefixEn, detailEn);
-    }
-
-    // ---------- Tree ----------
-    // Tree: 노드생성(노드타입, 노드이름), 노드삭제(노드타입, 노드이름), 수정 시 kind(노드타입, 노드이름)
-
-    /** Tree 상세 공통 형식: 라벨(노드타입, 노드이름). 한/영 동일 포맷이라 하나로 통일 */
-    private static String treeDetailWithParams(String label, String nodeTypeDisplay, String nodeName) {
-        return label + "(" + nodeTypeDisplay + ", " + nodeName + ")";
-    }
-
-    /** Tree 노드 생성. forEn true면 영문(메뉴·라벨·노드타입 모두 getXxxEn() 사용) */
-    private static String buildTreeCreate(SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
-        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
-        String kindLabel = forEn ? SysLogTreeDetailKindCode.NODE_CREATE.getDisplayNameEn() : SysLogTreeDetailKindCode.NODE_CREATE.getDisplayName();
-        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
-        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
-    }
-
-    /** Tree 노드 삭제. forEn true면 영문 */
-    private static String buildTreeDelete(SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
-        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
-        String kindLabel = forEn ? SysLogTreeDetailKindCode.NODE_DELETE.getDisplayNameEn() : SysLogTreeDetailKindCode.NODE_DELETE.getDisplayName();
-        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
-        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
-    }
-
-    /** Tree 노드 수정. forEn true면 영문 */
-    private static String buildTreeUpdate(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName, boolean forEn) {
-        String menuPrefix = forEn ? SystemLogMenuTypeCode.TREE.getNameEn() : SystemLogMenuTypeCode.TREE.getName();
-        String kindLabel = forEn ? kind.getDisplayNameEn() : kind.getDisplayName();
-        String nodeTypeDisplay = forEn ? nodeType.getDisplayNameEn() : nodeType.getDisplayName();
-        return format(menuPrefix, treeDetailWithParams(kindLabel, nodeTypeDisplay, nodeName));
     }
 
     // ---------- System ----------
