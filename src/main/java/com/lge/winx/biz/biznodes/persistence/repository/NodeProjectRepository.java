@@ -18,7 +18,7 @@ public interface NodeProjectRepository extends JpaRepository<NodeProject, Long> 
     @Query("select p.id from NodeProject p where p.nodeWorkstreamId in :nodeWorkstreamIds and p.isActive = true")
     List<Long> findIdsByNodeWorkstreamIdInAndIsActiveTrue(@Param("nodeWorkstreamIds") List<Long> nodeWorkstreamIds);
 
-    boolean existsByNodeWorkstreamIdAndNameAndIsActiveTrueAndIdNot(Long nodeWorkstreamId, String name, Long id);
+    boolean existsByNodeWorkstreamIdAndNameAndIdNot(Long nodeWorkstreamId, String name, Long id);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update NodeProject p set p.isActive = false, p.updId = :updId, p.updDtm = :updDtm "

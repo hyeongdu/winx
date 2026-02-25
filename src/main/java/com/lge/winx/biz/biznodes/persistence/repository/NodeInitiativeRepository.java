@@ -26,9 +26,9 @@ public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, 
 
     List<NodeInitiative> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
 
-    boolean existsByNodeWorkstreamIdAndNameAndIsActiveTrueAndIdNot(Long nodeWorkstreamId, String name, Long id);
+    boolean existsByNodeWorkstreamIdAndNameAndIdNot(Long nodeWorkstreamId, String name, Long id);
 
-    boolean existsByNodeProjectIdAndNameAndIsActiveTrueAndIdNot(Long nodeProjectId, String name, Long id);
+    boolean existsByNodeProjectIdAndNameAndIdNot(Long nodeProjectId, String name, Long id);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update NodeInitiative i set i.isActive = false, i.updId = :updId, i.updDtm = :updDtm "

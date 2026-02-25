@@ -5,6 +5,8 @@ import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistoryItemResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistorySearchRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
+import com.lge.winx.biz.biznodes.api.dto.NodeMoveRequest;
+import com.lge.winx.biz.biznodes.api.dto.NodeMoveRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
@@ -18,6 +20,8 @@ import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
@@ -25,6 +29,8 @@ import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCase;
@@ -64,6 +70,7 @@ public class NodeController {
     private final NodeCreateUseCase nodeCreateUseCase;
     private final NodeUpdateUseCase nodeUpdateUseCase;
     private final NodeDeleteUseCase nodeDeleteUseCase;
+    private final NodeMoveUseCase nodeMoveUseCase;
     private final NodeRestoreUseCase nodeRestoreUseCase;
     private final NodeDeleteHistoryQueryUseCase nodeDeleteHistoryQueryUseCase;
 
@@ -213,6 +220,38 @@ public class NodeController {
                 request.getId(),
                 request.getBusinessId());
         nodeDeleteUseCase.delete(command);
+        return BaseResDto.success(null);
+    }
+
+    @Operation(summary = "노드 이동",
+            description = "노드 이동(Drag & Drop) API입니다. "
+                    + "동일 사업(business) 내에서만 이동 가능하며, businessId 자체가 변경되는 이동은 허용하지 않습니다. "
+                    + "이동 허용 매트릭스는 다음과 같습니다: "
+                    + "module -> business|folder, "
+                    + "workstream -> module, "
+                    + "project -> workstream, "
+                    + "initiative -> workstream|project, "
+                    + "measure -> initiative. "
+                    + "is_tmp=true 노드는 이동할 수 없습니다(단, measure는 is_tmp 컬럼이 없음). "
+                    + "소스 노드가 비활성(is_active=false)이거나 대상 부모가 비활성(is_active=false)이면 이동할 수 없습니다. "
+                    + "소스/대상 부모/businessId는 모두 동일 business여야 합니다. "
+                    + "동일 부모로 이동 요청은 no-op으로 처리되며 성공 응답을 반환합니다(실제 변경 없음). "
+                    + "이름 중복 규칙은 기존 생성/수정 규칙과 동일하게 적용되며, 이동 대상 노드 기준으로만 검증합니다. "
+                    + "실제 DB 변경은 이동 대상 노드의 부모 FK 및 수정자/수정일시만 갱신합니다. "
+                    + "상위 노드 이동 시 하위 구조는 FK 체인에 의해 함께 이동됩니다. "
+                    + "Measure 이력(node_measure_history)은 measure의 initiative/module 값이 실제 변경된 경우에만 기록합니다. "
+                    + "module의 folder/business 직속 변경은 measure initiative/module 값 변경이 없으므로 이력을 남기지 않습니다. "
+                    + "권한은 Admin/PMO만 허용하며, 단일 트랜잭션으로 처리합니다.")
+    @PostMapping("/move")
+    public BaseResDto<Void> moveNode(@Valid @RequestBody NodeMoveRequest request) {
+        // TODO: Spring Security 적용 시 @PreAuthorize 기반 권한 검증으로 변경
+        NodeMoveCommand command = new NodeMoveCommand(
+                request.getBusinessId(),
+                NodeType.from(request.getNodeType()),
+                request.getNodeId(),
+                NodeType.from(request.getToParentType()),
+                request.getToParentId());
+        nodeMoveUseCase.move(command);
         return BaseResDto.success(null);
     }
 

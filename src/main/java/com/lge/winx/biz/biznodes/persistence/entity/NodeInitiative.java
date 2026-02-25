@@ -1,11 +1,15 @@
 package com.lge.winx.biz.biznodes.persistence.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -32,11 +36,27 @@ public class NodeInitiative {
     @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
+    // FK id를 쓰기 기준으로 유지하고, 연관객체는 조회 전용으로만 사용한다.
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_business_id", insertable = false, updatable = false)
+    private NodeBusiness nodeBusiness;
+
     @Column(name = "node_workstream_id")
     private Long nodeWorkstreamId;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_workstream_id", insertable = false, updatable = false)
+    private NodeWorkstream nodeWorkstream;
+
     @Column(name = "node_project_id")
     private Long nodeProjectId;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_project_id", insertable = false, updatable = false)
+    private NodeProject nodeProject;
 
     @Column(name = "pmo_id")
     private Long pmoId;
@@ -117,6 +137,20 @@ public class NodeInitiative {
 
     public void activate(String updId, LocalDateTime updDtm) {
         this.isActive = true;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
+    public void moveToWorkstream(Long workstreamId, String updId, LocalDateTime updDtm) {
+        this.nodeWorkstreamId = workstreamId;
+        this.nodeProjectId = null;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
+    public void moveToProject(Long projectId, String updId, LocalDateTime updDtm) {
+        this.nodeProjectId = projectId;
+        this.nodeWorkstreamId = null;
         this.updId = updId;
         this.updDtm = updDtm;
     }

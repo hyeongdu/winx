@@ -1,11 +1,17 @@
 package com.lge.winx.biz.measure.shared.persistence.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -32,6 +38,13 @@ public class NodeMeasure {
     @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
+    // FK id를 쓰기 기준으로 유지하고, 연관객체는 조회 전용으로만 사용한다.
+    @JsonIgnore
+    @ToString.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_business_id", insertable = false, updatable = false)
+    private NodeBusiness nodeBusiness;
+
     @Column(name = "tracking_id", length = 50, nullable = false)
     private String trackingId;
 
@@ -47,6 +60,12 @@ public class NodeMeasure {
 
     @Column(name = "node_initiative_id", nullable = false)
     private Long nodeInitiativeId;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "node_initiative_id", insertable = false, updatable = false)
+    private NodeInitiative nodeInitiative;
 
     @Column(name = "measure_type_code", length = 50)
     private String measureTypeCode;

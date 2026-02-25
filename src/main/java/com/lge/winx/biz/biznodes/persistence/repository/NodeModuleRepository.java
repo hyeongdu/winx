@@ -19,9 +19,9 @@ public interface NodeModuleRepository extends JpaRepository<NodeModule, Long> {
     @Query("select m.id from NodeModule m where m.nodeFolderId = :nodeFolderId and m.isActive = true")
     List<Long> findIdsByNodeFolderIdAndIsActiveTrue(@Param("nodeFolderId") Long nodeFolderId);
 
-    boolean existsByNodeBusinessIdAndNameAndIsActiveTrueAndIdNot(Long nodeBusinessId, String name, Long id);
+    boolean existsByNodeBusinessIdAndNameAndIdNot(Long nodeBusinessId, String name, Long id);
 
-    boolean existsByNodeFolderIdAndNameAndIsActiveTrueAndIdNot(Long nodeFolderId, String name, Long id);
+    boolean existsByNodeFolderIdAndNameAndIdNot(Long nodeFolderId, String name, Long id);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update NodeModule m set m.isActive = false, m.updId = :updId, m.updDtm = :updDtm "

@@ -77,6 +77,17 @@ public enum BaseErrorCode {
     NODE_RESTORE_NOT_FOUND(323, "복구할 노드를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_RESTORE_BUSINESS_MISMATCH(324, "복구 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_RESTORE_UNSUPPORTED_TYPE(325, "복구를 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_UNAUTHORIZED(326, "노드 이동 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    NODE_MOVE_SOURCE_NOT_FOUND(327, "이동할 노드를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_MOVE_TARGET_NOT_FOUND(328, "이동 대상 부모 노드를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_MOVE_BUSINESS_MISMATCH(329, "이동 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_UNSUPPORTED_TYPE(330, "이동을 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_INVALID_PARENT_TYPE(331, "이동 대상 부모 타입이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_DUPLICATE_NAME(332, "이동 대상 부모 아래 동일한 이름이 이미 존재합니다.", HttpStatus.CONFLICT),
+    NODE_MOVE_INACTIVE_SOURCE(333, "비활성 노드는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_INACTIVE_TARGET(334, "비활성 부모 노드로 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_TMP_NOT_ALLOWED(335, "임시 노드(is_tmp=true)는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_MOVE_USER_NOT_FOUND(336, "이동 요청 사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
