@@ -172,7 +172,8 @@ public class NodeMeasureQueryController {
     @Operation(summary = "Measure 전체 이력 페이징 조회  (개발중) ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
     public Page<MeasureHistoryItemResponse> getMeasureHistory(
             @PathVariable Long id,
-            @Valid @ModelAttribute MeasureHistorySearchRequest request) {
-        return measureHistoryQueryUseCase.getMeasureHistory(id, request);
+            @Valid @ModelAttribute MeasureHistorySearchRequest request,
+            Pageable pageable) {
+        return measureHistoryQueryUseCase.getMeasureHistory(id, request, pageable);
     }
 }

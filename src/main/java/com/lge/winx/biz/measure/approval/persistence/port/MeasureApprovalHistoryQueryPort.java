@@ -1,6 +1,9 @@
 package com.lge.winx.biz.measure.approval.persistence.port;
 
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalHistoryQueryResult;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprovalHistory;
+
+import java.util.List;
 
 /**
  * measure + level별 승인 이력 조회 Port (Persistence).
@@ -18,4 +21,6 @@ public interface MeasureApprovalHistoryQueryPort {
      */
     ApprovalHistoryQueryResult findApprovalHistoryByMeasureIdAndFromLevel(Long nodeMeasureId,
                                                                           String fromMeasureLevelCode);
+
+    List<MeasureApprovalHistory> findByIdIn(List<Long> ids);
 }

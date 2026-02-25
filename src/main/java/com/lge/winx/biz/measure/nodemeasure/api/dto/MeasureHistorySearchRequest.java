@@ -13,14 +13,6 @@ import lombok.ToString;
 @Schema(description = "Measure History 검색 요청")
 @ToString
 public class MeasureHistorySearchRequest {
-    @Schema(description = "페이지 번호 (0-based)", example = "0")
-    private Integer page = 0;
-
-    @Schema(description = "페이지 크기", example = "20")
-    private Integer size = 20;
-
-    @Schema(description = "정렬 필드", example = "regDtm,desc")
-    private String sort = "regDtm,desc";
 
     @Schema(description = "시작일", example = "2025-01-01")
     private LocalDate startDate;
