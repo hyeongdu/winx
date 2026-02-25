@@ -7,39 +7,7 @@
 
 ---
 
-## 1. Tree (노드)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | Tree | create | 생성 | 노드타입 | Module 생성 |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Workstream |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Project |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Initiative |
-| (없음) | Tree | delete | 삭제 | 노드타입 | Tree: Module |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드명변경(Module, 청소기 사업개선) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드이동(Workstream, LG마그나 사업개선) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드복구(Project, 전사 고정비 효율화) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: staffing(Module, 청소기 사업개선) |
-
-- **노드타입**: `Module` \| `Workstream` \| `Project` \| `Initiative` \| `Measure`
-- **update 구분**: `노드명변경` \| `노드이동` \| `노드복구` \| `staffing`
-- **기록 대상**: 노드 타입(Module/Workstream/Project/Initiative/Measure) 생성·삭제·복구, 수정.
-- **수정 시 상세**: 노드명변경(레벨명, 노드이름), 노드이동(레벨명, 노드이름), 노드복구(레벨명, 노드이름), staffing(레벨명, 노드이름).
-
----
-
-## 2. 사업 카드
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (사업 카드) | create | 생성 | (고정 또는 사업명) | 사업 카드: 사업 |
-| (없음) | (사업 카드) | update | 수정 | 수정유형 | 사업 카드: 사업명수정 |
-| (없음) | (사업 카드) | update | 수정 | 수정유형 | 사업 카드: 배경이미지 수정 |
-| (없음) | (사업 카드) | delete | 삭제 | (고정 또는 사업명) | 사업 카드: 사업 |
-
-- **기록 대상**: 사업 추가·삭제, 수정(사업명수정 / 배경이미지 수정).
-
----
 
 ## 3. Process (Measure 연동)
 

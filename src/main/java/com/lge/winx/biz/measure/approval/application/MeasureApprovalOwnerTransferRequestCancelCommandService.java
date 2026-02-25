@@ -39,7 +39,7 @@ public class MeasureApprovalOwnerTransferRequestCancelCommandService implements 
 
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
-        if (!ComApprovalTypeCode.PERMISSION_TRANSFER.getCode().equals(approval.getApprovalTypeCode())) {
+        if (!ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode().equals(approval.getApprovalTypeCode())) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
         if (!ComApprovalStatusCode.REQUEST.getCode().equals(approval.getApprovalStatusCode())) {
@@ -57,7 +57,7 @@ public class MeasureApprovalOwnerTransferRequestCancelCommandService implements 
                 approvalId,
                 firstApprover.getId(),
                 nodeMeasureId,
-                ComApprovalTypeCode.PERMISSION_TRANSFER.getCode(),
+                ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(),
                 ComApprovalLogTypeCode.CANCELLED.getCode(),
                 measureLevelCode,
                 ComMeasureLogTargetCode.APPROVAL.getCode(),
