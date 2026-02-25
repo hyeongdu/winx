@@ -29,8 +29,8 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
     @Override
     public void notify(ApprovalCompleteAlarmNotifyCommand command) {
         String levelName = command.getMeasureLevelCode().getGateLevelName();
-        String title = String.format("%s %s 승인 완료", command.getMeasureTrackingId(), levelName);
-        String titleEn = String.format("%s %s Approval Complete", command.getMeasureTrackingId(), levelName);
+        String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getName());
+        String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getNameEn());
         String message = buildApprovalCompleteMessage(command);
         String messageEn = buildApprovalCompleteMessageEn(command);
 

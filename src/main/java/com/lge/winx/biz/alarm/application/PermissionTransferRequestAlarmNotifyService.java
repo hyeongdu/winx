@@ -32,8 +32,8 @@ public class PermissionTransferRequestAlarmNotifyService implements PermissionTr
                         .orElse("")
                 : "";
         
-        String title = String.format("%s 권한 이관 요청", command.getMeasureTrackingId());
-        String titleEn = String.format("%s Permission Transfer Request", command.getMeasureTrackingId());
+        String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.PERMISSION_TRANSFER_REQUEST.getName());
+        String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.PERMISSION_TRANSFER_REQUEST.getNameEn());
         String message = String.format("%s 권한 이관 요청이 있습니다. 이관 대상: %s, 사유: %s",
                 command.getMeasureName(), toOwnerName, comment);
         String messageEn = String.format("Permission transfer request for %s. Transfer to: %s, Reason: %s",

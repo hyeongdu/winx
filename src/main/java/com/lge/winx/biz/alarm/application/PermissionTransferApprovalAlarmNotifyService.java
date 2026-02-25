@@ -31,8 +31,8 @@ public class PermissionTransferApprovalAlarmNotifyService implements PermissionT
                         .orElse("")
                 : "";
         
-        String title = String.format("%s 권한 이관 승인 완료", command.getMeasureTrackingId());
-        String titleEn = String.format("%s Permission Transfer Approval Complete", command.getMeasureTrackingId());
+        String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.PERMISSION_TRANSFER_APPROVAL.getName());
+        String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.PERMISSION_TRANSFER_APPROVAL.getNameEn());
         String message = String.format("%s 권한 이관이 승인되었습니다. Owner: %s",
                 command.getMeasureName(), toOwnerName);
         String messageEn = String.format("Permission transfer for %s has been approved. Owner: %s",

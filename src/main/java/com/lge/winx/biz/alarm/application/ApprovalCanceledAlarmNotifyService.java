@@ -24,8 +24,8 @@ public class ApprovalCanceledAlarmNotifyService implements ApprovalCanceledAlarm
     public void notify(ApprovalCanceledAlarmNotifyCommand command) {
         String levelName = command.getMeasureLevelCode().getGateLevelName();
         
-        String title = String.format("%s %s 승인 취소", command.getMeasureTrackingId(), levelName);
-        String titleEn = String.format("%s %s Approval Canceled", command.getMeasureTrackingId(), levelName);
+        String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_CANCELED.getName());
+        String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_CANCELED.getNameEn());
         String message = String.format("%s %s 단계 승인이 취소되었습니다. 다시 승인 요청이 가능합니다.",
                 command.getMeasureName(), levelName);
         String messageEn = String.format("Approval for %s %s stage has been canceled. You can request approval again.",

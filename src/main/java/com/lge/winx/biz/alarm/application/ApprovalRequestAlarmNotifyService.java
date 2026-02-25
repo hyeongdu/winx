@@ -31,8 +31,8 @@ public class ApprovalRequestAlarmNotifyService implements ApprovalRequestAlarmNo
         String levelName = command.getMeasureLevelCode().getGateLevelName();
         String stageName = toStageName(command.getMeasureLevelCode());
         
-        String title = String.format("%s %s 승인 요청", command.getMeasureTrackingId(), levelName);
-        String titleEn = String.format("%s %s Approval Request", command.getMeasureTrackingId(), levelName);
+        String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_REQUEST.getName());
+        String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_REQUEST.getNameEn());
         String message = String.format("%s %s %s 단계 승인 요청이 있습니다.",
                 command.getMeasureName(), levelName, stageName);
         String messageEn = String.format("Approval request for %s %s %s stage.",

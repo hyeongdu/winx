@@ -25,8 +25,8 @@ public class RecheckRequestAlarmNotifyService implements RecheckRequestAlarmNoti
         String levelName = command.getMeasureLevelCode().getGateLevelName();
         String comment = command.getComment() != null ? command.getComment() : "";
         
-        String title = String.format("%s %s 재검토 요청", command.getMeasureTrackingId(), levelName);
-        String titleEn = String.format("%s %s Recheck Request", command.getMeasureTrackingId(), levelName);
+        String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.RECHECK_REQUEST.getName());
+        String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.RECHECK_REQUEST.getNameEn());
         String message = String.format("%s %s 단계에서 재검토가 요청되었습니다. 사유: %s",
                 command.getMeasureName(), levelName, comment);
         String messageEn = String.format("Recheck has been requested for %s %s stage. Reason: %s",
