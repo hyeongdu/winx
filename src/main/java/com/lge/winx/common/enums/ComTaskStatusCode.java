@@ -12,10 +12,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ComTaskStatusCode {
 
-    NOT_STARTED("01", "시작 전"),
-    IN_PROGRESS("02", "진행 중"),
-    COMPLETED("03", "완료"),
-    ON_HOLD("04", "보류"),
+    STARTED("01", "Started"),
+    COMPLETED("02", "Completed"),
     ;
 
     private final String code;

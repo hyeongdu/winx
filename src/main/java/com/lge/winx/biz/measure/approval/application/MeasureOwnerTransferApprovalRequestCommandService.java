@@ -48,7 +48,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
             NodeMeasure measure = measureQueryPort.findById(measureId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
             validateMeasureOwnerTransferRequestPermission(measure);
-            if (measureApprovalLevelUpQueryPort.existsRequestApprovalByMeasureIdAndApprovalTypeCode(measureId, ComApprovalTypeCode.PERMISSION_TRANSFER.getCode())) {
+            if (measureApprovalLevelUpQueryPort.existsRequestApprovalByMeasureIdAndApprovalTypeCode(measureId, ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode())) {
                 log.warn("이중 요청 차단: 해당 measure에 진행 중인 권한이관 승인 요청 존재 measureId={}", measureId);
                 throw new CustomApiException(BaseErrorCode.APPROVAL_DUPLICATE_REQUEST);
             }
@@ -64,7 +64,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
         }
         MeasureApprovalSaveCommand command = MeasureApprovalSaveCommand.builder()
                 .nodeMeasureId(measure.getId())
-                .approvalTypeCode(ComApprovalTypeCode.PERMISSION_TRANSFER.getCode())
+                .approvalTypeCode(ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode())
                 .approvalStatusCode(ComApprovalStatusCode.REQUEST.getCode())
                 .measureLevelCode(measure.getMeasureLevelCode())
                 .requesterId(requesterId)

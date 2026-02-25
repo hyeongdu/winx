@@ -1,315 +1,257 @@
-# SysLog 기록 대상 참조 (메뉴·액션·상세 유형별)
+# 시스템 로그(SysLog) 데이터 수신 및 저장 규격
 
-- **measureId / measureName**: Measure 연동 로그인 경우만 존재. 비어 있으면 `null` 또는 미기입.
-- **메뉴(menuName)**: 화면/기능 구분. 일부 로그에서는 생략.
-- **액션타입(actionType) / 액션라벨(actionLabel)**: 요청·승인·수정 등 행위 구분.
-- **상세(details)**: 구체적 변경/대상 설명. 각 유형별 **details 파라미터(형식)** 에 맞춰 전달할 값을 조합한 문자열로 저장한다. 개발 시 테이블의 "details 파라미터(형식)" 열을 참고해 넘겨줄 파라미터를 지정하면 된다.
+각 메뉴별로 **어떤 데이터를 받아오는지**, **어떻게 저장하는지** 정리한 문서입니다.
 
 ---
 
-## 1. Tree (노드)
+## 공통 사항
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | Tree | create | 생성 | 노드타입 | Module 생성 |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Workstream |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Project |
-| (없음) | Tree | create | 생성 | 노드타입 | Tree: Initiative |
-| (없음) | Tree | delete | 삭제 | 노드타입 | Tree: Module |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드명변경(Module, 청소기 사업개선) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드이동(Workstream, LG마그나 사업개선) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: 노드복구(Project, 전사 고정비 효율화) |
-| (없음) | Tree | update | 수정 | 구분, 노드타입, 노드명 | Tree: staffing(Module, 청소기 사업개선) |
-
-- **노드타입**: `Module` \| `Workstream` \| `Project` \| `Initiative` \| `Measure`
-- **update 구분**: `노드명변경` \| `노드이동` \| `노드복구` \| `staffing`
-- **기록 대상**: 노드 타입(Module/Workstream/Project/Initiative/Measure) 생성·삭제·복구, 수정.
-- **수정 시 상세**: 노드명변경(레벨명, 노드이름), 노드이동(레벨명, 노드이름), 노드복구(레벨명, 노드이름), staffing(레벨명, 노드이름).
+- **regId**: 모든 로그에 `ContextInfoUtil.getContextMemberNoToString()` 값 저장.
+- **log_detail / log_detail_en**: 화면 상세 내용 컬럼. 아래 각 로그별 규격 참고.
+- **nodeBusinessId / nodeMeasureId**: 메뉴별로 필수/선택/미사용이 다름. 아래 표 참고.
 
 ---
 
-## 2. 사업 카드
+## 1. Tree (00)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (사업 카드) | create | 생성 | (고정 또는 사업명) | 사업 카드: 사업 |
-| (없음) | (사업 카드) | update | 수정 | 수정유형 | 사업 카드: 사업명수정 |
-| (없음) | (사업 카드) | update | 수정 | 수정유형 | 사업 카드: 배경이미지 수정 |
-| (없음) | (사업 카드) | delete | 삭제 | (고정 또는 사업명) | 사업 카드: 사업 |
-
-- **기록 대상**: 사업 추가·삭제, 수정(사업명수정 / 배경이미지 수정).
-
----
-
-## 3. Process (Measure 연동)
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | update | 수정 | 수정대상 | Information Fields |
-| O | O | update | 수정 | 수정대상 | Task |
-| O | O | update | 수정 | 수정대상 | Potential |
-| O | O | update | 수정 | 수정대상 | Financial Effect |
-| O | O | update | 수정 | 수정대상 | Implementation |
-| O | O | request-cancel | 요청 취소 | 상세문구 | IL2 레벨상향 요청 취소 |
-
-- **수정대상**: `Information Fields` \| `Task` \| `Potential` \| `Financial Effect` \| `Implementation`
-
-- **기록 대상**: Information Fields / Task / Potential 수정, PMO 직접 수정(Financial Effect, Implementation), 요청 취소.
-- **menuName**: `Process`.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `TreeSystemLogUseCase` |
+| **받는 데이터** | `SysLogTreeDetailKindCode kind`, `SysLogTreeNodeTypeCode nodeType`, `String nodeName`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 요청값 그대로 저장 |
+| **상세 저장** | kind에 따라 액션(CREATE/DELETE/UPDATE) 분기 후, nodeType·nodeName 등으로 log_detail 조합 |
 
 ---
 
-## 4. Update(Act/Fc) (Measure 연동)
+## 2. 사업 카드 / Business Card (01)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | update | 수정 | 수정대상 | Measure |
-| O | O | update | 수정 | 수정대상 | Task |
-| O | O | update | 수정 | 수정대상 | Potential |
-| O | O | update | 수정 | 수정대상 | Information Fields |
-| O | O | update | 수정 | 수정대상 | Task 담당자 |
-
-- **수정대상**: `Measure` \| `Task` \| `Potential` \| `Information Fields` \| `Task 담당자` 등
-
-- **기록 대상**: Information Fields / Task / Potential 수정, Measure 종료·Drop 관련 수정.
-- **menuName**: `Update(Act/Fc)`.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `BusinessCardCreateSystemLogUseCase`, `BusinessCardUpdateSystemLogUseCase` |
+| **받는 데이터 (생성)** | `Long nodeBusinessId`, `String nodeBusinessName` |
+| **받는 데이터 (수정)** | `List<SysLogBusinessCardDetailCode> details`, `Long nodeBusinessId`, `String nodeBusinessName` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | 생성: 사업명 등 / 수정: details enum 기반 log_detail 조합 |
 
 ---
 
-## 5. Monthly Submission (Measure 연동)
+## 3. Process (02)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | update | 수정 | (고정: Measure) | Measure |
-
-- **기록 대상**: Measure 제출(월간 제출).
-- **menuName**: `Monthly Submission`.
-
----
-
-## 6. My Approvals (Measure 연동)
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | approve | 승인 | 상세문구 | IL1 레벨상향 |
-| O | O | approve | 승인 | 상세문구 | IL2 레벨상향 |
-| O | O | approve | 승인 | 상세문구 | IL2 Drop |
-| O | O | approve | 승인 | 상세문구 | 권한 이관 |
-| O | O | recheck | 재검토 | 상세문구 | IL1 레벨상향 |
-| O | O | recheck | 재검토 | 상세문구 | IL2 레벨상향 |
-| O | O | approval-cancel | 승인 취소 | 상세문구 | IL1 레벨상향 승인 취소 |
-
-- **상세문구**: `IL1 레벨상향` \| `IL2 레벨상향` \| `IL3 레벨상향` \| `IL4 레벨상향` \| `IL2 Drop` \| `IL3 Drop` \| `IL4 Drop` \| `권한 이관` 등
-
-- **기록 대상**: 승인, Drop 승인, 권한 이관 승인, 재검토, 승인 취소.
-- **menuName**: `My Approvals`.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `ProcessRequestSystemLogUseCase`, `ProcessRequestCancelSystemLogUseCase`, `ProcessTemporarySaveSystemLogUseCase` |
+| **받는 데이터 (요청)** | `MeasureLevelCode level`, `ApprovalRequestTypeCode requestType`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **받는 데이터 (요청 취소)** | `MeasureLevelCode level`, `ApprovalRequestTypeCode requestType`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **받는 데이터 (임시저장)** | `ProcessTemporarySaveDetailCode detail`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 요청값 그대로 저장 |
+| **상세 저장** | 요청: "ILn" + requestType(레벨상향/Drop) / 요청취소: "ILn 레벨상향 요청 취소" 등 / 임시저장: detail enum 표시명 |
 
 ---
 
-## 7. 권한 이관 신청 (Measure 연동)
+## 4. Update(Act/Fc) (03)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | request | 요청 | (고정: 권한 이관) | 권한 이관 |
-
-- **기록 대상**: 권한 이관 요청.
-
----
-
-## 8. 레벨상향/ Drop 요청 (Measure 연동)
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | O | request | 요청 | 상세문구 | IL1 레벨상향 |
-| O | O | request | 요청 | 상세문구 | IL2 레벨상향 |
-| O | O | request | 요청 | 상세문구 | IL3 레벨상향 |
-| O | O | request | 요청 | 상세문구 | IL4 레벨상향 |
-| O | O | request | 요청 | 상세문구 | IL2 Drop |
-| O | O | request | 요청 | 상세문구 | IL3 Drop |
-| O | O | request | 요청 | 상세문구 | IL4 Drop |
-
-- **상세문구**: `IL1 레벨상향` \| `IL2 레벨상향` \| `IL3 레벨상향` \| `IL4 레벨상향` \| `IL2 Drop` \| `IL3 Drop` \| `IL4 Drop`
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `UpdateActFcSystemLogUseCase` |
+| **받는 데이터** | `SystemLogActionTypeCode actionType`, `UpdateActFcDetailCode detail`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 요청값 그대로 저장 |
+| **상세 저장** | detail enum의 displayName / displayNameEn → log_detail, log_detail_en |
 
 ---
 
-## 9. Measure 생성·수정·삭제 (Measure 연동)
+## 5. Monthly Submission (04)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| O | (없음) | create | 생성 | (고정: Measure 생성) | Measure 생성 |
-| O | O | update | 수정 | 필드명 또는 "필드명: 값" | Measure Name: 청소기 사업개선 Measure 1 |
-| O | O | update | 수정 | 수정대상 | Measure Type |
-| O | O | update | 수정 | 수정대상 | Account |
-| O | O | update | 수정 | 수정대상 | Frequency: Recurring |
-| O | O | update | 수정 | 수정대상 | Staffing |
-| O | O | delete | 삭제 | 삭제대상 | Measure |
-| O | O | delete | 삭제 | 삭제대상 | Task: T-1001 |
-
-- **수정대상**: `Measure Name` \| `Measure Type` \| `Account` \| `Frequency` \| `Staffing` 등
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `MonthlySubmissionSystemLogUseCase` |
+| **받는 데이터** | `int month`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 요청값 그대로 저장 |
+| **상세 저장** | month로 `MonthlySubmissionDetailCode` 결정 후 displayName / displayNameEn 저장 |
 
 ---
 
-## 10. User Information
+## 6. My Approvals (05)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (User Information) | create | 생성 | 사용자명, 부서 | User Information: 정다은 / 경영기획팀 |
-| (없음) | (User Information) | update | 수정 | 사용자명, 부서 또는 수정항목 | User Information: 이영희 / 재무팀 |
-| (없음) | (User Information) | update | 수정 | 수정항목 | User Information: 부서 |
-| (없음) | (User Information) | delete | 삭제 | 사용자명, 부서 | User Information: 최지영 / 재무팀 |
-| (없음) | (User Information) | delete | 삭제 | 사용자명, userId | User Information: 한지우 (user8) |
-
-- **기록 대상**: User 생성·수정·삭제. 수정 시 상세: 사용자 이름 / 부서 등.
-
----
-
-## 11. Setting
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Setting) | update | 수정 | 설정항목 | Setting: 마감일정 |
-| (없음) | (Setting) | update | 수정 | 설정항목 | Setting: Freezing |
-| (없음) | (Setting) | update | 수정 | 설정항목 | Setting: 마감 기준월 |
-| (없음) | (Setting) | update | 수정 | 설정항목 | Setting: Unfreezing |
-| (없음) | (Setting) | delete | 삭제 | 설정항목 | Setting: Freezing |
-
-- **설정항목**: `마감일정` \| `Freezing` \| `마감 기준월` \| `Unfreezing`
-
-- **기록 대상**: 마감일정, Freezing, 마감 기준월, Unfreezing 설정·삭제.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `MyApprovalsApproveSystemLogUseCase`, `MyApprovalsRecheckSystemLogUseCase`, `MyApprovalsApprovalCancelSystemLogUseCase`, `MyApprovalsExcelDownloadSystemLogUseCase` |
+| **받는 데이터 (승인/재검토)** | `MeasureLevelCode level`, `ComApprovalTypeCode approvalType`, `Long nodeBusinessId`, `Long nodeMeasureId` (권한 이관 시 level은 null) |
+| **받는 데이터 (승인 취소)** | `MeasureLevelCode level`, `ApprovalRequestTypeCode requestType`, `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **받는 데이터 (엑셀 다운로드)** | `Long nodeBusinessId` 만 (nodeMeasureId 미사용) |
+| **nodeBusinessId** | 요청값 그대로 저장 (엑셀다운로드는 nodeMeasureId null) |
+| **nodeMeasureId** | 승인/재검토/승인취소: 요청값 저장 / 엑셀다운로드: null |
+| **상세 저장** | 승인·재검토: "권한 이관" 또는 "ILn 레벨 상향" 등 approvalType+level 조합 / 승인취소: "ILn 레벨상향 승인 취소" 등 / 엑셀: "엑셀 다운로드" |
 
 ---
 
-## 12. Lookup Table
+## 7. 권한 이관 신청 / Authority Transfer Request (06)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Lookup Table) | create | 생성 | 테이블명 | Lookup Table: Measure Type |
-| (없음) | (Lookup Table) | update | 수정 | 테이블명 | Lookup Table: Account |
-| (없음) | (Lookup Table) | delete | 삭제 | 테이블명 | Lookup Table: Measure Type |
-
-- **테이블명**: 룩업 테이블/코드 그룹명 (예: Measure Type, Account)
-
-- **기록 대상**: 코드(룩업) 추가·수정·삭제.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `AuthorityTransferRequestSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `Long nodeMeasureId` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 요청값 그대로 저장 |
+| **상세 저장** | `ApprovalRequestTypeCode.AUTHORITY_CHANGE` → "권한이관" / "Authority Transfer" 고정 |
 
 ---
 
-## 13. Notice
+## 8. User Information (08)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Notice) | create | 생성 | 제목 또는 상세문구 | Notice: 2025년 1월 월간 제출 안내 |
-| (없음) | (Notice) | update | 수정 | (고정 또는 제목) | Notice |
-| (없음) | (Notice) | delete | 삭제 | 제목 또는 상세문구 | Notice: 2024년 연말 제출 안내 |
-
-- **기록 대상**: 공지사항 등록·수정·삭제.
-
----
-
-## 14. FX Rate
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (FX Rate) | update | 수정 | (고정: FX Rate) | FX Rate |
-
-- **기록 대상**: 환율 수정.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `UserInformationCrudSystemLogUseCase`, `UserInformationExcelSystemLogUseCase` |
+| **받는 데이터 (생성/수정/삭제)** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType`, `String userName`, `String positionKo`, `String positionEn` |
+| **받는 데이터 (엑셀)** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType` (EXCEL_DOWNLOAD 또는 EXCEL_UPLOAD) |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | Crud: "사용자이름 직책" 포맷(userName + positionKo/En) / 엑셀: actionType.getName(), getNameEn() |
 
 ---
 
-## 15. Target Upload
+## 9. Setting (09)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Target Upload) | update | 수정 | (고정: Target Upload) | Target Upload |
-
-- **기록 대상**: Target 업로드.
-
----
-
-## 16. Mass Upload
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Mass Upload) | create | 생성 | 대상, 파일명 | Mass Upload: Measure measures_2025.xlsx |
-
-- **기록 대상**: 대량 업로드.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `SettingSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType`, `SettingDetailCode settingValue` |
+| **nodeBusinessId** | 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | settingValue enum의 displayName / displayNameEn (예: 마감일정, Freezing, 마감 기준월) |
 
 ---
 
-## 17. Archiving
+## 10. Lookup Table (10)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Archiving) | create | 생성 | 생성시각 | Archiving: 2025-01-14 09:50:00 |
-
-- **기록 대상**: Archive 생성.
-
----
-
-## 18. Report Download
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Report Download) | update | 수정 | 동작 | Report Download: 즐겨찾기 |
-| (없음) | (Report Download) | delete | 삭제 | 리포트명 | Report Download: IL별 현황 |
-
-- **기록 대상**: 즐겨찾기 저장·삭제.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `LookupTableSystemLogUseCase` |
+| **받는 데이터** | `SystemLogActionTypeCode actionType`, `LookupTableDetailCode itemName` |
+| **nodeBusinessId** | 미사용(null) — 전사 공통 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | itemName enum의 displayName / displayNameEn (예: Account, Measure Type, Frequency) |
 
 ---
 
-## 19. FAQ
+## 11. Notice (11)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (FAQ) | create | 생성 | 제목 또는 카테고리 | FAQ: Measure 등록 방법 |
-| (없음) | (FAQ) | update | 수정 | (고정 또는 제목) | FAQ |
-| (없음) | (FAQ) | delete | 삭제 | 제목 | FAQ: 이전 버전 안내 |
-
-- **기록 대상**: FAQ/카테고리 등록·수정·삭제.
-
----
-
-## 20. 기본 정보 변경
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (기본 정보 변경) | update | 수정 | 수정항목 | 기본 정보 변경: 프로필 |
-
-- **기록 대상**: 프로필 수정.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `NoticeSystemLogUseCase` |
+| **받는 데이터** | `SystemLogActionTypeCode actionType`, `String noticeTitle`, `Long nodeBusinessId` |
+| **nodeBusinessId** | 1개 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | noticeTitle 그대로 log_detail, log_detail_en에 동일 저장 |
 
 ---
 
-## 21. Submission Monitoring
+## 12. FX Rate (12)
 
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | (Submission Monitoring) | update | 수정 | 건수 또는 상세문구 | Submission Monitoring: 15건 |
-
-- **기록 대상**: 일괄 메일 발송 등.
-
----
-
-## 22. System (로그인/로그아웃)
-
-| measureId / measureName | 메뉴 | 액션타입 | actionLabel | details 파라미터(형식) | 상세 내용 예시 |
-|-------------------------|------|----------|-------------|------------------------|----------------|
-| (없음) | System | login | 로그인 | (고정: System: 로그인) | System: 로그인 |
-| (없음) | System | logout | 로그아웃 | (고정: System: 로그아웃) | System: 로그아웃 |
-
-- **기록 대상**: 로그인, 로그아웃.
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `FxRateSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType` (CREATE 또는 UPDATE) |
+| **nodeBusinessId** | 요청값 저장 (null 가능 — null이면 전체 사업부 적용 의미) |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | "Fx Rate" + " " + actionType.getName() / getNameEn() (예: Fx Rate 생성, Fx Rate 수정) |
 
 ---
 
-## 액션타입(actionType) 일람
+## 13. Target Upload (13)
 
-| actionType | actionLabel | 비고 |
-|------------|-------------|------|
-| login | 로그인 | System |
-| logout | 로그아웃 | System |
-| create | 생성 | 노드/Measure/사업/User/공지/FAQ 등 |
-| update | 수정 | 전반 |
-| delete | 삭제 | 노드/Measure/사업/User/설정 등 |
-| request | 요청 | 레벨상향, Drop, 권한 이관 |
-| approve | 승인 | My Approvals |
-| recheck | 재검토 | My Approvals |
-| request-cancel | 요청 취소 | Process |
-| approval-cancel | 승인 취소 | My Approvals |
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `TargetUploadSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType` (CREATE, UPDATE, EXCEL_DOWNLOAD) |
+| **nodeBusinessId** | 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | actionType.getName() / getNameEn() 만 (예: 생성, 수정, 엑셀다운로드) |
+
+---
+
+## 14. Mass Upload (14)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `MassUploadSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `String uploadedFileName` |
+| **nodeBusinessId** | 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | uploadedFileName 그대로 log_detail, log_detail_en에 저장 (예: Measure measures_2025.xlsx) |
+
+---
+
+## 15. Archiving (15)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `ArchivingSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId` |
+| **nodeBusinessId** | 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | actionType(CREATE).getName() / getNameEn() → "생성" / "Create" |
+
+---
+
+## 16. Report Download (16)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `ReportDownloadSystemLogUseCase` |
+| **받는 데이터** | `Long nodeBusinessId`, `SystemLogActionTypeCode actionType` (CREATE, UPDATE, DELETE, EXCEL_DOWNLOAD) |
+| **nodeBusinessId** | 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | CREATE/UPDATE/DELETE → "즐겨찾기 " + actionType name / EXCEL_DOWNLOAD → actionType name 만 |
+
+---
+
+## 17. FAQ (17)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `FaqSystemLogUseCase` |
+| **받는 데이터** | `SystemLogActionTypeCode actionType`, `String questionTitle` |
+| **nodeBusinessId** | 미사용(null) |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | questionTitle 그대로 log_detail, log_detail_en에 저장 |
+
+---
+
+## 18. 기본 정보 변경 / Profile (18)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `ProfileSystemLogUseCase` |
+| **받는 데이터** | 없음 — `save()` 무인자 |
+| **nodeBusinessId** | 미사용(null) |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | "프로필" / "Profile" 고정, 액션은 UPDATE 고정 |
+
+---
+
+## 19. Submission Monitoring (19)
+
+| 항목 | 내용 |
+|------|------|
+| **UseCase** | `SubmissionMonitoringUpdateSystemLogUseCase`, `SubmissionMonitoringExcelDownloadSystemLogUseCase` |
+| **받는 데이터 (수정)** | `Long nodeBusinessId`, `int sendMailCount` |
+| **받는 데이터 (엑셀다운로드)** | `Long nodeBusinessId` |
+| **nodeBusinessId** | 필수, 요청값 그대로 저장 |
+| **nodeMeasureId** | 미사용(null) |
+| **상세 저장** | 수정: "일괄 메일 발송: #n 건" / "Batch mail sent: #n" (n = sendMailCount) / 엑셀: SystemLogActionTypeCode.EXCEL_DOWNLOAD.getName(), getNameEn() |
+
+---
+
+## 참고: 공통 Enum 및 타입
+
+- **SystemLogActionTypeCode**: CREATE, UPDATE, DELETE, REQUEST, APPROVE, RECHECK, APPROVAL_CANCEL, EXCEL_DOWNLOAD, EXCEL_UPLOAD 등
+- **SystemLogMenuTypeCode**: 위 메뉴 코드(00~19) 및 name/nameEn
+- **MeasureLevelCode**: IL0~IL4 (getGateLevelName 등)
+- **ComApprovalTypeCode**: LEVEL_UP, DROP, PERMISSION_TRANSFER(권한 이관)
+- **ApprovalRequestTypeCode**: DROP, LEVEL_UP, AUTHORITY_CHANGE (공통 상세용)
+- **SettingDetailCode**, **LookupTableDetailCode** 등 메뉴 전용 상세 enum은 해당 패키지 참고

@@ -86,4 +86,9 @@ public class MeasureApprovalHistoryQueryAdapter implements MeasureApprovalHistor
                 .toLevelCode(toLevelCode)
                 .build();
     }
+
+    @Override
+    public List<MeasureApprovalHistory> findByIdIn(List<Long> ids) {
+        return measureApprovalHistoryJpaRepository.findAllById(ids);
+    }
 }

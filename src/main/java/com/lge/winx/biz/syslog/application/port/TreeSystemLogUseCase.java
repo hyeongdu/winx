@@ -10,5 +10,5 @@ import com.lge.winx.biz.syslog.application.enums.tree.SysLogTreeNodeTypeCode;
 public interface TreeSystemLogUseCase {
 
     void save(SysLogTreeDetailKindCode kind, SysLogTreeNodeTypeCode nodeType, String nodeName,
-              String regId, Long nodeBusinessId, Long nodeMeasureId);
+              Long nodeBusinessId, Long nodeMeasureId);
 }

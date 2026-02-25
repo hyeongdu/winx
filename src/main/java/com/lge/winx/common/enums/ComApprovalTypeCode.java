@@ -10,13 +10,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ComApprovalTypeCode {
 
-    LEVEL_UP("00", "레벨 상향"),
-    DROP("01", "DROP 요청"),
-    PERMISSION_TRANSFER("02", "권한 이관"),
+    LEVEL_UP("00", "레벨 상향", "LEVEL UP"),
+    DROP("01", "DROP", "DROP"),
+    AUTHORITY_TRANSFER("02", "권한 이관", "AUTHORITY TRANSFER"),
     ;
 
     private final String code;
     private final String name;
+    private final String nameEn;
 
     public static ComApprovalTypeCode fromCode(String code) {
         for (ComApprovalTypeCode e : values()) {

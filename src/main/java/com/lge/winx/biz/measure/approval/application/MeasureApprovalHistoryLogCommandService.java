@@ -33,7 +33,7 @@ public class MeasureApprovalHistoryLogCommandService {
             String comment) {
         recordHistoryAndLog(
                 measureApprovalId, measureApproverId, nodeMeasureId,
-                ComApprovalTypeCode.PERMISSION_TRANSFER.getCode(), ComApprovalLogTypeCode.REQUEST.getCode(),
+                ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), ComApprovalLogTypeCode.REQUEST.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.TRANSFER_REQUEST.getCode(), comment);
     }
