@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "V2 Dashboard", description = "사업부 대시보드 조회 API")
 @RestController
-@RequestMapping("/v2/dashboard")
+@RequestMapping("/v2/dashboard/business-home")
 @RequiredArgsConstructor
 @Validated
 public class DashboardQueryController {
