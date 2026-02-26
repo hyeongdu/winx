@@ -38,11 +38,11 @@ app:
 # Scheduler
 scheduler:
   global:
-    enabled: true   # 로컬에서는 스케줄러 활성화
+    enabled: false   # 로컬에서는 스케줄러 활성화
 
 # Batch
 batch:
   global:
-    enabled: true   # 로컬에서는 배치 활성화
+    enabled: false   # 로컬에서는 배치 활성화
 
 

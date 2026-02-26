@@ -6,11 +6,15 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommand
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.syslog.application.enums.shared.ApprovalRequestTypeCode;
+import com.lge.winx.biz.syslog.application.port.ProcessRequestCancelSystemLogUseCase;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.common.enums.MeasureLogTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -31,6 +35,8 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final ProcessRequestCancelSystemLogUseCase processRequestCancelSystemLogUseCase;
 
     @Override
     public void execute(RequestCancelRequest request) {
@@ -63,6 +69,18 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
                 ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.DROP_REQUEST_CANCELLED.getCode(),
                 comment);
+
+        // 요청 취소 SysLog: "ILn Drop 요청 취소"
+        Long nodeBusinessId = nodeMeasureQueryPort.findById(nodeMeasureId)
+                .map(m -> m.getNodeBusinessId())
+                .orElse(null);
+        if (nodeBusinessId != null) {
+            processRequestCancelSystemLogUseCase.save(
+                    MeasureLevelCode.fromCode(measureLevelCode),
+                    ApprovalRequestTypeCode.DROP,
+                    nodeBusinessId,
+                    nodeMeasureId);
+        }
     }
 
     private MeasureApprover getFirstApproverInRequest(Long approvalId) {
