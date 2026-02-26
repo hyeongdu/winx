@@ -10,6 +10,17 @@ spring:
       driver-class-name: org.mariadb.jdbc.Driver
       username: lgwinx
       password: lgwinxdbpw!!
+  # Mail (SMTP) - 로컬 테스트용
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: aaaaaa@gmail.com #추후 변경 필요 및 환경변수로 설정
+    password: kkkkkkkk  #추후 변경 필요 및 환경변수로 설정
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.timeout: 5000
 
 # JWT Configuration (개발 서버 환경용)
 jwt:
@@ -21,3 +32,12 @@ app:
   base-url: http://localhost:9001
 
 
+# Scheduler
+scheduler:
+  global:
+    enabled: false   # 로컬에서는 스케줄러 활성화
+
+# Batch
+batch:
+  global:
+    enabled: false   # 로컬에서는 배치 활성화
