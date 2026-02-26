@@ -69,7 +69,7 @@ class NodeMeasureIl2SaveServiceTest {
                                 eq("assumption-new"),
                                 anyString());
 
-                verify(measureHistoryLogSaveUseCase).saveForIl2(eq(measure), eq(request), anyString());
+                verify(measureHistoryLogSaveUseCase).saveMeasureHistory(eq(measure), eq(request), anyString());
         }
 
         @Test
@@ -89,7 +89,7 @@ class NodeMeasureIl2SaveServiceTest {
                                 org.mockito.ArgumentMatchers.any(),
                                 org.mockito.ArgumentMatchers.any(),
                                 org.mockito.ArgumentMatchers.any());
-                verify(measureHistoryLogSaveUseCase, never()).saveForIl2(
+                verify(measureHistoryLogSaveUseCase, never()).saveMeasureHistory(
                                 org.mockito.ArgumentMatchers.any(NodeMeasure.class),
                                 org.mockito.ArgumentMatchers.any(SaveNodeMeasureIl2Request.class),
                                 org.mockito.ArgumentMatchers.anyString());

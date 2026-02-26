@@ -65,6 +65,6 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                                 request.getAssumptionOfMeasure(),
                                 requestId);
 
-                measureHistoryLogSaveUseCase.saveForIl2(measure, request, requestId);
+                measureHistoryLogSaveUseCase.saveMeasureHistory(measure, request, requestId);
         }
 }

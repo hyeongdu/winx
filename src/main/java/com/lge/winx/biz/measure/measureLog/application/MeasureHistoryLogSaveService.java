@@ -26,9 +26,9 @@ public class MeasureHistoryLogSaveService implements MeasureHistoryLogSaveUseCas
     private final MeasureLogCommandPort measureLogCommandPort;
 
     @Override
-    public void saveForIl2(NodeMeasure measure, SaveNodeMeasureIl2Request request, String requesterId) {
+    public void saveMeasureHistory(NodeMeasure measure, SaveNodeMeasureIl2Request request, String requesterId) {
         if (measure == null || request == null) {
-            log.warn("saveForIl2 invalid parameters: requesterId={}", requesterId);
+            log.warn("saveMeasureHistory invalid parameters: requesterId={}", requesterId);
             return;
         }
 
