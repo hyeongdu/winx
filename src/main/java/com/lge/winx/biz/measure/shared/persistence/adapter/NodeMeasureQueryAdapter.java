@@ -24,6 +24,11 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     private final NodeMeasureListQueryRepository nodeMeasureListQueryRepository;
 
     @Override
+    public List<NodeMeasure> findByMeasureOwnerId(Long measureOwnerId) {
+        return nodeMeasureRepository.findByMeasureOwnerId(measureOwnerId);
+    }
+
+    @Override
     public boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name) {
         return nodeMeasureRepository.existsByNodeInitiativeIdAndName(initiativeId, name);
     }

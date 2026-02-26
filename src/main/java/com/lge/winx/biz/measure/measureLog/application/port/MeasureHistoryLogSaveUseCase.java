@@ -1,0 +1,8 @@
+package com.lge.winx.biz.measure.measureLog.application.port;
+
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+
+public interface MeasureHistoryLogSaveUseCase {
+    void saveForIl2(NodeMeasure measure, SaveNodeMeasureIl2Request request, String requesterId);
+}
