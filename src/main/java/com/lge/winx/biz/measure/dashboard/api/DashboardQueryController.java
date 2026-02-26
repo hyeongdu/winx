@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "V2 Dashboard", description = "사업부 대시보드 조회 API")
 @RestController
-@RequestMapping("/v2/dashboard/business-home")
+@RequestMapping("/v2/dashboard")
 @RequiredArgsConstructor
 @Validated
 public class DashboardQueryController {
@@ -30,7 +30,7 @@ public class DashboardQueryController {
     private final DashboardModuleTrendsQueryUseCase dashboardModuleTrendsQueryUseCase;
     private final DashboardProgressViewQueryUseCase dashboardProgressViewQueryUseCase;
 
-    @GetMapping("/common")
+    @GetMapping("/business-home/common")
     @Operation(
             summary = "공통 대시보드 집계 조회",
             description = "공통 대시보드의 핵심 위젯을 단일 응답으로 조회합니다. "
@@ -49,7 +49,7 @@ public class DashboardQueryController {
         return dashboardMeasuresQueryUseCase.getCommonMeasures(businessId, year);
     }
 
-    @GetMapping("/module-trends")
+    @GetMapping("/business-home/module-trends")
     @Operation(
             summary = "모듈별 월간 Potential 트렌드 조회",
             description = "모듈별 막대그래프 위젯 데이터(module별 월간 Potential + module target)를 조회합니다. "
