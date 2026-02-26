@@ -87,7 +87,7 @@ public class ApprovalListItemDto {
     /** 승인일 (measure_approval.approved_date). 최종 승인 완료 시 값 존재 */
     private LocalDateTime approvedDate;
 
-    /** 이 measure에 대한 조회자의 노출용 역할. UI 단계별 노출 제어용. OWNER/CONTROLLER/LEADER/BOARD_COACH */
+    /** 이 measure에 대한 조회자 역할 코드 (Role.code: 01~04). UI 단계별 노출 제어용. API 응답에는 미노출. */
     private String viewerRoleOnMeasure;
     /** 현재 승인 단계(approval_order). UI에서 controller=1만, leader=2,3만 노출 등에 사용 */
     private Integer currentApproverOrder;

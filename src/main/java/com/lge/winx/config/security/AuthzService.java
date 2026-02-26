@@ -51,12 +51,12 @@ public class AuthzService {
      *
      * Step 0) 활성 user_business에서 내 role 확인 (없으면 false/403)
      * Step 1) functionCode에 허용된 role 집합 확인 (비어있으면 false/403)
-     * Step 2) PMO/Admin 특례:
-     *   - 내 role이 PMO 또는 ADMIN이고, 허용 role에 PMO가 있으면 true
+     * Step 2)  PMO/Admin 특례:
+     *   - user_business에서 내 role이 PMO 또는 ADMIN이고, (MEASURE관련 function) code role에 PMO가 있으면 true
      * Step 3) 일반 케이스:
-     *   - eligibleRoles = 내 role + 하위 role (level <= myRole.level)
-     *   - effectiveRoles = allowedRoles ∩ eligibleRoles (비어있으면 false/403)
-     *   - measure staffing 조회 후 role-컬럼 매핑으로 사용자 일치 여부 확인
+     *   - eligibleRoles = 내 role + 하위 role (level <= myRole.level) - USER BUSINESS 내의 ROLE
+     *   - effectiveRoles = allowedRoles ∩ eligibleRoles (비어있으면 false/403) - FUNCTION CODE ROLE AND USER BUSINESS ROLE
+     *   - measure staffing 조회 후 role-컬럼 매핑으로 사용자 일치 여부 확인 - effectiveRoles - measure staffing role에 등록되어 있다면 통과
      *
      * 404 규칙은 Step 3 진입 시점에만 평가:
      * - measure 미존재 -> 404
