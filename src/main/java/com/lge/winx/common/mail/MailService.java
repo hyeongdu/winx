@@ -22,7 +22,7 @@ import java.util.Map;
  * </p>
  *
  * <h3>사용 예시</h3>
- * 
+ *
  * <pre>
  * // 1. 단순 텍스트 메일
  * mailService.sendSimpleMail("user@example.com", "제목", "본문");
@@ -30,27 +30,32 @@ import java.util.Map;
  * // 2. HTML 메일 (직접 HTML 작성)
  * mailService.sendHtmlMail("user@example.com", "제목", "<h1>HTML 본문</h1>");
  *
- * // 3. Thymeleaf 템플릿 메일 (권장)
- * Map<String, Object> vars = new HashMap<>();
+ * // 3. DTO 기반 템플릿 메일 (권장)
+ * NotificationMailDto dto = NotificationMailDto.builder()
+ *         .recipientName("홍길동")
+ *         .title("알림 제목")
+ *         .message("알림 내용")
+ *         .actionUrl("https://winx.lge.com/...")
+ *         .build();
+ * mailService.sendTemplateMail(to, "[WinX] 알림", NotificationMailDto.TEMPLATE, dto);
+ *
+ * // 4. Map 기반 템플릿 메일 (레거시 / 동적 변수)
+ * Map&lt;String, Object&gt; vars = new HashMap&lt;&gt;();
  * vars.put("recipientName", "홍길동");
- * vars.put("title", "알림 제목");
- * vars.put("message", "알림 내용");
- * vars.put("actionUrl", "https://winx.lge.com/..."); // 없으면 버튼 미노출
  * mailService.sendTemplateMail("user@example.com", "알림 제목", "mail/notification", vars);
  * </pre>
  *
  * <h3>템플릿 경로</h3>
- * 
+ *
  * <pre>
  * src/main/resources/templates/mail/
- *   ├── base-layout.html       - 공통 레이아웃 (스타일 참고용)
- *   ├── notification.html      - 일반 알림
- *   └── approval-request.html  - 결재 요청 알림
+ *   ├── notification.html      - 일반 알림       → NotificationMailDto
+ *   └── approval-request.html  - 결재 요청 알림  → ApprovalRequestMailDto
  * </pre>
  *
  * <p>
  * build.gradle 의존성 필요:
- * 
+ *
  * <pre>
  * implementation 'org.springframework.boot:spring-boot-starter-mail'
  * implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
@@ -90,6 +95,7 @@ public class MailService {
      * @param htmlBody 본문 (HTML 문자열)
      * @throws MessagingException 메일 구성 실패 시
      */
+    @SuppressWarnings("null")
     public void sendHtmlMail(String to, String subject, String htmlBody) throws MessagingException {
         log.info("[Mail] HTML 메일 발송 → to={}, subject={}", to, subject);
         MimeMessage message = mailSender.createMimeMessage();
@@ -102,10 +108,46 @@ public class MailService {
     }
 
     /**
-     * Thymeleaf 템플릿 메일 발송 (권장)
+     * DTO 기반 Thymeleaf 템플릿 메일 발송 (권장)
      *
      * <p>
-     * 템플릿 파일은 {@code src/main/resources/templates/} 기준 경로를 사용합니다.
+     * DTO 객체를 {@code dto} 키로 Thymeleaf Context 에 바인딩합니다.
+     * 템플릿에서 {@code ${dto.recipientName}} 형태로 접근하세요.
+     * </p>
+     *
+     * @param to           수신자 이메일
+     * @param subject      제목
+     * @param templateName 템플릿 경로 (예: {@code NotificationMailDto.TEMPLATE})
+     * @param dto          템플릿 변수 DTO ({@link NotificationMailDto},
+     *                     {@link ApprovalRequestMailDto} 등)
+     * @throws MessagingException 메일 구성 실패 시
+     */
+    public void sendTemplateMail(String to, String subject, String templateName,
+            Object dto) throws MessagingException {
+        log.info("[Mail] DTO 템플릿 메일 발송 → to={}, subject={}, template={}, dto={}",
+                to, subject, templateName, dto.getClass().getSimpleName());
+
+        Context context = new Context(Locale.KOREAN);
+        context.setVariable("subject", subject);
+        context.setVariable("dto", dto);
+
+        String htmlBody = templateEngine.process(templateName, context);
+
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setTo(to);
+        helper.setSubject(subject);
+        helper.setText(htmlBody, true);
+        mailSender.send(message);
+        log.info("[Mail] 발송 완료 → to={}", to);
+    }
+
+    /**
+     * Map 기반 Thymeleaf 템플릿 메일 발송 (레거시)
+     *
+     * <p>
+     * 동적으로 변수가 결정되는 경우 또는 레거시 코드 호환용입니다.
+     * 새로운 코드는 DTO 기반 오버로드를 사용하세요.
      * </p>
      *
      * @param to           수신자 이메일
@@ -116,19 +158,16 @@ public class MailService {
      */
     public void sendTemplateMail(String to, String subject, String templateName,
             Map<String, Object> variables) throws MessagingException {
-        log.info("[Mail] 템플릿 메일 발송 → to={}, subject={}, template={}", to, subject, templateName);
+        log.info("[Mail] Map 템플릿 메일 발송 → to={}, subject={}, template={}", to, subject, templateName);
 
-        // Thymeleaf Context 생성 및 변수 바인딩
         Context context = new Context(Locale.KOREAN);
         context.setVariable("subject", subject);
         if (variables != null) {
             variables.forEach(context::setVariable);
         }
 
-        // 템플릿 렌더링
         String htmlBody = templateEngine.process(templateName, context);
 
-        // 메일 발송
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
         helper.setTo(to);
