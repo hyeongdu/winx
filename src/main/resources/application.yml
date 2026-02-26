@@ -4,13 +4,36 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: none # update, create-drop, create 는 엔티티와 DB 테이블이 싱크가 맞지 않는 경우 엔티티 기준으로 맞추기 때문에 사용 금지
+      ddl-auto: none
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MariaDBDialect
     database-platform: org.hibernate.dialect.MariaDBDialect
+
+  # Batch 메타 테이블 초기화 전략 (always: 개발 / never: 운영)
+  batch:
+    jdbc:
+      initialize-schema: ${BATCH_SCHEMA_INIT:always}
+
+# ============================================================
+# Scheduler
+# ============================================================
+# true  : 스케줄러 활성화
+# false : 스케줄러 비활성화 (기본값)
+scheduler:
+  global:
+    enabled: false
+
+# ============================================================
+# Batch
+# ============================================================
+# true  : 배치 활성화
+# false : 배치 비활성화 (기본값)
+batch:
+  global:
+    enabled: false
 
 server:
   port: 9001
@@ -36,8 +59,22 @@ jwt:
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 
-
-
-
-
+# ============================================================
+# Mail (SMTP)
+# ============================================================
+# 환경변수로 관리하세요. 코드에 계정 정보를 직접 입력하지 마세요.
+# 예) export MAIL_USERNAME=your-email@example.com
+#     export MAIL_PASSWORD=your-app-password
+#
+#spring:
+#  mail:
+#    host: ${MAIL_HOST:smtp.gmail.com}
+#    port: ${MAIL_PORT:587}
+#    username: ${MAIL_USERNAME}
+#    password: ${MAIL_PASSWORD}
+#    default-encoding: UTF-8
+#    properties:
+#      mail.smtp.auth: true
+#      mail.smtp.starttls.enable: true
+#      mail.smtp.timeout: 5000
 

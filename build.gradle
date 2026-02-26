@@ -69,6 +69,14 @@ dependencies {
     //paging
     implementation("org.springframework.boot:spring-boot-starter-hateoas")
 
+    // Batch
+    implementation 'org.springframework.boot:spring-boot-starter-batch'
+
+    // Mail (SMTP)
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+
+    // Thymeleaf (메일 HTML 템플릿용)
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 
 }
 

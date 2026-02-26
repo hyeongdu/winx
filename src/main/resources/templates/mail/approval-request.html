@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>결재 요청 알림</title>
+</head>
+
+<body
+    style="margin:0;padding:0;background-color:#f0f2f5;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif;">
+
+    <!-- 전체 래퍼 -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0f2f5;padding:40px 0;">
+        <tr>
+            <td align="center">
+                <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+                    <!-- ===== 헤더 ===== -->
+                    <tr>
+                        <td
+                            style="background:linear-gradient(135deg,#c0001a 0%,#8b0014 100%);border-radius:16px 16px 0 0;padding:28px 40px 32px 40px;">
+                            <!-- 로고 + 뱃지 -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;">
+                                <tr>
+                                    <td>
+                                        <span
+                                            style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">WIN</span><span
+                                            style="font-size:22px;font-weight:400;color:rgba(255,255,255,0.65);">X</span>
+                                        &nbsp;
+                                        <span
+                                            style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.18);padding:4px 10px;border-radius:20px;letter-spacing:0.5px;">APPROVAL</span>
+                                    </td>
+                                </tr>
+                            </table>
+                            <!-- 타이틀 -->
+                            <p
+                                style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;margin:0 0 4px 0;">
+                                ✅ 결재 요청이 도착했습니다</p>
+                            <p style="font-size:13px;color:rgba(255,255,255,0.7);margin:0;">아래 내용을 확인하고 결재를 진행해 주세요.</p>
+                        </td>
+                    </tr>
+
+                    <!-- ===== 본문 카드 ===== -->
+                    <tr>
+                        <td
+                            style="background:#ffffff;padding:40px;border-left:1px solid #e8e8e8;border-right:1px solid #e8e8e8;">
+
+                            <!-- 인사말 -->
+                            <p style="font-size:15px;color:#444;line-height:1.7;margin:0 0 28px 0;">
+                                안녕하세요, <strong th:text="${approverName ?: '결재자'}"
+                                    style="color:#222;font-weight:600;">김결재</strong>님.<br />
+                                <strong th:text="${requesterName ?: '요청자'}"
+                                    style="color:#222;font-weight:600;">홍길동</strong>님이 결재를 요청했습니다.
+                            </p>
+
+                            <!-- 섹션 라벨 -->
+                            <p
+                                style="font-size:11px;font-weight:700;color:#c0001a;letter-spacing:1px;text-transform:uppercase;margin:0 0 12px 0;">
+                                과제 정보</p>
+
+                            <!-- 정보 테이블 -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                                style="border:1px solid #ebebeb;border-radius:10px;overflow:hidden;margin-bottom:24px;">
+                                <tr style="border-bottom:1px solid #f0f0f0;">
+                                    <td width="30%"
+                                        style="background:#f8f8f8;padding:13px 18px;font-size:12px;font-weight:600;color:#888;letter-spacing:0.3px;border-bottom:1px solid #f0f0f0;">
+                                        과제명</td>
+                                    <td style="padding:13px 18px;font-size:14px;font-weight:700;color:#c0001a;border-bottom:1px solid #f0f0f0;"
+                                        th:text="${measureTitle ?: '-'}">2026 원가절감 과제</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid #f0f0f0;">
+                                    <td
+                                        style="background:#f8f8f8;padding:13px 18px;font-size:12px;font-weight:600;color:#888;border-bottom:1px solid #f0f0f0;">
+                                        요청자</td>
+                                    <td style="padding:13px 18px;font-size:14px;color:#333;font-weight:500;border-bottom:1px solid #f0f0f0;"
+                                        th:text="${requesterName ?: '-'}">홍길동</td>
+                                </tr>
+                                <tr>
+                                    <td
+                                        style="background:#f8f8f8;padding:13px 18px;font-size:12px;font-weight:600;color:#888;">
+                                        요청일시</td>
+                                    <td style="padding:13px 18px;font-size:14px;color:#333;font-weight:500;"
+                                        th:text="${requestDate ?: '-'}">2026-02-26 10:00</td>
+                                </tr>
+                            </table>
+
+                            <!-- 안내 박스 -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+                                <tr>
+                                    <td
+                                        style="background:#fffaf0;border:1px solid #ffe5a0;border-radius:8px;padding:14px 18px;font-size:13px;color:#7a5a00;line-height:1.6;">
+                                        ℹ️ &nbsp;신속한 결재 처리를 부탁드립니다. 결재가 지연될 경우 업무 진행에 영향이 있을 수 있습니다.
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- 구분선 -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+                                <tr>
+                                    <td style="height:1px;background:#e8e8e8;font-size:0;line-height:0;">&nbsp;</td>
+                                </tr>
+                            </table>
+
+                            <!-- CTA 버튼 -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" th:if="${approvalUrl}">
+                                <tr>
+                                    <td align="center">
+                                        <a th:href="${approvalUrl}"
+                                            style="display:inline-block;padding:14px 40px;background:#c0001a;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:700;letter-spacing:0.3px;">
+                                            지금 결재하기 →
+                                        </a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td align="center" style="padding-top:10px;font-size:12px;color:#bbb;">버튼 클릭 시 WinX
+                                        결재 화면으로 이동합니다</td>
+                                </tr>
+                            </table>
+
+                        </td>
+                    </tr>
+
+                    <!-- ===== 푸터 ===== -->
+                    <tr>
+                        <td
+                            style="background:#fafafa;border:1px solid #e8e8e8;border-top:none;border-radius:0 0 16px 16px;padding:20px 40px;text-align:center;">
+                            <p style="font-size:13px;font-weight:600;color:#999;margin:0 0 6px 0;">LG WinX</p>
+                            <p style="font-size:12px;color:#bbb;line-height:1.8;margin:0;">본 메일은 LG WinX 시스템에서 자동 발송된
+                                메일입니다.<br />문의사항은 시스템 관리자에게 연락해 주세요.</p>
+                            <p style="font-size:12px;color:#ccc;margin:8px 0 0 0;">&copy; 2026 LG Electronics. All
+                                rights reserved.</p>
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
+
+</body>
+
+</html>
