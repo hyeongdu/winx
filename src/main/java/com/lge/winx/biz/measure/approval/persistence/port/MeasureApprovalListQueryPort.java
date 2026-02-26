@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.persistence.port;
 
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRawItem;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -23,4 +24,12 @@ public interface MeasureApprovalListQueryPort {
      * @return 승인 목록 원시 행(RawItem) 페이지 (요청취소 제외)
      */
     Page<ApprovalListRawItem> findAll(Pageable pageable, ApprovalListQueryFilter filter);
+
+    /**
+     * 승인 목록 전체 조회 (페이징 없음). 엑셀 등 내보내기용. 정렬: requestDate 내림차순.
+     *
+     * @param filter 비즈니스 ID, restrictToMyMeasures, context 사용자 ID, 기타 필터
+     * @return 승인 목록 원시 행(RawItem) 목록 (요청취소 제외)
+     */
+    List<ApprovalListRawItem> findAllForExport(ApprovalListQueryFilter filter);
 }

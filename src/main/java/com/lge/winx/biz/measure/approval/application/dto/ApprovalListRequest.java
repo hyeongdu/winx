@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.approval.application.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,22 +18,23 @@ import lombok.ToString;
 @Setter
 @NoArgsConstructor
 @ToString
+@Schema(description = "승인 목록 조회 필터 (businessId 필수, 나머지 복수 선택 가능)")
 public class ApprovalListRequest {
 
-    /** 비즈니스(사업) ID. 필수이며, context user가 해당 사업에 속한 경우만 허용 */
+    @Schema(description = "비즈니스 ID (필수). context user가 속한 비즈니스만 허용", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long businessId;
-    /** Measure ID 목록 (node_measure.id). 복수 선택 시 해당 메저들의 승인 건만 조회 */
+    @Schema(description = "Measure ID 목록 (node_measure.id). 복수 선택 가능")
     private List<Long> measureIds;
-    /** Measure Owner 사용자 ID 목록. 복수 선택 시 해당 Owner의 메저 승인 건만 */
+    @Schema(description = "Measure Owner ID 목록. 복수 선택 가능")
     private List<Long> measureOwnerIds;
-    /** 승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 시 해당 승인자에게 온 건만 */
+    @Schema(description = "승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 가능")
     private List<Long> approverIds;
-    /** 요청구분 코드 목록 (00:레벨상향, 01:DROP, 02:권한이관). 복수 선택 가능 */
+    @Schema(description = "요청구분코드 (00:레벨상향, 01:DROP, 02:권한이관). 복수 선택 가능")
     private List<String> approvalTypeCodes;
-    /** 승인상태 코드 목록 (00:요청, 01:승인, 03:재검토, 04:승인취소). 02 요청취소는 조회 제외. 복수 선택 가능 */
+    @Schema(description = "승인상태 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02) 제외. 복수 선택 가능")
     private List<String> approvalStatusCodes;
-    /** Measure 레벨 코드 목록 (레벨상향 from/to 조건). 복수 선택 가능 */
+    @Schema(description = "레벨 코드 (measure_level.code, 예: 01=IL1). 복수 선택 가능")
     private List<String> measureLevelCodes;
-    /** 연도 (선택). 해당 연도가 measure의 startYear~endYear 구간에 포함되면 해당 measure의 승인 건만 조회 */
+    @Schema(description = "연도. measure startYear~endYear 구간에 포함되면 조회")
     private Integer year;
 }
