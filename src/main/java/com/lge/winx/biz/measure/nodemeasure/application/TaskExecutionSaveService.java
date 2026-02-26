@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
 import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
@@ -75,7 +76,10 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
 
         // Task 이력 및 로그 Usecase 위임 (isChanged 계산을 위해 Task 업데이트 이전에 Usecase로 넘깁니다)
-        taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, item, measure, diffEndDay, userId, now);
+        SaveTaskHistoryRequest historyRequest = com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest
+                .fromExecutionUpdate(
+                        item, task.getPlanStartDate(), task.getPlanEndDate());
+        taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, diffEndDay, userId, now);
 
         // Task 필드 업데이트 및 저장
         applyTaskUpdate(task, item, diffEndDay, userId, now);

@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface MeasureTaskRepository extends JpaRepository<MeasureTask, Long> {
     List<MeasureTask> findByNodeMeasureIdAndIsActiveTrue(Long nodeMeasureId);
+
+    MeasureTask findByNodeMeasureIdAndTrackingIdAndIsActiveTrue(Long nodeMeasureId, Integer trackingId);
 }

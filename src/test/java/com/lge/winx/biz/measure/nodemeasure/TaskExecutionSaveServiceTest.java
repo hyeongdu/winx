@@ -92,7 +92,7 @@ class TaskExecutionSaveServiceTest {
                         // then - History 및 Log Usecase 호출 검증
                         verify(taskHistoryLogSaveUseCase).saveTaskHistoryAndLog(
                                         eq(task),
-                                        eq(item),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
                                         eq(measure),
                                         eq(Integer.valueOf(-20)),
                                         eq("test-user"),
@@ -131,7 +131,7 @@ class TaskExecutionSaveServiceTest {
                         // then
                         verify(taskHistoryLogSaveUseCase).saveTaskHistoryAndLog(
                                         eq(task),
-                                        eq(item),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
                                         eq(measure),
                                         any(), // diffEndDay is null here
                                         eq("test-user"),
@@ -173,7 +173,7 @@ class TaskExecutionSaveServiceTest {
                         // then
                         verify(taskHistoryLogSaveUseCase, times(2)).saveTaskHistoryAndLog(
                                         any(MeasureTask.class),
-                                        any(SaveTaskExecutionItemRequest.class),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
                                         eq(measure),
                                         any(),
                                         eq("test-user"),
