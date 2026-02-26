@@ -2,11 +2,14 @@ package com.lge.winx.biz.measure.dashboard.api;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
+import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -16,15 +19,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "V2 Business Home Dashboard", description = "사업부 선택 후 메인 화면(홈) 대시보드 위젯 조회 API")
+@Tag(name = "V2 Dashboard", description = "사업부 대시보드 조회 API")
 @RestController
-@RequestMapping("/v2/dashboard/business-home")
+@RequestMapping("/v2/dashboard")
 @RequiredArgsConstructor
 @Validated
 public class DashboardQueryController {
 
     private final DashboardMeasuresQueryUseCase dashboardMeasuresQueryUseCase;
     private final DashboardModuleTrendsQueryUseCase dashboardModuleTrendsQueryUseCase;
+    private final DashboardProgressViewQueryUseCase dashboardProgressViewQueryUseCase;
 
     @GetMapping("/common")
     @Operation(
@@ -37,7 +41,8 @@ public class DashboardQueryController {
                     + "MoM(전월 대비) 집계 모수는 status/is_active 필터 없이 business/year 범위만 적용합니다. "
                     + "실질 유입(+1) 조건은 CHANGE_STATUS(05) + is_changed_measure_status_code=true + measure_status_code=START(00) 입니다.")
     public DashboardMeasuresResponse getCommonMeasures(
-            @Parameter(description = "사업 ID", example = "10")
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull
             @RequestParam Long businessId,
             @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)", example = "2026")
             @RequestParam(required = false) Integer year) {
@@ -54,7 +59,8 @@ public class DashboardQueryController {
                     + "months는 현재월 기준으로 역산하되 요청 year 내부 월만 반환합니다. "
                     + "예: 현재월이 2월이고 months=6이면 1~2월만 반환합니다.")
     public ModuleTrendsResponse getModuleTrends(
-            @Parameter(description = "사업 ID", example = "10")
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull
             @RequestParam Long businessId,
             @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)", example = "2026")
             @RequestParam(required = false) Integer year,
@@ -63,5 +69,34 @@ public class DashboardQueryController {
             @Max(12)
             @RequestParam(required = false, defaultValue = "3") Integer months) {
         return dashboardModuleTrendsQueryUseCase.getModuleTrends(businessId, year, months);
+    }
+
+    @GetMapping("/progress-view")
+    @Operation(
+            summary = "Progress View 대시보드 조회",
+            description = "Progress View의 도넛/월별 스택 차트 데이터를 조회합니다. "
+                    + "year는 옵션이며 currentYear(Asia/Seoul)만 허용합니다. "
+                    + "year가 currentYear와 다르면 400(INVALID_REQUEST)을 반환합니다. "
+                    + "필터는 initiative > project > workstream > module 우선순위로 실제 집계 대상(effectiveFilter)에 적용됩니다. "
+                    + "모든 필터가 null인 경우 사업부 전체 기준으로 집계합니다. "
+                    + "입력 filterInputs는 응답 scope에 그대로 포함되며, 집계는 effectiveFilter 기준으로 수행됩니다. "
+                    + "ratio(countRatio, amountRatio)는 business total 기준의 0~1 값으로 제공됩니다. "
+                    + "월별 스택 데이터는 항상 1~12월 전체를 제공하며, currentMonth는 별도로 제공합니다.")
+    public ProgressViewResponse getProgressView(
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull
+            @RequestParam Long businessId,
+            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)")
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "모듈 ID(옵션)")
+            @RequestParam(required = false) Long moduleId,
+            @Parameter(description = "워크스트림 ID(옵션)")
+            @RequestParam(required = false) Long workstreamId,
+            @Parameter(description = "프로젝트 ID(옵션)")
+            @RequestParam(required = false) Long projectId,
+            @Parameter(description = "이니셔티브 ID(옵션)")
+            @RequestParam(required = false) Long initiativeId) {
+        return dashboardProgressViewQueryUseCase.getProgressView(
+                businessId, year, moduleId, workstreamId, projectId, initiativeId);
     }
 }
