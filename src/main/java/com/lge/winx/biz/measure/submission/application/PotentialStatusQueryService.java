@@ -13,13 +13,17 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQuer
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
+import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusDetailResponse;
 import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,207 +33,250 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PotentialStatusQueryService implements PotentialStatusQueryUseCase {
 
-    private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
-    private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
-    private final MeasurePotentialQueryPort measurePotentialQueryPort;
-    private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
-    private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
-    private final MeasureSubmissionPotentialQueryPort measureSubmissionPotentialQueryPort;
+        private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
+        private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
+        private final MeasurePotentialQueryPort measurePotentialQueryPort;
+        private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
+        private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
+        private final MeasureSubmissionPotentialQueryPort measureSubmissionPotentialQueryPort;
 
-    @Override
-    public List<PotentialStatusItemResponse> getPotentialStatus(Long measureId) {
-        List<PotentialStatusItemResponse> result = new ArrayList<>();
+        @Override
+        public List<PotentialStatusItemResponse> getPotentialStatus(Long measureId) {
+                // 1. Plan 행: bulk 조회 후 year별 그룹핑
+                List<PotentialStatusDetailResponse> planDetails = buildPlanDetails(measureId);
 
-        // 1. Plan 행 조회
-        PotentialStatusItemResponse planRow = buildPlanRow(measureId);
+                // 2. Act/FC 행: bulk 조회 후 year별 그룹핑
+                List<PotentialStatusDetailResponse> actFcDetails = buildActFcDetails(measureId);
 
-        // 2. Act/FC 행 조회
-        PotentialStatusItemResponse actFcRow = buildActFcRow(measureId);
+                // 3. Previous Month 행
+                List<PotentialStatusDetailResponse> pmDetails = buildPreviousMonthDetails(measureId);
 
-        // 3. Previous Month 행 조회 (전월 제출 데이터)
-        PotentialStatusItemResponse previousMonthRow = buildPreviousMonthRow(measureId);
+                // 4. vs Plan = Act/FC - Plan (year 기준 매핑 후 계산)
+                List<PotentialStatusDetailResponse> vsPlanDetails = diffDetails(actFcDetails, planDetails);
 
-        // 4. vs Plan 행 = Act/FC - Plan (계산)
-        PotentialStatusItemResponse vsPlanRow = buildDiffRow("vs Plan", actFcRow, planRow);
+                // 5. vs PM = Act/FC - Previous Month
+                List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
 
-        // 5. vs PM 행 = Act/FC - Previous Month (계산)
-        PotentialStatusItemResponse vsPmRow = buildDiffRow("vs PM", actFcRow, previousMonthRow);
-
-        result.add(planRow);
-        result.add(actFcRow);
-        result.add(previousMonthRow);
-        result.add(vsPlanRow);
-        result.add(vsPmRow);
-
-        return result;
-    }
-
-    // ── Plan ──────────────────────────────────────────────────────────────────
-
-    private PotentialStatusItemResponse buildPlanRow(Long measureId) {
-        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId);
-
-        BigDecimal jan = BigDecimal.ZERO, feb = BigDecimal.ZERO, mar = BigDecimal.ZERO,
-                apr = BigDecimal.ZERO, may = BigDecimal.ZERO, jun = BigDecimal.ZERO,
-                jul = BigDecimal.ZERO, aug = BigDecimal.ZERO, sep = BigDecimal.ZERO,
-                oct = BigDecimal.ZERO, nov = BigDecimal.ZERO, dec = BigDecimal.ZERO;
-
-        for (MeasurePotentialPlan plan : plans) {
-            List<MeasurePotentialPlanDetail> details = measurePotentialPlanDetailQueryPort
-                    .findByMeasurePotentialPlanId(plan.getId());
-            for (MeasurePotentialPlanDetail detail : details) {
-                jan = jan.add(nullSafe(detail.getAmountJan()));
-                feb = feb.add(nullSafe(detail.getAmountFeb()));
-                mar = mar.add(nullSafe(detail.getAmountMar()));
-                apr = apr.add(nullSafe(detail.getAmountApr()));
-                may = may.add(nullSafe(detail.getAmountMay()));
-                jun = jun.add(nullSafe(detail.getAmountJun()));
-                jul = jul.add(nullSafe(detail.getAmountJul()));
-                aug = aug.add(nullSafe(detail.getAmountAug()));
-                sep = sep.add(nullSafe(detail.getAmountSep()));
-                oct = oct.add(nullSafe(detail.getAmountOct()));
-                nov = nov.add(nullSafe(detail.getAmountNov()));
-                dec = dec.add(nullSafe(detail.getAmountDec()));
-            }
+                return List.of(
+                                toRow("Plan", planDetails),
+                                toRow("Act/FC", actFcDetails),
+                                toRow("Previous Month", pmDetails),
+                                toRow("vs Plan", vsPlanDetails),
+                                toRow("vs PM", vsPmDetails));
         }
 
-        return toResponse("Plan", jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
-    }
+        private static final String EXCLUDED_ACCOUNT_CODE = "AC0000";
 
-    // ── Act/FC ────────────────────────────────────────────────────────────────
+        // ── Plan ──────────────────────────────────────────────────────────────────
 
-    private PotentialStatusItemResponse buildActFcRow(Long measureId) {
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
+        private List<PotentialStatusDetailResponse> buildPlanDetails(Long measureId) {
+                List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId);
+                if (plans.isEmpty()) {
+                        return List.of();
+                }
 
-        BigDecimal jan = BigDecimal.ZERO, feb = BigDecimal.ZERO, mar = BigDecimal.ZERO,
-                apr = BigDecimal.ZERO, may = BigDecimal.ZERO, jun = BigDecimal.ZERO,
-                jul = BigDecimal.ZERO, aug = BigDecimal.ZERO, sep = BigDecimal.ZERO,
-                oct = BigDecimal.ZERO, nov = BigDecimal.ZERO, dec = BigDecimal.ZERO;
+                // AC0000 제외 후 ID 추출
+                List<Long> planIds = plans.stream()
+                                .filter(p -> !EXCLUDED_ACCOUNT_CODE.equals(p.getMeasureAccountCode()))
+                                .map(MeasurePotentialPlan::getId)
+                                .toList();
+                if (planIds.isEmpty()) {
+                        return List.of();
+                }
 
-        for (MeasurePotential potential : potentials) {
-            List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort
-                    .findByMeasurePotentialId(potential.getId());
-            for (MeasurePotentialDetail detail : details) {
-                jan = jan.add(nullSafe(detail.getAmountJan()));
-                feb = feb.add(nullSafe(detail.getAmountFeb()));
-                mar = mar.add(nullSafe(detail.getAmountMar()));
-                apr = apr.add(nullSafe(detail.getAmountApr()));
-                may = may.add(nullSafe(detail.getAmountMay()));
-                jun = jun.add(nullSafe(detail.getAmountJun()));
-                jul = jul.add(nullSafe(detail.getAmountJul()));
-                aug = aug.add(nullSafe(detail.getAmountAug()));
-                sep = sep.add(nullSafe(detail.getAmountSep()));
-                oct = oct.add(nullSafe(detail.getAmountOct()));
-                nov = nov.add(nullSafe(detail.getAmountNov()));
-                dec = dec.add(nullSafe(detail.getAmountDec()));
-            }
+                // N+1 방지: plan ID 목록으로 detail 한 번에 bulk 조회
+                List<MeasurePotentialPlanDetail> allDetails = measurePotentialPlanDetailQueryPort
+                                .findByMeasurePotentialPlanIdIn(planIds);
+
+                // year별 그룹핑 후 월별 합산
+                return sumByYear(allDetails.stream()
+                                .<MonthlyAmounts>map(d -> new MonthlyAmounts(d.getYear(),
+                                                d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
+                                                d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
+                                                d.getAmountSep(), d.getAmountOct(), d.getAmountNov(), d.getAmountDec()))
+                                .toList());
         }
 
-        return toResponse("Act/FC", jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
-    }
+        // ── Act/FC ────────────────────────────────────────────────────────────────
 
-    // ── Previous Month ────────────────────────────────────────────────────────
+        private List<PotentialStatusDetailResponse> buildActFcDetails(Long measureId) {
+                List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
+                if (potentials.isEmpty()) {
+                        return List.of();
+                }
 
-    private PotentialStatusItemResponse buildPreviousMonthRow(Long measureId) {
-        // 현재 시점 기준 전월 계산
-        LocalDateTime now = LocalDateTime.now();
-        int currentYear = now.getYear();
-        int currentMonth = now.getMonthValue();
+                // AC0000 제외 후 ID 추출
+                List<Long> potentialIds = potentials.stream()
+                                .filter(p -> !EXCLUDED_ACCOUNT_CODE.equals(p.getMeasureAccountCode()))
+                                .map(MeasurePotential::getId)
+                                .toList();
+                if (potentialIds.isEmpty()) {
+                        return List.of();
+                }
 
-        int prevYear = currentMonth == 1 ? currentYear - 1 : currentYear;
-        int prevMonth = currentMonth == 1 ? 12 : currentMonth - 1;
+                // N+1 방지: potential ID 목록으로 detail 한 번에 bulk 조회
+                List<MeasurePotentialDetail> allDetails = measurePotentialDetailQueryPort
+                                .findByMeasurePotentialIdIn(potentialIds);
 
-        Optional<MeasureSubmission> submissionOpt = measureSubmissionQueryPort
-                .findByNodeMeasureIdAndYearAndMonth(measureId, prevYear, prevMonth);
-
-        if (submissionOpt.isEmpty()) {
-            return toResponse("Previous Month",
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+                // year별 그룹핑 후 월별 합산
+                return sumByYear(allDetails.stream()
+                                .<MonthlyAmounts>map(d -> new MonthlyAmounts(d.getYear(),
+                                                d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
+                                                d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
+                                                d.getAmountSep(), d.getAmountOct(), d.getAmountNov(), d.getAmountDec()))
+                                .toList());
         }
 
-        MeasureSubmission submission = submissionOpt.get();
-        List<MeasureSubmissionPotential> submissionPotentials = measureSubmissionPotentialQueryPort
-                .findByMeasureSubmissionId(submission.getId());
+        // ── Previous Month ────────────────────────────────────────────────────────
 
-        BigDecimal jan = BigDecimal.ZERO, feb = BigDecimal.ZERO, mar = BigDecimal.ZERO,
-                apr = BigDecimal.ZERO, may = BigDecimal.ZERO, jun = BigDecimal.ZERO,
-                jul = BigDecimal.ZERO, aug = BigDecimal.ZERO, sep = BigDecimal.ZERO,
-                oct = BigDecimal.ZERO, nov = BigDecimal.ZERO, dec = BigDecimal.ZERO;
+        private List<PotentialStatusDetailResponse> buildPreviousMonthDetails(Long measureId) {
+                LocalDateTime now = LocalDateTime.now();
+                int currentYear = now.getYear();
+                int currentMonth = now.getMonthValue();
+                int prevYear = currentMonth == 1 ? currentYear - 1 : currentYear;
+                int prevMonth = currentMonth == 1 ? 12 : currentMonth - 1;
 
-        for (MeasureSubmissionPotential sp : submissionPotentials) {
-            List<MeasureSubmissionPotentialDetail> details = measureSubmissionPotentialQueryPort
-                    .findDetailByMeasureSubmissionPotentialId(sp.getId());
-            for (MeasureSubmissionPotentialDetail detail : details) {
-                jan = jan.add(nullSafe(detail.getAmountJan()));
-                feb = feb.add(nullSafe(detail.getAmountFeb()));
-                mar = mar.add(nullSafe(detail.getAmountMar()));
-                apr = apr.add(nullSafe(detail.getAmountApr()));
-                may = may.add(nullSafe(detail.getAmountMay()));
-                jun = jun.add(nullSafe(detail.getAmountJun()));
-                jul = jul.add(nullSafe(detail.getAmountJul()));
-                aug = aug.add(nullSafe(detail.getAmountAug()));
-                sep = sep.add(nullSafe(detail.getAmountSep()));
-                oct = oct.add(nullSafe(detail.getAmountOct()));
-                nov = nov.add(nullSafe(detail.getAmountNov()));
-                dec = dec.add(nullSafe(detail.getAmountDec()));
-            }
+                Optional<MeasureSubmission> submissionOpt = measureSubmissionQueryPort
+                                .findByNodeMeasureIdAndYearAndMonth(measureId, prevYear, prevMonth);
+
+                if (submissionOpt.isEmpty()) {
+                        return List.of();
+                }
+
+                MeasureSubmission submission = submissionOpt.get();
+                List<MeasureSubmissionPotential> submissionPotentials = measureSubmissionPotentialQueryPort
+                                .findByMeasureSubmissionId(submission.getId());
+
+                List<MonthlyAmounts> amounts = new ArrayList<>();
+                for (MeasureSubmissionPotential sp : submissionPotentials) {
+                        List<MeasureSubmissionPotentialDetail> details = measureSubmissionPotentialQueryPort
+                                        .findDetailByMeasureSubmissionPotentialId(sp.getId());
+                        for (MeasureSubmissionPotentialDetail d : details) {
+                                amounts.add(new MonthlyAmounts(submission.getYear(), // submission의 year를 detail year로
+                                                                                     // 사용
+                                                d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
+                                                d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
+                                                d.getAmountSep(), d.getAmountOct(), d.getAmountNov(),
+                                                d.getAmountDec()));
+                        }
+                }
+
+                return sumByYear(amounts);
         }
 
-        return toResponse("Previous Month", jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
-    }
+        /**
+         * minuend - subtrahend: year별로 매핑하여 차이 계산.
+         * - minuend가 비어 있으면 빈 리스트 반환.
+         * - subtrahend에 없는 year는 0으로 처리.
+         */
+        private List<PotentialStatusDetailResponse> diffDetails(
+                        List<PotentialStatusDetailResponse> minuend,
+                        List<PotentialStatusDetailResponse> subtrahend) {
 
-    // ── Calculated Rows ───────────────────────────────────────────────────────
+                if (minuend.isEmpty()) {
+                        return List.of();
+                }
 
-    /**
-     * minuend - subtrahend (월별 차이 계산)
-     */
-    private PotentialStatusItemResponse buildDiffRow(
-            String category,
-            PotentialStatusItemResponse minuend,
-            PotentialStatusItemResponse subtrahend) {
+                // year → detail Map (없는 year는 0으로 처리)
+                Map<Integer, PotentialStatusDetailResponse> subtrahendMap = subtrahend.stream()
+                                .collect(Collectors.toMap(PotentialStatusDetailResponse::getYear, d -> d, (a, b) -> a));
 
-        return toResponse(category,
-                diff(minuend.getJan(), subtrahend.getJan()),
-                diff(minuend.getFeb(), subtrahend.getFeb()),
-                diff(minuend.getMar(), subtrahend.getMar()),
-                diff(minuend.getApr(), subtrahend.getApr()),
-                diff(minuend.getMay(), subtrahend.getMay()),
-                diff(minuend.getJun(), subtrahend.getJun()),
-                diff(minuend.getJul(), subtrahend.getJul()),
-                diff(minuend.getAug(), subtrahend.getAug()),
-                diff(minuend.getSep(), subtrahend.getSep()),
-                diff(minuend.getOct(), subtrahend.getOct()),
-                diff(minuend.getNov(), subtrahend.getNov()),
-                diff(minuend.getDec(), subtrahend.getDec()));
-    }
+                return minuend.stream()
+                                .map(m -> {
+                                        PotentialStatusDetailResponse s = subtrahendMap.getOrDefault(m.getYear(),
+                                                        zeroDetail(m.getYear()));
+                                        return toDetail(m.getYear(),
+                                                        diff(m.getJan(), s.getJan()), diff(m.getFeb(), s.getFeb()),
+                                                        diff(m.getMar(), s.getMar()), diff(m.getApr(), s.getApr()),
+                                                        diff(m.getMay(), s.getMay()), diff(m.getJun(), s.getJun()),
+                                                        diff(m.getJul(), s.getJul()), diff(m.getAug(), s.getAug()),
+                                                        diff(m.getSep(), s.getSep()), diff(m.getOct(), s.getOct()),
+                                                        diff(m.getNov(), s.getNov()), diff(m.getDec(), s.getDec()));
+                                })
+                                .toList();
+        }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
+        // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private PotentialStatusItemResponse toResponse(
-            String category,
-            BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
-            BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
-            BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
+        /**
+         * year별로 월간 금액을 합산하여 PotentialStatusDetailResponse 리스트 반환.
+         * year=null인 항목은 단일 그룹으로 처리.
+         */
+        private List<PotentialStatusDetailResponse> sumByYear(List<MonthlyAmounts> amounts) {
+                // insertion-order 유지를 위해 LinkedHashMap 사용
+                Map<Integer, BigDecimal[]> yearMap = new LinkedHashMap<>();
 
-        BigDecimal yearTotal = jan.add(feb).add(mar).add(apr).add(may).add(jun)
-                .add(jul).add(aug).add(sep).add(oct).add(nov).add(dec);
+                for (MonthlyAmounts a : amounts) {
+                        BigDecimal[] sums = yearMap.computeIfAbsent(a.year, k -> new BigDecimal[12]);
+                        sums[0] = nullSafe(sums[0]).add(nullSafe(a.jan));
+                        sums[1] = nullSafe(sums[1]).add(nullSafe(a.feb));
+                        sums[2] = nullSafe(sums[2]).add(nullSafe(a.mar));
+                        sums[3] = nullSafe(sums[3]).add(nullSafe(a.apr));
+                        sums[4] = nullSafe(sums[4]).add(nullSafe(a.may));
+                        sums[5] = nullSafe(sums[5]).add(nullSafe(a.jun));
+                        sums[6] = nullSafe(sums[6]).add(nullSafe(a.jul));
+                        sums[7] = nullSafe(sums[7]).add(nullSafe(a.aug));
+                        sums[8] = nullSafe(sums[8]).add(nullSafe(a.sep));
+                        sums[9] = nullSafe(sums[9]).add(nullSafe(a.oct));
+                        sums[10] = nullSafe(sums[10]).add(nullSafe(a.nov));
+                        sums[11] = nullSafe(sums[11]).add(nullSafe(a.dec));
+                }
 
-        return PotentialStatusItemResponse.builder()
-                .category(category)
-                .yearTotal(yearTotal)
-                .jan(jan).feb(feb).mar(mar).apr(apr)
-                .may(may).jun(jun).jul(jul).aug(aug)
-                .sep(sep).oct(oct).nov(nov).dec(dec)
-                .build();
-    }
+                return yearMap.entrySet().stream()
+                                .map(e -> {
+                                        BigDecimal[] s = e.getValue();
+                                        return toDetail(e.getKey(), s[0], s[1], s[2], s[3], s[4], s[5],
+                                                        s[6], s[7], s[8], s[9], s[10], s[11]);
+                                })
+                                .toList();
+        }
 
-    private BigDecimal nullSafe(BigDecimal value) {
-        return value != null ? value : BigDecimal.ZERO;
-    }
+        private PotentialStatusDetailResponse toDetail(Integer year,
+                        BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
+                        BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
+                        BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
 
-    private BigDecimal diff(BigDecimal minuend, BigDecimal subtrahend) {
-        return nullSafe(minuend).subtract(nullSafe(subtrahend));
-    }
+                BigDecimal yearTotal = nullSafe(jan).add(nullSafe(feb)).add(nullSafe(mar)).add(nullSafe(apr))
+                                .add(nullSafe(may)).add(nullSafe(jun)).add(nullSafe(jul)).add(nullSafe(aug))
+                                .add(nullSafe(sep)).add(nullSafe(oct)).add(nullSafe(nov)).add(nullSafe(dec));
+
+                return PotentialStatusDetailResponse.builder()
+                                .year(year)
+                                .yearTotal(yearTotal)
+                                .jan(nullSafe(jan)).feb(nullSafe(feb)).mar(nullSafe(mar)).apr(nullSafe(apr))
+                                .may(nullSafe(may)).jun(nullSafe(jun)).jul(nullSafe(jul)).aug(nullSafe(aug))
+                                .sep(nullSafe(sep)).oct(nullSafe(oct)).nov(nullSafe(nov)).dec(nullSafe(dec))
+                                .build();
+        }
+
+        private PotentialStatusDetailResponse zeroDetail(Integer year) {
+                return toDetail(year, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+
+        private PotentialStatusItemResponse toRow(String category, List<PotentialStatusDetailResponse> details) {
+                return PotentialStatusItemResponse.builder()
+                                .category(category)
+                                .currency(null) // TODO: 통화 정보 연동 시 교체
+                                .details(details)
+                                .build();
+        }
+
+        private BigDecimal nullSafe(BigDecimal value) {
+                return value != null ? value : BigDecimal.ZERO;
+        }
+
+        private BigDecimal diff(BigDecimal minuend, BigDecimal subtrahend) {
+                return nullSafe(minuend).subtract(nullSafe(subtrahend));
+        }
+
+        // ── Inner record ──────────────────────────────────────────────────────────
+
+        private record MonthlyAmounts(
+                        Integer year,
+                        BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
+                        BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
+                        BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
+        }
 }
