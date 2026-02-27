@@ -54,6 +54,8 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         t.setTaskStatusCode(plan.getTaskStatusCode());
         t.setStartDate(plan.getStartDate());
         t.setEndDate(plan.getEndDate());
+        t.setPlanStartDate(plan.getStartDate());
+        t.setPlanEndDate(plan.getEndDate());
         t.setDiffEndDay(0); // version 0 초기 스냅샷
         t.setRemarks(plan.getRemarks());
         t.setTrackingId(plan.getTrackingId());
@@ -70,6 +72,8 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         h.setMeasureTaskId(task.getId());
         h.setAction(task.getAction());
         h.setTaskStatusCode(task.getTaskStatusCode());
+        h.setPlanStartDate(task.getPlanStartDate());
+        h.setPlanEndDate(task.getPlanEndDate());
         h.setStartDate(task.getStartDate());
         h.setEndDate(task.getEndDate());
         h.setDiffEndDay(0); // version 0은 초기 스냅샷이므로 0
@@ -83,6 +87,8 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         h.setIsChangedEndDate(Boolean.FALSE);
         h.setIsChangedDiffEndDay(Boolean.FALSE);
         h.setIsChangedRemarks(Boolean.FALSE);
+        h.setIsChangedPlanStartDate(Boolean.FALSE);
+        h.setIsChangedPlanEndDate(Boolean.FALSE);
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;
