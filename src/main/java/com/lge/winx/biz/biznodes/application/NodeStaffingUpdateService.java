@@ -117,6 +117,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         Long businessId = requireBusinessId(initiative.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
+        validateStaffingRoles(command, businessId);
         initiative.changeStaffing(command.getPmoId(),
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
@@ -196,10 +197,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     }
 
     private void validateRoleAtLeast(Long userId, Long businessId, int minLevel) {
-        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
-                .orElse(null);
-        Role role = Role.fromCode(roleCode);
-        if (role == null || !hasAtLeastRole(role.getLevel(), minLevel)) {
+        if (!userBusinessRoleQueryUseCase.isEligibleForStaffing(userId, businessId, minLevel)) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
         }
     }
