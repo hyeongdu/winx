@@ -1,0 +1,38 @@
+package com.lge.winx.biz.freezing.api;
+
+import com.lge.winx.biz.freezing.api.dto.res.FreezingPotentialHistoryRes;
+import com.lge.winx.biz.freezing.application.port.FreezingPotentialQueryUseCase;
+import com.lge.winx.shared.paging.PageRes;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Freezing Potential Query", description = "마감 기준월 조회 Query API")
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/v2/measure/freezing-potentials")
+public class FreezingPotentialQueryController {
+
+    private final FreezingPotentialQueryUseCase freezingPotentialQueryUseCase;
+
+    @Operation(summary = "마감 기준월 설정 이력 조회", description = "페이징 처리된 마감 기준월 설정 이력을 최신순으로 조회합니다.")
+    @GetMapping
+    public ResponseEntity<PageRes<List<FreezingPotentialHistoryRes>>> getHistory(
+            @org.springframework.data.web.PageableDefault(size = 10, page = 0) Pageable pageable) {
+        PageRes<List<FreezingPotentialHistoryRes>> response = freezingPotentialQueryUseCase.getHistory(pageable);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(summary = "현재 활성화된 마감 기준월 조회", description = "가장 최근 적용된(활성화된) 마감 기준월 단건을 리턴합니다.")
+    @GetMapping("/current")
+    public ResponseEntity<FreezingPotentialHistoryRes> getCurrentFreezingPotential() {
+        FreezingPotentialHistoryRes response = freezingPotentialQueryUseCase.getCurrent();
+        return ResponseEntity.ok(response);
+    }
+}

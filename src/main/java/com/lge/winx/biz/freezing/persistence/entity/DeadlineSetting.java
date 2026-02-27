@@ -2,25 +2,28 @@ package com.lge.winx.biz.freezing.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "deadline_setting")
 @Getter
 @Setter
-@NoArgsConstructor
 public class DeadlineSetting {
+
+    public enum SettingType {
+        AUTO, MANUAL
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
     private Long id;
 
     @Column(name = "year")
@@ -29,19 +32,22 @@ public class DeadlineSetting {
     @Column(name = "month")
     private Integer month;
 
-    @Column(name = "monthly_deadline_day")
-    private Integer monthlyDeadlineDay;
+    @Column(name = "day")
+    private Integer day;
 
-    @Column(name = "quarterly_deadline_day")
-    private Integer quarterlyDeadlineDay;
+    @Column(name = "time", nullable = false)
+    private java.time.LocalTime time;
 
-    @Column(name = "annual_deadline_day")
-    private Integer annualDeadlineDay;
+    @Column(name = "is_monthly_repeat", nullable = false)
+    private Boolean isMonthlyRepeat;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = false;
+
+    @Column(name = "reg_id", length = 255, nullable = false, updatable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false, updatable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
@@ -49,4 +55,5 @@ public class DeadlineSetting {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
 }

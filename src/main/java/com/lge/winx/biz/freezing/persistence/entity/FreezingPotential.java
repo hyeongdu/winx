@@ -8,78 +8,31 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "freezing_potential")
 @Getter
 @Setter
-@NoArgsConstructor
 public class FreezingPotential {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
     private Long id;
 
-    @Column(name = "potential_year")
-    private Integer potentialYear;
+    @Column(name = "year", nullable = false)
+    private Integer year;
 
-    @Column(name = "is_frozen_jan")
-    private Boolean isFrozenJan;
+    @Column(name = "month", nullable = false)
+    private Integer month;
 
-    @Column(name = "is_frozen_feb")
-    private Boolean isFrozenFeb;
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = false;
 
-    @Column(name = "is_frozen_mar")
-    private Boolean isFrozenMar;
-
-    @Column(name = "is_frozen_apr")
-    private Boolean isFrozenApr;
-
-    @Column(name = "is_frozen_may")
-    private Boolean isFrozenMay;
-
-    @Column(name = "is_frozen_jun")
-    private Boolean isFrozenJun;
-
-    @Column(name = "is_frozen_jul")
-    private Boolean isFrozenJul;
-
-    @Column(name = "is_frozen_aug")
-    private Boolean isFrozenAug;
-
-    @Column(name = "is_frozen_sep")
-    private Boolean isFrozenSep;
-
-    @Column(name = "is_frozen_oct")
-    private Boolean isFrozenOct;
-
-    @Column(name = "is_frozen_nov")
-    private Boolean isFrozenNov;
-
-    @Column(name = "is_frozen_dec")
-    private Boolean isFrozenDec;
-
-    @Column(name = "is_active")
-    private Boolean isActive;
-
-    @Column(name = "start_date")
-    private LocalDateTime startDate;
-
-    @Column(name = "end_date")
-    private LocalDateTime endDate;
-
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false, updatable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false, updatable = false)
     private LocalDateTime regDtm;
 
-    @Column(name = "upd_id", length = 255)
-    private String updId;
-
-    @Column(name = "upd_dtm")
-    private LocalDateTime updDtm;
 }
