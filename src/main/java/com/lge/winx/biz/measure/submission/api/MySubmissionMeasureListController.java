@@ -1,0 +1,37 @@
+package com.lge.winx.biz.measure.submission.api;
+
+import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
+import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
+import com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase;
+import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Measure Submission (제출)", description = "나의 Measure 리스트 현황 및 실행/수익화 조회 통합 관련 API")
+@RestController
+@RequestMapping("/api/v1/measure-submissions")
+@RequiredArgsConstructor
+public class MySubmissionMeasureListController {
+
+    private final MySubmissionMeasureListUseCase mySubmissionMeasureListUseCase;
+    private final MySubmissionImplementationStatusUseCase mySubmissionImplementationStatusUseCase;
+
+    @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 전체 목록으로 응답합니다.")
+    @GetMapping("/my-measures")
+    public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures() {
+        return mySubmissionMeasureListUseCase.getMySubmissionMeasures();
+    }
+
+    @Operation(summary = "실행 현황 (Task 및 Potential) 조회", description = "특정 Measure의 실행 현황(Task) 및 수익화 현황(Potential)을 조회합니다.")
+    @GetMapping("/{measureId}/implementation-status")
+    public ImplementationStatusResponse getImplementationStatus(
+            @PathVariable Long measureId) {
+        return mySubmissionImplementationStatusUseCase.getImplementationStatus(measureId);
+    }
+}

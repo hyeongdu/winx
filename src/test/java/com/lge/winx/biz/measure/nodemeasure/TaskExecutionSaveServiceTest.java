@@ -4,18 +4,11 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionSaveService;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTaskHistoryCreateCommand;
-import com.lge.winx.biz.measure.shared.persistence.mapper.MeasureTaskHistoryMapper;
+import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +30,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -49,16 +43,9 @@ class TaskExecutionSaveServiceTest {
         @Mock
         private MeasureTaskCommandPort measureTaskCommandPort;
         @Mock
-        private MeasureTaskHistoryCommandPort measureTaskHistoryCommandPort;
-        @Mock
-        private MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
-        @Mock
         private NodeMeasureQueryPort nodeMeasureQueryPort;
         @Mock
-        private MeasureLogCommandPort measureLogCommandPort;
-
-        @Spy
-        private MeasureTaskHistoryMapper measureTaskHistoryMapper = new MeasureTaskHistoryMapper();
+        private TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
 
         @InjectMocks
         private TaskExecutionSaveService taskExecutionSaveService;
@@ -88,15 +75,6 @@ class TaskExecutionSaveServiceTest {
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task));
-                        given(measureTaskHistoryQueryPort.findMaxVersionByMeasureTaskId(101L))
-                                        .willReturn(Optional.of(2)); // max = 2 → 새 version = 3
-
-                        given(measureTaskHistoryCommandPort.save(any(MeasureTaskHistory.class)))
-                                        .willAnswer(invocation -> {
-                                                MeasureTaskHistory h = invocation.getArgument(0);
-                                                h.setId(999L);
-                                                return h;
-                                        });
 
                         // when
                         taskExecutionSaveService.saveTasks(request);
@@ -111,24 +89,14 @@ class TaskExecutionSaveServiceTest {
                         assertThat(saved.getDiffEndDay()).isEqualTo(-20);
                         assertThat(saved.getUpdId()).isEqualTo("test-user");
 
-                        // then - History 저장 검증
-                        ArgumentCaptor<MeasureTaskHistory> historyCaptor = ArgumentCaptor
-                                        .forClass(MeasureTaskHistory.class);
-                        verify(measureTaskHistoryCommandPort).save(historyCaptor.capture());
-                        MeasureTaskHistory history = historyCaptor.getValue();
-                        assertThat(history.getVersion()).isEqualTo(3);
-                        assertThat(history.getIsChangedAction()).isTrue();
-                        assertThat(history.getIsChangedTaskStatusCode()).isTrue();
-                        assertThat(history.getIsChangedEndDate()).isTrue();
-                        assertThat(history.getIsChangedStartDate()).isFalse();
-
-                        // then - MeasureLog 저장 검증 (업데이트)
-                        verify(measureLogCommandPort).save(
-                                        nodeMeasureId,
-                                        MeasureLevelCode.IL2.getCode(),
-                                        ComMeasureLogTargetCode.TASK.getCode(),
-                                        ComMeasureLogTypeCode.TASK_UPDATE.getCode(),
-                                        999L);
+                        // then - History 및 Log Usecase 호출 검증
+                        verify(taskHistoryLogSaveUseCase).saveTaskHistoryAndLog(
+                                        eq(task),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
+                                        eq(measure),
+                                        eq(Integer.valueOf(-20)),
+                                        eq("test-user"),
+                                        any(java.time.LocalDateTime.class));
                 }
         }
 
@@ -156,32 +124,18 @@ class TaskExecutionSaveServiceTest {
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task));
-                        given(measureTaskHistoryQueryPort.findMaxVersionByMeasureTaskId(101L))
-                                        .willReturn(Optional.empty());
-
-                        given(measureTaskHistoryCommandPort.save(any(MeasureTaskHistory.class)))
-                                        .willAnswer(invocation -> {
-                                                MeasureTaskHistory h = invocation.getArgument(0);
-                                                h.setId(999L);
-                                                return h;
-                                        });
 
                         // when
                         taskExecutionSaveService.saveTasks(request);
 
                         // then
-                        ArgumentCaptor<MeasureTaskHistory> historyCaptor = ArgumentCaptor
-                                        .forClass(MeasureTaskHistory.class);
-                        verify(measureTaskHistoryCommandPort).save(historyCaptor.capture());
-                        assertThat(historyCaptor.getValue().getVersion()).isEqualTo(1);
-
-                        // then - MeasureLog 저장 검증 (최초 작성 = CREATE)
-                        verify(measureLogCommandPort).save(
-                                        nodeMeasureId,
-                                        MeasureLevelCode.IL2.getCode(),
-                                        ComMeasureLogTargetCode.TASK.getCode(),
-                                        ComMeasureLogTypeCode.TASK_CREATE.getCode(),
-                                        999L);
+                        verify(taskHistoryLogSaveUseCase).saveTaskHistoryAndLog(
+                                        eq(task),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
+                                        eq(measure),
+                                        any(), // diffEndDay is null here
+                                        eq("test-user"),
+                                        any(java.time.LocalDateTime.class));
                 }
         }
 
@@ -213,43 +167,17 @@ class TaskExecutionSaveServiceTest {
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task1, task2));
-                        given(measureTaskHistoryQueryPort.findMaxVersionByMeasureTaskId(101L))
-                                        .willReturn(Optional.of(5));
-                        given(measureTaskHistoryQueryPort.findMaxVersionByMeasureTaskId(102L))
-                                        .willReturn(Optional.empty());
-
-                        given(measureTaskHistoryCommandPort.save(any(MeasureTaskHistory.class)))
-                                        .willAnswer(invocation -> {
-                                                MeasureTaskHistory h = invocation.getArgument(0);
-                                                h.setId(999L);
-                                                return h;
-                                        });
-
                         // when
                         taskExecutionSaveService.saveTasks(request);
 
                         // then
-                        ArgumentCaptor<MeasureTaskHistory> historyCaptor = ArgumentCaptor
-                                        .forClass(MeasureTaskHistory.class);
-                        verify(measureTaskHistoryCommandPort, times(2)).save(historyCaptor.capture());
-
-                        List<MeasureTaskHistory> histories = historyCaptor.getAllValues();
-                        assertThat(histories.get(0).getVersion()).isEqualTo(6);
-                        assertThat(histories.get(1).getVersion()).isEqualTo(1);
-
-                        // then - MeasureLog 저장 검증 (하나는 UPDATE, 하나는 CREATE)
-                        verify(measureLogCommandPort, times(1)).save(
-                                        nodeMeasureId,
-                                        MeasureLevelCode.IL2.getCode(),
-                                        ComMeasureLogTargetCode.TASK.getCode(),
-                                        ComMeasureLogTypeCode.TASK_UPDATE.getCode(),
-                                        999L);
-                        verify(measureLogCommandPort, times(1)).save(
-                                        nodeMeasureId,
-                                        MeasureLevelCode.IL2.getCode(),
-                                        ComMeasureLogTargetCode.TASK.getCode(),
-                                        ComMeasureLogTypeCode.TASK_CREATE.getCode(),
-                                        999L);
+                        verify(taskHistoryLogSaveUseCase, times(2)).saveTaskHistoryAndLog(
+                                        any(MeasureTask.class),
+                                        any(com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest.class),
+                                        eq(measure),
+                                        any(),
+                                        eq("test-user"),
+                                        any(java.time.LocalDateTime.class));
                 }
         }
 

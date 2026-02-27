@@ -1,17 +1,11 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureIl2SaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
-import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -30,9 +24,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
 
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasureCommandPort nodeMeasureCommandPort;
-        private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
-        private final NodeMeasureHistoryQueryPort nodeMeasureHistoryQueryPort;
-        private final MeasureLogCommandPort measureLogCommandPort;
+        private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
 
         @Override
         public void save(SaveNodeMeasureIl2Request request) {
@@ -73,22 +65,6 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                                 request.getAssumptionOfMeasure(),
                                 requestId);
 
-                NodeMeasureHistoryChangeCommand command = NodeMeasureHistoryChangeCommandMapper.fromIl2Save(measure,
-                                request);
-                int version = nodeMeasureHistoryQueryPort.findMaxVersionByNodeMeasureId(measure.getId())
-                                .map(v -> v + 1)
-                                .orElse(1);
-                command.setVersion(version);
-
-                Long historyId = nodeMeasureHistoryCommandPort.saveChangeRecord(
-                                command,
-                                requestId);
-
-                measureLogCommandPort.save(
-                                request.getMeasureId(),
-                                measure.getMeasureLevelCode(),
-                                ComMeasureLogTargetCode.MEASURE.getCode(),
-                                ComMeasureLogTypeCode.MEASURE_UPDATE_INFO.getCode(),
-                                historyId);
+                measureHistoryLogSaveUseCase.saveMeasureHistory(measure, request, requestId);
         }
 }

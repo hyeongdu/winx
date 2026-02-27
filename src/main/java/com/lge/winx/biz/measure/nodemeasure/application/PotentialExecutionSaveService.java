@@ -2,25 +2,15 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
+import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
-import com.lge.winx.biz.measure.shared.persistence.mapper.MeasurePotentialHistoryMapper;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComMeasureLogTypeCode;
-import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -44,12 +34,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialQueryPort measurePotentialQueryPort;
         private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
-        private final MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
-        private final MeasurePotentialHistoryCommandPort measurePotentialHistoryCommandPort;
-        private final MeasurePotentialDetailHistoryCommandPort measurePotentialDetailHistoryCommandPort;
-        private final MeasurePotentialHistoryMapper measurePotentialHistoryMapper;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
-        private final MeasureLogCommandPort measureLogCommandPort;
+        private final PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
 
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -131,28 +117,9 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 MeasurePotentialDetail savedDetail = measurePotentialDetailCommandPort.save(detail);
                 item.setDetailId(savedDetail.getId());
 
-                // 3. Command 생성 및 History 저장
-                // 신규 생성이므로 원본에 null을 넘겨 isChanged=true를 유도
-                MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
-                                savedPotential, null, item, 1, userId, now);
-
-                MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
-                history.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode());
-                MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
-
-                MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = command.getDetail();
-                if (detailCmd != null) {
-                        MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
-                                        .toDetailHistoryEntity(savedHistory.getId(), 1, detailCmd, userId, now);
-                        measurePotentialDetailHistoryCommandPort.save(detailHistory);
-                }
-
-                measureLogCommandPort.save(
-                                measure.getId(),
-                                measure.getMeasureLevelCode(),
-                                ComMeasureLogTargetCode.POTENTIAL.getCode(),
-                                ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode(),
-                                savedHistory.getId());
+                // 3. History 및 MeasureLog 저장 (신규)
+                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
+                                savedPotential, null, item, measure, userId, now, true);
         }
 
         private void processPotentialExecution(
@@ -170,33 +137,13 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .findFirst()
                                 .orElse(null);
 
-                int version = measurePotentialHistoryQueryPort
-                                .findMaxVersionByMeasurePotentialId(potential.getId())
-                                .map(v -> v + 1)
-                                .orElse(1);
-
-                MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
-                                potential, originalDetail, item, version, userId, now);
-
                 applyPotentialUpdateAndSave(originalDetail, item, userId, now);
 
-                MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
-                history.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
-                MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
-
-                MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = command.getDetail();
-                if (detailCmd != null) {
-                        MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
-                                        .toDetailHistoryEntity(savedHistory.getId(), version, detailCmd, userId, now);
-                        measurePotentialDetailHistoryCommandPort.save(detailHistory);
-                }
-
-                measureLogCommandPort.save(
-                                measure.getId(),
-                                measure.getMeasureLevelCode(),
-                                ComMeasureLogTargetCode.POTENTIAL.getCode(),
-                                ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode(),
-                                savedHistory.getId());
+                log.info("potential:{}, originalDetail:{}, item:{}, measure:{}, userId:{}, now:{}, false:{}",
+                         potential, originalDetail, item, measure, userId, now, false);
+                // History 및 MeasureLog 적재 역할 이관
+                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
+                                potential, originalDetail, item, measure, userId, now, false);
         }
 
         private MeasurePotential getValidPotential(Map<Long, MeasurePotential> map, Long id) {

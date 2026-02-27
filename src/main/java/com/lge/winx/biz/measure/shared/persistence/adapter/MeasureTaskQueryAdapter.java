@@ -17,4 +17,11 @@ public class MeasureTaskQueryAdapter implements MeasureTaskQueryPort {
     public List<MeasureTask> findActiveByNodeMeasureId(Long nodeMeasureId) {
         return measureTaskRepository.findByNodeMeasureIdAndIsActiveTrue(nodeMeasureId);
     }
+
+    @Override
+    public java.util.Optional<MeasureTask> findActiveByNodeMeasureIdAndTrackingId(Long nodeMeasureId,
+            Integer trackingId) {
+        return java.util.Optional.ofNullable(
+                measureTaskRepository.findByNodeMeasureIdAndTrackingIdAndIsActiveTrue(nodeMeasureId, trackingId));
+    }
 }

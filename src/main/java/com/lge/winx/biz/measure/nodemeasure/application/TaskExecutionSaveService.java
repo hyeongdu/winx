@@ -1,23 +1,16 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
+import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTaskHistoryCreateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
-import com.lge.winx.biz.measure.shared.persistence.mapper.MeasureTaskHistoryMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
 import com.lge.winx.common.enums.MeasureLevelCode;
-import com.lge.winx.common.enums.ComTaskChangeTypeCode;
-import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -41,11 +34,8 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
 
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasureTaskCommandPort measureTaskCommandPort;
-    private final MeasureTaskHistoryCommandPort measureTaskHistoryCommandPort;
-    private final MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
-    private final MeasureTaskHistoryMapper measureTaskHistoryMapper;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final MeasureLogCommandPort measureLogCommandPort;
+    private final TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
 
     @Override
     public void saveTasks(SaveTaskExecutionRequest request) {
@@ -77,11 +67,6 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         }
     }
 
-    /**
-     * 요청 항목 1건에 대한 Task 업데이트 + 이력 저장 처리.
-     *
-     * Command를 먼저 생성하여 isChanged 플래그가 원본 값 기준으로 계산되도록 보장.
-     */
     private void processTaskExecution(
             MeasureTask task,
             NodeMeasure measure,
@@ -90,38 +75,15 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             LocalDateTime now) {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
 
-        int version = measureTaskHistoryQueryPort
-                .findMaxVersionByMeasureTaskId(task.getId())
-                .map(v -> v + 1)
-                .orElse(1);
-
-        String changeTypeCode = (version == 1)
-                ? ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode()
-                : ComTaskChangeTypeCode.UPDATE.getCode();
-
-        // ⬇ Command는 task 업데이트 전에 생성 (isChanged 원본 비교)
-        MeasureTaskHistoryCreateCommand command = MeasureTaskHistoryCreateCommand.of(task, item, version, diffEndDay,
-                changeTypeCode, userId, now);
+        // Task 이력 및 로그 Usecase 위임 (isChanged 계산을 위해 Task 업데이트 이전에 Usecase로 넘깁니다)
+        SaveTaskHistoryRequest historyRequest = com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest
+                .fromExecutionUpdate(
+                        item, task.getPlanStartDate(), task.getPlanEndDate());
+        taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, diffEndDay, userId, now);
 
         // Task 필드 업데이트 및 저장
         applyTaskUpdate(task, item, diffEndDay, userId, now);
         measureTaskCommandPort.save(task);
-
-        // 이력 저장
-        MeasureTaskHistory savedHistory = measureTaskHistoryCommandPort
-                .save(measureTaskHistoryMapper.toEntity(command));
-
-        // 공통 로그 기록 (최초 이력이면 CREATE, 아니면 UPDATE)
-        String logTypeCode = (version == 1)
-                ? ComMeasureLogTypeCode.TASK_CREATE.getCode()
-                : ComMeasureLogTypeCode.TASK_UPDATE.getCode();
-
-        measureLogCommandPort.save(
-                measure.getId(),
-                measure.getMeasureLevelCode(),
-                ComMeasureLogTargetCode.TASK.getCode(),
-                logTypeCode,
-                savedHistory.getId());
     }
 
     /** 요청 ID에 해당하는 활성 Task 반환. 없으면 예외. */

@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
+        List<NodeMeasure> findByMeasureOwnerId(Long measureOwnerId);
+
         boolean existsByTrackingId(String trackingId);
 
         Optional<NodeMeasure> findByTrackingId(String trackingId);
@@ -149,16 +151,16 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
         List<NodeMeasure> findOptions();
 
         @Query("""
-                select n.id as id,
-                        n.nodeBusinessId as nodeBusinessId,
-                        n.pmoId as pmoId,
-                        n.moduleLeaderId as moduleLeaderId,
-                        n.moduleControllerId as moduleControllerId,
-                        n.boardCoachId as boardCoachId,
-                        n.measureOwnerId as measureOwnerId
-                from NodeMeasure n
-                where n.id = :measureId
-                """)
+                        select n.id as id,
+                                n.nodeBusinessId as nodeBusinessId,
+                                n.pmoId as pmoId,
+                                n.moduleLeaderId as moduleLeaderId,
+                                n.moduleControllerId as moduleControllerId,
+                                n.boardCoachId as boardCoachId,
+                                n.measureOwnerId as measureOwnerId
+                        from NodeMeasure n
+                        where n.id = :measureId
+                        """)
         Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
 
 }

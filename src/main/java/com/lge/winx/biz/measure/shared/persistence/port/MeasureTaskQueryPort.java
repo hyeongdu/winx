@@ -5,4 +5,6 @@ import java.util.List;
 
 public interface MeasureTaskQueryPort {
     List<MeasureTask> findActiveByNodeMeasureId(Long nodeMeasureId);
+
+    java.util.Optional<MeasureTask> findActiveByNodeMeasureIdAndTrackingId(Long nodeMeasureId, Integer trackingId);
 }
