@@ -103,6 +103,9 @@ public class NodeMeasure {
     @Column(name = "measure_customized_code", length = 50)
     private String measureCustomizedCode;
 
+    @Column(name = "currency_code", length = 10, nullable = false)
+    private String currencyCode = "KRW";
+
     @Lob
     @Column(name = "assumption_of_measure")
     private String assumptionOfMeasure;
