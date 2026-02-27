@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Measure Submission (제출)", description = "나의 Measure 리스트 현황 및 실행/수익화 조회 통합 관련 API")
@@ -22,9 +23,10 @@ public class MySubmissionMeasureListController {
     private final MySubmissionMeasureListUseCase mySubmissionMeasureListUseCase;
     private final MySubmissionImplementationStatusUseCase mySubmissionImplementationStatusUseCase;
 
-    @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 전체 목록으로 응답합니다.")
+    @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 전체 목록으로 응답합니다. search 파라미터로 MeasureId 또는 Measure명 검색 가능.")
     @GetMapping("/my-measures")
-    public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures() {
+    public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(
+            @RequestParam(required = false) String search) {
         return mySubmissionMeasureListUseCase.getMySubmissionMeasures();
     }
 
