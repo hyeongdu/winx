@@ -1,8 +1,10 @@
 package com.lge.winx.biz.measure.shared.persistence.port;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
+import com.lge.winx.biz.measure.shared.persistence.dto.MeasureOwnerTransferListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
+import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 
@@ -38,4 +40,9 @@ public interface NodeMeasureQueryPort {
      * Measure 콤보박스용 옵션 조회 (전체 businessId 대상, 활성 상태만 조회).
      */
     List<NodeMeasure> findOptions();
+
+    /**
+     * Measure 소유자 이관 대상 목록 조회. isActive=true, keyword/nodeType·nodeId/권한(restrictToContextUser) 적용.
+     */
+    Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter);
 }

@@ -1,8 +1,10 @@
 package com.lge.winx.biz.measure.shared.persistence.adapter;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
+import com.lge.winx.biz.measure.shared.persistence.dto.MeasureOwnerTransferListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
+import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
@@ -71,5 +73,10 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     @Override
     public java.util.List<NodeMeasure> findOptions() {
         return nodeMeasureRepository.findOptions();
+    }
+
+    @Override
+    public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter) {
+        return nodeMeasureListQueryRepository.findForOwnerTransferList(pageable, filter);
     }
 }
