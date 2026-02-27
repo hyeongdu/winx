@@ -8,28 +8,31 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-@Schema(description = "담당자 정보")
+@Schema(description = "Staffing user")
 public class StaffingUserResponse {
-    @Schema(description = "사용자 ID")
+    @Schema(description = "User id")
     private Long id;
-    @Schema(description = "사용자명")
+    @Schema(description = "User name")
     private String name;
-    @Schema(description = "이메일")
+    @Schema(description = "Email")
     private String email;
-    @Schema(description = "부서")
+    @Schema(description = "Department")
     private CodeNameResponse department;
-    @Schema(description = "직급")
+    @Schema(description = "Position")
     private CodeNameResponse position;
-    @Schema(description = "권한")
+    @Schema(description = "Role")
     private CodeNameResponse role;
+    @Schema(description = "Eligible for staffing")
+    private Boolean eligible;
 
     public StaffingUserResponse(Long id, String name, String email,
-            CodeNameResponse department, CodeNameResponse position, CodeNameResponse role) {
+            CodeNameResponse department, CodeNameResponse position, CodeNameResponse role, Boolean eligible) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.department = department;
         this.position = position;
         this.role = role;
+        this.eligible = eligible;
     }
 }

@@ -8,4 +8,6 @@ public interface UserBusinessRoleQueryUseCase {
      * userId와 businessId로 roleCode를 조회하여 사용자의 사업부 역할을 판별
      */
     Optional<String> findRoleCode(Long userId, Long businessId);
+
+    boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel);
 }

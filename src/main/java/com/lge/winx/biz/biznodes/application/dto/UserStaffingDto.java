@@ -15,6 +15,8 @@ public class UserStaffingDto {
     private String positionCode;
     private String roleCode;
     private String roleName;
+    private Boolean userActive;
+    private Boolean userBusinessActive;
 
     public UserStaffingDto(Long userId, String userName, String email, String departmentCode,
             String positionCode, String roleCode, String roleName) {
@@ -25,5 +27,20 @@ public class UserStaffingDto {
         this.positionCode = positionCode;
         this.roleCode = roleCode;
         this.roleName = roleName;
+        this.userActive = true;
+        this.userBusinessActive = true;
+    }
+
+    public UserStaffingDto(Long userId, String userName, String email, String departmentCode,
+            String positionCode, String roleCode, String roleName, Boolean userActive, Boolean userBusinessActive) {
+        this.userId = userId;
+        this.userName = userName;
+        this.email = email;
+        this.departmentCode = departmentCode;
+        this.positionCode = positionCode;
+        this.roleCode = roleCode;
+        this.roleName = roleName;
+        this.userActive = userActive;
+        this.userBusinessActive = userBusinessActive;
     }
 }

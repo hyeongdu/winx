@@ -18,4 +18,9 @@ public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCas
     public Optional<String> findRoleCode(Long userId, Long businessId) {
         return userBusinessQueryPort.findRoleCode(userId, businessId);
     }
+
+    @Override
+    public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
+        return userBusinessQueryPort.isEligibleForStaffing(userId, businessId, minRoleLevel);
+    }
 }

@@ -50,6 +50,7 @@ public class NodeCreateService implements NodeCreateUseCase {
         Long businessId = resolveBusinessIdForCreate(command);
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
+        validateStaffingRoles(command, businessId);
 
         String regId = String.valueOf(userId);
         LocalDateTime regDtm = AppClock.nowDateTime();
@@ -84,6 +85,25 @@ public class NodeCreateService implements NodeCreateUseCase {
                 .orElse(null);
         Role role = Role.fromCode(roleCode);
         if (role != Role.PMO) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_UNAUTHORIZED);
+        }
+    }
+
+    private void validateStaffingRoles(NodeCreateCommand command, Long businessId) {
+        validateRoleAtLeast(command.getPmoId(), businessId, Role.PMO.getLevel());
+        validateRoleAtLeast(command.getModuleLeaderId(), businessId, Role.MODULE_LEADER.getLevel());
+        validateRoleAtLeast(command.getModuleControllerId(), businessId, Role.MODULE_CONTROLLER.getLevel());
+        validateRoleAtLeast(command.getBoardCoachId(), businessId, Role.BOARD_COACH.getLevel());
+        if (command.getType() == NodeType.MEASURE) {
+            validateRoleAtLeast(command.getMeasureOwnerId(), businessId, Role.MEASURE_OWNER.getLevel());
+        }
+    }
+
+    private void validateRoleAtLeast(Long assigneeUserId, Long businessId, int minLevel) {
+        if (assigneeUserId == null) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+        }
+        if (!userBusinessRoleQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, minLevel)) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_UNAUTHORIZED);
         }
     }
