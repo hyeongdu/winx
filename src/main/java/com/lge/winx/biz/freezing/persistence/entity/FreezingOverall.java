@@ -23,14 +23,17 @@ public class FreezingOverall {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "year")
-    private Integer year;
-
-    @Column(name = "month")
-    private Integer month;
-
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
+
+    @Column(name = "is_paused", nullable = false)
+    private Boolean isPaused;
+
+    @Column(name = "paused_dtm")
+    private LocalDateTime pausedDtm;
+
+    @Column(name = "paused_requester_id")
+    private Long pausedRequesterId;
 
     @Column(name = "start_date")
     private LocalDateTime startDate;
@@ -38,10 +41,10 @@ public class FreezingOverall {
     @Column(name = "end_date")
     private LocalDateTime endDate;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
