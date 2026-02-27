@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 public interface MeasurePotentialPlanDetailRepository extends JpaRepository<MeasurePotentialPlanDetail, Long> {
     List<MeasurePotentialPlanDetail> findByMeasurePotentialPlanId(Long measurePotentialPlanId);
 
+    List<MeasurePotentialPlanDetail> findByMeasurePotentialPlanIdIn(List<Long> planIds);
+
     @Modifying
     @Query("delete from MeasurePotentialPlanDetail d where d.measurePotentialPlanId = :planId")
     void deleteByMeasurePotentialPlanId(@Param("planId") Long measurePotentialPlanId);

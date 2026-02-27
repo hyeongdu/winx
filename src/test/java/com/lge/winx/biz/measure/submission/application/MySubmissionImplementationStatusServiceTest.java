@@ -9,7 +9,6 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryU
 import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
 import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
-import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,12 +48,11 @@ class MySubmissionImplementationStatusServiceTest {
                         .build());
 
         List<PotentialStatusItemResponse> mockPotentials = List.of(
-                PotentialStatusItemResponse.builder().category("Plan").yearTotal(BigDecimal.valueOf(100)).build(),
-                PotentialStatusItemResponse.builder().category("Act/FC").yearTotal(BigDecimal.valueOf(200)).build(),
-                PotentialStatusItemResponse.builder().category("Previous Month").yearTotal(BigDecimal.valueOf(80))
-                        .build(),
-                PotentialStatusItemResponse.builder().category("vs Plan").yearTotal(BigDecimal.valueOf(100)).build(),
-                PotentialStatusItemResponse.builder().category("vs PM").yearTotal(BigDecimal.valueOf(120)).build());
+                PotentialStatusItemResponse.builder().category("Plan").details(List.of()).build(),
+                PotentialStatusItemResponse.builder().category("Act/FC").details(List.of()).build(),
+                PotentialStatusItemResponse.builder().category("Previous Month").details(List.of()).build(),
+                PotentialStatusItemResponse.builder().category("vs Plan").details(List.of()).build(),
+                PotentialStatusItemResponse.builder().category("vs PM").details(List.of()).build());
 
         when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(mockTasks);
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(mockPotentials);

@@ -20,6 +20,11 @@ public class MeasurePotentialDetailQueryAdapter implements MeasurePotentialDetai
     }
 
     @Override
+    public List<MeasurePotentialDetail> findByMeasurePotentialIdIn(List<Long> potentialIds) {
+        return measurePotentialDetailRepository.findByMeasurePotentialIdIn(potentialIds);
+    }
+
+    @Override
     public Optional<MeasurePotentialDetail> findById(Long id) {
         return measurePotentialDetailRepository.findById(id);
     }
