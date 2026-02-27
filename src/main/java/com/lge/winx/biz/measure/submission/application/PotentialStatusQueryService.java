@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,13 +49,21 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 // 2. Act/FC 행: bulk 조회 후 year별 그룹핑
                 List<PotentialStatusDetailResponse> actFcDetails = buildActFcDetails(measureId);
 
-                // 3. Previous Month 행
-                List<PotentialStatusDetailResponse> pmDetails = buildPreviousMonthDetails(measureId);
+                // 3. Plan + ActFc 기준으로 표시해야 할 year 목록 수집 (insertion-order 유지)
+                List<Integer> referenceYears = Stream.concat(
+                                planDetails.stream().map(PotentialStatusDetailResponse::getYear),
+                                actFcDetails.stream().map(PotentialStatusDetailResponse::getYear))
+                                .distinct()
+                                .toList();
 
-                // 4. vs Plan = Act/FC - Plan (year 기준 매핑 후 계산)
+                // 4. Previous Month 행: 데이터 없으면 reference year 수만큼 0으로 채움
+                List<PotentialStatusDetailResponse> pmDetails = fillWithZeros(
+                                buildPreviousMonthDetails(measureId), referenceYears);
+
+                // 5. vs Plan = Act/FC - Plan
                 List<PotentialStatusDetailResponse> vsPlanDetails = diffDetails(actFcDetails, planDetails);
 
-                // 5. vs PM = Act/FC - Previous Month
+                // 6. vs PM = Act/FC - Previous Month
                 List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
 
                 return List.of(
@@ -63,6 +72,21 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                                 toRow("Previous Month", pmDetails),
                                 toRow("vs Plan", vsPlanDetails),
                                 toRow("vs PM", vsPmDetails));
+        }
+
+        /**
+         * details가 비어 있을 때 referenceYears 기준으로 0 채움.
+         * 이미 데이터가 있으면 그대로 반환.
+         */
+        private List<PotentialStatusDetailResponse> fillWithZeros(
+                        List<PotentialStatusDetailResponse> details,
+                        List<Integer> referenceYears) {
+                if (!details.isEmpty() || referenceYears.isEmpty()) {
+                        return details;
+                }
+                return referenceYears.stream()
+                                .map(this::zeroDetail)
+                                .toList();
         }
 
         private static final String EXCLUDED_ACCOUNT_CODE = "AC0000";
