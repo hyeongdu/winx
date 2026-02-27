@@ -1,9 +1,11 @@
 package com.lge.winx.biz.measure.shared.persistence.repository.query;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
+import com.lge.winx.biz.measure.shared.persistence.dto.MeasureOwnerTransferListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureSubmissionBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
+import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -162,6 +164,61 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         dto.setAction(task.getTaskStatusCode());
         dto.setStartDate(task.getStartDate());
         dto.setEndDate(task.getEndDate());
+        return dto;
+    }
+
+    @Override
+    public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter) {
+        String from = " from NodeMeasure n ";
+        StringBuilder where = new StringBuilder(" where n.nodeBusinessId = :nodeBusinessId and n.isActive = true ");
+        where.append(" and (:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)");
+        where.append(" and (:keywordParam is null or (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike)))");
+        where.append(" and (:restrictToContextUser = false or n.measureOwnerId = :contextUserId)");
+        String orderBy = buildOrderBy(pageable);
+
+        String keywordParam = (filter.getKeyword() != null && !filter.getKeyword().isBlank())
+                ? filter.getKeyword().trim() : null;
+        String keywordLike = keywordParam != null ? "%" + keywordParam + "%" : null;
+
+        var query = entityManager.createQuery(
+                        "select distinct n" + from + where + orderBy, NodeMeasure.class);
+        query.setParameter("nodeBusinessId", filter.getNodeBusinessId());
+        query.setParameter("initiativeIds", filter.getInitiativeIds());
+        query.setParameter("keywordParam", keywordParam);
+        query.setParameter("keywordLike", keywordLike);
+        query.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
+        query.setParameter("contextUserId", filter.getContextUserId());
+        query.setFirstResult((int) pageable.getOffset());
+        query.setMaxResults(pageable.getPageSize());
+        List<NodeMeasure> measures = query.getResultList();
+
+        var countQuery = entityManager.createQuery(
+                        "select count(distinct n.id)" + from + where, Long.class);
+        countQuery.setParameter("nodeBusinessId", filter.getNodeBusinessId());
+        countQuery.setParameter("initiativeIds", filter.getInitiativeIds());
+        countQuery.setParameter("keywordParam", keywordParam);
+        countQuery.setParameter("keywordLike", keywordLike);
+        countQuery.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
+        countQuery.setParameter("contextUserId", filter.getContextUserId());
+        Long total = countQuery.getSingleResult();
+
+        List<MeasureOwnerTransferListItemDto> content = measures.stream()
+                .map(this::toOwnerTransferItemDto)
+                .toList();
+        return new PageImpl<>(content, pageable, total != null ? total : 0L);
+    }
+
+    private MeasureOwnerTransferListItemDto toOwnerTransferItemDto(NodeMeasure n) {
+        MeasureOwnerTransferListItemDto dto = new MeasureOwnerTransferListItemDto();
+        dto.setId(n.getId());
+        dto.setTrackingId(n.getTrackingId());
+        dto.setName(n.getName());
+        dto.setMeasureLevelCode(n.getMeasureLevelCode());
+        dto.setMeasureStatusCode(n.getMeasureStatusCode());
+        dto.setMeasureOwnerId(n.getMeasureOwnerId());
+        dto.setNodeInitiativeId(n.getNodeInitiativeId());
+        dto.setRegDtm(n.getRegDtm());
+        dto.setUpdDtm(n.getUpdDtm());
         return dto;
     }
 }
