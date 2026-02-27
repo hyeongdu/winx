@@ -1,12 +1,15 @@
 package com.lge.winx.biz.measure.submission.api;
 
+import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
+import com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MySubmissionMeasureListController {
 
     private final MySubmissionMeasureListUseCase mySubmissionMeasureListUseCase;
-    private final com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase mySubmissionImplementationStatusUseCase;
+    private final MySubmissionImplementationStatusUseCase mySubmissionImplementationStatusUseCase;
 
     @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 전체 목록으로 응답합니다.")
     @GetMapping("/my-measures")
@@ -27,8 +30,8 @@ public class MySubmissionMeasureListController {
 
     @Operation(summary = "실행 현황 (Task 및 Potential) 조회", description = "특정 Measure의 실행 현황(Task) 및 수익화 현황(Potential)을 조회합니다.")
     @GetMapping("/{measureId}/implementation-status")
-    public com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse getImplementationStatus(
-            @org.springframework.web.bind.annotation.PathVariable Long measureId) {
+    public ImplementationStatusResponse getImplementationStatus(
+            @PathVariable Long measureId) {
         return mySubmissionImplementationStatusUseCase.getImplementationStatus(measureId);
     }
 }

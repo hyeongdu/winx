@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.submission.api.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -23,4 +24,13 @@ public class MySubmissionMeasureItemResponse {
 
     @Schema(description = "제출 상태 (true: 제출완료, false: 대기중)", example = "true")
     private Boolean isSubmitted;
+
+    @Schema(description = "제출 코멘트 (제출 이력이 있는 경우 최신 값, 없으면 null)", example = "이번 달 실적 반영 완료")
+    private String comment;
+
+    @Schema(description = "마감일", example = "2026-02-27")
+    private LocalDate deadline;
+
+    @Schema(description = "제출 가능 여부", example = "true")
+    private Boolean canSubmit;
 }

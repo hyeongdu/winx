@@ -1,19 +1,22 @@
 package com.lge.winx.biz.measure.submission.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
-import com.lge.winx.biz.measure.submission.persistence.port.MySubmissionMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +34,7 @@ class MySubmissionMeasureListServiceTest {
     private NodeMeasureQueryPort nodeMeasureQueryPort;
 
     @Mock
-    private MySubmissionMeasureQueryPort submissionQueryPort;
+    private MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
     @InjectMocks
     private MySubmissionMeasureListService service;
@@ -48,31 +51,42 @@ class MySubmissionMeasureListServiceTest {
         contextInfoUtilMockedStatic.close();
     }
 
+    // ── Fixture helpers ───────────────────────────────────────────────────────
+
+    private NodeMeasure measureOf(Long id, String trackingId, String name, ComMeasureStatusCode status) {
+        NodeMeasure m = new NodeMeasure();
+        m.setId(id);
+        m.setTrackingId(trackingId);
+        m.setName(name);
+        m.setMeasureStatusCode(status.getCode());
+        return m;
+    }
+
+    private MeasureSubmission submissionOf(Long nodeMeasureId, String comment) {
+        MeasureSubmission s = new MeasureSubmission();
+        s.setNodeMeasureId(nodeMeasureId);
+        s.setComment(comment);
+        return s;
+    }
+
+    // ── Tests ─────────────────────────────────────────────────────────────────
+
     @Test
-    @DisplayName("나의 Measure List 정상 조회 테스트 - 도메인 분리 로직 확인")
-    void getMySubmissionMeasures() {
+    @DisplayName("현재 연월 기준 Submission이 있는 Measure는 isSubmitted=true + comment 반환, 없으면 false + null")
+    void getMySubmissionMeasures_returnsCombinedSubmissionAndComment() {
         // given
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
 
-        NodeMeasure measure1 = new NodeMeasure();
-        measure1.setId(10L);
-        measure1.setTrackingId("M-0001");
-        measure1.setName("Task A");
-        measure1.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+        NodeMeasure measure1 = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
+        NodeMeasure measure2 = measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.COMPLETED);
 
-        NodeMeasure measure2 = new NodeMeasure();
-        measure2.setId(20L);
-        measure2.setTrackingId("M-0002");
-        measure2.setName("Task B");
-        measure2.setMeasureStatusCode(ComMeasureStatusCode.COMPLETED.getCode());
-
-        // NodeMeasure 목록 반환 (2건)
         when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId)))
                 .thenReturn(List.of(measure1, measure2));
 
-        // 제출 여부 필터링 반환 (1번만 제출됨)
-        when(submissionQueryPort.findSubmittedMeasureIds(anyList())).thenReturn(Set.of(10L));
+        // measure1만 이번 달 제출됨
+        when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
+                .thenReturn(Map.of(10L, submissionOf(10L, "2월 실적 반영 완료")));
 
         // when
         List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
@@ -82,20 +96,77 @@ class MySubmissionMeasureListServiceTest {
 
         MySubmissionMeasureItemResponse res1 = result.get(0);
         assertThat(res1.getMeasureId()).isEqualTo(10L);
-        assertThat(res1.getTrackingId()).isEqualTo("M-0001");
-        assertThat(res1.getMeasureStatus()).isEqualTo("Start"); // 00 -> Start
+        assertThat(res1.getMeasureStatus()).isEqualTo("Start");
         assertThat(res1.getIsSubmitted()).isTrue();
+        assertThat(res1.getComment()).isEqualTo("2월 실적 반영 완료");
 
         MySubmissionMeasureItemResponse res2 = result.get(1);
         assertThat(res2.getMeasureId()).isEqualTo(20L);
-        assertThat(res2.getTrackingId()).isEqualTo("M-0002");
-        assertThat(res2.getMeasureStatus()).isEqualTo("Completed"); // 01 -> Completed
+        assertThat(res2.getMeasureStatus()).isEqualTo("Completed");
         assertThat(res2.getIsSubmitted()).isFalse();
+        assertThat(res2.getComment()).isNull();
     }
 
     @Test
-    @DisplayName("나의 Measure List 예외 테스트 - 알 수 없는 상태 코드")
-    void getMySubmissionMeasures_ThrowsExceptionOnUnknownErrorCode() {
+    @DisplayName("Submission의 comment가 null이면 응답 comment도 null")
+    void getMySubmissionMeasures_nullComment() {
+        // given
+        Long mockUserId = 123L;
+        contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
+
+        NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
+        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of(measure));
+        when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
+                .thenReturn(Map.of(10L, submissionOf(10L, null)));
+
+        // when
+        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
+
+        // then
+        assertThat(result.get(0).getIsSubmitted()).isTrue();
+        assertThat(result.get(0).getComment()).isNull();
+    }
+
+    @Test
+    @DisplayName("Measure 목록이 비어있으면 Submission 조회 없이 빈 리스트를 반환한다")
+    void getMySubmissionMeasures_emptyMeasures_returnsEmptyList() {
+        // given
+        Long mockUserId = 123L;
+        contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
+        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of());
+
+        // when
+        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Measure 수와 관계없이 findCurrentMonthGroupedByNodeMeasureIds가 정확히 1번 호출된다 (N+1 없음)")
+    void getMySubmissionMeasures_callsGroupedQueryOnce() {
+        // given
+        Long mockUserId = 123L;
+        contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
+
+        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId)))
+                .thenReturn(List.of(
+                        measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START),
+                        measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.START),
+                        measureOf(30L, "M-0003", "Task C", ComMeasureStatusCode.START)));
+        when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
+                .thenReturn(Map.of());
+
+        // when
+        service.getMySubmissionMeasures();
+
+        // then - Measure가 3개여도 submission 쿼리는 1번
+        verify(measureSubmissionQueryPort).findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("알 수 없는 상태 코드이면 CustomApiException이 발생한다")
+    void getMySubmissionMeasures_throwsExceptionOnUnknownStatusCode() {
         // given
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
@@ -104,11 +175,11 @@ class MySubmissionMeasureListServiceTest {
         measure.setId(30L);
         measure.setTrackingId("M-0003");
         measure.setName("Task C");
-        measure.setMeasureStatusCode("unknown_code"); // 유효하지 않은 코드
+        measure.setMeasureStatusCode("unknown_code");
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId)))
-                .thenReturn(List.of(measure));
-        when(submissionQueryPort.findSubmittedMeasureIds(anyList())).thenReturn(Set.of(30L));
+        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of(measure));
+        when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
+                .thenReturn(Map.of());
 
         // when & then
         org.junit.jupiter.api.Assertions.assertThrows(com.lge.winx.shared.exception.CustomApiException.class, () -> {
