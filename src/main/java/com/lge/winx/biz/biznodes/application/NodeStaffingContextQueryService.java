@@ -98,7 +98,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         List<StaffingUserDto> pmoCandidates = new ArrayList<>();
 
         for (UserStaffingDto candidate : candidates) {
-            StaffingUserDto dto = toStaffingUserResponse(candidate, codeMaps);
+            StaffingUserDto dto = toStaffingUserResponse(candidate, codeMaps, true);
             if (dto == null) {
                 continue;
             }
@@ -227,17 +227,31 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
     private NodeStaffingDto buildStaffingResponse(NodeContextDto context,
             Map<Long, UserStaffingDto> staffingUserById, CodeMaps codeMaps) {
         NodeStaffingDto staffing = new NodeStaffingDto();
-        staffing.setPmo(toStaffingUserResponse(staffingUserById.get(context.getPmoId()), codeMaps));
-        staffing.setModuleLeader(toStaffingUserResponse(
-                staffingUserById.get(context.getModuleLeaderId()), codeMaps));
-        staffing.setModuleController(toStaffingUserResponse(
-                staffingUserById.get(context.getModuleControllerId()), codeMaps));
-        staffing.setBoardCoach(toStaffingUserResponse(staffingUserById.get(context.getBoardCoachId()), codeMaps));
-        staffing.setMeasureOwner(toStaffingUserResponse(staffingUserById.get(context.getMeasureOwnerId()), codeMaps));
+        staffing.setPmo(toAssignedStaffingUser(context.getPmoId(), staffingUserById, codeMaps, MIN_PMO));
+        staffing.setModuleLeader(
+                toAssignedStaffingUser(context.getModuleLeaderId(), staffingUserById, codeMaps, MIN_MODULE_LEADER));
+        staffing.setModuleController(toAssignedStaffingUser(
+                context.getModuleControllerId(), staffingUserById, codeMaps, MIN_MEASURE_CONTROLLER));
+        staffing.setBoardCoach(
+                toAssignedStaffingUser(context.getBoardCoachId(), staffingUserById, codeMaps, MIN_BOARD_COACH));
+        staffing.setMeasureOwner(
+                toAssignedStaffingUser(context.getMeasureOwnerId(), staffingUserById, codeMaps, MIN_MEASURE_OWNER));
         return staffing;
     }
 
-    private StaffingUserDto toStaffingUserResponse(UserStaffingDto dto, CodeMaps codeMaps) {
+    private StaffingUserDto toAssignedStaffingUser(Long userId, Map<Long, UserStaffingDto> staffingUserById,
+            CodeMaps codeMaps, int minRoleLevel) {
+        if (userId == null) {
+            return null;
+        }
+        UserStaffingDto dto = staffingUserById.get(userId);
+        if (dto == null) {
+            return StaffingUserDto.of(userId, null, null, null, null, null, false);
+        }
+        return toStaffingUserResponse(dto, codeMaps, isEligibleForRole(dto, minRoleLevel));
+    }
+
+    private StaffingUserDto toStaffingUserResponse(UserStaffingDto dto, CodeMaps codeMaps, boolean eligible) {
         if (dto == null) {
             return null;
         }
@@ -251,7 +265,18 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 ? CodeNameDto.of(dto.getRoleCode(), dto.getRoleName())
                 : null;
         return StaffingUserDto.of(dto.getUserId(), dto.getUserName(), dto.getEmail(),
-                department, position, role);
+                department, position, role, eligible);
+    }
+
+    private boolean isEligibleForRole(UserStaffingDto dto, int minRoleLevel) {
+        if (dto == null) {
+            return false;
+        }
+        Role role = Role.fromCode(dto.getRoleCode());
+        return Boolean.TRUE.equals(dto.getUserActive())
+                && Boolean.TRUE.equals(dto.getUserBusinessActive())
+                && role != null
+                && role.getLevel() >= minRoleLevel;
     }
 
     private int roleRank(String roleCode) {

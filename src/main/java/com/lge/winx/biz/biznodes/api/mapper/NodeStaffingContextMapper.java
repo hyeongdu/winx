@@ -96,7 +96,8 @@ public final class NodeStaffingContextMapper {
                 user.getEmail(),
                 toResponse(user.getDepartment()),
                 toResponse(user.getPosition()),
-                toResponse(user.getRole()));
+                toResponse(user.getRole()),
+                user.getEligible());
     }
 
     private static CodeNameResponse toResponse(CodeNameDto codeName) {

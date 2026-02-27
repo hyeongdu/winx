@@ -48,18 +48,19 @@ public class NodeStaffingUserQuerydslRepository {
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
-                        user.id,
+                        userBusiness.userId,
                         user.name,
                         user.email,
                         user.departmentCode,
                         user.positionCode,
                         role.code,
-                        role.name))
+                        role.name,
+                        user.isActive,
+                        userBusiness.isActive))
                 .from(userBusiness)
-                .join(user).on(user.id.eq(userBusiness.userId).and(user.isActive.isTrue()))
-                .leftJoin(role).on(role.code.eq(userBusiness.roleCode).and(role.isActive.isTrue()))
+                .leftJoin(user).on(user.id.eq(userBusiness.userId))
+                .leftJoin(role).on(role.code.eq(userBusiness.roleCode))
                 .where(userBusiness.nodeBusinessId.eq(businessId)
-                        .and(userBusiness.isActive.isTrue())
                         .and(userBusiness.userId.in(userIds)))
                 .fetch();
     }
