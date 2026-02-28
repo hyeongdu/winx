@@ -55,6 +55,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
 
         private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission) {
                 boolean isSubmitted = submission != null;
+                Long submissionId = isSubmitted ? submission.getId() : null;
                 String comment = isSubmitted ? submission.getComment() : null;
 
                 return MySubmissionMeasureItemResponse.builder()
@@ -64,6 +65,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .measureStatus(
                                                 ComMeasureStatusCode.fromCode(measure.getMeasureStatusCode()).getName())
                                 .isSubmitted(isSubmitted)
+                                .submissionId(submissionId)
                                 .comment(comment)
                                 .deadline(LocalDate.now()) // TODO: 실제 마감일 로직으로 교체 필요
                                 .canSubmit(true) // TODO: 실제 제출 가능 여부 로직으로 교체 필요

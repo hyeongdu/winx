@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,9 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 List<PotentialStatusDetailResponse> planDetails = buildPlanDetails(measureId);
 
                 // 2. Act/FC 행: bulk 조회 후 year별 그룹핑
-                List<PotentialStatusDetailResponse> actFcDetails = buildActFcDetails(measureId);
+                ActFcResult actFcResult = buildActFcDetails(measureId);
+                List<PotentialStatusDetailResponse> actFcDetails = actFcResult.details();
+                LocalDateTime fetchedAt = actFcResult.fetchedAt();
 
                 // 3. Plan + ActFc 기준으로 표시해야 할 year 목록 수집 (insertion-order 유지)
                 List<Integer> referenceYears = Stream.concat(
@@ -67,11 +70,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
 
                 return List.of(
-                                toRow("Plan", planDetails),
-                                toRow("Act/FC", actFcDetails),
-                                toRow("Previous Month", pmDetails),
-                                toRow("vs Plan", vsPlanDetails),
-                                toRow("vs PM", vsPmDetails));
+                                toRow("Plan", null, planDetails),
+                                toRow("Act/FC", fetchedAt, actFcDetails),
+                                toRow("Previous Month", null, pmDetails),
+                                toRow("vs Plan", null, vsPlanDetails),
+                                toRow("vs PM", null, vsPmDetails));
         }
 
         /**
@@ -123,32 +126,38 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
 
         // ── Act/FC ────────────────────────────────────────────────────────────────
 
-        private List<PotentialStatusDetailResponse> buildActFcDetails(Long measureId) {
+        private ActFcResult buildActFcDetails(Long measureId) {
                 List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
                 if (potentials.isEmpty()) {
-                        return List.of();
+                        return new ActFcResult(List.of(), null);
                 }
 
                 // AC0000 제외 후 ID 추출
-                List<Long> potentialIds = potentials.stream()
+                List<MeasurePotential> filtered = potentials.stream()
                                 .filter(p -> !EXCLUDED_ACCOUNT_CODE.equals(p.getMeasureAccountCode()))
-                                .map(MeasurePotential::getId)
                                 .toList();
-                if (potentialIds.isEmpty()) {
-                        return List.of();
+                if (filtered.isEmpty()) {
+                        return new ActFcResult(List.of(), null);
                 }
+
+                // 조회 일시를 fetchedAt으로 사용 (클라이언트 제출 시 stale 검증 기준)
+                LocalDateTime fetchedAt = AppClock.nowDateTime();
+
+                List<Long> potentialIds = filtered.stream().map(MeasurePotential::getId).toList();
 
                 // N+1 방지: potential ID 목록으로 detail 한 번에 bulk 조회
                 List<MeasurePotentialDetail> allDetails = measurePotentialDetailQueryPort
                                 .findByMeasurePotentialIdIn(potentialIds);
 
                 // year별 그룹핑 후 월별 합산
-                return sumByYear(allDetails.stream()
+                List<PotentialStatusDetailResponse> details = sumByYear(allDetails.stream()
                                 .<MonthlyAmounts>map(d -> new MonthlyAmounts(d.getYear(),
                                                 d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
                                                 d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
                                                 d.getAmountSep(), d.getAmountOct(), d.getAmountNov(), d.getAmountDec()))
                                 .toList());
+
+                return new ActFcResult(details, fetchedAt);
         }
 
         // ── Previous Month ────────────────────────────────────────────────────────
@@ -279,10 +288,12 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
-        private PotentialStatusItemResponse toRow(String category, List<PotentialStatusDetailResponse> details) {
+        private PotentialStatusItemResponse toRow(String category, LocalDateTime fetchedAt,
+                        List<PotentialStatusDetailResponse> details) {
                 return PotentialStatusItemResponse.builder()
                                 .category(category)
                                 .currency(null) // TODO: 통화 정보 연동 시 교체
+                                .fetchedAt(fetchedAt)
                                 .details(details)
                                 .build();
         }
@@ -295,7 +306,13 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 return nullSafe(minuend).subtract(nullSafe(subtrahend));
         }
 
-        // ── Inner record ──────────────────────────────────────────────────────────
+        // ── Inner records ───────────────────────────────────────────────────────────
+
+        /** Act/FC 조회 결과: 상세 목록 + stale 검증 기준 시점 */
+        private record ActFcResult(
+                        List<PotentialStatusDetailResponse> details,
+                        LocalDateTime fetchedAt) {
+        }
 
         private record MonthlyAmounts(
                         Integer year,

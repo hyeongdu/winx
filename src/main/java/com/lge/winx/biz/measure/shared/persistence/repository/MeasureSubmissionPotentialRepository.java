@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface MeasureSubmissionPotentialRepository extends JpaRepository<MeasureSubmissionPotential, Long> {
 
     List<MeasureSubmissionPotential> findByMeasureSubmissionId(Long measureSubmissionId);
+
+    void deleteByMeasureSubmissionId(Long measureSubmissionId);
 }
