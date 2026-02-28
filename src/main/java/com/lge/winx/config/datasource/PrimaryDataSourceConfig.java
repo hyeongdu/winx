@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
                 "com.lge.winx.biz",
                 "com.lge.winx.content",
                 "com.lge.winx.shared",
-                "com.lge.winx.entity"
+                "com.lge.winx.entity",
+                "com.lge.winx.fx"
         },
         entityManagerFactoryRef = "primaryEntityManagerFactory",
         transactionManagerRef = "primaryTransactionManager"
@@ -35,7 +36,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         "com.lge.winx.biz",
         "com.lge.winx.content",
         "com.lge.winx.shared",
-        "com.lge.winx.entity"
+        "com.lge.winx.entity",
+        "com.lge.winx.fx"
 })
 public class PrimaryDataSourceConfig {
 
@@ -66,7 +68,8 @@ public class PrimaryDataSourceConfig {
                         "com.lge.winx.biz",
                         "com.lge.winx.content",
                         "com.lge.winx.common",
-                        "com.lge.winx.shared"
+                        "com.lge.winx.shared",
+                        "com.lge.winx.fx"
                 )
                 .persistenceUnit("primary")
                 .build();

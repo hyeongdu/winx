@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.potential.application.port;
+package com.lge.winx.biz.measure.potential.persistence.port;
 
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;

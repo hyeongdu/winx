@@ -16,6 +16,9 @@ public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
 
     private final ExchangeRateJpaRepository exchangeRateJpaRepository;
 
+    private static final String DEFAULT_SUBSIDIARY = "HQ";
+    private static final String DEFAULT_EXCHANGE_TYPE = "TTM";
+
     @Override
     public List<ExchangeRate> findRatesWithFallback(
             Long nodeBusinessId,
@@ -26,9 +29,12 @@ public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
             String subsidiary,
             String exchangeType) {
 
+        String resolvedSubsidiary = subsidiary != null ? subsidiary : DEFAULT_SUBSIDIARY;
+        String resolvedExchangeType = exchangeType != null ? exchangeType : DEFAULT_EXCHANGE_TYPE;
+
         List<ExchangeRate> list = nodeBusinessId == null
-                ? exchangeRateJpaRepository.findGlobalRates(startYear, endYear, fromCurrencyCode, toCurrencyCode, subsidiary, exchangeType)
-                : exchangeRateJpaRepository.findRatesWithFallback(startYear, endYear, fromCurrencyCode, toCurrencyCode, subsidiary, exchangeType, nodeBusinessId);
+                ? exchangeRateJpaRepository.findGlobalRates(startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedSubsidiary, resolvedExchangeType)
+                : exchangeRateJpaRepository.findRatesWithFallback(startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedSubsidiary, resolvedExchangeType, nodeBusinessId);
 
         // 연도별 1건만: node_business_id 있음(전용) 우선, 없음(글로벌) 후순
         Comparator<ExchangeRate> businessFirst = Comparator.comparing(
