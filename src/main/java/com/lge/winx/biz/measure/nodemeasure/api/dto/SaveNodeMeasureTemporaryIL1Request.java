@@ -38,4 +38,7 @@ public class SaveNodeMeasureTemporaryIL1Request {
 
     @Schema(description = "Potential Plan 목록")
     private List<@Valid PotentialPlanItemRequest> potentialPlanList;
+
+    @Schema(description = "통화 코드 (미입력 시 KRW)", example = "KRW", allowableValues = {"KRW", "USD", "EUR"})
+    private String currency;
 }

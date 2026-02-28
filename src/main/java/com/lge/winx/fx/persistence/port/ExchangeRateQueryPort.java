@@ -14,8 +14,8 @@ public interface ExchangeRateQueryPort {
      * 연도별 1건씩 반환 (우선순위 적용 후).
      *
      * @param nodeBusinessId null이면 글로벌만
-     * @param subsidiary    null이면 HQ (호출 전 resolve)
-     * @param exchangeType  null이면 TTM (호출 전 resolve)
+     * @param subsidiary    null이면 adapter에서 HQ로 처리
+     * @param exchangeType  null이면 adapter에서 TTM으로 처리
      */
     List<ExchangeRate> findRatesWithFallback(
             Long nodeBusinessId,

@@ -2,7 +2,7 @@ package com.lge.winx.biz.measure.potential.persistence.adapter;
 
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;
-import com.lge.winx.biz.measure.potential.application.port.MeasurePotentialPlanCommandPort;
+import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialPlanDetailRepository;

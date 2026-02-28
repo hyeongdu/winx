@@ -4,13 +4,19 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemReque
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.UpdateTaskPlanDateRequest;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveChangeFlags;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveHistoryLogCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureIL1TemporarySaveHistoryLogUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;
-import com.lge.winx.biz.measure.potential.application.port.MeasurePotentialPlanCommandPort;
+import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskPlan;
@@ -30,6 +36,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import org.springframework.util.StringUtils;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -57,6 +64,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final MeasurePotentialPlanCommandPort measurePotentialPlanCommandPort;
     private final ProcessTemporarySaveSystemLogUseCase processTemporarySaveSystemLogUseCase;
     private final UserBusinessQueryPort userBusinessQueryPort;
+    // TODO : 활성화 예정
+    // private final MeasureIL1TemporarySaveHistoryLogUseCase measureIL1TemporarySaveHistoryLogUseCase;
+    private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
+    // TODO : 활성화 예정
+    //private final PotentialCurrencyChangeUseCase potentialCurrencyChangeUseCase;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
@@ -84,21 +96,118 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return measure.getId();
     }
 
-    /** IL2 이상 전용: 전체 필수값 검증. 공통 저장 후 Process(02) 임시저장 SysLog(DETAILING_PLAN) 저장. */
+    /** IL2 이상 전용: 전체 필수값 검증. 공통 저장 후 Process(02) 임시저장 SysLog(DETAILING_PLAN) 저장. measure 필드 변경 시 이력 UseCase 호출. */
     private Long executeForIL2OrAbove(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         // IL2+ 호출 시 요청 필드 전체 필수(customized, frequency, account, description, assumption, taskPlanList, potentialPlanList)
         validateAllDataRequiredForIL1(request);
-        // 공통: IL1 스키마 update + task plan + potential plan 저장
+        String toCurrencyCode = resolveCurrencyCode(request.getCurrency());
+        // measure 업데이트 전에 변경 여부 감지 (이력 UseCase는 호출 전에 이미 업데이트되므로 비교 불가)
+        MeasureTemporarySaveChangeFlags changeFlags = detectMeasureFieldChanges(measure, request, toCurrencyCode);
+
+        // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
         applyCommonTemporarySave(request, measure.getId(), regId);
+
+        // MEASURE - UPDATE[ACT/FC]  연동
+        // frequency/customized/description/assumption 4개 필드 변경 시에만 이력·로그 UseCase 호출
+        recordTemporarySaveHistoryLogIfNeeded(measure, request, regId, changeFlags);
+        // 포덴셜 - UPDATE[ACT/FC]  연동
+        String fromCurrencyCode = measure.getCurrencyCode();
+        // currency 변경의 경우 호출
+        applyPotentialCurrencyChangeWhenChanged(measure, fromCurrencyCode, toCurrencyCode);
+        // TASK - - UPDATE[ACT/FC]  연동
+        // IL2 이상일 때 Task Plan별 계획일 업데이트 UseCase 호출 (내부에서 검증·이력 처리)
+        updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList());
+
         // IL2 이상일 때만 Process(02) 임시저장 SysLog 저장(detail=DETAILING_PLAN)
         saveTemporarySaveSysLogIfNeeded(measure.getMeasureLevelCode(), measure.getNodeBusinessId(), measure.getId());
         return measure.getId();
+    }
+
+    /** IL2 임시저장 시 measure 6개 필드 대비 요청값 변경 여부 감지 (업데이트 전 호출) */
+    private MeasureTemporarySaveChangeFlags detectMeasureFieldChanges(
+            NodeMeasure measure, SaveNodeMeasureTemporaryIL1Request request, String toCurrencyCode) {
+        MeasureTemporarySaveChangeFlags flags = new MeasureTemporarySaveChangeFlags();
+        flags.setChangedFrequency(!Objects.equals(measure.getMeasureFrequencyCode(), request.getMeasureFrequencyCode()));
+        flags.setChangedCustomized(!Objects.equals(measure.getMeasureCustomizedCode(), request.getMeasureCustomizedCode()));
+        flags.setChangedDescription(!Objects.equals(measure.getDescription(), request.getDescription()));
+        flags.setChangedAssumption(!Objects.equals(measure.getAssumptionOfMeasure(), request.getAssumptionOfMeasure()));
+        flags.setChangedCurrency(!Objects.equals(measure.getCurrencyCode(), toCurrencyCode));
+        flags.setChangedMeasureAccount(!Objects.equals(measure.getMeasureAccountCode(), request.getMeasureAccountCode()));
+        return flags;
+    }
+
+    /** IL2 이상: 요청의 Task Plan 목록별로 계획일 업데이트 UseCase 호출 (trackingId = plan의 trackingId, 내부 검증) */
+    private void updateTaskPlanDatesForIL2(Long measureId, List<TaskPlanItemRequest> taskPlanList) {
+        if (taskPlanList == null || taskPlanList.isEmpty()) {
+            return;
+        }
+        for (TaskPlanItemRequest item : taskPlanList) {
+            UpdateTaskPlanDateRequest dateRequest = UpdateTaskPlanDateRequest.builder()
+                    .measureId(measureId)
+                    .trackingId(item.getTrackingId())
+                    .planStartDate(item.getStartDate())
+                    .planEndDate(item.getEndDate())
+                    .build();
+            taskPlanDateUpdateUseCase.updateTaskPlanDate(dateRequest);
+        }
+    }
+
+    /** frequency/customized/description/assumption 4개 필드 중 변경된 경우에만 이력·로그 UseCase 호출 */
+    private void recordTemporarySaveHistoryLogIfNeeded(NodeMeasure measure, SaveNodeMeasureTemporaryIL1Request request,
+            String regId, MeasureTemporarySaveChangeFlags changeFlags) {
+        if (!changeFlags.isAnyOfFourFieldsForHistoryChanged()) {
+            return;
+        }
+        MeasureTemporarySaveHistoryLogCommand historyLogCommand = buildTemporarySaveHistoryLogCommand(
+                measure.getId(), measure.getNodeBusinessId(), measure.getMeasureLevelCode(), regId,
+                request.getMeasureFrequencyCode(), request.getMeasureCustomizedCode(), request.getDescription(),
+                request.getAssumptionOfMeasure(),
+                changeFlags.isChangedFrequency(), changeFlags.isChangedCustomized(), changeFlags.isChangedDescription(),
+                changeFlags.isChangedAssumption());
+        // TODO : 개발 완료 시, 활성화 예정
+        //measureIL1TemporarySaveHistoryLogUseCase.recordTemporarySaveChange(historyLogCommand);
+    }
+
+    /** IL2 임시저장 이력·로그용 Command 생성 (4개 필드 적용값 + 변경 플래그) */
+    private MeasureTemporarySaveHistoryLogCommand buildTemporarySaveHistoryLogCommand(
+            Long measureId, Long nodeBusinessId, String measureLevelCode, String requesterId,
+            String measureFrequencyCode, String measureCustomizedCode, String description, String assumptionOfMeasure,
+            boolean isChangedFrequency, boolean isChangedCustomized, boolean isChangedDescription,
+            boolean isChangedAssumptionOfMeasure) {
+        MeasureTemporarySaveHistoryLogCommand command = new MeasureTemporarySaveHistoryLogCommand();
+        command.setMeasureId(measureId);
+        command.setNodeBusinessId(nodeBusinessId);
+        command.setMeasureLevelCode(measureLevelCode);
+        command.setRequesterId(requesterId);
+        command.setMeasureFrequencyCode(measureFrequencyCode);
+        command.setMeasureCustomizedCode(measureCustomizedCode);
+        command.setDescription(description);
+        command.setAssumptionOfMeasure(assumptionOfMeasure);
+        command.setChangedFrequency(isChangedFrequency);
+        command.setChangedCustomized(isChangedCustomized);
+        command.setChangedDescription(isChangedDescription);
+        command.setChangedAssumptionOfMeasure(isChangedAssumptionOfMeasure);
+        return command;
+    }
+
+    /** IL2+ 통화 변경 시 potential 반영(plan_potential 환율 적용 + measure_potential·이력). */
+    // TODO : 활성화 예정
+    private void applyPotentialCurrencyChangeWhenChanged(NodeMeasure measure, String fromCurrencyCode, String toCurrencyCode) {
+        // if (!fromCurrencyCode.equals(toCurrencyCode)) {
+        //     potentialCurrencyChangeUseCase.applyCurrencyChange(
+        //             measure.getId(),
+        //             measure.getNodeBusinessId(),
+        //             CurrencyCode.fromCode(fromCurrencyCode),
+        //             CurrencyCode.fromCode(toCurrencyCode));
+        // }
     }
 
     /**
      * 공통 임시저장 처리: IL1 measure 컬럼 update → task plan 삭제/수정/추가 → potential plan(및 detail) 삭제/수정/추가.
      */
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
+        // 통화 코드: 미입력 시 KRW
+        String currencyCode = resolveCurrencyCode(request.getCurrency());
         // IL1 스키마 기준 임시저장 컬럼 update
         nodeMeasureCommandPort.updateTemporaryForIL1(
                 measureId,
@@ -107,6 +216,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 request.getMeasureAccountCode(),
                 request.getDescription(),
                 request.getAssumptionOfMeasure(),
+                currencyCode,
                 regId
         );
 
@@ -124,6 +234,18 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             savePotentialPlans(measureId, potentialCommands, regId);
         } else {
             measurePotentialPlanCommandPort.insertAll(measureId, potentialCommands, regId);
+        }
+    }
+
+    /** 통화 코드 해석: null/blank면 KRW, 아니면 CurrencyCode 검증 후 코드 반환 */
+    private String resolveCurrencyCode(String currency) {
+        if (!StringUtils.hasText(currency)) {
+            return CurrencyCode.KRW.getCode();
+        }
+        try {
+            return CurrencyCode.fromCode(currency).getCode();
+        } catch (IllegalArgumentException e) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
     }
 
