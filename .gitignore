@@ -71,3 +71,11 @@ build_log*.txt
 full_build_log*.txt
 build_test_log.txt
 compile_output*.txt
+
+
+### Cursor
+.cursor/*
+.cursorrules
+
+### summary
+.weekly/

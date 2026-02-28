@@ -1,9 +1,10 @@
-package com.lge.winx.common.persistence.entity;
+package com.lge.winx.fx.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -31,6 +32,9 @@ public class Currency {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
+
+    @Column(name = "default_exchange_rate", precision = 18, scale = 4)
+    private BigDecimal defaultExchangeRate;
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
