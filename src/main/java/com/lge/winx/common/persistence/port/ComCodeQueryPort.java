@@ -3,7 +3,6 @@ package com.lge.winx.common.persistence.port;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
 import com.lge.winx.common.persistence.entity.CostCenter;
-import com.lge.winx.common.persistence.entity.Currency;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import java.util.List;
 
@@ -22,6 +21,4 @@ public interface ComCodeQueryPort {
     List<LegalEntity> findLegalEntitiesByCodes(List<String> codes);
 
     List<CostCenter> findCostCentersByCodes(List<String> codes);
-
-    List<Currency> findActiveCurrencies();
 }

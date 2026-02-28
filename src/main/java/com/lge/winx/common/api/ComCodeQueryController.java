@@ -4,7 +4,6 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureLevelItemRes
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelQueryUseCase;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
-import com.lge.winx.common.api.dto.CurrencyResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,14 +55,6 @@ public class ComCodeQueryController {
     public BaseResDto<List<ComCodeResponse>> getCostCenter(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         List<ComCodeResponse> result = comCodeQueryUseCase.getCostCenter(lang);
-        return BaseResDto.success(result);
-    }
-
-    @Operation(summary = "통화 목록 조회", description = "통화 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
-    @GetMapping("/currency")
-    public BaseResDto<List<CurrencyResponse>> getCurrencyList(
-            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<CurrencyResponse> result = comCodeQueryUseCase.getCurrencyList(lang);
         return BaseResDto.success(result);
     }
 

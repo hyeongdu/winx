@@ -2,11 +2,9 @@ package com.lge.winx.common.application;
 
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.api.dto.ComGroupCodeResponse;
-import com.lge.winx.common.api.dto.CurrencyResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
-import com.lge.winx.common.persistence.entity.Currency;
 import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -72,13 +70,6 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
                 .orElse(null);
     }
 
-    @Override
-    public List<CurrencyResponse> getCurrencyList(String lang) {
-        return comCodeQueryPort.findActiveCurrencies().stream()
-                .map(e -> toCurrencyResponse(e, lang))
-                .toList();
-    }
-
     private boolean isEnglish(String lang) {
         return lang != null && lang.toLowerCase().startsWith(LANG_EN);
     }
@@ -109,15 +100,6 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
         return ComCodeResponse.builder()
                 .code(code)
                 .name(resolveName(name, nameEn, lang))
-                .build();
-    }
-
-    private CurrencyResponse toCurrencyResponse(Currency e, String lang) {
-        return CurrencyResponse.builder()
-                .code(e.getCode())
-                .name(resolveName(e.getName(), e.getNameEn(), lang))
-                .description(e.getDescription())
-                .sortOrder(e.getSortOrder())
                 .build();
     }
 }

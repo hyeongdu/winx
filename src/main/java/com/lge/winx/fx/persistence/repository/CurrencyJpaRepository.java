@@ -1,6 +1,6 @@
-package com.lge.winx.common.persistence.repository;
+package com.lge.winx.fx.persistence.repository;
 
-import com.lge.winx.common.persistence.entity.Currency;
+import com.lge.winx.fx.persistence.entity.Currency;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
