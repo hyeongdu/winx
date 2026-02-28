@@ -38,7 +38,7 @@ public class AttachmentCommandService implements UploadAttachmentUseCase, Delete
     @Transactional
     public List<AttachmentItemResponse> upload(
             String attachTypeCode,
-            Long refTableId,
+            Long refId,
             List<MultipartFile> files,
             String requesterId
     ) {
@@ -62,9 +62,9 @@ public class AttachmentCommandService implements UploadAttachmentUseCase, Delete
 
             Attachment attachment = new Attachment();
             attachment.setAttachTypeCode(attachTypeCode);
-            attachment.setRefTableId(refTableId);
+            attachment.setRefId(refId);
             attachment.setName(file.getOriginalFilename());
-            attachment.setUrl(relativeKey);
+            attachment.setFilePath(relativeKey);
             attachment.setRegId(requesterId);
             attachment.setIsDeleted(false);
 
@@ -79,7 +79,7 @@ public class AttachmentCommandService implements UploadAttachmentUseCase, Delete
     public Resource download(Long id) {
         Attachment attachment = attachmentQueryPort.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.ATTACHMENT_NOT_FOUND, "id: " + id));
-        return fileStoragePort.loadAsResource(attachment.getUrl());
+        return fileStoragePort.loadAsResource(attachment.getFilePath());
     }
 
     @Override
@@ -102,9 +102,9 @@ public class AttachmentCommandService implements UploadAttachmentUseCase, Delete
         return AttachmentItemResponse.builder()
                 .id(attachment.getId())
                 .attachTypeCode(attachment.getAttachTypeCode())
-                .refTableId(attachment.getRefTableId())
+                .refId(attachment.getRefId())
                 .name(attachment.getName())
-                .url(attachment.getUrl())
+                .filePath(attachment.getFilePath())
                 .build();
     }
 }

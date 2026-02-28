@@ -8,5 +8,5 @@ public interface AttachmentQueryPort {
 
     Optional<Attachment> findById(Long id);
 
-    List<Attachment> findByRefTableIdAndAttachTypeCode(Long refTableId, String attachTypeCode);
+    List<Attachment> findByRefIdAndAttachTypeCode(Long refId, String attachTypeCode);
 }

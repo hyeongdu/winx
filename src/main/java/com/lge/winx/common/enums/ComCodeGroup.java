@@ -28,6 +28,8 @@ public enum ComCodeGroup {
     SYSTEM_LOG_ACTION_TYPE_CODE("system_log_action_type_code"),
     /** 시스템 로그 메뉴 타입 (system_log.system_log_menu_type_code) */
     SYSTEM_LOG_MENU_TYPE_CODE("system_log_menu_type_code"),
+    /** 첨부파일 구분 코드 (attachment.attach_type_code) */
+    ATTACHMENT_TYPE_CODE("attachment_type_code"),
     ;
 
     /** com_group_code.group_code / com_code.group_code 값 */

@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
@@ -13,7 +14,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "attachment")
+@Table(
+    name = "attachment",
+    indexes = {
+        @Index(name = "idx_ref_id", columnList = "ref_id"),
+        @Index(name = "idx_attach_type", columnList = "attach_type_code")
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -27,15 +34,15 @@ public class Attachment {
     @Column(name = "attach_type_code", length = 50, nullable = false)
     private String attachTypeCode;
 
-    @Column(name = "ref_table_id")
-    private Long refTableId;
+    @Column(name = "ref_id", nullable = false)
+    private Long refId;
 
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
-    // Stores relative key, not absolute path.
-    @Column(name = "url", length = 500, nullable = false)
-    private String url;
+    /** 첨부파일경로 (파일명 포함, UUID로 고유값 관리) */
+    @Column(name = "file_path", length = 500, nullable = false, unique = true)
+    private String filePath;
 
     @Column(name = "content", length = 500)
     private String content;

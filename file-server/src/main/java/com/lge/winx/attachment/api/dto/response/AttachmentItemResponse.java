@@ -16,11 +16,11 @@ public class AttachmentItemResponse {
     private String attachTypeCode;
 
     @Schema(description = "Reference table ID", example = "1001")
-    private Long refTableId;
+    private Long refId;
 
     @Schema(description = "Original file name", example = "guide.pdf")
     private String name;
 
-    @Schema(description = "Relative storage key", example = "NOTICE/2026/02/uuid.pdf")
-    private String url;
+    @Schema(description = "File path (relative, UUID for uniqueness)", example = "NOTICE/2026/02/uuid.pdf")
+    private String filePath;
 }

@@ -20,7 +20,7 @@ public class AttachmentQueryAdapter implements AttachmentQueryPort {
     }
 
     @Override
-    public List<Attachment> findByRefTableIdAndAttachTypeCode(Long refTableId, String attachTypeCode) {
-        return attachmentJpaRepository.findAllByRefTableIdAndAttachTypeCodeAndIsDeletedFalse(refTableId, attachTypeCode);
+    public List<Attachment> findByRefIdAndAttachTypeCode(Long refId, String attachTypeCode) {
+        return attachmentJpaRepository.findAllByRefIdAndAttachTypeCodeAndIsDeletedFalse(refId, attachTypeCode);
     }
 }

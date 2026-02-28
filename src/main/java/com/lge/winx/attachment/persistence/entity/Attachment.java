@@ -11,8 +11,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * 시스템 관리 첨부파일
+ */
 @Entity
-@Table(name = "attachment")
+@Table(
+    name = "attachment"
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,33 +28,43 @@ public class Attachment {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "attach_type_code", length = 50)
+    /** 첨부파일구분코드 (com_code.group_code='attachment_type_code' 참조) */
+    @Column(name = "attach_type_code", nullable = false, length = 50)
     private String attachTypeCode;
 
-    @Column(name = "ref_table_id")
-    private Long refTableId;
+    /** 참조 테이블의 일련번호 */
+    @Column(name = "ref_id", nullable = false)
+    private Long refId;
 
-    @Column(name = "name", length = 200)
+    /** 첨부파일이름 */
+    @Column(name = "name", nullable = false, length = 200)
     private String name;
 
-    @Column(name = "url", length = 500)
-    private String url;
+    /** 첨부파일경로 (파일명 포함, UUID로 고유값 관리) */
+    @Column(name = "file_path", nullable = false, length = 500, unique = true)
+    private String filePath;
 
+    /** 내용 */
     @Column(name = "content", length = 500)
     private String content;
 
-    @Column(name = "is_deleted")
-    private Boolean isDeleted;
+    /** 삭제유무(TRUE:1 / FALSE:0) */
+    @Column(name = "is_deleted", nullable = false)
+    private Boolean isDeleted = false;
 
-    @Column(name = "reg_id", length = 255)
-    private String regId;
+    /** 등록자 ID */
+    @Column(name = "reg_id", nullable = false, length = 255)
+    private String regId = "SYSTEM";
 
-    @Column(name = "reg_dtm")
+    /** 등록일시 */
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
+    /** 수정자 ID */
     @Column(name = "upd_id", length = 255)
     private String updId;
 
+    /** 수정일시 */
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 }
