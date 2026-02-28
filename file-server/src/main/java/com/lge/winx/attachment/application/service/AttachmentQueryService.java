@@ -27,8 +27,8 @@ public class AttachmentQueryService implements GetAttachmentUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AttachmentItemResponse> getByRef(Long refTableId, String attachTypeCode) {
-        return attachmentQueryPort.findByRefTableIdAndAttachTypeCode(refTableId, attachTypeCode).stream()
+    public List<AttachmentItemResponse> getByRef(Long refId, String attachTypeCode) {
+        return attachmentQueryPort.findByRefIdAndAttachTypeCode(refId, attachTypeCode).stream()
                 .map(this::toItem)
                 .toList();
     }
@@ -37,9 +37,9 @@ public class AttachmentQueryService implements GetAttachmentUseCase {
         return AttachmentItemResponse.builder()
                 .id(attachment.getId())
                 .attachTypeCode(attachment.getAttachTypeCode())
-                .refTableId(attachment.getRefTableId())
+                .refId(attachment.getRefId())
                 .name(attachment.getName())
-                .url(attachment.getUrl())
+                .filePath(attachment.getFilePath())
                 .build();
     }
 }

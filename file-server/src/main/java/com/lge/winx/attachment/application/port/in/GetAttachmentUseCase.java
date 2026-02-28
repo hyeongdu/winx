@@ -7,5 +7,5 @@ public interface GetAttachmentUseCase {
 
     AttachmentItemResponse getById(Long id);
 
-    List<AttachmentItemResponse> getByRef(Long refTableId, String attachTypeCode);
+    List<AttachmentItemResponse> getByRef(Long refId, String attachTypeCode);
 }

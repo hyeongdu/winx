@@ -6,5 +6,5 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface UploadAttachmentUseCase {
 
-    List<AttachmentItemResponse> upload(String attachTypeCode, Long refTableId, List<MultipartFile> files, String requesterId);
+    List<AttachmentItemResponse> upload(String attachTypeCode, Long refId, List<MultipartFile> files, String requesterId);
 }

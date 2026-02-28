@@ -9,5 +9,5 @@ public interface AttachmentJpaRepository extends JpaRepository<Attachment, Long>
 
     Optional<Attachment> findByIdAndIsDeletedFalse(Long id);
 
-    List<Attachment> findAllByRefTableIdAndAttachTypeCodeAndIsDeletedFalse(Long refTableId, String attachTypeCode);
+    List<Attachment> findAllByRefIdAndAttachTypeCodeAndIsDeletedFalse(Long refId, String attachTypeCode);
 }

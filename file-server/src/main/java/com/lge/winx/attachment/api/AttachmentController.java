@@ -39,11 +39,11 @@ public class AttachmentController {
     @Operation(summary = "Upload attachments")
     public List<AttachmentItemResponse> upload(
             @RequestParam String attachTypeCode,
-            @RequestParam Long refTableId,
+            @RequestParam Long refId,
             @RequestParam("files") List<MultipartFile> files,
             @RequestHeader(name = "X-User-Id", defaultValue = "SYSTEM") String requesterId
     ) {
-        return uploadAttachmentUseCase.upload(attachTypeCode, refTableId, files, requesterId);
+        return uploadAttachmentUseCase.upload(attachTypeCode, refId, files, requesterId);
     }
 
     @GetMapping("/{id}")
@@ -55,10 +55,10 @@ public class AttachmentController {
     @GetMapping
     @Operation(summary = "Get attachment metadata list by ref")
     public List<AttachmentItemResponse> getByRef(
-            @RequestParam Long refTableId,
+            @RequestParam Long refId,
             @RequestParam String attachTypeCode
     ) {
-        return getAttachmentUseCase.getByRef(refTableId, attachTypeCode);
+        return getAttachmentUseCase.getByRef(refId, attachTypeCode);
     }
 
     @GetMapping("/{id}/download")
