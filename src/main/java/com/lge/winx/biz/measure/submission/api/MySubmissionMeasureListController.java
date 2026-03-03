@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Measure Submission (제출)", description = "나의 Measure 리스트 현황 및 실행/수익화 조회 통합 관련 API")
 @RestController
-@RequestMapping("/api/v2/measure-submissions")
+@RequestMapping("/v2/measure-submissions")
 @RequiredArgsConstructor
 @Validated
 public class MySubmissionMeasureListController {
