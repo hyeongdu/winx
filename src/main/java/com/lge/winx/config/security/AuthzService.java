@@ -1,7 +1,7 @@
 package com.lge.winx.config.security;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.access.persistence.port.FunctionRolePermissionQueryPort;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
@@ -20,10 +20,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthzService {
 
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     // TODO: function_role_permission
-    // TODO: Redis 캐시로 이관 (key: functionCode, value: 접근 가능한 roleCode 집합)
-    // TODO: 정책 변경 시 캐시 무효화 전략을 함께 적용합니다.
+    // TODO: Redis cache (key: functionCode, value: accessible roleCode set)
+    // TODO: apply cache invalidation strategy together when policy is changed.
     private final FunctionRolePermissionQueryPort functionRolePermissionQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
@@ -105,19 +105,13 @@ public class AuthzService {
             return Optional.empty();
         }
 
-        Optional<String> roleCodeOpt = userBusinessQueryPort.findRoleCode(userId, businessId);
-        if (roleCodeOpt.isEmpty()) {
+        Optional<Role> myRoleOpt = userBusinessRoleResolver.findRole(userId, businessId);
+        if (myRoleOpt.isEmpty()) {
             return Optional.empty();
         }
 
-        String roleCode = roleCodeOpt.get();
-        Role myRole = Role.fromCode(roleCode);
-        if (myRole == null) {
-            log.error("===> [Authz] user_business role 매핑 오류. userId={}, businessId={}, roleCode={}",
-                    userId, businessId, roleCode);
-            throw new CustomApiException(BaseErrorCode.AUTHZ_USER_BUSINESS_ROLE_INVALID);
-        }
-        return Optional.of(new AuthContext(userId, roleCode, myRole));
+        Role myRole = myRoleOpt.get();
+        return Optional.of(new AuthContext(userId, myRole.getCode(), myRole));
     }
 
     private Set<Role> resolveAllowedRoles(String functionCode) {
