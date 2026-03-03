@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.coststructure.api.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
@@ -8,6 +9,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Cost Structure 계정별 그룹 행 (소계 포함)")
 public class CostStructureAccountRowResponse {
 
