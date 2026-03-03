@@ -10,6 +10,9 @@ import lombok.Getter;
 @Schema(description = "Cost Structure 조회 응답")
 public class CostStructureResponse {
 
+    @Schema(description = "통화 코드", example = "KRW")
+    private String currency;
+
     @Schema(description = "전체 NodeMeasure 건수 (페이징 기준)", example = "4")
     private long totalElements;
 

@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.coststructure.api.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import lombok.Builder;
@@ -7,6 +8,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Cost Structure 전체 합계 (기타KPI 제외)")
 public class CostStructureTotalResponse {
 
