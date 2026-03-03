@@ -1,11 +1,11 @@
 package com.lge.winx.biz.measure.submission.application;
 
+import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotentialDetail;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialQueryPort;
