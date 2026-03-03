@@ -31,6 +31,11 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
+    public List<NodeMeasure> findByMeasureOwnerIdAndBusinessId(Long measureOwnerId, Long businessId) {
+        return nodeMeasureRepository.findByMeasureOwnerIdAndNodeBusinessId(measureOwnerId, businessId);
+    }
+
+    @Override
     public boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name) {
         return nodeMeasureRepository.existsByNodeInitiativeIdAndName(initiativeId, name);
     }
@@ -76,7 +81,8 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
-    public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter) {
+    public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable,
+            OwnerTransferListFilter filter) {
         return nodeMeasureListQueryRepository.findForOwnerTransferList(pageable, filter);
     }
 }

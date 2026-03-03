@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/measure-submissions")
 @RequiredArgsConstructor
+@Validated
 public class MySubmissionMeasureListController {
 
     private final MySubmissionMeasureListUseCase mySubmissionMeasureListUseCase;
@@ -26,8 +28,9 @@ public class MySubmissionMeasureListController {
     @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 전체 목록으로 응답합니다. search 파라미터로 MeasureId 또는 Measure명 검색 가능.")
     @GetMapping("/my-measures")
     public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(
+            @RequestParam Long businessId,
             @RequestParam(required = false) String search) {
-        return mySubmissionMeasureListUseCase.getMySubmissionMeasures();
+        return mySubmissionMeasureListUseCase.getMySubmissionMeasures(businessId);
     }
 
     @Operation(summary = "실행 현황 (Task 및 Potential) 조회", description = "특정 Measure의 실행 현황(Task) 및 수익화 현황(Potential)을 조회합니다.")

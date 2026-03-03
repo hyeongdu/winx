@@ -25,6 +25,9 @@ public class MySubmissionMeasureItemResponse {
     @Schema(description = "제출 상태 (true: 제출완료, false: 대기중)", example = "true")
     private Boolean isSubmitted;
 
+    @Schema(description = "MeasureSubmission ID (제출 이력이 있는 경우, 없으면 null)", example = "42")
+    private Long submissionId;
+
     @Schema(description = "제출 코멘트 (제출 이력이 있는 경우 최신 값, 없으면 null)", example = "이번 달 실적 반영 완료")
     private String comment;
 

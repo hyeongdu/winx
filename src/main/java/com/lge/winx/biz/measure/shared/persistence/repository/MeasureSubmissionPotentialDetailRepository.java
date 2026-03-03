@@ -8,4 +8,6 @@ public interface MeasureSubmissionPotentialDetailRepository
         extends JpaRepository<MeasureSubmissionPotentialDetail, Long> {
 
     List<MeasureSubmissionPotentialDetail> findByMeasureSubmissionPotentialId(Long measureSubmissionPotentialId);
+
+    void deleteByMeasureSubmissionPotentialIdIn(List<Long> measureSubmissionPotentialIds);
 }

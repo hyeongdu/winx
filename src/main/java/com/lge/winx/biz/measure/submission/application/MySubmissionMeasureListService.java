@@ -25,11 +25,12 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
         @Override
-        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures() {
+        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
-                // 1. 담당자인 전체 Measure 목록 조회
-                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerId(userId);
+                // 1. 담당자이면서 businessId에 속한 Measure 목록 조회
+                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(userId,
+                                businessId);
 
                 if (myMeasures.isEmpty()) {
                         return List.of();
@@ -55,6 +56,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
 
         private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission) {
                 boolean isSubmitted = submission != null;
+                Long submissionId = isSubmitted ? submission.getId() : null;
                 String comment = isSubmitted ? submission.getComment() : null;
 
                 return MySubmissionMeasureItemResponse.builder()
@@ -64,6 +66,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .measureStatus(
                                                 ComMeasureStatusCode.fromCode(measure.getMeasureStatusCode()).getName())
                                 .isSubmitted(isSubmitted)
+                                .submissionId(submissionId)
                                 .comment(comment)
                                 .deadline(LocalDate.now()) // TODO: 실제 마감일 로직으로 교체 필요
                                 .canSubmit(true) // TODO: 실제 제출 가능 여부 로직으로 교체 필요
