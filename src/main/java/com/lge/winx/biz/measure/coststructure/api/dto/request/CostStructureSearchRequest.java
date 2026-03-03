@@ -14,8 +14,8 @@ public class CostStructureSearchRequest {
     @Schema(description = "사업 ID (필수)", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long businessId;
 
-    @Schema(description = "세별 코드 (보류 - 추후 정의)", example = "IL1")
-    private String levelCode;
+    @Schema(description = "레벨", example = "module")
+    private String level;
 
     @Schema(description = "계정 코드 (MeasurePotential.measureAccountCode 기준)", example = "AC001")
     private String accountCode;
