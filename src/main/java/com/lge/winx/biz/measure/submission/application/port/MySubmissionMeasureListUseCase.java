@@ -8,5 +8,5 @@ public interface MySubmissionMeasureListUseCase {
     /**
      * 현재 로그인한 사용자의 Measure 제출 현황 목록 조회
      */
-    List<MySubmissionMeasureItemResponse> getMySubmissionMeasures();
+    List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId);
 }

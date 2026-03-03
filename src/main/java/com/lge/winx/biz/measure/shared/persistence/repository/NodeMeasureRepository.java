@@ -14,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
         List<NodeMeasure> findByMeasureOwnerId(Long measureOwnerId);
 
+        List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessId(Long measureOwnerId, Long nodeBusinessId);
+
         boolean existsByTrackingId(String trackingId);
 
         Optional<NodeMeasure> findByTrackingId(String trackingId);
@@ -29,8 +31,9 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
 
         boolean existsByNodeInitiativeIdInAndIsActiveTrue(List<Long> nodeInitiativeIds);
 
-    boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
-    boolean existsByNodeInitiativeIdAndNameAndIdNot(Long initiativeId, String name, Long id);
+        boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
+
+        boolean existsByNodeInitiativeIdAndNameAndIdNot(Long initiativeId, String name, Long id);
 
         @Query("select new com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto(" +
                         "min(n.startYear), max(n.endYear)) " +
