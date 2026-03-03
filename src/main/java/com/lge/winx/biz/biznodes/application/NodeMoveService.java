@@ -276,33 +276,122 @@ public class NodeMoveService implements NodeMoveUseCase {
         if (nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
         }
+        Long beforePmoId = measure.getPmoId();
+        Long beforeModuleLeaderId = measure.getModuleLeaderId();
+        Long beforeModuleControllerId = measure.getModuleControllerId();
+        Long beforeBoardCoachId = measure.getBoardCoachId();
+
         measure.setNodeInitiativeId(command.getToParentId());
+        // Move to initiative: fill only missing staffing fields from target initiative.
+        if (measure.getPmoId() == null) {
+            measure.setPmoId(targetInitiative.getPmoId());
+        }
+        if (measure.getModuleLeaderId() == null) {
+            measure.setModuleLeaderId(targetInitiative.getModuleLeaderId());
+        }
+        if (measure.getModuleControllerId() == null) {
+            measure.setModuleControllerId(targetInitiative.getModuleControllerId());
+        }
+        if (measure.getBoardCoachId() == null) {
+            measure.setBoardCoachId(targetInitiative.getBoardCoachId());
+        }
         measure.setUpdId(updId);
         measure.setUpdDtm(updDtm);
-        saveMoveHistories(List.of(measure), fromModuleId, toModuleId, true, updId);
+        saveMoveHistories(
+                List.of(measure),
+                fromModuleId,
+                toModuleId,
+                true,
+                !java.util.Objects.equals(beforePmoId, measure.getPmoId()),
+                !java.util.Objects.equals(beforeModuleLeaderId, measure.getModuleLeaderId()),
+                !java.util.Objects.equals(beforeModuleControllerId, measure.getModuleControllerId()),
+                !java.util.Objects.equals(beforeBoardCoachId, measure.getBoardCoachId()),
+                updId);
         return true;
     }
 
     private void saveMoveHistories(List<NodeMeasure> measures, Long fromModuleId, Long toModuleId,
             boolean isInitiativeChanged, String regId) {
+        saveMoveHistories(
+                measures,
+                fromModuleId,
+                toModuleId,
+                isInitiativeChanged,
+                false,
+                false,
+                false,
+                false,
+                regId);
+    }
+
+    private void saveMoveHistories(List<NodeMeasure> measures, Long fromModuleId, Long toModuleId,
+            boolean isInitiativeChanged,
+            boolean isPmoChanged,
+            boolean isModuleLeaderChanged,
+            boolean isModuleControllerChanged,
+            boolean isBoardCoachChanged,
+            String regId) {
         if (measures == null || measures.isEmpty()) {
             return;
         }
         boolean isModuleChanged = !fromModuleId.equals(toModuleId);
-        if (!isModuleChanged && !isInitiativeChanged) {
+        boolean hasNodeChange = isModuleChanged || isInitiativeChanged;
+        boolean hasStaffingChange = isPmoChanged || isModuleLeaderChanged || isModuleControllerChanged || isBoardCoachChanged;
+        if (!hasNodeChange && !hasStaffingChange) {
             return;
         }
 
         List<NodeMeasureHistoryChangeCommand> commands = new ArrayList<>();
         for (NodeMeasure measure : measures) {
-            NodeMeasureHistoryChangeCommand command =
-                    NodeMeasureHistoryChangeCommandMapper.from(measure, fromModuleId, toModuleId);
-            command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
-            command.setIsChangedNodeModuleId(isModuleChanged);
-            command.setIsChangedNodeInitiativeId(isInitiativeChanged);
-            commands.add(command);
+            if (hasNodeChange) {
+                commands.add(buildMoveHistoryCommand(
+                        measure, fromModuleId, toModuleId, isModuleChanged, isInitiativeChanged));
+            }
+
+            if (hasStaffingChange) {
+                commands.add(buildStaffingHistoryCommand(
+                        measure,
+                        fromModuleId,
+                        toModuleId,
+                        isPmoChanged,
+                        isModuleLeaderChanged,
+                        isModuleControllerChanged,
+                        isBoardCoachChanged));
+            }
         }
         measureMoveHistorySaveUseCase.saveMoveHistories(commands, regId);
+    }
+
+    private NodeMeasureHistoryChangeCommand buildMoveHistoryCommand(
+            NodeMeasure measure,
+            Long fromModuleId,
+            Long toModuleId,
+            boolean isModuleChanged,
+            boolean isInitiativeChanged) {
+        NodeMeasureHistoryChangeCommand command =
+                NodeMeasureHistoryChangeCommandMapper.from(measure, fromModuleId, toModuleId);
+        command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
+        command.setIsChangedNodeModuleId(isModuleChanged);
+        command.setIsChangedNodeInitiativeId(isInitiativeChanged);
+        return command;
+    }
+
+    private NodeMeasureHistoryChangeCommand buildStaffingHistoryCommand(
+            NodeMeasure measure,
+            Long fromModuleId,
+            Long toModuleId,
+            boolean isPmoChanged,
+            boolean isModuleLeaderChanged,
+            boolean isModuleControllerChanged,
+            boolean isBoardCoachChanged) {
+        NodeMeasureHistoryChangeCommand command =
+                NodeMeasureHistoryChangeCommandMapper.from(measure, fromModuleId, toModuleId);
+        command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_STAFFING.getCode());
+        command.setIsChangedPmoId(isPmoChanged);
+        command.setIsChangedModuleLeaderId(isModuleLeaderChanged);
+        command.setIsChangedModuleControllerId(isModuleControllerChanged);
+        command.setIsChangedBoardCoachId(isBoardCoachChanged);
+        return command;
     }
 
     private Long requireModuleIdByInitiativeId(Long initiativeId) {

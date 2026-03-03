@@ -228,7 +228,7 @@ class NodeMoveServiceTest {
     }
 
     @Test
-    void moveMeasure_toInitiative_savesSingleHistory() {
+    void moveMeasure_toInitiative_staffingInherited_savesMoveAndStaffingHistories() {
         NodeMeasure measure = measure(41L, 1L, 4101L);
         measure.setName("M-41");
         measure.setIsActive(true);
@@ -237,6 +237,10 @@ class NodeMoveServiceTest {
         when(targetInitiative.getId()).thenReturn(4201L);
         when(targetInitiative.getNodeBusinessId()).thenReturn(1L);
         when(targetInitiative.getIsActive()).thenReturn(true);
+        when(targetInitiative.getPmoId()).thenReturn(11L);
+        when(targetInitiative.getModuleLeaderId()).thenReturn(12L);
+        when(targetInitiative.getModuleControllerId()).thenReturn(13L);
+        when(targetInitiative.getBoardCoachId()).thenReturn(14L);
 
         when(measureImpactQueryUseCase.findMeasureById(41L)).thenReturn(Optional.of(measure));
         when(nodeMoveNodeQueryPort.findInitiativeById(4201L)).thenReturn(Optional.of(targetInitiative));
@@ -245,6 +249,34 @@ class NodeMoveServiceTest {
         when(nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(4201L, "M-41", 41L)).thenReturn(false);
 
         nodeMoveService.move(new NodeMoveCommand(1L, NodeType.MEASURE, 41L, NodeType.INITIATIVE, 4201L));
+
+        ArgumentCaptor<List> captor = ArgumentCaptor.forClass(List.class);
+        verify(measureMoveHistorySaveUseCase).saveMoveHistories(captor.capture(), anyString());
+        assertEquals(2, captor.getValue().size());
+    }
+
+    @Test
+    void moveMeasure_toInitiative_existingStaffing_savesOnlyMoveHistory() {
+        NodeMeasure measure = measure(42L, 1L, 4102L);
+        measure.setName("M-42");
+        measure.setIsActive(true);
+        measure.setPmoId(21L);
+        measure.setModuleLeaderId(22L);
+        measure.setModuleControllerId(23L);
+        measure.setBoardCoachId(24L);
+
+        NodeInitiative targetInitiative = org.mockito.Mockito.mock(NodeInitiative.class);
+        when(targetInitiative.getId()).thenReturn(4202L);
+        when(targetInitiative.getNodeBusinessId()).thenReturn(1L);
+        when(targetInitiative.getIsActive()).thenReturn(true);
+
+        when(measureImpactQueryUseCase.findMeasureById(42L)).thenReturn(Optional.of(measure));
+        when(nodeMoveNodeQueryPort.findInitiativeById(4202L)).thenReturn(Optional.of(targetInitiative));
+        when(nodeMoveNodeQueryPort.findModuleIdByInitiativeId(4102L)).thenReturn(901L);
+        when(nodeMoveNodeQueryPort.findModuleIdByInitiativeId(4202L)).thenReturn(902L);
+        when(nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(4202L, "M-42", 42L)).thenReturn(false);
+
+        nodeMoveService.move(new NodeMoveCommand(1L, NodeType.MEASURE, 42L, NodeType.INITIATIVE, 4202L));
 
         ArgumentCaptor<List> captor = ArgumentCaptor.forClass(List.class);
         verify(measureMoveHistorySaveUseCase).saveMoveHistories(captor.capture(), anyString());
