@@ -17,6 +17,8 @@ public interface NodeMeasureQueryPort {
 
     List<NodeMeasure> findByMeasureOwnerId(Long measureOwnerId);
 
+    List<NodeMeasure> findByMeasureOwnerIdAndBusinessId(Long measureOwnerId, Long businessId);
+
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
     Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request);
@@ -42,7 +44,8 @@ public interface NodeMeasureQueryPort {
     List<NodeMeasure> findOptions();
 
     /**
-     * Measure 소유자 이관 대상 목록 조회. isActive=true, keyword/nodeType·nodeId/권한(restrictToContextUser) 적용.
+     * Measure 소유자 이관 대상 목록 조회. isActive=true,
+     * keyword/nodeType·nodeId/권한(restrictToContextUser) 적용.
      */
     Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter);
 }

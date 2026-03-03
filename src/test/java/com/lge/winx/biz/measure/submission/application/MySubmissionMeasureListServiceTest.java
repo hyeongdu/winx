@@ -41,6 +41,8 @@ class MySubmissionMeasureListServiceTest {
 
     private MockedStatic<ContextInfoUtil> contextInfoUtilMockedStatic;
 
+    private static final Long BUSINESS_ID = 1L;
+
     @BeforeEach
     void setUp() {
         contextInfoUtilMockedStatic = mockStatic(ContextInfoUtil.class);
@@ -81,7 +83,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure1 = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
         NodeMeasure measure2 = measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.COMPLETED);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(measure1, measure2));
 
         // measure1만 이번 달 제출됨
@@ -89,7 +91,7 @@ class MySubmissionMeasureListServiceTest {
                 .thenReturn(Map.of(10L, submissionOf(10L, "2월 실적 반영 완료")));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
+        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID);
 
         // then
         assertThat(result).hasSize(2);
@@ -115,12 +117,13 @@ class MySubmissionMeasureListServiceTest {
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
 
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of(measure));
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
+                .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, null)));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
+        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID);
 
         // then
         assertThat(result.get(0).getIsSubmitted()).isTrue();
@@ -133,10 +136,11 @@ class MySubmissionMeasureListServiceTest {
         // given
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of());
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
+                .thenReturn(List.of());
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures();
+        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID);
 
         // then
         assertThat(result).isEmpty();
@@ -149,7 +153,7 @@ class MySubmissionMeasureListServiceTest {
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(
                         measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START),
                         measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.START),
@@ -158,7 +162,7 @@ class MySubmissionMeasureListServiceTest {
                 .thenReturn(Map.of());
 
         // when
-        service.getMySubmissionMeasures();
+        service.getMySubmissionMeasures(BUSINESS_ID);
 
         // then - Measure가 3개여도 submission 쿼리는 1번
         verify(measureSubmissionQueryPort).findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt());
@@ -177,13 +181,14 @@ class MySubmissionMeasureListServiceTest {
         measure.setName("Task C");
         measure.setMeasureStatusCode("unknown_code");
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerId(eq(mockUserId))).thenReturn(List.of(measure));
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
+                .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
 
         // when & then
         org.junit.jupiter.api.Assertions.assertThrows(com.lge.winx.shared.exception.CustomApiException.class, () -> {
-            service.getMySubmissionMeasures();
+            service.getMySubmissionMeasures(BUSINESS_ID);
         });
     }
 }

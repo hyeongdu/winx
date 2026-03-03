@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatus
 import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
+import com.lge.winx.shared.AppClock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
         List<PotentialStatusItemResponse> potentials = potentialStatusQueryUseCase.getPotentialStatus(measureId);
 
         return ImplementationStatusResponse.builder()
+                .fetchedAt(AppClock.nowDateTime())
                 .tasks(tasks)
                 .potentials(potentials)
                 .build();

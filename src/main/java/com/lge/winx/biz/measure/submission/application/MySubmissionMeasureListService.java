@@ -25,11 +25,12 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
         @Override
-        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures() {
+        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
-                // 1. 담당자인 전체 Measure 목록 조회
-                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerId(userId);
+                // 1. 담당자이면서 businessId에 속한 Measure 목록 조회
+                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(userId,
+                                businessId);
 
                 if (myMeasures.isEmpty()) {
                         return List.of();

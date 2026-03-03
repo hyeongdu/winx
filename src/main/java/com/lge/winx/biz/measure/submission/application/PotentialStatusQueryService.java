@@ -50,7 +50,6 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 // 2. Act/FC 행: bulk 조회 후 year별 그룹핑
                 ActFcResult actFcResult = buildActFcDetails(measureId);
                 List<PotentialStatusDetailResponse> actFcDetails = actFcResult.details();
-                LocalDateTime fetchedAt = actFcResult.fetchedAt();
 
                 // 3. Plan + ActFc 기준으로 표시해야 할 year 목록 수집 (insertion-order 유지)
                 List<Integer> referenceYears = Stream.concat(
@@ -70,11 +69,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
 
                 return List.of(
-                                toRow("Plan", null, planDetails),
-                                toRow("Act/FC", fetchedAt, actFcDetails),
-                                toRow("Previous Month", null, pmDetails),
-                                toRow("vs Plan", null, vsPlanDetails),
-                                toRow("vs PM", null, vsPmDetails));
+                                toRow("Plan", planDetails),
+                                toRow("Act/FC", actFcDetails),
+                                toRow("Previous Month", pmDetails),
+                                toRow("vs Plan", vsPlanDetails),
+                                toRow("vs PM", vsPmDetails));
         }
 
         /**
@@ -288,12 +287,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
-        private PotentialStatusItemResponse toRow(String category, LocalDateTime fetchedAt,
+        private PotentialStatusItemResponse toRow(String category,
                         List<PotentialStatusDetailResponse> details) {
                 return PotentialStatusItemResponse.builder()
                                 .category(category)
                                 .currency(null) // TODO: 통화 정보 연동 시 교체
-                                .fetchedAt(fetchedAt)
                                 .details(details)
                                 .build();
         }
