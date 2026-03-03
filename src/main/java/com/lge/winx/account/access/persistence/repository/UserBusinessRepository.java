@@ -36,4 +36,27 @@ public interface UserBusinessRepository extends JpaRepository<UserBusiness, Long
               and ub.isActive = true
             """)
     List<Long> findActiveBusinessIdsByUserId(@Param("userId") Long userId);
+
+    @Query("""
+            select distinct ub.userId
+            from UserBusiness ub
+            join User u on u.id = ub.userId
+            where ub.nodeBusinessId = :businessId
+              and ub.isActive = true
+              and u.isActive = true
+              and ub.roleCode in :roleCodes
+            """)
+    List<Long> findActiveUserIdsByBusinessIdAndRoleCodes(@Param("businessId") Long businessId,
+            @Param("roleCodes") List<String> roleCodes);
+
+    @Query("""
+            select distinct ub.userId
+            from UserBusiness ub
+            join User u on u.id = ub.userId
+            where ub.nodeBusinessId = :businessId
+              and ub.isActive = true
+              and u.isActive = true
+              and ub.roleCode is not null
+            """)
+    List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(@Param("businessId") Long businessId);
 }

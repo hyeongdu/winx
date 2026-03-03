@@ -11,5 +11,9 @@ public interface UserBusinessQueryPort {
 
     List<Long> findActiveBusinessIdsByUserId(Long userId);
 
+    List<Long> findActiveUserIdsByBusinessIdAndRoleCodes(Long nodeBusinessId, List<String> roleCodes);
+
+    List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(Long nodeBusinessId);
+
     boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel);
 }

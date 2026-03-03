@@ -41,6 +41,16 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
     }
 
     @Override
+    public List<Long> findActiveUserIdsByBusinessIdAndRoleCodes(Long nodeBusinessId, List<String> roleCodes) {
+        return userBusinessRepository.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
+    }
+
+    @Override
+    public List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(Long nodeBusinessId) {
+        return userBusinessRepository.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
+    }
+
+    @Override
     public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
         return userBusinessEligibilityQuerydslRepository
                 .existsEligibleStaffingUser(userId, businessId, minRoleLevel);
