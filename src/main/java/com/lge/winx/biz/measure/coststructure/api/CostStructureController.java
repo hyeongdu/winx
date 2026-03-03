@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Cost Structure", description = "Cost Structure 조회 API")
 @RestController
-@RequestMapping("/api/v1/cost-structure")
+@RequestMapping("/api/v2/cost-structure")
 @RequiredArgsConstructor
 @Validated
 public class CostStructureController {
