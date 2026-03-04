@@ -1,6 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application.port;
 
+import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.UpdateTaskPlanDateRequest;
+
+import java.util.List;
 
 public interface TaskPlanDateUpdateUseCase {
 
@@ -10,7 +13,7 @@ public interface TaskPlanDateUpdateUseCase {
      * Measure 조회 후 Req의 planStartDate, planEndDate와 비교해 다를 경우 Update 후 이력 저장
      * 같은 경우 종료
      *
-     * @param request 업데이트 대상 Measure ID, Tracking ID, 계획 시작일, 계획 종료일 DTO
+     * @param taskPlanList 업데이트 대상 Measure ID, Tracking ID, 계획 시작일, 계획 종료일 DTO
      */
-    void updateTaskPlanDate(UpdateTaskPlanDateRequest request);
+    void updateTaskPlanDate(Long measureId, List<TaskPlanItemRequest> taskPlanList);
 }
