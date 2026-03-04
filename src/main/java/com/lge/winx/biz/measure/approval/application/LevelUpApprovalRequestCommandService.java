@@ -7,8 +7,7 @@ import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.LevelUpApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureValidationUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -39,7 +38,7 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final NodeMeasureValidationUseCase measureValidationUseCase;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final ProcessRequestSystemLogUseCase processRequestSystemLogUseCase;
@@ -141,11 +140,8 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
             return;
         }
-        if (currentUserId != null && measure.getNodeBusinessId() != null) {
-            boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
-                    .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                    .isPresent();
-            if (isPmoOrAdmin) return;
+        if (userBusinessRoleResolver.isPmoOrAdmin(currentUserId, measure.getNodeBusinessId())) {
+            return;
         }
         log.warn("승인 요청 권한 없음: userId={}, measureId={}, measureOwnerId={}, nodeBusinessId={}",
                 currentUserId, measure.getId(), measure.getMeasureOwnerId(), measure.getNodeBusinessId());

@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class UserInformationCrudSystemLogService implements UserInformationCrudSystemLogUseCase {
 
-    private static final String DETAIL_SEPARATOR = " ";
 
     private final SaveSystemLogUseCase saveSystemLogUseCase;
 
@@ -46,6 +45,6 @@ public class UserInformationCrudSystemLogService implements UserInformationCrudS
         if (position == null || position.isBlank()) {
             return userName;
         }
-        return userName + DETAIL_SEPARATOR + position;
+        return userName + " " + position;
     }
 }

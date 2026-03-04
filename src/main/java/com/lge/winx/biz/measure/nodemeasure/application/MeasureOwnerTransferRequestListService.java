@@ -1,8 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferRequestQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureOwnerTransferRequestItemResponse;
@@ -13,7 +14,6 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MeasureOwnerTransferRequestListService implements MeasureOwnerTransferRequestListUseCase {
 
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final UserQueryPort userQueryPort;
     private final MeasureOwnerTransferRequestQueryUseCase measureOwnerTransferRequestQueryUseCase;
 
@@ -76,15 +76,9 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
      * 사업 소속·역할이 없으면 APPROVAL_BUSINESS_ACCESS_DENIED 예외.
      */
     private boolean resolveRestrictToContextUser(Long contextUserId, Long nodeBusinessId) {
-        Optional<String> roleCodeOpt = userBusinessQueryPort.findRoleCode(contextUserId, nodeBusinessId);
-        if (roleCodeOpt.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED);
-        }
-        boolean isPmoOrAdmin = roleCodeOpt
-                .filter(rc -> com.lge.winx.account.user.enums.Role.PMO.getCode().equals(rc)
-                        || com.lge.winx.account.user.enums.Role.ADMIN.getCode().equals(rc))
-                .isPresent();
-        return !isPmoOrAdmin;
+        Role role = userBusinessRoleResolver.findRole(contextUserId, nodeBusinessId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED));
+        return role != Role.PMO && role != Role.ADMIN;
     }
 
     /**

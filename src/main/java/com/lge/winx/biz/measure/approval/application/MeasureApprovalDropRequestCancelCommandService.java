@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.approval.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.RequestCancelRequest;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropRequestCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
@@ -17,6 +18,7 @@ import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.common.enums.MeasureLogTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,7 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final ProcessRequestCancelSystemLogUseCase processRequestCancelSystemLogUseCase;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public void execute(RequestCancelRequest request) {
@@ -53,6 +56,7 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
         }
 
         MeasureApprover firstApprover = getFirstApproverInRequest(approvalId);
+        validateRequestCancelPermission(approval, firstApprover);
 
         measureApprovalCommandPort.updateApprovalAsRequestCancelled(approvalId);
         measureApprovalCommandPort.updateApproversAsRequestCancelled(approvalId);
@@ -80,6 +84,20 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
                     ApprovalRequestTypeCode.DROP,
                     nodeBusinessId,
                     nodeMeasureId);
+        }
+    }
+
+    /** 요청 취소 권한: 요청자(0번째 승인자) 또는 해당 measure의 business PMO/Admin만 가능. */
+    private void validateRequestCancelPermission(MeasureApproval approval, MeasureApprover firstApprover) {
+        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
+        Long nodeMeasureId = approval.getNodeMeasureId();
+        Long nodeBusinessId = nodeMeasureId != null
+                ? nodeMeasureQueryPort.findById(nodeMeasureId).map(m -> m.getNodeBusinessId()).orElse(null)
+                : null;
+        boolean isRequester = currentUserId != null && currentUserId.equals(firstApprover.getApproverId());
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(currentUserId, nodeBusinessId);
+        if (!isRequester && !isPmoOrAdmin) {
+            throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER);
         }
     }
 

@@ -70,6 +70,22 @@ public class UserBusinessRoleResolver {
     }
 
     /**
+     * 해당 사업에서 사용자가 PMO 또는 Admin인지 여부를 반환.
+     *
+     * @param userId    사용자 ID (null이면 false)
+     * @param businessId 사업 ID (null이면 false)
+     * @return PMO 또는 Admin이면 true, 그 외(역할 없음 포함) false
+     */
+    public boolean isPmoOrAdmin(Long userId, Long businessId) {
+        if (userId == null || businessId == null) {
+            return false;
+        }
+        return findRole(userId, businessId)
+                .map(r -> r == Role.PMO || r == Role.ADMIN)
+                .orElse(false);
+    }
+
+    /**
      * 사용자 기준 전체 business-roleCode 배치 조회.
      * 조회 결과는 요청 캐시에 일괄 반영합니다.
      */

@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.approval.application;
 
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ApprovalListQueryFilterResolver {
 
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     /**
      * 요청 DTO를 검증하고 조회용 필터로 변환.
@@ -37,7 +37,7 @@ public class ApprovalListQueryFilterResolver {
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
-        Optional<String> roleCodeOpt = userBusinessQueryPort.findRoleCode(contextUserId, businessId);
+        Optional<String> roleCodeOpt = userBusinessRoleResolver.findRoleCode(contextUserId, businessId);
         if (roleCodeOpt.isEmpty()) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED);
         }
