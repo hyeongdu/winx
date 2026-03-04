@@ -60,8 +60,8 @@ class NodeMeasureListServiceTest {
         item.setMeasureStatusCode("00");
         item.setMeasureOwnerId(10001L);
         item.setRegDtm(LocalDateTime.now());
-        MeasureTaskBriefDto task = new MeasureTaskBriefDto();
-        task.setAction("IN_PROGRESS");
+        MeasureTaskBriefDto task = new MeasureTaskBriefDto("IN_PROGRESS", null, null);
+
         item.setTasks(List.of(task));
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);

@@ -16,6 +16,9 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
 
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessId(Long measureOwnerId, Long nodeBusinessId);
 
+        List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCode(
+                        Long measureOwnerId, Long nodeBusinessId, String measureStatusCode, String measureLevelCode);
+
         boolean existsByTrackingId(String trackingId);
 
         Optional<NodeMeasure> findByTrackingId(String trackingId);
