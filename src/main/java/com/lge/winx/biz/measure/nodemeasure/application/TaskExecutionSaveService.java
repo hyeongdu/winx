@@ -10,6 +10,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -55,6 +56,10 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
+        if (!ComMeasureStatusCode.START.getCode().equals(measure.getMeasureStatusCode())) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+        }
+
         // 현재 활성 Task/Plan 목록을 Map으로 변환 (루프 내 N+1 방지)
         Map<Long, MeasureTask> taskMap = measureTaskQueryPort
                 .findActiveByNodeMeasureId(nodeMeasureId)
@@ -62,7 +67,9 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 .collect(Collectors.toMap(MeasureTask::getId, t -> t));
 
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
-            MeasureTask task = getValidTask(taskMap, item.getId());
+            MeasureTask task = item.getId() == null
+                    ? createNewTask(nodeMeasureId, item, userId, now)
+                    : getValidTask(taskMap, item.getId());
             processTaskExecution(task, measure, item, userId, now);
         }
     }
@@ -76,7 +83,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
 
         // Task 이력 및 로그 Usecase 위임 (isChanged 계산을 위해 Task 업데이트 이전에 Usecase로 넘깁니다)
-        SaveTaskHistoryRequest historyRequest = com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest
+        SaveTaskHistoryRequest historyRequest = SaveTaskHistoryRequest
                 .fromExecutionUpdate(
                         item, task.getPlanStartDate(), task.getPlanEndDate());
         taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, diffEndDay, userId, now);
@@ -92,6 +99,22 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         if (task == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
+        return task;
+    }
+
+    /** id 없이 신규 Task 생성 (INSERT용 빈 엔티티). */
+    private MeasureTask createNewTask(Long nodeMeasureId, SaveTaskExecutionItemRequest item, String userId,
+            LocalDateTime now) {
+        MeasureTask task = new MeasureTask();
+        task.setNodeMeasureId(nodeMeasureId);
+        task.setIsActive(true);
+        task.setAction(item.getAction());
+        task.setTaskStatusCode(item.getTaskStatusCode());
+        task.setStartDate(item.getActFcStartDate());
+        task.setEndDate(item.getActFcEndDate());
+        task.setRemarks(item.getRemarks());
+        task.setRegId(userId);
+        task.setRegDtm(now);
         return task;
     }
 

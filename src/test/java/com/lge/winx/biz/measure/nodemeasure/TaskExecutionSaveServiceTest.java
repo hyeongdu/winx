@@ -9,6 +9,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -71,6 +72,7 @@ class TaskExecutionSaveServiceTest {
                         NodeMeasure measure = new NodeMeasure();
                         measure.setId(nodeMeasureId);
                         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
                         given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
@@ -120,6 +122,7 @@ class TaskExecutionSaveServiceTest {
                         NodeMeasure measure = new NodeMeasure();
                         measure.setId(nodeMeasureId);
                         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
                         given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
@@ -163,6 +166,7 @@ class TaskExecutionSaveServiceTest {
                         NodeMeasure measure = new NodeMeasure();
                         measure.setId(nodeMeasureId);
                         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
                         given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
@@ -201,6 +205,7 @@ class TaskExecutionSaveServiceTest {
                         NodeMeasure measure = new NodeMeasure();
                         measure.setId(nodeMeasureId);
                         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
                         given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
@@ -209,6 +214,90 @@ class TaskExecutionSaveServiceTest {
                         // when & then
                         assertThatThrownBy(() -> taskExecutionSaveService.saveTasks(request))
                                         .isInstanceOf(RuntimeException.class);
+                }
+        }
+
+        @Test
+        @DisplayName("id가 null이면 신규 Task가 INSERT된다 (action, statusCode, dates, remarks 세팅 확인)")
+        void saveTasks_nullId_insertsNewTask() {
+                try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+                        ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+                        // given
+                        Long nodeMeasureId = 1L;
+
+                        // 기존 활성 Task 없음 (신규만 요청)
+                        SaveTaskExecutionItemRequest item = createItemRequest(null, "New Action", "01",
+                                        LocalDate.of(2025, 3, 1), LocalDate.of(2025, 5, 31), "신규 리마크");
+
+                        SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+                        given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                        .willReturn(List.of()); // 기존 Task 없음
+
+                        // when
+                        taskExecutionSaveService.saveTasks(request);
+
+                        // then - 저장된 Task 검증
+                        ArgumentCaptor<MeasureTask> captor = ArgumentCaptor.forClass(MeasureTask.class);
+                        verify(measureTaskCommandPort).save(captor.capture());
+                        MeasureTask saved = captor.getValue();
+
+                        assertThat(saved.getId()).isNull(); // 신규 → id 없음
+                        assertThat(saved.getNodeMeasureId()).isEqualTo(nodeMeasureId);
+                        assertThat(saved.getIsActive()).isTrue();
+                        assertThat(saved.getAction()).isEqualTo("New Action");
+                        assertThat(saved.getTaskStatusCode()).isEqualTo("01");
+                        assertThat(saved.getStartDate()).isEqualTo(LocalDate.of(2025, 3, 1));
+                        assertThat(saved.getEndDate()).isEqualTo(LocalDate.of(2025, 5, 31));
+                        assertThat(saved.getRemarks()).isEqualTo("신규 리마크");
+                        assertThat(saved.getRegId()).isEqualTo("test-user");
+                }
+        }
+
+        @Test
+        @DisplayName("id 있는 항목(UPDATE)과 없는 항목(INSERT)이 혼합 요청되면 각각 처리된다")
+        void saveTasks_mixedInsertAndUpdate() {
+                try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+                        ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+                        // given
+                        Long nodeMeasureId = 1L;
+
+                        MeasureTask existingTask = createTask(101L, 1, "Action A", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                                        LocalDate.of(2025, 3, 31));
+
+                        // UPDATE 항목 (id = 101)
+                        SaveTaskExecutionItemRequest updateItem = createItemRequest(101L, "Action A 수정", "02",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 4, 15), "수정 리마크");
+                        // INSERT 항목 (id = null)
+                        SaveTaskExecutionItemRequest insertItem = createItemRequest(null, "New Action B", "01",
+                                        LocalDate.of(2025, 5, 1), LocalDate.of(2025, 7, 31), null);
+
+                        SaveTaskExecutionRequest request = createRequest(nodeMeasureId,
+                                        List.of(updateItem, insertItem));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+                        given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                        .willReturn(List.of(existingTask));
+
+                        // when
+                        taskExecutionSaveService.saveTasks(request);
+
+                        // then - save가 2번 호출 (UPDATE 1 + INSERT 1)
+                        verify(measureTaskCommandPort, times(2)).save(any(MeasureTask.class));
+                        verify(taskHistoryLogSaveUseCase, times(2)).saveTaskHistoryAndLog(
+                                        any(), any(), any(), any(), any(), any());
                 }
         }
 
