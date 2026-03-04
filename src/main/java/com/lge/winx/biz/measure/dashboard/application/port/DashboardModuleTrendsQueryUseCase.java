@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application.port;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 
 /**
  * 사업부 메인 홈 대시보드의 모듈별 월간 트렌드 위젯 조회 UseCase.
@@ -15,5 +16,5 @@ public interface DashboardModuleTrendsQueryUseCase {
      * @param months 조회 개월 수 (옵션, null이면 3, 허용 범위 1~12)
      * @return 모듈 트렌드 응답 DTO
      */
-    ModuleTrendsResponse getModuleTrends(Long businessId, Integer year, Integer months);
+    ModuleTrendsResponse getModuleTrends(Long businessId, Integer year, Integer months, CurrencyCode currency);
 }

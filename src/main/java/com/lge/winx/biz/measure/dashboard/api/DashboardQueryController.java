@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,8 +46,10 @@ public class DashboardQueryController {
             @NotNull
             @RequestParam Long businessId,
             @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)", example = "2026")
-            @RequestParam(required = false) Integer year) {
-        return dashboardMeasuresQueryUseCase.getCommonMeasures(businessId, year);
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "조회 통화 코드", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency) {
+        return dashboardMeasuresQueryUseCase.getCommonMeasures(businessId, year, currency);
     }
 
     @GetMapping("/business-home/module-trends")
@@ -67,8 +70,10 @@ public class DashboardQueryController {
             @Parameter(description = "조회 개월 수(옵션). 기본값 3, 허용 범위 1~12", example = "3")
             @Min(1)
             @Max(12)
-            @RequestParam(required = false, defaultValue = "3") Integer months) {
-        return dashboardModuleTrendsQueryUseCase.getModuleTrends(businessId, year, months);
+            @RequestParam(required = false, defaultValue = "3") Integer months,
+            @Parameter(description = "조회 통화 코드", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency) {
+        return dashboardModuleTrendsQueryUseCase.getModuleTrends(businessId, year, months, currency);
     }
 
     @GetMapping("/progress-view")
@@ -88,6 +93,8 @@ public class DashboardQueryController {
             @RequestParam Long businessId,
             @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)")
             @RequestParam(required = false) Integer year,
+            @Parameter(description = "조회 통화 코드", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
             @Parameter(description = "모듈 ID(옵션)")
             @RequestParam(required = false) Long moduleId,
             @Parameter(description = "워크스트림 ID(옵션)")
@@ -97,6 +104,7 @@ public class DashboardQueryController {
             @Parameter(description = "이니셔티브 ID(옵션)")
             @RequestParam(required = false) Long initiativeId) {
         return dashboardProgressViewQueryUseCase.getProgressView(
-                businessId, year, moduleId, workstreamId, projectId, initiativeId);
+                businessId, year, currency, moduleId, workstreamId, projectId, initiativeId);
     }
 }
+

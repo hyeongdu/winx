@@ -43,9 +43,7 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         List<Tuple> rows = queryFactory
                 .select(nodeModule.id, nodeModule.name)
                 .from(nodeModule)
-                .where(
-                        nodeModule.nodeBusinessId.eq(businessId),
-                        nodeModule.isActive.isTrue())
+                .where(nodeModule.nodeBusinessId.eq(businessId), nodeModule.isActive.isTrue())
                 .orderBy(nodeModule.name.asc())
                 .fetch();
         Map<Long, String> result = new LinkedHashMap<>();
@@ -76,21 +74,51 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
     }
 
     @Override
+    public List<CurrencyMonthlyAmountRow> findSnapshotMonthlyPotentialByCurrency(
+            Long businessId, int year, EffectiveFilter effectiveFilter) {
+        NumberExpression<BigDecimal> jan = measurePotentialDetail.amountJan.sum();
+        NumberExpression<BigDecimal> feb = measurePotentialDetail.amountFeb.sum();
+        NumberExpression<BigDecimal> mar = measurePotentialDetail.amountMar.sum();
+        NumberExpression<BigDecimal> apr = measurePotentialDetail.amountApr.sum();
+        NumberExpression<BigDecimal> may = measurePotentialDetail.amountMay.sum();
+        NumberExpression<BigDecimal> jun = measurePotentialDetail.amountJun.sum();
+        NumberExpression<BigDecimal> jul = measurePotentialDetail.amountJul.sum();
+        NumberExpression<BigDecimal> aug = measurePotentialDetail.amountAug.sum();
+        NumberExpression<BigDecimal> sep = measurePotentialDetail.amountSep.sum();
+        NumberExpression<BigDecimal> oct = measurePotentialDetail.amountOct.sum();
+        NumberExpression<BigDecimal> nov = measurePotentialDetail.amountNov.sum();
+        NumberExpression<BigDecimal> dec = measurePotentialDetail.amountDec.sum();
+
+        List<Tuple> rows = baseMeasureToModuleQuery()
+                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
+                .select(nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .where(
+                        snapshotScope(businessId, year),
+                        effectiveFilterPredicate(effectiveFilter),
+                        measurePotential.isActive.isTrue(),
+                        measurePotentialDetail.year.eq(year))
+                .groupBy(nodeMeasure.currencyCode)
+                .fetch();
+
+        return rows.stream()
+                .map(row -> new CurrencyMonthlyAmountRow(
+                        row.get(nodeMeasure.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
+    }
+
+    @Override
     public List<ModuleAggregateRow> findModuleAggregates(Long businessId, int year, EffectiveFilter effectiveFilter) {
         NumberExpression<Long> countExpr = nodeMeasure.id.countDistinct();
         NumberExpression<BigDecimal> potentialExpr = measurePotentialDetail.totalAmount.sum();
         List<Tuple> rows = baseMeasureToModuleQuery()
-                .leftJoin(measurePotential).on(
-                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
-                .leftJoin(measurePotentialDetail).on(
-                        measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
-                        measurePotentialDetail.year.eq(year))
+                .leftJoin(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id), measurePotential.isActive.isTrue())
+                .leftJoin(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id), measurePotentialDetail.year.eq(year))
                 .select(nodeModule.id, nodeModule.name, countExpr, potentialExpr)
-                .where(
-                        snapshotScope(businessId, year),
-                        effectiveFilterPredicate(effectiveFilter),
-                        nodeModule.id.isNotNull())
+                .where(snapshotScope(businessId, year), effectiveFilterPredicate(effectiveFilter), nodeModule.id.isNotNull())
                 .groupBy(nodeModule.id, nodeModule.name)
                 .fetch();
         return rows.stream()
@@ -107,17 +135,10 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         NumberExpression<Long> countExpr = nodeMeasure.id.countDistinct();
         NumberExpression<BigDecimal> potentialExpr = measurePotentialDetail.totalAmount.sum();
         List<Tuple> rows = baseMeasureToModuleQuery()
-                .leftJoin(measurePotential).on(
-                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
-                .leftJoin(measurePotentialDetail).on(
-                        measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
-                        measurePotentialDetail.year.eq(year))
+                .leftJoin(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id), measurePotential.isActive.isTrue())
+                .leftJoin(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id), measurePotentialDetail.year.eq(year))
                 .select(nodeMeasure.measureLevelCode, countExpr, potentialExpr)
-                .where(
-                        snapshotScope(businessId, year),
-                        effectiveFilterPredicate(effectiveFilter),
-                        nodeMeasure.measureLevelCode.in(LEVEL_CODES))
+                .where(snapshotScope(businessId, year), effectiveFilterPredicate(effectiveFilter), nodeMeasure.measureLevelCode.in(LEVEL_CODES))
                 .groupBy(nodeMeasure.measureLevelCode)
                 .fetch();
         return rows.stream()
@@ -146,32 +167,24 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         List<Tuple> rows = baseMeasureToModuleQuery()
                 .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
-                .select(nodeModule.id, nodeModule.name, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .select(nodeModule.id, nodeModule.name, nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(
                         snapshotScope(businessId, year),
                         effectiveFilterPredicate(effectiveFilter),
                         nodeModule.id.isNotNull(),
                         measurePotential.isActive.isTrue(),
                         measurePotentialDetail.year.eq(year))
-                .groupBy(nodeModule.id, nodeModule.name)
+                .groupBy(nodeModule.id, nodeModule.name, nodeMeasure.currencyCode)
                 .fetch();
 
         return rows.stream()
                 .map(row -> new ModuleMonthlyRow(
                         row.get(nodeModule.id),
                         row.get(nodeModule.name),
-                        nz(row.get(jan)),
-                        nz(row.get(feb)),
-                        nz(row.get(mar)),
-                        nz(row.get(apr)),
-                        nz(row.get(may)),
-                        nz(row.get(jun)),
-                        nz(row.get(jul)),
-                        nz(row.get(aug)),
-                        nz(row.get(sep)),
-                        nz(row.get(oct)),
-                        nz(row.get(nov)),
-                        nz(row.get(dec))))
+                        row.get(nodeMeasure.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
                 .toList();
     }
 
@@ -193,31 +206,23 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         List<Tuple> rows = baseMeasureToModuleQuery()
                 .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
-                .select(nodeMeasure.measureLevelCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .select(nodeMeasure.measureLevelCode, nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(
                         snapshotScope(businessId, year),
                         effectiveFilterPredicate(effectiveFilter),
                         nodeMeasure.measureLevelCode.in(LEVEL_CODES),
                         measurePotential.isActive.isTrue(),
                         measurePotentialDetail.year.eq(year))
-                .groupBy(nodeMeasure.measureLevelCode)
+                .groupBy(nodeMeasure.measureLevelCode, nodeMeasure.currencyCode)
                 .fetch();
 
         return rows.stream()
                 .map(row -> new LevelMonthlyRow(
                         row.get(nodeMeasure.measureLevelCode),
-                        nz(row.get(jan)),
-                        nz(row.get(feb)),
-                        nz(row.get(mar)),
-                        nz(row.get(apr)),
-                        nz(row.get(may)),
-                        nz(row.get(jun)),
-                        nz(row.get(jul)),
-                        nz(row.get(aug)),
-                        nz(row.get(sep)),
-                        nz(row.get(oct)),
-                        nz(row.get(nov)),
-                        nz(row.get(dec))))
+                        row.get(nodeMeasure.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
                 .toList();
     }
 

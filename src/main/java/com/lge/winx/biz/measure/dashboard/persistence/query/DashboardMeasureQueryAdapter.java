@@ -44,48 +44,81 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
     private final JPAQueryFactory queryFactory;
 
     @Override
-    public BigDecimal sumSnapshotPotential(Long businessId, int year) {
-        BigDecimal value = queryFactory
-                .select(measurePotentialDetail.totalAmount.sum())
-                .from(nodeMeasure)
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
-                .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
-                .where(
-                        snapshotScope(nodeMeasure, businessId, year),
-                        measurePotential.isActive.isTrue(),
-                        measurePotentialDetail.year.eq(year))
-                .fetchOne();
-        return zeroIfNull(value);
+    public List<CurrencyMonthlyAmountRow> findSnapshotPotentialByCurrency(Long businessId, int year) {
+        return findPotentialRowsByCurrency(year, snapshotScope(nodeMeasure, businessId, year));
     }
 
     @Override
-    public BigDecimal sumSnapshotPotentialByOwner(Long businessId, int year, Long ownerId) {
-        BigDecimal value = queryFactory
-                .select(measurePotentialDetail.totalAmount.sum())
+    public List<CurrencyMonthlyAmountRow> findSnapshotPotentialByOwnerAndCurrency(Long businessId, int year, Long ownerId) {
+        return findPotentialRowsByCurrency(
+                year,
+                snapshotScope(nodeMeasure, businessId, year),
+                nodeMeasure.measureOwnerId.eq(ownerId));
+    }
+
+    private List<CurrencyMonthlyAmountRow> findPotentialRowsByCurrency(int year, BooleanExpression... where) {
+        NumberExpression<BigDecimal> jan = measurePotentialDetail.amountJan.sum();
+        NumberExpression<BigDecimal> feb = measurePotentialDetail.amountFeb.sum();
+        NumberExpression<BigDecimal> mar = measurePotentialDetail.amountMar.sum();
+        NumberExpression<BigDecimal> apr = measurePotentialDetail.amountApr.sum();
+        NumberExpression<BigDecimal> may = measurePotentialDetail.amountMay.sum();
+        NumberExpression<BigDecimal> jun = measurePotentialDetail.amountJun.sum();
+        NumberExpression<BigDecimal> jul = measurePotentialDetail.amountJul.sum();
+        NumberExpression<BigDecimal> aug = measurePotentialDetail.amountAug.sum();
+        NumberExpression<BigDecimal> sep = measurePotentialDetail.amountSep.sum();
+        NumberExpression<BigDecimal> oct = measurePotentialDetail.amountOct.sum();
+        NumberExpression<BigDecimal> nov = measurePotentialDetail.amountNov.sum();
+        NumberExpression<BigDecimal> dec = measurePotentialDetail.amountDec.sum();
+
+        List<Tuple> rows = queryFactory
+                .select(nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(nodeMeasure)
                 .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
-                .where(
-                        snapshotScope(nodeMeasure, businessId, year),
-                        nodeMeasure.measureOwnerId.eq(ownerId),
-                        measurePotential.isActive.isTrue(),
-                        measurePotentialDetail.year.eq(year))
-                .fetchOne();
-        return zeroIfNull(value);
+                .where(where)
+                .where(measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                .groupBy(nodeMeasure.currencyCode)
+                .fetch();
+
+        return rows.stream()
+                .map(row -> new CurrencyMonthlyAmountRow(
+                        row.get(nodeMeasure.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
     }
 
     @Override
-    public BigDecimal sumModuleTarget(Long businessId, int year) {
+    public MonthlyAmountRow findModuleTargetMonthlyTotal(Long businessId, int year) {
         QModuleTarget moduleTarget = QModuleTarget.moduleTarget;
-        BigDecimal value = queryFactory
-                .select(moduleTarget.totalAmount.sum())
+        NumberExpression<BigDecimal> jan = moduleTarget.amountJan.sum();
+        NumberExpression<BigDecimal> feb = moduleTarget.amountFeb.sum();
+        NumberExpression<BigDecimal> mar = moduleTarget.amountMar.sum();
+        NumberExpression<BigDecimal> apr = moduleTarget.amountApr.sum();
+        NumberExpression<BigDecimal> may = moduleTarget.amountMay.sum();
+        NumberExpression<BigDecimal> jun = moduleTarget.amountJun.sum();
+        NumberExpression<BigDecimal> jul = moduleTarget.amountJul.sum();
+        NumberExpression<BigDecimal> aug = moduleTarget.amountAug.sum();
+        NumberExpression<BigDecimal> sep = moduleTarget.amountSep.sum();
+        NumberExpression<BigDecimal> oct = moduleTarget.amountOct.sum();
+        NumberExpression<BigDecimal> nov = moduleTarget.amountNov.sum();
+        NumberExpression<BigDecimal> dec = moduleTarget.amountDec.sum();
+        Tuple row = queryFactory
+                .select(
+                        jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
-                .where(
-                        moduleTarget.nodeBusinessId.eq(businessId),
-                        moduleTarget.year.eq(year),
-                        moduleTarget.isActive.isTrue())
+                .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
                 .fetchOne();
-        return zeroIfNull(value);
+        if (row == null) {
+            return new MonthlyAmountRow(
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        return new MonthlyAmountRow(
+                nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec)));
     }
 
     @Override
@@ -103,9 +136,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         Long count = queryFactory
                 .select(nodeMeasure.id.count())
                 .from(nodeMeasure)
-                .where(
-                        snapshotScope(nodeMeasure, businessId, year),
-                        nodeMeasure.measureOwnerId.eq(ownerId))
+                .where(snapshotScope(nodeMeasure, businessId, year), nodeMeasure.measureOwnerId.eq(ownerId))
                 .fetchOne();
         return count == null ? 0L : count;
     }
@@ -116,10 +147,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .select(measureSubmission.nodeMeasureId.countDistinct())
                 .from(measureSubmission)
                 .join(nodeMeasure).on(nodeMeasure.id.eq(measureSubmission.nodeMeasureId))
-                .where(
-                        snapshotScope(nodeMeasure, businessId, year),
-                        measureSubmission.year.eq(year),
-                        measureSubmission.month.eq(month))
+                .where(snapshotScope(nodeMeasure, businessId, year), measureSubmission.year.eq(year), measureSubmission.month.eq(month))
                 .fetchOne();
         return count == null ? 0L : count;
     }
@@ -130,16 +158,12 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         List<Tuple> rows = queryFactory
                 .select(nodeMeasure.measureLevelCode, countExpr)
                 .from(nodeMeasure)
-                .where(
-                        snapshotScope(nodeMeasure, businessId, year),
-                        nodeMeasure.measureLevelCode.in(DASHBOARD_LEVEL_CODES))
+                .where(snapshotScope(nodeMeasure, businessId, year), nodeMeasure.measureLevelCode.in(DASHBOARD_LEVEL_CODES))
                 .groupBy(nodeMeasure.measureLevelCode)
                 .fetch();
 
         return rows.stream()
-                .map(row -> new LevelCountRow(
-                        row.get(nodeMeasure.measureLevelCode),
-                        toLong(row.get(countExpr))))
+                .map(row -> new LevelCountRow(row.get(nodeMeasure.measureLevelCode), toLong(row.get(countExpr))))
                 .toList();
     }
 
@@ -153,10 +177,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .fetch();
 
         return rows.stream()
-                .map(row -> new ModuleCountRow(
-                        row.get(nodeModule.id),
-                        row.get(nodeModule.name),
-                        toLong(row.get(countExpr))))
+                .map(row -> new ModuleCountRow(row.get(nodeModule.id), row.get(nodeModule.name), toLong(row.get(countExpr))))
                 .toList();
     }
 
@@ -177,10 +198,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                         nodeMeasureHistory.regDtm)
                 .from(nodeMeasureHistory)
                 .join(nodeMeasure).on(nodeMeasure.id.eq(nodeMeasureHistory.nodeMeasureId))
-                .where(
-                        momPopulationScope(nodeMeasure, businessId, year),
-                        nodeMeasureHistory.regDtm.goe(from),
-                        nodeMeasureHistory.regDtm.lt(to))
+                .where(momPopulationScope(nodeMeasure, businessId, year), nodeMeasureHistory.regDtm.goe(from), nodeMeasureHistory.regDtm.lt(to))
                 .orderBy(nodeMeasureHistory.regDtm.asc(), nodeMeasureHistory.id.asc())
                 .fetch();
 
@@ -201,8 +219,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
     }
 
     @Override
-    public Map<Long, String> findLatestLevelBefore(
-            Long businessId, int year, LocalDateTime before, List<Long> measureIds) {
+    public Map<Long, String> findLatestLevelBefore(Long businessId, int year, LocalDateTime before, List<Long> measureIds) {
         if (measureIds == null || measureIds.isEmpty()) {
             return Map.of();
         }
@@ -219,10 +236,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                         JPAExpressions.select(h2.id.max())
                                 .from(h2)
                                 .join(n2).on(n2.id.eq(h2.nodeMeasureId))
-                                .where(
-                                        h2.nodeMeasureId.in(measureIds),
-                                        momPopulationScope(n2, businessId, year),
-                                        h2.regDtm.lt(before))
+                                .where(h2.nodeMeasureId.in(measureIds), momPopulationScope(n2, businessId, year), h2.regDtm.lt(before))
                                 .groupBy(h2.nodeMeasureId)))
                 .fetch();
 
@@ -270,10 +284,6 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         return result;
     }
 
-    /**
-     * Snapshot 스코프:
-     * business + year 범위 + status 제외 + isActive=true.
-     */
     private BooleanExpression snapshotScope(
             com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure measure,
             Long businessId,
@@ -287,10 +297,6 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .and(measure.isActive.isTrue());
     }
 
-    /**
-     * MoM 모수 스코프:
-     * business + year 범위만 적용 (status/isActive 필터 미적용).
-     */
     private BooleanExpression momPopulationScope(
             com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure measure,
             Long businessId,
@@ -302,9 +308,6 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .and(measure.endYear.goe(year));
     }
 
-    /**
-     * measure -> initiative/project/workstream/module 조인을 공통화한다.
-     */
     private com.querydsl.jpa.impl.JPAQuery<?> baseMeasureToModuleQuery() {
         return queryFactory
                 .from(nodeMeasure)
@@ -316,7 +319,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
     }
 
-    private BigDecimal zeroIfNull(BigDecimal value) {
+    private BigDecimal nz(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
 

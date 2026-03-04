@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.DashboardScopeMeta;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardModuleTrendQueryPort;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -29,9 +30,10 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
     private static final int MAX_MONTHS = 12;
 
     private final DashboardModuleTrendQueryPort dashboardModuleTrendQueryPort;
+    private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
-    public ModuleTrendsResponse getModuleTrends(Long businessId, Integer year, Integer months) {
+    public ModuleTrendsResponse getModuleTrends(Long businessId, Integer year, Integer months, CurrencyCode currency) {
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
         }
@@ -43,17 +45,28 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
 
         ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
         int resolvedYear = resolveAndValidateYear(year, now.getYear());
+        CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
+        DashboardCurrencyConverter.RequestContext fx =
+                dashboardCurrencyConverter.newContext(businessId, resolvedYear, requestedCurrency);
         List<String> monthWindow = resolveMonths(now, resolvedYear, resolvedMonths);
         log.info(
                 "===> [DashboardModuleTrends] start. businessId={}, year={}, months={}, window={}",
                 businessId, resolvedYear, resolvedMonths, monthWindow);
 
+        // 활성화된 모듈 목록 조회
         Map<Long, String> activeModules = dashboardModuleTrendQueryPort.findActiveModuleNames(businessId);
-        Map<Long, BigDecimal> moduleTargets = dashboardModuleTrendQueryPort.findModuleTargets(businessId, resolvedYear);
-        Map<Long, DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow> monthlyPotentialByModule = new HashMap<>();
+        
+        // 모듈 target 월별(KRW)
+        Map<Long, DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow> moduleTargets = new HashMap<>();
+        for (DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow row
+                : dashboardModuleTrendQueryPort.findModuleMonthlyTargets(businessId, resolvedYear)) {
+            moduleTargets.put(row.getModuleId(), row);
+        }
+        // 모듈 potential 월별(통화별)
+        Map<Long, List<DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow>> monthlyPotentialByModule = new HashMap<>();
         for (DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow row
                 : dashboardModuleTrendQueryPort.findSnapshotMonthlyPotentialByModule(businessId, resolvedYear)) {
-            monthlyPotentialByModule.put(row.getModuleId(), row);
+            monthlyPotentialByModule.computeIfAbsent(row.getModuleId(), key -> new ArrayList<>()).add(row);
         }
 
         List<ModuleTrendsResponse.ModuleTrendItem> items = new ArrayList<>();
@@ -64,15 +77,27 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
             ModuleTrendsResponse.ModuleTrendItem item = new ModuleTrendsResponse.ModuleTrendItem();
             item.setModuleId(moduleId);
             item.setModuleName(moduleName);
-            item.setTarget(nz(moduleTargets.get(moduleId)));
+            DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow targetRow = moduleTargets.get(moduleId);
+            item.setTarget(targetRow == null
+                    ? BigDecimal.ZERO
+                    : fx.sumConvertedMonthly("KRW", monthlyValues(targetRow)));
 
-            DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow monthlyRow = monthlyPotentialByModule.get(moduleId);
+            List<DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow> monthlyRows =
+                    monthlyPotentialByModule.getOrDefault(moduleId, List.of());
             List<ModuleTrendsResponse.TrendPoint> trend = new ArrayList<>();
             for (String yearMonth : monthWindow) {
                 int month = Integer.parseInt(yearMonth.substring(5, 7));
                 ModuleTrendsResponse.TrendPoint point = new ModuleTrendsResponse.TrendPoint();
                 point.setYearMonth(yearMonth);
-                point.setPotential(monthlyRow == null ? BigDecimal.ZERO : amountByMonth(monthlyRow, month));
+                BigDecimal monthlyPotential = BigDecimal.ZERO;
+                for (DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow row : monthlyRows) {
+                    BigDecimal converted = fx.convertAmountAtMonth(
+                            row.getCurrencyCode(),
+                            amountByMonth(row, month),
+                            month);
+                    monthlyPotential = monthlyPotential.add(converted);
+                }
+                point.setPotential(monthlyPotential);
                 trend.add(point);
             }
             item.setTrend(trend);
@@ -85,7 +110,7 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
 
         ModuleTrendsResponse response = new ModuleTrendsResponse();
         response.setAsOf(now.toOffsetDateTime());
-        response.setScope(DashboardScopeMeta.ofSnapshotOnly(businessId, resolvedYear));
+        response.setScope(DashboardScopeMeta.ofSnapshotOnly(businessId, resolvedYear, requestedCurrency.getCode()));
         response.setMonths(monthWindow);
         response.setItems(items);
         log.info(
@@ -132,6 +157,13 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
             case 12 -> nz(row.getAmountDec());
             default -> BigDecimal.ZERO;
         };
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow row) {
+        return List.of(
+                row.getAmountJan(), row.getAmountFeb(), row.getAmountMar(), row.getAmountApr(),
+                row.getAmountMay(), row.getAmountJun(), row.getAmountJul(), row.getAmountAug(),
+                row.getAmountSep(), row.getAmountOct(), row.getAmountNov(), row.getAmountDec());
     }
 
     private BigDecimal nz(BigDecimal value) {

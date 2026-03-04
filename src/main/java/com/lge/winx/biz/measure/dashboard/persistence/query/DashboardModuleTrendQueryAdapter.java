@@ -38,9 +38,7 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
         List<Tuple> rows = queryFactory
                 .select(nodeModule.id, nodeModule.name)
                 .from(nodeModule)
-                .where(
-                        nodeModule.nodeBusinessId.eq(businessId),
-                        nodeModule.isActive.isTrue())
+                .where(nodeModule.nodeBusinessId.eq(businessId), nodeModule.isActive.isTrue())
                 .fetch();
 
         Map<Long, String> result = new LinkedHashMap<>();
@@ -51,24 +49,35 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
     }
 
     @Override
-    public Map<Long, BigDecimal> findModuleTargets(Long businessId, int year) {
+    public List<ModuleMonthlyTargetRow> findModuleMonthlyTargets(Long businessId, int year) {
         QModuleTarget moduleTarget = QModuleTarget.moduleTarget;
+        NumberExpression<BigDecimal> jan = moduleTarget.amountJan.sum();
+        NumberExpression<BigDecimal> feb = moduleTarget.amountFeb.sum();
+        NumberExpression<BigDecimal> mar = moduleTarget.amountMar.sum();
+        NumberExpression<BigDecimal> apr = moduleTarget.amountApr.sum();
+        NumberExpression<BigDecimal> may = moduleTarget.amountMay.sum();
+        NumberExpression<BigDecimal> jun = moduleTarget.amountJun.sum();
+        NumberExpression<BigDecimal> jul = moduleTarget.amountJul.sum();
+        NumberExpression<BigDecimal> aug = moduleTarget.amountAug.sum();
+        NumberExpression<BigDecimal> sep = moduleTarget.amountSep.sum();
+        NumberExpression<BigDecimal> oct = moduleTarget.amountOct.sum();
+        NumberExpression<BigDecimal> nov = moduleTarget.amountNov.sum();
+        NumberExpression<BigDecimal> dec = moduleTarget.amountDec.sum();
+
         List<Tuple> rows = queryFactory
-                .select(moduleTarget.nodeModuleId, moduleTarget.totalAmount.sum())
+                .select(moduleTarget.nodeModuleId, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
-                .where(
-                        moduleTarget.nodeBusinessId.eq(businessId),
-                        moduleTarget.year.eq(year),
-                        moduleTarget.isActive.isTrue())
+                .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
                 .groupBy(moduleTarget.nodeModuleId)
                 .fetch();
 
-        Map<Long, BigDecimal> result = new LinkedHashMap<>();
-        for (Tuple row : rows) {
-            BigDecimal value = row.get(moduleTarget.totalAmount.sum());
-            result.put(row.get(moduleTarget.nodeModuleId), value == null ? BigDecimal.ZERO : value);
-        }
-        return result;
+        return rows.stream()
+                .map(row -> new ModuleMonthlyTargetRow(
+                        row.get(moduleTarget.nodeModuleId),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
     }
 
     @Override
@@ -92,6 +101,7 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .select(
                         nodeModule.id,
                         nodeModule.name,
+                        nodeMeasure.currencyCode,
                         sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
                 .where(
@@ -99,13 +109,14 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                         nodeModule.id.isNotNull(),
                         measurePotential.isActive.isTrue(),
                         measurePotentialDetail.year.eq(year))
-                .groupBy(nodeModule.id, nodeModule.name)
+                .groupBy(nodeModule.id, nodeModule.name, nodeMeasure.currencyCode)
                 .fetch();
 
         return rows.stream()
                 .map(row -> new ModuleMonthlyPotentialRow(
                         row.get(nodeModule.id),
                         row.get(nodeModule.name),
+                        row.get(nodeMeasure.currencyCode),
                         nz(row.get(sumJan)),
                         nz(row.get(sumFeb)),
                         nz(row.get(sumMar)),
@@ -121,10 +132,6 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .toList();
     }
 
-    /**
-     * Snapshot 스코프:
-     * business + year 범위 + status 제외 + isActive=true.
-     */
     private BooleanExpression snapshotScope(Long businessId, int year) {
         return nodeMeasure.nodeBusinessId.eq(businessId)
                 .and(nodeMeasure.startYear.isNotNull())
@@ -135,9 +142,6 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .and(nodeMeasure.isActive.isTrue());
     }
 
-    /**
-     * measure -> initiative/project/workstream/module 조인을 공통화한다.
-     */
     private JPAQuery<?> baseMeasureToModuleQuery() {
         return queryFactory
                 .from(nodeMeasure)

@@ -2,12 +2,18 @@ package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardModuleTrendQueryPort;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
@@ -27,21 +33,39 @@ class DashboardModuleTrendsQueryServiceTest {
     @Mock
     private DashboardModuleTrendQueryPort dashboardModuleTrendQueryPort;
 
+    @Mock
+    private DashboardCurrencyConverter dashboardCurrencyConverter;
+
+    @Mock
+    private DashboardCurrencyConverter.RequestContext requestContext;
+
     @InjectMocks
     private DashboardModuleTrendsQueryService dashboardModuleTrendsQueryService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
+        lenient().when(requestContext.convertAmountAtMonth(any(), any(), anyInt()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+        lenient().when(requestContext.sumConvertedMonthly(any(), anyList())).thenAnswer(invocation -> {
+            @SuppressWarnings("unchecked")
+            List<BigDecimal> monthly = invocation.getArgument(1, List.class);
+            return monthly.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        });
+    }
 
     @Test
     void getModuleTrends_throwsWhenBusinessIdIsNull() {
         assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(null, null, 3));
+                () -> dashboardModuleTrendsQueryService.getModuleTrends(null, null, 3, CurrencyCode.KRW));
     }
 
     @Test
     void getModuleTrends_throwsWhenMonthsOutOfRange() {
         assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 0));
+                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 0, CurrencyCode.KRW));
         assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 13));
+                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 13, CurrencyCode.KRW));
     }
 
     @Test
@@ -49,7 +73,7 @@ class DashboardModuleTrendsQueryServiceTest {
         int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
 
         assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, nonCurrentYear, 3));
+                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, nonCurrentYear, 3, CurrencyCode.KRW));
         verifyNoInteractions(dashboardModuleTrendQueryPort);
     }
 
@@ -66,17 +90,25 @@ class DashboardModuleTrendsQueryServiceTest {
         activeModules.put(101L, "VAVE");
         activeModules.put(202L, "A/H");
         when(dashboardModuleTrendQueryPort.findActiveModuleNames(10L)).thenReturn(activeModules);
-        when(dashboardModuleTrendQueryPort.findModuleTargets(10L, currentYear)).thenReturn(Map.of(
-                101L, new BigDecimal("900"),
-                202L, new BigDecimal("700")));
+        when(dashboardModuleTrendQueryPort.findModuleMonthlyTargets(10L, currentYear)).thenReturn(List.of(
+                new DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow(
+                        101L,
+                        new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"),
+                        new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"),
+                        new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75")),
+                new DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow(
+                        202L,
+                        new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"),
+                        new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"),
+                        new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3337"))));
         when(dashboardModuleTrendQueryPort.findSnapshotMonthlyPotentialByModule(10L, currentYear)).thenReturn(List.of(
                 new DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow(
-                        101L, "VAVE",
+                        101L, "VAVE", "KRW",
                         new BigDecimal("10"), new BigDecimal("20"), new BigDecimal("30"), new BigDecimal("40"),
                         new BigDecimal("50"), new BigDecimal("60"), new BigDecimal("70"), new BigDecimal("80"),
                         new BigDecimal("90"), new BigDecimal("100"), new BigDecimal("110"), new BigDecimal("120"))));
 
-        ModuleTrendsResponse response = dashboardModuleTrendsQueryService.getModuleTrends(10L, null, null);
+        ModuleTrendsResponse response = dashboardModuleTrendsQueryService.getModuleTrends(10L, null, null, CurrencyCode.KRW);
 
         assertThat(response).isNotNull();
         assertThat(response.getMonths()).hasSize(expectedMonthsSize);
@@ -101,7 +133,8 @@ class DashboardModuleTrendsQueryServiceTest {
                 .isEqualByComparingTo(new BigDecimal(String.valueOf(currentMonth * 10)));
 
         verify(dashboardModuleTrendQueryPort).findActiveModuleNames(10L);
-        verify(dashboardModuleTrendQueryPort).findModuleTargets(10L, currentYear);
+        verify(dashboardModuleTrendQueryPort).findModuleMonthlyTargets(10L, currentYear);
         verify(dashboardModuleTrendQueryPort).findSnapshotMonthlyPotentialByModule(10L, currentYear);
     }
 }
+
