@@ -3,8 +3,11 @@ package com.lge.winx.biz.measure.dashboard.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -15,6 +18,7 @@ import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQuery
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
@@ -40,6 +44,12 @@ class DashboardMeasuresQueryServiceTest {
     @Mock
     private MeasureApprovalCountForApproverUseCase measureApprovalCountForApproverUseCase;
 
+    @Mock
+    private DashboardCurrencyConverter dashboardCurrencyConverter;
+
+    @Mock
+    private DashboardCurrencyConverter.RequestContext requestContext;
+
     @InjectMocks
     private DashboardMeasuresQueryService dashboardMeasuresQueryService;
 
@@ -47,6 +57,12 @@ class DashboardMeasuresQueryServiceTest {
     void setUpSecurityContext() {
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
+        lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
+        lenient().when(requestContext.sumConvertedMonthly(any(), anyList())).thenAnswer(invocation -> {
+            @SuppressWarnings("unchecked")
+            List<BigDecimal> monthly = invocation.getArgument(1, List.class);
+            return monthly.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        });
     }
 
     @AfterEach
@@ -57,7 +73,7 @@ class DashboardMeasuresQueryServiceTest {
     @Test
     void getCommonMeasures_throwsWhenBusinessIdIsNull() {
         assertThrows(CustomApiException.class,
-                () -> dashboardMeasuresQueryService.getCommonMeasures(null, 2026));
+                () -> dashboardMeasuresQueryService.getCommonMeasures(null, 2026, CurrencyCode.KRW));
     }
 
     @Test
@@ -65,7 +81,7 @@ class DashboardMeasuresQueryServiceTest {
         int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
 
         assertThrows(CustomApiException.class,
-                () -> dashboardMeasuresQueryService.getCommonMeasures(10L, nonCurrentYear));
+                () -> dashboardMeasuresQueryService.getCommonMeasures(10L, nonCurrentYear, CurrencyCode.KRW));
         verifyNoInteractions(dashboardMeasureQueryPort);
     }
 
@@ -74,8 +90,17 @@ class DashboardMeasuresQueryServiceTest {
         int currentYear = AppClock.nowDateTime().getYear();
         LocalDateTime now = AppClock.nowDateTime();
 
-        when(dashboardMeasureQueryPort.sumSnapshotPotential(10L, currentYear)).thenReturn(new BigDecimal("3000"));
-        when(dashboardMeasureQueryPort.sumModuleTarget(10L, currentYear)).thenReturn(new BigDecimal("2500"));
+        when(dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(10L, currentYear)).thenReturn(List.of(
+                new DashboardMeasureQueryPort.CurrencyMonthlyAmountRow(
+                        "KRW",
+                        new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"),
+                        new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"),
+                        new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"))));
+        when(dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(10L, currentYear)).thenReturn(
+                new DashboardMeasureQueryPort.MonthlyAmountRow(
+                        new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
+                        new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
+                        new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3337")));
         when(dashboardMeasureQueryPort.countSnapshotMeasures(10L, currentYear)).thenReturn(30L);
         when(dashboardMeasureQueryPort.findSnapshotLevelCounts(10L, currentYear)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL2.getCode(), 10L),
@@ -83,8 +108,12 @@ class DashboardMeasuresQueryServiceTest {
         when(dashboardMeasureQueryPort.findSnapshotModuleCounts(10L, currentYear)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.ModuleCountRow(101L, "Module A", 30L)));
         when(dashboardMeasureQueryPort.countSnapshotMeasuresByOwner(10L, currentYear, 1001L)).thenReturn(4L);
-        when(dashboardMeasureQueryPort.sumSnapshotPotentialByOwner(10L, currentYear, 1001L))
-                .thenReturn(new BigDecimal("140"));
+        when(dashboardMeasureQueryPort.findSnapshotPotentialByOwnerAndCurrency(10L, currentYear, 1001L)).thenReturn(List.of(
+                new DashboardMeasureQueryPort.CurrencyMonthlyAmountRow(
+                        "KRW",
+                        new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
+                        new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
+                        new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("30"))));
         when(dashboardMeasureQueryPort.countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue())).thenReturn(18L);
         when(measureApprovalCountForApproverUseCase.myApprovalCount(10L, currentYear)).thenReturn(6L);
 
@@ -106,7 +135,7 @@ class DashboardMeasuresQueryServiceTest {
         when(dashboardMeasureQueryPort.findModuleIdsByMeasureIds(anyList())).thenReturn(Map.of(10001L, 202L));
         when(dashboardMeasureQueryPort.findModuleNamesByIds(List.of(202L))).thenReturn(Map.of(202L, "Module B"));
 
-        DashboardMeasuresResponse response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear);
+        DashboardMeasuresResponse response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear, CurrencyCode.KRW);
 
         assertThat(response).isNotNull();
         assertThat(response.getTotalMeasures().getMomDelta()).isEqualTo(1L);
@@ -145,3 +174,4 @@ class DashboardMeasuresQueryServiceTest {
         verify(measureApprovalCountForApproverUseCase).myApprovalCount(10L, currentYear);
     }
 }
+

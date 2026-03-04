@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQuery
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -40,30 +41,35 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
 
     private final DashboardMeasureQueryPort dashboardMeasureQueryPort;
     private final MeasureApprovalCountForApproverUseCase measureApprovalCountForApproverUseCase;
+    private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
-    public DashboardMeasuresResponse getCommonMeasures(Long businessId, Integer year) {
+    public DashboardMeasuresResponse getCommonMeasures(Long businessId, Integer year, CurrencyCode currency) {
         validateBusinessId(businessId);
 
         QueryContext context = buildQueryContext(year);
+        CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
         Long currentUserId = resolveUserId();
+        DashboardCurrencyConverter.RequestContext fx =
+                dashboardCurrencyConverter.newContext(businessId, context.resolvedYear, requestedCurrency);
 
         log.info(
                 "===> [DashboardCommon] start. businessId={}, year={}, monthWindow={}~{}, currentUserId={}",
                 businessId, context.resolvedYear, context.monthStart, context.nextMonthStart, currentUserId);
 
-        SnapshotAggregate snapshot = loadSnapshotAggregate(businessId, context.resolvedYear);
+        SnapshotAggregate snapshot = loadSnapshotAggregate(businessId, context.resolvedYear, fx);
         MomDeltaResult momDelta = loadMomDelta(businessId, context);
 
         DashboardMeasuresResponse response = new DashboardMeasuresResponse();
         response.setAsOf(context.now.toOffsetDateTime());
-        response.setScope(DashboardScopeMeta.ofCommon(businessId, context.resolvedYear, context.now));
+        response.setScope(DashboardScopeMeta.ofCommon(
+                businessId, context.resolvedYear, requestedCurrency.getCode(), context.now));
         response.setTotalPotentialActFc(
                 buildTotalPotential(snapshot.totalPotential, snapshot.targetTotal, snapshot.totalPotential.subtract(snapshot.targetTotal)));
         response.setTotalMeasures(buildTotalMeasures(snapshot.totalMeasures, momDelta.totalDelta));
         response.setLevelDonut(buildLevelDonut(snapshot.totalMeasures, snapshot.levelSnapshot, momDelta.levelDelta));
         response.setModuleDonut(buildModuleDonut(snapshot.totalMeasures, snapshot.moduleSnapshot, snapshot.moduleNames, momDelta.moduleDelta));
-        response.setMyMeasures(buildMyMeasures(businessId, context.resolvedYear, currentUserId));
+        response.setMyMeasures(buildMyMeasures(businessId, context.resolvedYear, currentUserId, fx));
         response.setMyApprovals(buildMyApprovals(businessId, context.resolvedYear));
         response.setMonthlyUpdateSubmission(
                 buildMonthlyUpdateSubmission(
@@ -126,9 +132,12 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
      * - 모듈 도넛 현재 분포 (moduleDonut.items[].count)
      * - My Measures 현재값 (myMeasures)
      */
-    private SnapshotAggregate loadSnapshotAggregate(Long businessId, int year) {
-        BigDecimal totalPotential = dashboardMeasureQueryPort.sumSnapshotPotential(businessId, year);
-        BigDecimal targetTotal = dashboardMeasureQueryPort.sumModuleTarget(businessId, year);
+    private SnapshotAggregate loadSnapshotAggregate(
+            Long businessId, int year, DashboardCurrencyConverter.RequestContext fx) {
+        BigDecimal totalPotential = sumConverted(
+                fx, dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(businessId, year));
+        BigDecimal targetTotal = fx.sumConvertedMonthly("KRW", toMonthlyList(
+                dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(businessId, year)));
         long totalMeasures = dashboardMeasureQueryPort.countSnapshotMeasures(businessId, year);
 
         Map<String, Long> levelSnapshot = toLevelMap(dashboardMeasureQueryPort.findSnapshotLevelCounts(businessId, year));
@@ -370,12 +379,38 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         return dto;
     }
 
-    private DashboardMeasuresResponse.MyMeasures buildMyMeasures(Long businessId, int year, Long currentUserId) {
+    private DashboardMeasuresResponse.MyMeasures buildMyMeasures(
+            Long businessId, int year, Long currentUserId, DashboardCurrencyConverter.RequestContext fx) {
         DashboardMeasuresResponse.MyMeasures dto = new DashboardMeasuresResponse.MyMeasures();
         dto.setOwnerUserId(currentUserId);
         dto.setMyMeasureCount(dashboardMeasureQueryPort.countSnapshotMeasuresByOwner(businessId, year, currentUserId));
-        dto.setMyAnnualPotential(dashboardMeasureQueryPort.sumSnapshotPotentialByOwner(businessId, year, currentUserId));
+        dto.setMyAnnualPotential(sumConverted(
+                fx, dashboardMeasureQueryPort.findSnapshotPotentialByOwnerAndCurrency(businessId, year, currentUserId)));
         return dto;
+    }
+
+    private BigDecimal sumConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardMeasureQueryPort.CurrencyMonthlyAmountRow> rows) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (DashboardMeasureQueryPort.CurrencyMonthlyAmountRow row : rows) {
+            total = total.add(fx.sumConvertedMonthly(row.getCurrencyCode(), toMonthlyList(row)));
+        }
+        return total;
+    }
+
+    private List<BigDecimal> toMonthlyList(DashboardMeasureQueryPort.CurrencyMonthlyAmountRow row) {
+        return List.of(
+                row.getAmountJan(), row.getAmountFeb(), row.getAmountMar(), row.getAmountApr(),
+                row.getAmountMay(), row.getAmountJun(), row.getAmountJul(), row.getAmountAug(),
+                row.getAmountSep(), row.getAmountOct(), row.getAmountNov(), row.getAmountDec());
+    }
+
+    private List<BigDecimal> toMonthlyList(DashboardMeasureQueryPort.MonthlyAmountRow row) {
+        return List.of(
+                row.getAmountJan(), row.getAmountFeb(), row.getAmountMar(), row.getAmountApr(),
+                row.getAmountMay(), row.getAmountJun(), row.getAmountJul(), row.getAmountAug(),
+                row.getAmountSep(), row.getAmountOct(), row.getAmountNov(), row.getAmountDec());
     }
 
     private DashboardMeasuresResponse.MyApprovals buildMyApprovals(Long businessId, int year) {

@@ -14,6 +14,8 @@ public class DashboardScopeMeta {
     private Long businessId;
     @Schema(description = "조회 연도")
     private Integer year;
+    @Schema(description = "요청 통화 코드")
+    private String currencyCode;
     @Schema(description = "타임존")
     private String timezone;
     @Schema(description = "스냅샷 집계 조건")
@@ -23,10 +25,11 @@ public class DashboardScopeMeta {
     @Schema(description = "MoM 집계 윈도우")
     private MomWindow momWindow;
 
-    public static DashboardScopeMeta ofCommon(Long businessId, Integer year, ZonedDateTime now) {
+    public static DashboardScopeMeta ofCommon(Long businessId, Integer year, String currencyCode, ZonedDateTime now) {
         DashboardScopeMeta scope = new DashboardScopeMeta();
         scope.businessId = businessId;
         scope.year = year;
+        scope.currencyCode = currencyCode;
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
@@ -46,10 +49,11 @@ public class DashboardScopeMeta {
         return scope;
     }
 
-    public static DashboardScopeMeta ofSnapshotOnly(Long businessId, Integer year) {
+    public static DashboardScopeMeta ofSnapshotOnly(Long businessId, Integer year, String currencyCode) {
         DashboardScopeMeta scope = new DashboardScopeMeta();
         scope.businessId = businessId;
         scope.year = year;
+        scope.currencyCode = currencyCode;
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
@@ -89,3 +93,4 @@ public class DashboardScopeMeta {
         private String month;
     }
 }
+

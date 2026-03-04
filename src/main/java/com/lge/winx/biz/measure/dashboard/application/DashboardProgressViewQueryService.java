@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressViewQueryPort;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -37,11 +38,13 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
             new DashboardProgressViewQueryPort.EffectiveFilter(DashboardProgressViewQueryPort.FilterType.NONE, null);
 
     private final DashboardProgressViewQueryPort dashboardProgressViewQueryPort;
+    private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
     public ProgressViewResponse getProgressView(
             Long businessId,
             Integer year,
+            CurrencyCode currency,
             Long moduleId,
             Long workstreamId,
             Long projectId,
@@ -55,19 +58,38 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
         int resolvedYear = resolveAndValidateYear(year, now.getYear());
         int currentMonth = now.getMonthValue();
+        CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
+        DashboardCurrencyConverter.RequestContext fx =
+                dashboardCurrencyConverter.newContext(businessId, resolvedYear, requestedCurrency);
 
         // 3) 필터 우선순위 적용: initiative > project > workstream > module > none
         DashboardProgressViewQueryPort.EffectiveFilter effectiveFilter =
                 resolveEffectiveFilter(moduleId, workstreamId, projectId, initiativeId);
-
-        log.info("===> [DashboardProgressView] start. businessId={}, year={}, effectiveType={}, effectiveId={}",
-                businessId, resolvedYear, effectiveFilter.getType(), effectiveFilter.getId());
+        boolean isNoneFilter = effectiveFilter.getType() == DashboardProgressViewQueryPort.FilterType.NONE
+                && effectiveFilter.getId() == null;
+        log.info(
+                "===> [DashboardProgressView] start. businessId={}, year={}, currency={}, effectiveType={}, effectiveId={}, isNoneFilter={}",
+                businessId,
+                resolvedYear,
+                requestedCurrency.getCode(),
+                effectiveFilter.getType(),
+                effectiveFilter.getId(),
+                isNoneFilter);
 
         // 4) 사업부 전체(total business) + 필터 집계(filtered)를 동시에 계산
-        DashboardProgressViewQueryPort.SnapshotTotals businessTotals =
+        DashboardProgressViewQueryPort.SnapshotTotals businessTotalsRaw =
                 dashboardProgressViewQueryPort.findSnapshotTotals(businessId, resolvedYear, NONE_FILTER);
-        DashboardProgressViewQueryPort.SnapshotTotals filteredTotals =
-                dashboardProgressViewQueryPort.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
+        BigDecimal businessTotalPotential = sumConverted(
+                fx, dashboardProgressViewQueryPort.findSnapshotMonthlyPotentialByCurrency(businessId, resolvedYear, NONE_FILTER));
+        DashboardProgressViewQueryPort.SnapshotTotals filteredTotalsRaw = isNoneFilter
+                ? businessTotalsRaw
+                : dashboardProgressViewQueryPort.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
+        BigDecimal filteredTotalPotential = isNoneFilter
+                ? businessTotalPotential
+                : sumConverted(
+                        fx,
+                        dashboardProgressViewQueryPort.findSnapshotMonthlyPotentialByCurrency(
+                                businessId, resolvedYear, effectiveFilter));
 
         Map<Long, String> activeModules = dashboardProgressViewQueryPort.findActiveModuleNames(businessId);
         List<DashboardProgressViewQueryPort.ModuleAggregateRow> moduleAggRows =
@@ -79,25 +101,41 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         List<DashboardProgressViewQueryPort.LevelMonthlyRow> levelMonthlyRows =
                 dashboardProgressViewQueryPort.findLevelMonthlyPotential(businessId, resolvedYear, effectiveFilter);
 
+        Map<Long, List<BigDecimal>> moduleMonthlyConverted = aggregateModuleMonthlyConverted(fx, moduleMonthlyRows);
+        Map<String, List<BigDecimal>> levelMonthlyConverted = aggregateLevelMonthlyConverted(fx, levelMonthlyRows);
+
         // 5) 응답 조립: scope/totals + donut + stacked bar
         ProgressViewResponse response = new ProgressViewResponse();
         response.setAsOf(now.toOffsetDateTime());
         response.setCurrentMonth(currentMonth);
         response.setScope(buildScope(businessId, resolvedYear, currentMonth, moduleId, workstreamId, projectId, initiativeId, effectiveFilter));
         response.setTotals(buildTotals(
-                businessTotals.getMeasureCount(),
-                businessTotals.getPotentialTotal(),
-                filteredTotals.getMeasureCount(),
-                filteredTotals.getPotentialTotal()));
+                businessTotalsRaw.getMeasureCount(),
+                businessTotalPotential,
+                filteredTotalsRaw.getMeasureCount(),
+                filteredTotalPotential));
         response.setDonutByModule(buildDonutByModule(
-                activeModules, moduleAggRows, businessTotals.getMeasureCount(), businessTotals.getPotentialTotal()));
+                activeModules,
+                moduleAggRows,
+                moduleMonthlyConverted,
+                businessTotalsRaw.getMeasureCount(),
+                businessTotalPotential));
         response.setDonutByLevel(buildDonutByLevel(
-                levelAggRows, businessTotals.getMeasureCount(), businessTotals.getPotentialTotal()));
-        response.setStackedMonthlyByModule(buildStackedByModule(activeModules, moduleMonthlyRows, currentMonth));
-        response.setStackedMonthlyByLevel(buildStackedByLevel(levelMonthlyRows, currentMonth));
+                levelAggRows,
+                levelMonthlyConverted,
+                businessTotalsRaw.getMeasureCount(),
+                businessTotalPotential));
+        response.setStackedMonthlyByModule(buildStackedByModule(activeModules, moduleMonthlyConverted, currentMonth));
+        response.setStackedMonthlyByLevel(buildStackedByLevel(levelMonthlyConverted, currentMonth));
 
-        log.info("===> [DashboardProgressView] done. businessId={}, year={}, filteredCount={}, filteredPotential={}",
-                businessId, resolvedYear, filteredTotals.getMeasureCount(), filteredTotals.getPotentialTotal());
+        log.info(
+                "===> [DashboardProgressView] done. businessId={}, year={}, currency={}, isNoneFilter={}, filteredCount={}, filteredPotential={}",
+                businessId,
+                resolvedYear,
+                requestedCurrency.getCode(),
+                isNoneFilter,
+                filteredTotalsRaw.getMeasureCount(),
+                filteredTotalPotential);
         return response;
     }
 
@@ -196,6 +234,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
     private ProgressViewResponse.DonutByModule buildDonutByModule(
             Map<Long, String> activeModules,
             List<DashboardProgressViewQueryPort.ModuleAggregateRow> rows,
+            Map<Long, List<BigDecimal>> moduleMonthlyConverted,
             long businessTotalCount,
             BigDecimal businessTotalPotential) {
         Map<Long, DashboardProgressViewQueryPort.ModuleAggregateRow> rowByModuleId = new HashMap<>();
@@ -212,7 +251,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         for (Map.Entry<Long, String> module : activeModules.entrySet()) {
             DashboardProgressViewQueryPort.ModuleAggregateRow row = rowByModuleId.get(module.getKey());
             long count = row == null ? 0L : row.getMeasureCount();
-            BigDecimal potential = row == null ? BigDecimal.ZERO : nz(row.getPotentialTotal());
+            BigDecimal potential = sumMonthly(moduleMonthlyConverted.get(module.getKey()));
 
             ProgressViewResponse.ModuleItem item = new ProgressViewResponse.ModuleItem();
             item.setModuleId(module.getKey());
@@ -236,6 +275,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
      */
     private ProgressViewResponse.DonutByLevel buildDonutByLevel(
             List<DashboardProgressViewQueryPort.LevelAggregateRow> rows,
+            Map<String, List<BigDecimal>> levelMonthlyConverted,
             long businessTotalCount,
             BigDecimal businessTotalPotential) {
         Map<String, DashboardProgressViewQueryPort.LevelAggregateRow> rowByLevel = new LinkedHashMap<>();
@@ -250,7 +290,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         for (String levelCode : LEVEL_CODES) {
             DashboardProgressViewQueryPort.LevelAggregateRow row = rowByLevel.get(levelCode);
             long count = row == null ? 0L : row.getMeasureCount();
-            BigDecimal potential = row == null ? BigDecimal.ZERO : nz(row.getPotentialTotal());
+            BigDecimal potential = sumMonthly(levelMonthlyConverted.get(levelCode));
 
             ProgressViewResponse.LevelItem item = new ProgressViewResponse.LevelItem();
             item.setLevelCode(levelCode);
@@ -271,26 +311,18 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
      */
     private ProgressViewResponse.StackedMonthlyByModule buildStackedByModule(
             Map<Long, String> activeModules,
-            List<DashboardProgressViewQueryPort.ModuleMonthlyRow> rows,
+            Map<Long, List<BigDecimal>> moduleMonthlyConverted,
             int currentMonth) {
-        Map<Long, DashboardProgressViewQueryPort.ModuleMonthlyRow> rowByModule = new HashMap<>();
-        for (DashboardProgressViewQueryPort.ModuleMonthlyRow row : rows) {
-            if (row.getModuleId() != null) {
-                rowByModule.put(row.getModuleId(), row);
-            }
-        }
-
         ProgressViewResponse.StackedMonthlyByModule result = new ProgressViewResponse.StackedMonthlyByModule();
         result.setMonths(months1to12());
         result.setCurrentMonth(currentMonth);
 
         List<ProgressViewResponse.ModuleSeries> series = new ArrayList<>();
         for (Map.Entry<Long, String> module : activeModules.entrySet()) {
-            DashboardProgressViewQueryPort.ModuleMonthlyRow row = rowByModule.get(module.getKey());
             ProgressViewResponse.ModuleSeries s = new ProgressViewResponse.ModuleSeries();
             s.setModuleId(module.getKey());
             s.setModuleName(module.getValue());
-            s.setValues(row == null ? zeroMonths() : monthlyValues(row));
+            s.setValues(moduleMonthlyConverted.getOrDefault(module.getKey(), zeroMonths()));
             series.add(s);
         }
         series.sort(Comparator.comparing(
@@ -305,24 +337,18 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
      * 정책: IL1~IL4를 고정 시리즈로 반환한다.
      */
     private ProgressViewResponse.StackedMonthlyByLevel buildStackedByLevel(
-            List<DashboardProgressViewQueryPort.LevelMonthlyRow> rows,
+            Map<String, List<BigDecimal>> levelMonthlyConverted,
             int currentMonth) {
-        Map<String, DashboardProgressViewQueryPort.LevelMonthlyRow> rowByLevel = new HashMap<>();
-        for (DashboardProgressViewQueryPort.LevelMonthlyRow row : rows) {
-            rowByLevel.put(row.getLevelCode(), row);
-        }
-
         ProgressViewResponse.StackedMonthlyByLevel result = new ProgressViewResponse.StackedMonthlyByLevel();
         result.setMonths(months1to12());
         result.setCurrentMonth(currentMonth);
 
         List<ProgressViewResponse.LevelSeries> series = new ArrayList<>();
         for (String levelCode : LEVEL_CODES) {
-            DashboardProgressViewQueryPort.LevelMonthlyRow row = rowByLevel.get(levelCode);
             ProgressViewResponse.LevelSeries s = new ProgressViewResponse.LevelSeries();
             s.setLevelCode(levelCode);
             s.setLevelName(levelName(levelCode));
-            s.setValues(row == null ? zeroMonths() : monthlyValues(row));
+            s.setValues(levelMonthlyConverted.getOrDefault(levelCode, zeroMonths()));
             series.add(s);
         }
         result.setSeries(series);
@@ -334,6 +360,67 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         totals.setMeasureCount(count);
         totals.setPotentialTotal(nz(potential));
         return totals;
+    }
+
+    private Map<Long, List<BigDecimal>> aggregateModuleMonthlyConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewQueryPort.ModuleMonthlyRow> rows) {
+        Map<Long, List<BigDecimal>> result = new HashMap<>();
+        for (DashboardProgressViewQueryPort.ModuleMonthlyRow row : rows) {
+            if (row.getModuleId() == null) {
+                continue;
+            }
+            List<BigDecimal> converted = fx.convertMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.computeIfAbsent(row.getModuleId(), key -> zeroMonths());
+            addMonthly(result.get(row.getModuleId()), converted);
+        }
+        return result;
+    }
+
+    private Map<String, List<BigDecimal>> aggregateLevelMonthlyConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewQueryPort.LevelMonthlyRow> rows) {
+        Map<String, List<BigDecimal>> result = new HashMap<>();
+        for (DashboardProgressViewQueryPort.LevelMonthlyRow row : rows) {
+            if (row.getLevelCode() == null) {
+                continue;
+            }
+            List<BigDecimal> converted = fx.convertMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.computeIfAbsent(row.getLevelCode(), key -> zeroMonths());
+            addMonthly(result.get(row.getLevelCode()), converted);
+        }
+        return result;
+    }
+
+    private BigDecimal sumConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewQueryPort.CurrencyMonthlyAmountRow> rows) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (DashboardProgressViewQueryPort.CurrencyMonthlyAmountRow row : rows) {
+            total = total.add(fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row)));
+        }
+        return total;
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardProgressViewQueryPort.ModuleMonthlyRow row) {
+        return List.of(
+                nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
+                nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
+                nz(row.getAmountSep()), nz(row.getAmountOct()), nz(row.getAmountNov()), nz(row.getAmountDec()));
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardProgressViewQueryPort.LevelMonthlyRow row) {
+        return List.of(
+                nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
+                nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
+                nz(row.getAmountSep()), nz(row.getAmountOct()), nz(row.getAmountNov()), nz(row.getAmountDec()));
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardProgressViewQueryPort.CurrencyMonthlyAmountRow row) {
+        return List.of(
+                nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
+                nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
+                nz(row.getAmountSep()), nz(row.getAmountOct()), nz(row.getAmountNov()), nz(row.getAmountDec()));
     }
 
     private List<Integer> months1to12() {
@@ -348,36 +435,21 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         return values;
     }
 
-    private List<BigDecimal> monthlyValues(DashboardProgressViewQueryPort.ModuleMonthlyRow row) {
-        return List.of(
-                nz(row.getAmountJan()),
-                nz(row.getAmountFeb()),
-                nz(row.getAmountMar()),
-                nz(row.getAmountApr()),
-                nz(row.getAmountMay()),
-                nz(row.getAmountJun()),
-                nz(row.getAmountJul()),
-                nz(row.getAmountAug()),
-                nz(row.getAmountSep()),
-                nz(row.getAmountOct()),
-                nz(row.getAmountNov()),
-                nz(row.getAmountDec()));
+    private void addMonthly(List<BigDecimal> target, List<BigDecimal> source) {
+        for (int i = 0; i < 12; i++) {
+            target.set(i, nz(target.get(i)).add(nz(source.get(i))));
+        }
     }
 
-    private List<BigDecimal> monthlyValues(DashboardProgressViewQueryPort.LevelMonthlyRow row) {
-        return List.of(
-                nz(row.getAmountJan()),
-                nz(row.getAmountFeb()),
-                nz(row.getAmountMar()),
-                nz(row.getAmountApr()),
-                nz(row.getAmountMay()),
-                nz(row.getAmountJun()),
-                nz(row.getAmountJul()),
-                nz(row.getAmountAug()),
-                nz(row.getAmountSep()),
-                nz(row.getAmountOct()),
-                nz(row.getAmountNov()),
-                nz(row.getAmountDec()));
+    private BigDecimal sumMonthly(List<BigDecimal> monthlyValues) {
+        if (monthlyValues == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        for (BigDecimal value : monthlyValues) {
+            sum = sum.add(nz(value));
+        }
+        return sum;
     }
 
     private String levelName(String levelCode) {

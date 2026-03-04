@@ -7,20 +7,11 @@ import java.util.Map;
 
 public interface DashboardMeasureQueryPort {
 
-    /**
-     * Snapshot potential 합계를 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
-     */
-    BigDecimal sumSnapshotPotential(Long businessId, int year);
+    List<CurrencyMonthlyAmountRow> findSnapshotPotentialByCurrency(Long businessId, int year);
 
-    /**
-     * Snapshot potential 합계를 owner 기준으로 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
-     */
-    BigDecimal sumSnapshotPotentialByOwner(Long businessId, int year, Long ownerId);
+    List<CurrencyMonthlyAmountRow> findSnapshotPotentialByOwnerAndCurrency(Long businessId, int year, Long ownerId);
 
-    /**
-     * Module target 합계를 반환한다. 결과는 null이 아닌 BigDecimal(미존재 시 0)이다.
-     */
-    BigDecimal sumModuleTarget(Long businessId, int year);
+    MonthlyAmountRow findModuleTargetMonthlyTotal(Long businessId, int year);
 
     long countSnapshotMeasures(Long businessId, int year);
 
@@ -34,8 +25,7 @@ public interface DashboardMeasureQueryPort {
 
     List<MomHistoryEventRow> findMomHistoryEvents(Long businessId, int year, LocalDateTime from, LocalDateTime to);
 
-    Map<Long, String> findLatestLevelBefore(
-            Long businessId, int year, LocalDateTime before, List<Long> measureIds);
+    Map<Long, String> findLatestLevelBefore(Long businessId, int year, LocalDateTime before, List<Long> measureIds);
 
     Map<Long, Long> findModuleIdsByMeasureIds(List<Long> measureIds);
 
@@ -59,6 +49,120 @@ public interface DashboardMeasureQueryPort {
         }
     }
 
+    final class CurrencyMonthlyAmountRow {
+        private final String currencyCode;
+        private final BigDecimal amountJan;
+        private final BigDecimal amountFeb;
+        private final BigDecimal amountMar;
+        private final BigDecimal amountApr;
+        private final BigDecimal amountMay;
+        private final BigDecimal amountJun;
+        private final BigDecimal amountJul;
+        private final BigDecimal amountAug;
+        private final BigDecimal amountSep;
+        private final BigDecimal amountOct;
+        private final BigDecimal amountNov;
+        private final BigDecimal amountDec;
+
+        public CurrencyMonthlyAmountRow(
+                String currencyCode,
+                BigDecimal amountJan,
+                BigDecimal amountFeb,
+                BigDecimal amountMar,
+                BigDecimal amountApr,
+                BigDecimal amountMay,
+                BigDecimal amountJun,
+                BigDecimal amountJul,
+                BigDecimal amountAug,
+                BigDecimal amountSep,
+                BigDecimal amountOct,
+                BigDecimal amountNov,
+                BigDecimal amountDec) {
+            this.currencyCode = currencyCode;
+            this.amountJan = amountJan;
+            this.amountFeb = amountFeb;
+            this.amountMar = amountMar;
+            this.amountApr = amountApr;
+            this.amountMay = amountMay;
+            this.amountJun = amountJun;
+            this.amountJul = amountJul;
+            this.amountAug = amountAug;
+            this.amountSep = amountSep;
+            this.amountOct = amountOct;
+            this.amountNov = amountNov;
+            this.amountDec = amountDec;
+        }
+
+        public String getCurrencyCode() { return currencyCode; }
+        public BigDecimal getAmountJan() { return amountJan; }
+        public BigDecimal getAmountFeb() { return amountFeb; }
+        public BigDecimal getAmountMar() { return amountMar; }
+        public BigDecimal getAmountApr() { return amountApr; }
+        public BigDecimal getAmountMay() { return amountMay; }
+        public BigDecimal getAmountJun() { return amountJun; }
+        public BigDecimal getAmountJul() { return amountJul; }
+        public BigDecimal getAmountAug() { return amountAug; }
+        public BigDecimal getAmountSep() { return amountSep; }
+        public BigDecimal getAmountOct() { return amountOct; }
+        public BigDecimal getAmountNov() { return amountNov; }
+        public BigDecimal getAmountDec() { return amountDec; }
+    }
+
+    final class MonthlyAmountRow {
+        private final BigDecimal amountJan;
+        private final BigDecimal amountFeb;
+        private final BigDecimal amountMar;
+        private final BigDecimal amountApr;
+        private final BigDecimal amountMay;
+        private final BigDecimal amountJun;
+        private final BigDecimal amountJul;
+        private final BigDecimal amountAug;
+        private final BigDecimal amountSep;
+        private final BigDecimal amountOct;
+        private final BigDecimal amountNov;
+        private final BigDecimal amountDec;
+
+        public MonthlyAmountRow(
+                BigDecimal amountJan,
+                BigDecimal amountFeb,
+                BigDecimal amountMar,
+                BigDecimal amountApr,
+                BigDecimal amountMay,
+                BigDecimal amountJun,
+                BigDecimal amountJul,
+                BigDecimal amountAug,
+                BigDecimal amountSep,
+                BigDecimal amountOct,
+                BigDecimal amountNov,
+                BigDecimal amountDec) {
+            this.amountJan = amountJan;
+            this.amountFeb = amountFeb;
+            this.amountMar = amountMar;
+            this.amountApr = amountApr;
+            this.amountMay = amountMay;
+            this.amountJun = amountJun;
+            this.amountJul = amountJul;
+            this.amountAug = amountAug;
+            this.amountSep = amountSep;
+            this.amountOct = amountOct;
+            this.amountNov = amountNov;
+            this.amountDec = amountDec;
+        }
+
+        public BigDecimal getAmountJan() { return amountJan; }
+        public BigDecimal getAmountFeb() { return amountFeb; }
+        public BigDecimal getAmountMar() { return amountMar; }
+        public BigDecimal getAmountApr() { return amountApr; }
+        public BigDecimal getAmountMay() { return amountMay; }
+        public BigDecimal getAmountJun() { return amountJun; }
+        public BigDecimal getAmountJul() { return amountJul; }
+        public BigDecimal getAmountAug() { return amountAug; }
+        public BigDecimal getAmountSep() { return amountSep; }
+        public BigDecimal getAmountOct() { return amountOct; }
+        public BigDecimal getAmountNov() { return amountNov; }
+        public BigDecimal getAmountDec() { return amountDec; }
+    }
+
     final class ModuleCountRow {
         private final Long moduleId;
         private final String moduleName;
@@ -70,17 +174,9 @@ public interface DashboardMeasureQueryPort {
             this.count = count;
         }
 
-        public Long getModuleId() {
-            return moduleId;
-        }
-
-        public String getModuleName() {
-            return moduleName;
-        }
-
-        public long getCount() {
-            return count;
-        }
+        public Long getModuleId() { return moduleId; }
+        public String getModuleName() { return moduleName; }
+        public long getCount() { return count; }
     }
 
     final class MomHistoryEventRow {
@@ -121,48 +217,16 @@ public interface DashboardMeasureQueryPort {
             this.regDtm = regDtm;
         }
 
-        public Long getHistoryId() {
-            return historyId;
-        }
-
-        public Long getMeasureId() {
-            return measureId;
-        }
-
-        public String getChangeTypeCode() {
-            return changeTypeCode;
-        }
-
-        public String getLevelCode() {
-            return levelCode;
-        }
-
-        public Long getFromNodeModuleId() {
-            return fromNodeModuleId;
-        }
-
-        public Long getToNodeModuleId() {
-            return toNodeModuleId;
-        }
-
-        public Boolean getChangedLevel() {
-            return changedLevel;
-        }
-
-        public Boolean getChangedModule() {
-            return changedModule;
-        }
-
-        public Boolean getChangedStatus() {
-            return changedStatus;
-        }
-
-        public String getStatusCode() {
-            return statusCode;
-        }
-
-        public LocalDateTime getRegDtm() {
-            return regDtm;
-        }
+        public Long getHistoryId() { return historyId; }
+        public Long getMeasureId() { return measureId; }
+        public String getChangeTypeCode() { return changeTypeCode; }
+        public String getLevelCode() { return levelCode; }
+        public Long getFromNodeModuleId() { return fromNodeModuleId; }
+        public Long getToNodeModuleId() { return toNodeModuleId; }
+        public Boolean getChangedLevel() { return changedLevel; }
+        public Boolean getChangedModule() { return changedModule; }
+        public Boolean getChangedStatus() { return changedStatus; }
+        public String getStatusCode() { return statusCode; }
+        public LocalDateTime getRegDtm() { return regDtm; }
     }
 }
