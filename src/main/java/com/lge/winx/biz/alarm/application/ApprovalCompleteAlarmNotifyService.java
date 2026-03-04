@@ -28,7 +28,12 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
 
     @Override
     public void notify(ApprovalCompleteAlarmNotifyCommand command) {
-        String levelName = command.getMeasureLevelCode().getGateLevelName();
+        MeasureLevelCode levelCode = command.getMeasureLevelCode();
+        if (levelCode == null) {
+            throw new IllegalArgumentException("measureLevelCode is required for approval complete alarm");
+        }
+
+        String levelName = levelCode.getGateLevelName();
         String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getName());
         String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getNameEn());
         String message = buildApprovalCompleteMessage(command);
@@ -39,35 +44,49 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
     }
 
     private String buildApprovalCompleteMessage(ApprovalCompleteAlarmNotifyCommand command) {
-        String levelName = command.getMeasureLevelCode().getGateLevelName();
-        String stageName = toStageName(command.getMeasureLevelCode());
-        String suffix = switch (command.getMeasureLevelCode()) {
-            case IL1 -> "IL2 단계가 활성화되었습니다.";
-            case IL2 -> "IL3 단계가 활성화되었습니다.";
-            case IL3 -> "IL4 단계가 활성화되었습니다.";
-            case IL4 -> "";
-            default -> "";
-        };
-        if (command.getMeasureLevelCode() == MeasureLevelCode.IL4) {
+        MeasureLevelCode levelCode = command.getMeasureLevelCode();
+        String levelName = levelCode.getGateLevelName();
+        String stageName = toStageName(levelCode);
+
+        if (levelCode == MeasureLevelCode.IL4) {
             return String.format("%s %s %s 단계가 승인되었습니다.", command.getMeasureName(), levelName, stageName);
         }
+
+        String suffix = buildNextStageActivatedSuffixKo(levelCode);
         return String.format("%s %s %s 단계가 승인되었습니다. %s", command.getMeasureName(), levelName, stageName, suffix);
     }
 
     private String buildApprovalCompleteMessageEn(ApprovalCompleteAlarmNotifyCommand command) {
-        String levelName = command.getMeasureLevelCode().getGateLevelName();
-        String stageName = toStageName(command.getMeasureLevelCode());
-        String suffix = switch (command.getMeasureLevelCode()) {
-            case IL1 -> "IL2 stage has been activated.";
-            case IL2 -> "IL3 stage has been activated.";
-            case IL3 -> "IL4 stage has been activated.";
-            case IL4 -> "";
-            default -> "";
-        };
-        if (command.getMeasureLevelCode() == MeasureLevelCode.IL4) {
+        MeasureLevelCode levelCode = command.getMeasureLevelCode();
+        String levelName = levelCode.getGateLevelName();
+        String stageName = toStageName(levelCode);
+
+        if (levelCode == MeasureLevelCode.IL4) {
             return String.format("%s %s %s stage has been approved.", command.getMeasureName(), levelName, stageName);
         }
+
+        String suffix = buildNextStageActivatedSuffixEn(levelCode);
         return String.format("%s %s %s stage has been approved. %s", command.getMeasureName(), levelName, stageName, suffix);
+    }
+
+    private String buildNextStageActivatedSuffixKo(MeasureLevelCode levelCode) {
+        MeasureLevelCode nextLevel = switch (levelCode) {
+            case IL1 -> MeasureLevelCode.IL2;
+            case IL2 -> MeasureLevelCode.IL3;
+            case IL3 -> MeasureLevelCode.IL4;
+            default -> throw new IllegalArgumentException("Unsupported measureLevelCode for approval complete (ko): " + levelCode);
+        };
+        return String.format("%s 단계가 활성화되었습니다.", nextLevel.getGateLevelName());
+    }
+
+    private String buildNextStageActivatedSuffixEn(MeasureLevelCode levelCode) {
+        MeasureLevelCode nextLevel = switch (levelCode) {
+            case IL1 -> MeasureLevelCode.IL2;
+            case IL2 -> MeasureLevelCode.IL3;
+            case IL3 -> MeasureLevelCode.IL4;
+            default -> throw new IllegalArgumentException("Unsupported measureLevelCode for approval complete (en): " + levelCode);
+        };
+        return String.format("%s stage has been activated.", nextLevel.getGateLevelName());
     }
 
     private String toStageName(MeasureLevelCode level) {
