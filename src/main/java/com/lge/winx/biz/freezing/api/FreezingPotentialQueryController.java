@@ -24,15 +24,18 @@ public class FreezingPotentialQueryController {
     @Operation(summary = "마감 기준월 설정 이력 조회", description = "페이징 처리된 마감 기준월 설정 이력을 최신순으로 조회합니다.")
     @GetMapping
     public ResponseEntity<PageRes<List<FreezingPotentialHistoryRes>>> getHistory(
-            @org.springframework.data.web.PageableDefault(size = 10, page = 0) Pageable pageable) {
-        PageRes<List<FreezingPotentialHistoryRes>> response = freezingPotentialQueryUseCase.getHistory(pageable);
+            @org.springframework.data.web.PageableDefault(size = 10, page = 0) Pageable pageable,
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        PageRes<List<FreezingPotentialHistoryRes>> response = freezingPotentialQueryUseCase.getHistory(pageable,
+                nodeBusinessId);
         return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "현재 활성화된 마감 기준월 조회", description = "가장 최근 적용된(활성화된) 마감 기준월 단건을 리턴합니다.")
     @GetMapping("/current")
-    public ResponseEntity<FreezingPotentialHistoryRes> getCurrentFreezingPotential() {
-        FreezingPotentialHistoryRes response = freezingPotentialQueryUseCase.getCurrent();
+    public ResponseEntity<FreezingPotentialHistoryRes> getCurrentFreezingPotential(
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        FreezingPotentialHistoryRes response = freezingPotentialQueryUseCase.getCurrent(nodeBusinessId);
         return ResponseEntity.ok(response);
     }
 }

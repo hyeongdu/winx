@@ -30,6 +30,7 @@ public class FreezingPotentialCommandService implements FreezingPotentialCommand
 
         // 2. 신규 데이터 등록
         FreezingPotential newSetting = new FreezingPotential();
+        newSetting.setNodeBusinessId(req.getNodeBusinessId());
         newSetting.setYear(req.getYear());
         newSetting.setMonth(req.getMonth());
         newSetting.setIsActive(true);

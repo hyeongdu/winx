@@ -11,7 +11,7 @@ import java.util.Optional;
 @Repository
 public interface FreezingOverallRepository extends JpaRepository<FreezingOverall, Long> {
 
-    Page<FreezingOverall> findAllByOrderByIdDesc(Pageable pageable);
+    Page<FreezingOverall> findAllByNodeBusinessIdOrderByIdDesc(Long nodeBusinessId, Pageable pageable);
 
-    Optional<FreezingOverall> findTopByOrderByIdDesc();
+    Optional<FreezingOverall> findTopByNodeBusinessIdOrderByIdDesc(Long nodeBusinessId);
 }

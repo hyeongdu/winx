@@ -8,9 +8,9 @@ public interface FreezingOverallCommandUseCase {
 
     void updateTimes(Long id, FreezingOverallUpdateTimesReq req);
 
-    void pause(Long id);
+    void pause(Long id, Long nodeBusinessId);
 
-    void resume(Long id);
+    void resume(Long id, Long nodeBusinessId);
 
-    void terminate(Long id);
+    void terminate(Long id, Long nodeBusinessId);
 }

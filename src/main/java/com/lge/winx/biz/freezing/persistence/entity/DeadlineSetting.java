@@ -26,6 +26,9 @@ public class DeadlineSetting {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "year")
     private Integer year;
 

@@ -42,22 +42,25 @@ public class FreezingOverallCommandController {
 
     @Operation(summary = "전 시스템 Freezing 임시해제 (일시정지)")
     @PatchMapping("/{id}/pause")
-    public ResponseEntity<Void> pause(@PathVariable("id") Long id) {
-        freezingOverallCommandUseCase.pause(id);
+    public ResponseEntity<Void> pause(@PathVariable("id") Long id,
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        freezingOverallCommandUseCase.pause(id, nodeBusinessId);
         return ResponseEntity.ok().build();
     }
 
     @Operation(summary = "전 시스템 Freezing 재개")
     @PatchMapping("/{id}/resume")
-    public ResponseEntity<Void> resume(@PathVariable("id") Long id) {
-        freezingOverallCommandUseCase.resume(id);
+    public ResponseEntity<Void> resume(@PathVariable("id") Long id,
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        freezingOverallCommandUseCase.resume(id, nodeBusinessId);
         return ResponseEntity.ok().build();
     }
 
     @Operation(summary = "전 시스템 Freezing 종료")
     @PatchMapping("/{id}/terminate")
-    public ResponseEntity<Void> terminate(@PathVariable("id") Long id) {
-        freezingOverallCommandUseCase.terminate(id);
+    public ResponseEntity<Void> terminate(@PathVariable("id") Long id,
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        freezingOverallCommandUseCase.terminate(id, nodeBusinessId);
         return ResponseEntity.ok().build();
     }
 }

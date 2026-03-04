@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 
 public interface FreezingPotentialQueryUseCase {
-    PageRes<List<FreezingPotentialHistoryRes>> getHistory(Pageable pageable);
+    PageRes<List<FreezingPotentialHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId);
 
-    FreezingPotentialHistoryRes getCurrent();
+    FreezingPotentialHistoryRes getCurrent(Long nodeBusinessId);
 }

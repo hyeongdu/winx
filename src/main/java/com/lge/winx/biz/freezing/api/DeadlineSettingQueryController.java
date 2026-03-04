@@ -25,15 +25,17 @@ public class DeadlineSettingQueryController {
     @Operation(summary = "마감일정 설정 이력 조회", description = "등록된 마감일정들을 등록 최신순으로 페이징하여 조회합니다.")
     @GetMapping
     public ResponseEntity<PageRes<List<DeadlineSettingHistoryRes>>> getDeadlineSettingHistory(
-            @PageableDefault(size = 10, page = 0) Pageable pageable) {
-        PageRes<List<DeadlineSettingHistoryRes>> res = deadlineSettingQueryUseCase.getHistory(pageable);
+            @PageableDefault(size = 10, page = 0) Pageable pageable,
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        PageRes<List<DeadlineSettingHistoryRes>> res = deadlineSettingQueryUseCase.getHistory(pageable, nodeBusinessId);
         return ResponseEntity.ok(res);
     }
 
     @Operation(summary = "현재 활성화된 마감일정 조회", description = "가장 최근 적용된(활성화된) 마감일정 단건을 리턴합니다.")
     @GetMapping("/current")
-    public ResponseEntity<DeadlineSettingHistoryRes> getCurrentDeadlineSetting() {
-        DeadlineSettingHistoryRes res = deadlineSettingQueryUseCase.getCurrent();
+    public ResponseEntity<DeadlineSettingHistoryRes> getCurrentDeadlineSetting(
+            @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
+        DeadlineSettingHistoryRes res = deadlineSettingQueryUseCase.getCurrent(nodeBusinessId);
         return ResponseEntity.ok(res);
     }
 }

@@ -6,7 +6,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface FreezingOverallQueryUseCase {
-    PageRes<List<FreezingOverallHistoryRes>> getHistory(Pageable pageable);
+    PageRes<List<FreezingOverallHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId);
 
-    FreezingOverallHistoryRes getCurrent();
+    FreezingOverallHistoryRes getCurrent(Long nodeBusinessId);
 }

@@ -23,6 +23,9 @@ public class FreezingOverall {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "node_business_id", nullable = false)
+    private Long nodeBusinessId;
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 

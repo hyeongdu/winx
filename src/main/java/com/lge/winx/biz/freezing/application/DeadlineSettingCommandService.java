@@ -4,7 +4,6 @@ import com.lge.winx.biz.freezing.api.dto.req.DeadlineSettingAutoReq;
 import com.lge.winx.biz.freezing.api.dto.req.DeadlineSettingManualReq;
 import com.lge.winx.biz.freezing.application.port.DeadlineSettingCommandUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
-import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting.SettingType;
 import com.lge.winx.biz.freezing.persistence.repository.DeadlineSettingRepository;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDateTime;
@@ -30,6 +29,7 @@ public class DeadlineSettingCommandService implements DeadlineSettingCommandUseC
         log.info("Deactivated {} active deadline settings for new AUTO setting.", updateCount);
 
         DeadlineSetting newSetting = new DeadlineSetting();
+        newSetting.setNodeBusinessId(req.getNodeBusinessId());
         newSetting.setIsMonthlyRepeat(true);
         newSetting.setYear(null);
         newSetting.setMonth(null);
@@ -54,11 +54,13 @@ public class DeadlineSettingCommandService implements DeadlineSettingCommandUseC
         Integer yearInt = Integer.parseInt(req.getYear());
         Integer monthInt = Integer.parseInt(req.getMonth());
 
-        int updateCount = deadlineSettingRepository.deactivateActiveSettingsByYearAndMonth(yearInt, monthInt);
+        int updateCount = deadlineSettingRepository.deactivateActiveSettingsByYearAndMonth(yearInt, monthInt,
+                req.getNodeBusinessId());
         log.info("Deactivated {} active deadline settings for year {}, month {} for new MANUAL setting.", updateCount,
                 req.getYear(), req.getMonth());
 
         DeadlineSetting newSetting = new DeadlineSetting();
+        newSetting.setNodeBusinessId(req.getNodeBusinessId());
         newSetting.setIsMonthlyRepeat(false);
 
         newSetting.setYear(yearInt);

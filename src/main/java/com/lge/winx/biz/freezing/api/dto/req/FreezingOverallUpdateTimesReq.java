@@ -20,4 +20,9 @@ public class FreezingOverallUpdateTimesReq {
     @Schema(description = "Freezing 종료일시", example = "2026-02-27T19:03:00")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     private LocalDateTime endDate;
+
+    @Schema(description = "노드 비즈니스 ID", example = "1", required = true)
+    @NotNull(message = "노드 비즈니스 ID는 필수입니다.")
+    private Long nodeBusinessId;
+
 }

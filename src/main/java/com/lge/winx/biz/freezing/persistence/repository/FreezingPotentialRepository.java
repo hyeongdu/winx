@@ -10,14 +10,16 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface FreezingPotentialRepository extends JpaRepository<FreezingPotential, Long> {
 
-    @Query("SELECT f FROM FreezingPotential f WHERE f.isActive = true")
-    List<FreezingPotential> findByIsActiveTrue();
+    @Query("SELECT f FROM FreezingPotential f WHERE f.isActive = true AND f.nodeBusinessId = :nodeBusinessId")
+    List<FreezingPotential> findByIsActiveTrue(
+            @org.springframework.data.repository.query.Param("nodeBusinessId") Long nodeBusinessId);
 
     @Modifying
     @Query("UPDATE FreezingPotential f SET f.isActive = false WHERE f.isActive = true")
     int deactivateAllActiveSettings();
 
-    @Query(value = "SELECT f FROM FreezingPotential f ORDER BY f.regDtm DESC", countQuery = "SELECT count(f) FROM FreezingPotential f")
-    Page<FreezingPotential> findAllHistory(Pageable pageable);
+    @Query(value = "SELECT f FROM FreezingPotential f WHERE f.nodeBusinessId = :nodeBusinessId ORDER BY f.regDtm DESC", countQuery = "SELECT count(f) FROM FreezingPotential f WHERE f.nodeBusinessId = :nodeBusinessId")
+    Page<FreezingPotential> findAllHistory(Pageable pageable,
+            @org.springframework.data.repository.query.Param("nodeBusinessId") Long nodeBusinessId);
 
 }

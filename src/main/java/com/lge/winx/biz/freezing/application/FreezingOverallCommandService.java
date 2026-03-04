@@ -27,6 +27,7 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
         LocalDateTime now = LocalDateTime.now();
 
         FreezingOverall newSetting = new FreezingOverall();
+        newSetting.setNodeBusinessId(req.getNodeBusinessId());
         newSetting.setIsActive(true);
         newSetting.setIsPaused(false);
         newSetting.setStartDate(req.getStartDate());
@@ -43,7 +44,7 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
     @Override
     @Transactional
     public void updateTimes(Long id, FreezingOverallUpdateTimesReq req) {
-        FreezingOverall entity = getEntity(id);
+        FreezingOverall entity = getEntity(id, req.getNodeBusinessId());
 
         entity.setStartDate(req.getStartDate());
         entity.setEndDate(req.getEndDate());
@@ -54,8 +55,8 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
 
     @Override
     @Transactional
-    public void pause(Long id) {
-        FreezingOverall entity = getEntity(id);
+    public void pause(Long id, Long nodeBusinessId) {
+        FreezingOverall entity = getEntity(id, nodeBusinessId);
 
         entity.setIsPaused(true);
         entity.setPausedDtm(LocalDateTime.now());
@@ -67,8 +68,8 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
 
     @Override
     @Transactional
-    public void resume(Long id) {
-        FreezingOverall entity = getEntity(id);
+    public void resume(Long id, Long nodeBusinessId) {
+        FreezingOverall entity = getEntity(id, nodeBusinessId);
 
         entity.setIsPaused(false);
         entity.setPausedDtm(null);
@@ -80,8 +81,8 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
 
     @Override
     @Transactional
-    public void terminate(Long id) {
-        FreezingOverall entity = getEntity(id);
+    public void terminate(Long id, Long nodeBusinessId) {
+        FreezingOverall entity = getEntity(id, nodeBusinessId);
 
         entity.setEndDate(LocalDateTime.now());
 
@@ -89,9 +90,12 @@ public class FreezingOverallCommandService implements FreezingOverallCommandUseC
         entity.setUpdDtm(LocalDateTime.now());
     }
 
-    private FreezingOverall getEntity(Long id) {
+    private FreezingOverall getEntity(Long id, Long nodeBusinessId) {
         return freezingOverallRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("해당 FreezingOverall 설정을 찾을 수 없습니다. (id: " + id + ")"));
+                .filter(entity -> entity.getNodeBusinessId() != null
+                        && entity.getNodeBusinessId().equals(nodeBusinessId))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "해당 FreezingOverall 설정을 찾을 수 없거나 접근 권한이 없습니다. (id: " + id + ")"));
     }
 
     private String getCurrentUserId() {

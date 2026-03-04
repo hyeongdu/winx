@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 
 public interface DeadlineSettingQueryUseCase {
-    PageRes<List<DeadlineSettingHistoryRes>> getHistory(Pageable pageable);
+    PageRes<List<DeadlineSettingHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId);
 
-    DeadlineSettingHistoryRes getCurrent();
+    DeadlineSettingHistoryRes getCurrent(Long nodeBusinessId);
 }

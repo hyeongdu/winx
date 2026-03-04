@@ -27,8 +27,9 @@ public class FreezingOverallQueryService implements FreezingOverallQueryUseCase 
 
     @Override
     @Transactional(readOnly = true)
-    public PageRes<List<FreezingOverallHistoryRes>> getHistory(Pageable pageable) {
-        Page<FreezingOverall> pageEntity = freezingOverallRepository.findAllByOrderByIdDesc(pageable);
+    public PageRes<List<FreezingOverallHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId) {
+        Page<FreezingOverall> pageEntity = freezingOverallRepository
+                .findAllByNodeBusinessIdOrderByIdDesc(nodeBusinessId, pageable);
 
         List<FreezingOverallHistoryRes> dtoList = pageEntity.getContent().stream()
                 .map(this::convertToResDto)
@@ -46,8 +47,8 @@ public class FreezingOverallQueryService implements FreezingOverallQueryUseCase 
 
     @Override
     @Transactional(readOnly = true)
-    public FreezingOverallHistoryRes getCurrent() {
-        return freezingOverallRepository.findTopByOrderByIdDesc()
+    public FreezingOverallHistoryRes getCurrent(Long nodeBusinessId) {
+        return freezingOverallRepository.findTopByNodeBusinessIdOrderByIdDesc(nodeBusinessId)
                 .map(this::convertToResDto)
                 .orElse(null);
     }

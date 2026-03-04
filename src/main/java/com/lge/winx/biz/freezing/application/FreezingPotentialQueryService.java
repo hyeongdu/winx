@@ -22,8 +22,8 @@ public class FreezingPotentialQueryService implements FreezingPotentialQueryUseC
 
     @Override
     @Transactional(readOnly = true)
-    public PageRes<List<FreezingPotentialHistoryRes>> getHistory(Pageable pageable) {
-        Page<FreezingPotential> pageEntity = freezingPotentialRepository.findAllHistory(pageable);
+    public PageRes<List<FreezingPotentialHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId) {
+        Page<FreezingPotential> pageEntity = freezingPotentialRepository.findAllHistory(pageable, nodeBusinessId);
 
         List<FreezingPotentialHistoryRes> dtoList = pageEntity.getContent().stream()
                 .map(this::convertToResDto)
@@ -53,8 +53,8 @@ public class FreezingPotentialQueryService implements FreezingPotentialQueryUseC
 
     @Override
     @Transactional(readOnly = true)
-    public FreezingPotentialHistoryRes getCurrent() {
-        List<FreezingPotential> activeSettings = freezingPotentialRepository.findByIsActiveTrue();
+    public FreezingPotentialHistoryRes getCurrent(Long nodeBusinessId) {
+        List<FreezingPotential> activeSettings = freezingPotentialRepository.findByIsActiveTrue(nodeBusinessId);
         if (activeSettings.isEmpty()) {
             return null;
         }

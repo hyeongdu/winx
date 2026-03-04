@@ -27,4 +27,8 @@ public class DeadlineSettingManualReq {
     @NotBlank(message = "마감 설정 시간은 필수입니다.")
     private String deadlineTime;
 
+    @Schema(description = "노드 비즈니스 ID", example = "1", required = true)
+    @NotNull(message = "노드 비즈니스 ID는 필수입니다.")
+    private Long nodeBusinessId;
+
 }

@@ -24,8 +24,8 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
 
         @Override
         @Transactional(readOnly = true)
-        public PageRes<List<DeadlineSettingHistoryRes>> getHistory(Pageable pageable) {
-                Page<DeadlineSetting> pageEntity = deadlineSettingRepository.findAllHistory(pageable);
+        public PageRes<List<DeadlineSettingHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId) {
+                Page<DeadlineSetting> pageEntity = deadlineSettingRepository.findAllHistory(pageable, nodeBusinessId);
 
                 List<DeadlineSettingHistoryRes> dtoList = pageEntity.getContent().stream()
                                 .map(this::convertToResDto)
@@ -71,8 +71,13 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
 
         @Override
         @Transactional(readOnly = true)
-        public DeadlineSettingHistoryRes getCurrent() {
-                List<DeadlineSetting> activeSettings = deadlineSettingRepository.findByIsActiveTrue();
+        public DeadlineSettingHistoryRes getCurrent(Long nodeBusinessId) {
+                // TODO: Active setting needs to be refined by nodeBusinessId possibly. But
+                // let's check findByIsActiveTrue usage. Wait, findByIsActiveTrue does *not*
+                // accept nodeBusinessId yet. It probably should to support per-node active
+                // settings.
+                // Will update that right after.
+                List<DeadlineSetting> activeSettings = deadlineSettingRepository.findByIsActiveTrue(nodeBusinessId);
                 if (activeSettings.isEmpty()) {
                         return null;
                 }
