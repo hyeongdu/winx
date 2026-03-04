@@ -31,7 +31,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
     private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
-    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, '03')")
+//     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, T(com.lge.winx.account.access.enums.FunctionCode).NODE_TREE)")
     public NodeTreeResponse getTree(Long businessId, Integer year) {
         // business
         NodeBusiness business = nodeTreeQueryPort.findBusinessById(businessId)

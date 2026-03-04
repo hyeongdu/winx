@@ -1,6 +1,7 @@
 package com.lge.winx.config.security;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.access.enums.FunctionCode;
 import com.lge.winx.account.access.persistence.port.FunctionRolePermissionQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -29,40 +30,20 @@ public class AuthzService {
 
     /**
      * 정책 1) Business 단위 기능 권한 검증.
-     *
-     * 처리 순서:
-     * 1) Security Context(JWT 인증 principal)에서 userId 조회
-     * 2) (userId, businessId) 기준으로 활성 user_business 조회
-     * 3) role_code가 enum(Role)에 매핑되지 않으면 시스템/정책 데이터 오류로 500 처리
-     * 4) function_role_permission(role_code, function_code, is_accessible=true) 확인
-     * 5) 접근 가능하면 true, 아니면 false 반환(-> @PreAuthorize에서 403)
      */
-    public boolean canAccessBusinessFunction(Long businessId, String functionCode) {
+    public boolean canAccessBusinessFunction(Long businessId, FunctionCode functionCode) {
         Optional<AuthContext> authContextOpt = resolveAuthContext(businessId);
         if (authContextOpt.isEmpty()) {
             return false;
         }
         AuthContext authContext = authContextOpt.get();
-        return functionRolePermissionQueryPort.existsAccessible(authContext.myRoleCode(), functionCode);
+        return functionRolePermissionQueryPort.existsAccessible(authContext.myRoleCode(), functionCode.getCode());
     }
 
     /**
      * 정책 2) Measure 단위 기능 권한 검증.
-     *
-     * Step 0) 활성 user_business에서 내 role 확인 (없으면 false/403)
-     * Step 1) functionCode에 허용된 role 집합 확인 (비어있으면 false/403)
-     * Step 2)  PMO/Admin 특례:
-     *   - user_business에서 내 role이 PMO 또는 ADMIN이고, (MEASURE관련 function) code role에 PMO가 있으면 true
-     * Step 3) 일반 케이스:
-     *   - eligibleRoles = 내 role + 하위 role (level <= myRole.level) - USER BUSINESS 내의 ROLE
-     *   - effectiveRoles = allowedRoles ∩ eligibleRoles (비어있으면 false/403) - FUNCTION CODE ROLE AND USER BUSINESS ROLE
-     *   - measure staffing 조회 후 role-컬럼 매핑으로 사용자 일치 여부 확인 - effectiveRoles - measure staffing role에 등록되어 있다면 통과
-     *
-     * 404 규칙은 Step 3 진입 시점에만 평가:
-     * - measure 미존재 -> 404
-     * - measure의 businessId 불일치 -> 404
      */
-    public boolean canAccessMeasureFunction(Long businessId, String functionCode, Long measureId) {
+    public boolean canAccessMeasureFunction(Long businessId, FunctionCode functionCode, Long measureId) {
         Optional<AuthContext> authContextOpt = resolveAuthContext(businessId);
         if (authContextOpt.isEmpty()) {
             return false;
@@ -72,7 +53,8 @@ public class AuthzService {
         // 이 기능의 허용된 role
         Set<Role> allowedRolesForFunction = resolveAllowedRoles(functionCode);
         if (allowedRolesForFunction.isEmpty()) {
-            log.error("===> [Authz] functionCode에 대한 접근 가능 role 정책이 비어있습니다. functionCode={}", functionCode);
+            log.error("===> [Authz] functionCode에 대한 접근 가능 role 정책이 비어있습니다. functionCode={}",
+                    functionCode.getCode());
             throw new CustomApiException(BaseErrorCode.AUTHZ_FUNCTION_POLICY_MISSING);
         }
 
@@ -114,13 +96,13 @@ public class AuthzService {
         return Optional.of(new AuthContext(userId, myRole.getCode(), myRole));
     }
 
-    private Set<Role> resolveAllowedRoles(String functionCode) {
+    private Set<Role> resolveAllowedRoles(FunctionCode functionCode) {
         Set<Role> result = new HashSet<>();
-        for (String roleCode : functionRolePermissionQueryPort.findAccessibleRoleCodesByFunctionCode(functionCode)) {
+        for (String roleCode : functionRolePermissionQueryPort.findAccessibleRoleCodesByFunctionCode(functionCode.getCode())) {
             Role role = Role.fromCode(roleCode);
             if (role == null) {
                 log.error("===> [Authz] function_role_permission role 매핑 오류. functionCode={}, roleCode={}",
-                        functionCode, roleCode);
+                        functionCode.getCode(), roleCode);
                 throw new CustomApiException(BaseErrorCode.AUTHZ_FUNCTION_ROLE_INVALID);
             }
             result.add(role);

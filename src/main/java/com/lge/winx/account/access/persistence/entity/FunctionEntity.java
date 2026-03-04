@@ -17,22 +17,13 @@ import lombok.Setter;
 public class FunctionEntity {
 
     @Id
-    @Column(name = "code", length = 50)
+    @Column(name = "code", length = 50, nullable = false)
     private String code;
 
-    @Column(name = "name", length = 100)
+    @Column(name = "name", length = 100, nullable = false)
     private String name;
 
-    @Column(name = "menu_code", length = 10)
-    private String menuCode;
-
-    @Column(name = "action_code", length = 50)
-    private String actionCode;
-
-    @Column(name = "sort_order")
-    private Integer sortOrder;
-
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
     @Column(name = "inactive_id", length = 255)
@@ -41,10 +32,10 @@ public class FunctionEntity {
     @Column(name = "inactive_dtm")
     private LocalDateTime inactiveDtm;
 
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
