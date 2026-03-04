@@ -35,8 +35,14 @@ public class Alarm {
     @Column(name = "title", length = 255, nullable = false)
     private String title;
 
+    @Column(name = "title_en", length = 255)
+    private String titleEn;
+
     @Column(name = "message", columnDefinition = "TEXT", nullable = false)
     private String message;
+
+    @Column(name = "message_en", columnDefinition = "TEXT")
+    private String messageEn;
 
     @Column(name = "node_measure_id")
     private Long nodeMeasureId;
