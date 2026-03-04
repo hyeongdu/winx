@@ -6,8 +6,7 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferAp
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
-import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
@@ -37,7 +36,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public void execute(CreateMeasureOwnerTransferApprovalRequest request) {
@@ -94,13 +93,8 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
             return;
         }
-        if (currentUserId != null && measure.getNodeBusinessId() != null) {
-            boolean isPmoOrAdminOfBusiness = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
-                    .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                    .isPresent();
-            if (isPmoOrAdminOfBusiness) {
-                return;
-            }
+        if (userBusinessRoleResolver.isPmoOrAdmin(currentUserId, measure.getNodeBusinessId())) {
+            return;
         }
         log.warn("권한 이관 승인 요청 권한 없음: userId={}, measureId={}, measureOwnerId={}, nodeBusinessId={}",
                 currentUserId, measure.getId(), measure.getMeasureOwnerId(), measure.getNodeBusinessId());

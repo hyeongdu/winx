@@ -3,8 +3,7 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
-import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -38,7 +37,7 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     /**
      * 레벨상향 반려 일괄 처리.
@@ -106,10 +105,7 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
         Long nodeBusinessId = approval.getNodeMeasureId() != null
                 ? nodeMeasureQueryPort.findById(approval.getNodeMeasureId()).map(m -> m.getNodeBusinessId()).orElse(null)
                 : null;
-        boolean isPmoOrAdmin = actualApproverIdLong != null && nodeBusinessId != null
-                && userBusinessQueryPort.findRoleCode(actualApproverIdLong, nodeBusinessId)
-                        .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                        .isPresent();
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(actualApproverIdLong, nodeBusinessId);
         boolean isCurrentApprover = actualApproverIdLong != null && actualApproverIdLong.equals(currentApprover.getApproverId());
         if (!isPmoOrAdmin && !isCurrentApprover) {
             log.error("반려 불가: 권한 없음 userId={} approvalId={} currentApproverId={}", userId, approvalId, currentApprover.getApproverId());

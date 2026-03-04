@@ -9,12 +9,11 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUp
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
@@ -46,7 +45,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
     private final MeasureLevelUpRequestUseCase measureLevelUpRequestUseCase;
@@ -180,10 +179,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         Long nodeBusinessId = approval.getNodeMeasureId() != null
                 ? nodeMeasureQueryPort.findById(approval.getNodeMeasureId()).map(NodeMeasure::getNodeBusinessId).orElse(null)
                 : null;
-        boolean isPmoOrAdmin = actualApproverIdLong != null && nodeBusinessId != null
-                && userBusinessQueryPort.findRoleCode(actualApproverIdLong, nodeBusinessId)
-                        .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                        .isPresent();
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(actualApproverIdLong, nodeBusinessId);
         boolean isCurrentApprover = actualApproverIdLong != null && actualApproverIdLong.equals(currentApprover.getApproverId());
         if (!isPmoOrAdmin && !isCurrentApprover) {
             log.error("승인 불가: 권한 없음 userId={} approvalId={} currentApproverId={}", userId, approvalId, currentApprover.getApproverId());
@@ -223,10 +219,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
                     log.error("승인 불가: REQUEST 상태 승인자 없음 userId={} approvalId={}", userId, approvalId);
                     return new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
                 });
-        boolean isPmoOrAdmin = actualApproverIdLong != null
-                && userBusinessQueryPort.findRoleCode(actualApproverIdLong, measure.getNodeBusinessId())
-                        .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                        .isPresent();
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(actualApproverIdLong, measure.getNodeBusinessId());
         boolean isCurrentApprover = actualApproverIdLong != null && actualApproverIdLong.equals(currentApprover.getApproverId());
         if (!isPmoOrAdmin && !isCurrentApprover) {
             log.error("승인 불가: 권한 없음 userId={} approvalId={} currentApproverId={}", userId, approvalId, currentApprover.getApproverId());

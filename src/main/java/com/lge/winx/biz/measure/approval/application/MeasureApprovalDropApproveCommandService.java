@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.approval.application;
 
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
-import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
@@ -45,7 +44,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureStatusChangeUseCase measureStatusChangeUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
@@ -129,11 +128,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
         if (measure.getNodeBusinessId() == null) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND);
         }
-        boolean isAdminOrPmo = actualApproverIdLong != null
-                && userBusinessQueryPort.findRoleCode(actualApproverIdLong, measure.getNodeBusinessId())
-                        .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                        .isPresent();
-        if (!isAdminOrPmo) {
+        if (!userBusinessRoleResolver.isPmoOrAdmin(actualApproverIdLong, measure.getNodeBusinessId())) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER);
         }
     }

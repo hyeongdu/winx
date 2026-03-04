@@ -1,9 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
@@ -25,7 +25,6 @@ import com.lge.winx.shared.paging.PageSortUtil;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -64,7 +63,7 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "updDtm");
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final InitiativeContextQueryPort initiativeContextQueryPort;
     private final UserQueryPort userQueryPort;
     private final MeasureOwnerTransferApprovalInfoUseCase measureOwnerTransferApprovalInfoUseCase;
@@ -142,14 +141,9 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
 
     /** 사업 소속·역할 검증. 미소속 시 예외. PMO/ADMIN이면 false(전체), 아니면 true(본인 Measure만). */
     private boolean resolveRestrictToContextUser(Long contextUserId, Long nodeBusinessId) {
-        Optional<String> roleCodeOpt = userBusinessQueryPort.findRoleCode(contextUserId, nodeBusinessId);
-        if (roleCodeOpt.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED);
-        }
-        boolean isPmoOrAdmin = roleCodeOpt
-                .filter(rc -> Role.PMO.getCode().equals(rc) || Role.ADMIN.getCode().equals(rc))
-                .isPresent();
-        return !isPmoOrAdmin;
+        Role role = userBusinessRoleResolver.findRole(contextUserId, nodeBusinessId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED));
+        return role != Role.PMO && role != Role.ADMIN;
     }
 
     /** request + 권한 플래그 + initiativeIds로 Persistence 조회용 필터 생성. */
