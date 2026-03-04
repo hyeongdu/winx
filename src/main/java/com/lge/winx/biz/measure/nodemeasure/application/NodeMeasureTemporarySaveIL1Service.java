@@ -141,15 +141,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         if (taskPlanList == null || taskPlanList.isEmpty()) {
             return;
         }
-        for (TaskPlanItemRequest item : taskPlanList) {
-            UpdateTaskPlanDateRequest dateRequest = UpdateTaskPlanDateRequest.builder()
-                    .measureId(measureId)
-                    .trackingId(item.getTrackingId())
-                    .planStartDate(item.getStartDate())
-                    .planEndDate(item.getEndDate())
-                    .build();
-            taskPlanDateUpdateUseCase.updateTaskPlanDate(dateRequest);
-        }
+        taskPlanDateUpdateUseCase.updateTaskPlanDate(measureId,taskPlanList);
     }
 
     /** frequency/customized/description/assumption 4개 필드 중 변경된 경우에만 이력·로그 UseCase 호출 */

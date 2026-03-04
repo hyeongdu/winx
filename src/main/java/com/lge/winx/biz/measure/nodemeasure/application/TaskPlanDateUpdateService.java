@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
 import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.UpdateTaskPlanDateRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
@@ -15,6 +16,8 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,8 +35,8 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
     private final TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
 
     @Override
-    public void updateTaskPlanDate(UpdateTaskPlanDateRequest request) {
-        Long measureId = request.getMeasureId();
+    public void updateTaskPlanDate(Long measureId, List<TaskPlanItemRequest> taskPlanList) {
+/*        Long measureId = request.getMeasureId();
         String userId = ContextInfoUtil.getContextMemberNoToString();
 
         log.info("updateTaskPlanDate request: requesterId={}, measureId={}, trackingId={}",
@@ -72,6 +75,6 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
         task.setUpdId(userId);
         task.setUpdDtm(now);
 
-        measureTaskCommandPort.save(task);
+        measureTaskCommandPort.save(task);*/
     }
 }
