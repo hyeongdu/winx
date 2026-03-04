@@ -7,9 +7,8 @@ import com.lge.winx.biz.alarm.application.port.FreezingStartSystemAlarmNotifyUse
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
 import com.lge.winx.common.enums.ComAlarmActionCode;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
