@@ -25,7 +25,7 @@ public class AuthorityTransferRequestAlarmNotifyService implements AuthorityTran
 
     @Override
     public void notify(AuthorityTransferRequestAlarmNotifyCommand command) {
-        String comment = command.getComment() != null ? command.getComment() : "";
+        String comment = command.getComment() != null ? command.getComment().trim() : "";
         String toOwnerName = command.getToOwnerId() != null
                 ? userExistenceUseCase.findById(command.getToOwnerId())
                         .map(User::getName)
@@ -34,10 +34,19 @@ public class AuthorityTransferRequestAlarmNotifyService implements AuthorityTran
 
         String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.AUTHORITY_TRANSFER_REQUEST.getName());
         String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.AUTHORITY_TRANSFER_REQUEST.getNameEn());
-        String message = String.format("%s 권한 이관 요청이 있습니다. 이관 대상: %s, 사유: %s",
-                command.getMeasureName(), toOwnerName, comment);
-        String messageEn = String.format("Authority transfer request for %s. Transfer to: %s, Reason: %s",
-                command.getMeasureName(), toOwnerName, comment);
+        String message;
+        String messageEn;
+        if (comment != null && !comment.isBlank()) {
+            message = String.format("%s 권한 이관 요청이 있습니다. 이관 대상: %s, 사유: %s",
+                    command.getMeasureName(), toOwnerName, comment);
+            messageEn = String.format("Authority transfer request for %s. Transfer to: %s, Reason: %s",
+                    command.getMeasureName(), toOwnerName, comment);
+        } else {
+            message = String.format("%s 권한 이관 요청이 있습니다. 이관 대상: %s",
+                    command.getMeasureName(), toOwnerName);
+            messageEn = String.format("Authority transfer request for %s. Transfer to: %s",
+                    command.getMeasureName(), toOwnerName);
+        }
 
         createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
                 ComAlarmActionCode.AUTHORITY_TRANSFER_REQUEST, title, message, titleEn, messageEn, command.getReceiverPmoId());

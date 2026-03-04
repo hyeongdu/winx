@@ -24,10 +24,21 @@ public class DropRequestAlarmNotifyService implements DropRequestAlarmNotifyUseC
     public void notify(DropRequestAlarmNotifyCommand command) {
         String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.DROP_REQUEST.getName());
         String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.DROP_REQUEST.getNameEn());
-        String message = String.format("%s Drop(취소) 요청이 있습니다. 사유: %s",
-                command.getMeasureName(), command.getComment() != null ? command.getComment() : "");
-        String messageEn = String.format("Drop request for %s. Reason: %s",
-                command.getMeasureName(), command.getComment() != null ? command.getComment() : "");
+        String comment = command.getComment() != null ? command.getComment().trim() : "";
+
+        String message;
+        String messageEn;
+        if (comment != null && !comment.isBlank()) {
+            message = String.format("%s Drop(취소) 요청이 있습니다. 사유: %s",
+                    command.getMeasureName(), comment);
+            messageEn = String.format("Drop request for %s. Reason: %s",
+                    command.getMeasureName(), comment);
+        } else {
+            message = String.format("%s Drop(취소) 요청이 있습니다.",
+                    command.getMeasureName());
+            messageEn = String.format("Drop request for %s.",
+                    command.getMeasureName());
+        }
 
         createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
                 ComAlarmActionCode.DROP_REQUEST, title, message, titleEn, messageEn, command.getReceiverPmoId());
