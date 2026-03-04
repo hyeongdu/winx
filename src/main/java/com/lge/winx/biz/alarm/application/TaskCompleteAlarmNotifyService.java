@@ -25,10 +25,17 @@ public class TaskCompleteAlarmNotifyService implements TaskCompleteAlarmNotifyUs
     public void notify(TaskCompleteAlarmNotifyCommand command) {
         String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getName());
         String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getNameEn());
+
+        List<String> taskNames = command.getTaskNames();
+        if (taskNames == null || taskNames.isEmpty()) {
+            throw new IllegalArgumentException("taskNames is required and must not be empty");
+        }
+        String joinedTaskNames = String.join("\", \"", taskNames);
+
         String message = String.format("%s Task \"%s\"이(가) 완료되었습니다.",
-                command.getMeasureName(), command.getTaskName());
+                command.getMeasureName(), joinedTaskNames);
         String messageEn = String.format("Task \"%s\" for %s has been completed.",
-                command.getTaskName(), command.getMeasureName());
+                joinedTaskNames, command.getMeasureName());
 
         List<String> receiverIds = buildReceiverIds(command);
 
