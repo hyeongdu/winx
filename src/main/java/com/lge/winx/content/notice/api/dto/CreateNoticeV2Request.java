@@ -24,4 +24,10 @@ public class CreateNoticeV2Request {
     private LocalDate endDate;
 
     private List<String> roleCodes;
+
+    /** 공지 상태 (예: "ACTIVE", "INACTIVE") */
+    private boolean status;
+
+    /** 공지 대상 목록 (예: ["PMO", "OWNER"]) */
+    private List<String> targetAudiences;
 }

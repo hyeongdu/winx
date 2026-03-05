@@ -25,6 +25,7 @@ public class UpdateNoticeRequest {
     @NotNull
     private LocalDate endDate;
 
+    @NotNull
     private Boolean isActive;
 
     private List<String> roleCodes;

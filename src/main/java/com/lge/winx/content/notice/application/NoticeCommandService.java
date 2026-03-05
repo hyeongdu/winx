@@ -40,6 +40,9 @@ public class NoticeCommandService implements NoticeCommandUseCase {
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .isActive(true)
+//                .status(request.getStatus())
+//                .targetBusinessIds(request.getTargetBusinessIds())
+                .targetAudiences(request.getTargetAudiences())
                 .regId(SYSTEM)
                 .build();
 
@@ -50,7 +53,8 @@ public class NoticeCommandService implements NoticeCommandUseCase {
     @Override
     public void update(Long noticeId, UpdateNoticeRequest request) {
         Notice notice = noticeQueryPort.findById(noticeId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Notice not found: " + noticeId));
+                .orElseThrow(
+                        () -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Notice not found: " + noticeId));
 
         Boolean isActive = (request.getIsActive() != null) ? request.getIsActive() : notice.getIsActive();
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
