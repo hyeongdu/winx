@@ -2,6 +2,7 @@ package com.lge.winx.account.access.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import java.util.Optional;
 
 @Getter
 @RequiredArgsConstructor
@@ -87,4 +88,15 @@ public enum FunctionCode {
 
     private final String code;
     private final String description;
+
+    public static Optional<FunctionCode> fromName(String functionName) {
+        if (functionName == null || functionName.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(FunctionCode.valueOf(functionName.trim().toUpperCase()));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
 }
