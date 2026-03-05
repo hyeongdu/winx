@@ -18,6 +18,7 @@ public class NoticeSummaryDto {
     private LocalDate startDate;
     private LocalDate endDate;
     private Boolean isActive;
+    private String regName;
     private LocalDateTime regDtm;
     private List<String> roles;
 }

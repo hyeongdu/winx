@@ -31,6 +31,12 @@ public class NoticeCommandAdapter implements NoticeCommandPort {
         if (command.getIsActive() != null) {
             notice.setIsActive(command.getIsActive());
         }
+        if (command.getIsAllRole() != null) {
+            notice.setIsAllRole(command.getIsAllRole());
+        }
+        if (command.getNodeBusinessId() != null) {
+            notice.setNodeBusinessId(command.getNodeBusinessId());
+        }
         LocalDateTime now = LocalDateTime.now();
         if (isCreate) {
             if (command.getRegId() != null) {

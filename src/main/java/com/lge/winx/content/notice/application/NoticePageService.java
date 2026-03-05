@@ -56,6 +56,27 @@ public class NoticePageService implements NoticePageUseCase {
         return mapWithRoles(notices);
     }
 
+    @Override
+    public List<NoticeSummaryDto> getTop3Notices(Long businessId) {
+        List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId);
+
+        if (notices.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Map<Long, List<String>> roleCodesByNoticeId = findRoleCodesByNoticeId(notices);
+        Set<String> roleCodes = roleCodesByNoticeId.values().stream()
+                .flatMap(List::stream)
+                .collect(Collectors.toSet());
+
+        Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
+
+        return notices.stream()
+                .map(notice -> toSummaryDto(notice,
+                        toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)))
+                .toList();
+    }
+
     private Page<NoticeSummaryDto> mapWithRoles(Page<Notice> notices) {
         if (notices.isEmpty()) {
             return notices.map(this::toSummaryDto);
@@ -68,8 +89,8 @@ public class NoticePageService implements NoticePageUseCase {
 
         Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
 
-        return notices.map(notice ->
-                toSummaryDto(notice, toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)));
+        return notices.map(
+                notice -> toSummaryDto(notice, toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)));
     }
 
     private Sort parseSort(String sort) {
@@ -80,10 +101,9 @@ public class NoticePageService implements NoticePageUseCase {
 
         String[] parts = sort.split(",", 2);
         String property = parts[0].trim();
-        Sort.Direction direction =
-                (parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim()))
-                        ? Sort.Direction.ASC
-                        : Sort.Direction.DESC;
+        Sort.Direction direction = (parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim()))
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
         return Sort.by(direction, property);
     }
 
@@ -98,6 +118,7 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setStartDate(notice.getStartDate());
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
+        dto.setRegName(notice.getRegId()); // 작성자(등록자)
         dto.setRegDtm(notice.getRegDtm());
         dto.setRoles(roles);
         return dto;
@@ -109,8 +130,7 @@ public class NoticePageService implements NoticePageUseCase {
         return permissions.stream()
                 .collect(Collectors.groupingBy(
                         permission -> permission.getNotice().getId(),
-                        Collectors.mapping(NoticeRolePermission::getRoleCode, Collectors.toList())
-                ));
+                        Collectors.mapping(NoticeRolePermission::getRoleCode, Collectors.toList())));
     }
 
     private List<String> toRoleNames(List<String> roleCodes, Map<String, String> roleNamesByCode) {

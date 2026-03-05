@@ -53,6 +53,24 @@ public class NoticeQuerydslRepository {
         return new PageImpl<>(content, pageable, totalCount);
     }
 
+    public List<Notice> findTop3ByBusinessId(Long businessId) {
+        BooleanBuilder where = new BooleanBuilder();
+        where.and(notice.isActive.eq(true)); // 활성 상태인 공지만
+        if (businessId != null) {
+            // is_all_role이 true이거나 해당 businessId인 경우
+            where.and(notice.isAllRole.eq(true).or(notice.nodeBusinessId.eq(businessId)));
+        } else {
+            where.and(notice.isAllRole.eq(true)); // businessId 없으면 ALL만
+        }
+
+        return queryFactory
+                .selectFrom(notice)
+                .where(where)
+                .orderBy(notice.regDtm.desc())
+                .limit(3)
+                .fetch();
+    }
+
     private OrderSpecifier<?>[] toOrderSpecifiers(Sort sort) {
         if (sort == null || sort.isUnsorted()) {
             return new OrderSpecifier[] { notice.regDtm.desc() };
@@ -66,7 +84,6 @@ public class NoticeQuerydslRepository {
         Order direction = order.isAscending() ? Order.ASC : Order.DESC;
         return new OrderSpecifier<>(
                 direction,
-                noticePath.getComparable(order.getProperty(), Comparable.class)
-        );
+                noticePath.getComparable(order.getProperty(), Comparable.class));
     }
 }

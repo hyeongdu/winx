@@ -5,6 +5,7 @@ import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.query.NoticeQuerydslRepository;
 import com.lge.winx.content.notice.persistence.repository.NoticeJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,11 @@ public class NoticeQueryAdapter implements NoticeQueryPort {
     @Override
     public Page<Notice> findAll(NoticeSearchCondition condition, Pageable pageable) {
         return noticeQuerydslRepository.findAll(condition, pageable);
+    }
+
+    @Override
+    public List<Notice> findTop3ByBusinessId(Long businessId) {
+        return noticeQuerydslRepository.findTop3ByBusinessId(businessId);
     }
 
     @Override
