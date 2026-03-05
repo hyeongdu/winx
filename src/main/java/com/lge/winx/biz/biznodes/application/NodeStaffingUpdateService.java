@@ -14,7 +14,9 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUpdatePort;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureImpactQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStaffingUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -35,6 +37,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final MeasureStaffingUseCase measureStaffingUseCase;
+    private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
 
     @Override
     public void updateStaffing(NodeStaffingUpdateCommand command) {
@@ -63,6 +66,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             String updId, LocalDateTime updDtm) {
         NodeModule module = nodeStaffingUpdatePort.findModuleById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        validateTmpNotAllowed(module.getIsTmp());
         Long businessId = requireBusinessId(module.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
@@ -80,6 +84,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             String updId, LocalDateTime updDtm) {
         NodeWorkstream workstream = nodeStaffingUpdatePort.findWorkstreamById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        validateTmpNotAllowed(workstream.getIsTmp());
         Long businessId = requireBusinessId(workstream.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
@@ -97,6 +102,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             String updId, LocalDateTime updDtm) {
         NodeProject project = nodeStaffingUpdatePort.findProjectById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        validateTmpNotAllowed(project.getIsTmp());
         Long businessId = requireBusinessId(project.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
@@ -114,6 +120,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             String updId, LocalDateTime updDtm) {
         NodeInitiative initiative = nodeStaffingUpdatePort.findInitiativeById(command.getNodeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_UPDATE_NOT_FOUND));
+        validateTmpNotAllowed(initiative.getIsTmp());
         Long businessId = requireBusinessId(initiative.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validatePermission(user, userId, businessId);
@@ -204,6 +211,12 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
     private boolean hasAtLeastRole(int userLevel, int minLevel) {
         return userLevel >= minLevel;
+    }
+
+    private void validateTmpNotAllowed(Boolean isTmp) {
+        if (Boolean.TRUE.equals(isTmp)) {
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
+        }
     }
 
     private Long requireBusinessId(Long businessId) {

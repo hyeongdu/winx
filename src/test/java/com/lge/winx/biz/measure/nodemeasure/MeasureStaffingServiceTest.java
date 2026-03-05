@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure;
 
 import com.lge.winx.biz.measure.nodemeasure.application.MeasureStaffingService;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -107,5 +108,30 @@ class MeasureStaffingServiceTest {
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
                 anyLong(), anyLong(), anyLong(), anyLong(), anyLong(),  eq("tester"));
+    }
+
+    @Test
+    void updateStaffing_throwsWhenInitiativeIsTmp() {
+        NodeInitiative initiative = org.mockito.Mockito.mock(NodeInitiative.class);
+        when(initiative.getIsTmp()).thenReturn(true);
+
+        NodeMeasure measure = new NodeMeasure();
+        measure.setId(10L);
+        measure.setNodeBusinessId(100L);
+        measure.setNodeInitiative(initiative);
+
+        when(nodeMeasureQueryPort.findById(10L)).thenReturn(Optional.of(measure));
+
+        assertThatThrownBy(() -> measureStaffingService.updateStaffing(
+                10L,
+                100L,
+                1L,
+                2L,
+                3L,
+                4L
+        )).isInstanceOf(CustomApiException.class);
+
+        verify(nodeMeasureCommandPort, never()).updateStaffing(
+                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
     }
 }
