@@ -42,7 +42,10 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         List<Tuple> rows = queryFactory
                 .select(nodeModule.id, nodeModule.name)
                 .from(nodeModule)
-                .where(nodeModule.nodeBusinessId.eq(businessId), nodeModule.isActive.isTrue())
+                .where(
+                        nodeModule.nodeBusinessId.eq(businessId),
+                        nodeModule.isActive.isTrue(),
+                        nodeModule.isTmp.isFalse())
                 .orderBy(nodeModule.name.asc())
                 .fetch();
         Map<Long, String> result = new LinkedHashMap<>();
@@ -231,6 +234,7 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
                 .and(nodeMeasure.endYear.isNotNull())
                 .and(nodeMeasure.startYear.loe(year))
                 .and(nodeMeasure.endYear.goe(year))
+                .and(nodeInitiative.isTmp.isFalse())
                 .and(nodeMeasure.measureStatusCode.notIn(SNAPSHOT_EXCLUDED_STATUS))
                 .and(nodeMeasure.isActive.isTrue());
     }

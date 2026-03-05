@@ -275,7 +275,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         List<Tuple> rows = queryFactory
                 .select(nodeModule.id, nodeModule.name)
                 .from(nodeModule)
-                .where(nodeModule.id.in(moduleIds))
+                .where(nodeModule.id.in(moduleIds), nodeModule.isTmp.isFalse())
                 .fetch();
 
         Map<Long, String> result = new LinkedHashMap<>();
@@ -294,6 +294,8 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .and(measure.endYear.isNotNull())
                 .and(measure.startYear.loe(year))
                 .and(measure.endYear.goe(year))
+                .and(measure.nodeInitiative.isNotNull())
+                .and(measure.nodeInitiative.isTmp.isFalse())
                 .and(measure.measureStatusCode.notIn(SNAPSHOT_EXCLUDED_STATUS))
                 .and(measure.isActive.isTrue());
     }
@@ -306,7 +308,9 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .and(measure.startYear.isNotNull())
                 .and(measure.endYear.isNotNull())
                 .and(measure.startYear.loe(year))
-                .and(measure.endYear.goe(year));
+                .and(measure.endYear.goe(year))
+                .and(measure.nodeInitiative.isNotNull())
+                .and(measure.nodeInitiative.isTmp.isFalse());
     }
 
     private com.querydsl.jpa.impl.JPAQuery<?> baseMeasureToModuleQuery() {

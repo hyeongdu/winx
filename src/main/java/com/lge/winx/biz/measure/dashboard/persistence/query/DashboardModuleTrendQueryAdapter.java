@@ -37,7 +37,10 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
         List<Tuple> rows = queryFactory
                 .select(nodeModule.id, nodeModule.name)
                 .from(nodeModule)
-                .where(nodeModule.nodeBusinessId.eq(businessId), nodeModule.isActive.isTrue())
+                .where(
+                        nodeModule.nodeBusinessId.eq(businessId),
+                        nodeModule.isActive.isTrue(),
+                        nodeModule.isTmp.isFalse())
                 .fetch();
 
         Map<Long, String> result = new LinkedHashMap<>();
@@ -137,6 +140,7 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .and(nodeMeasure.endYear.isNotNull())
                 .and(nodeMeasure.startYear.loe(year))
                 .and(nodeMeasure.endYear.goe(year))
+                .and(nodeInitiative.isTmp.isFalse())
                 .and(nodeMeasure.measureStatusCode.notIn(SNAPSHOT_EXCLUDED_STATUS))
                 .and(nodeMeasure.isActive.isTrue());
     }
