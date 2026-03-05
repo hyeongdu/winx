@@ -84,6 +84,7 @@ public enum FunctionCode {
     NODE_TREE_CREATE("074", "Create Node Tree Node"),
     NODE_TREE_DELETE_HISTORY_VIEW("075", "View Node Tree Delete History"),
     NODE_TREE_DELETE_RESTORE("076", "Restore Deleted Node Tree Node"),
+    NODE_TREE_NODE_VIEW("077", "View Node Tree Node"),
     ;
 
     private final String code;
