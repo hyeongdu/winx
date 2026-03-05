@@ -89,8 +89,5 @@ public class NodeMeasureListResponse {
 
         @Schema(description = "End date", example = "2025-01-31")
         private LocalDate endDate;
-
-        @Schema(description = "days", example = "2")
-        private int days;
     }
 }
