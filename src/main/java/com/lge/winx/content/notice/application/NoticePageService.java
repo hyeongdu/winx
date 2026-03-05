@@ -1,6 +1,7 @@
 package com.lge.winx.content.notice.application;
 
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
+import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
 import com.lge.winx.content.notice.application.port.NoticePageUseCase;
 import com.lge.winx.content.notice.application.port.RoleQueryPort;
@@ -57,23 +58,15 @@ public class NoticePageService implements NoticePageUseCase {
     }
 
     @Override
-    public List<NoticeSummaryDto> getTop3Notices(Long businessId) {
+    public List<NoticeTopSummaryDto> getTop3Notices(Long businessId) {
         List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId);
 
         if (notices.isEmpty()) {
             return Collections.emptyList();
         }
 
-        Map<Long, List<String>> roleCodesByNoticeId = findRoleCodesByNoticeId(notices);
-        Set<String> roleCodes = roleCodesByNoticeId.values().stream()
-                .flatMap(List::stream)
-                .collect(Collectors.toSet());
-
-        Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
-
         return notices.stream()
-                .map(notice -> toSummaryDto(notice,
-                        toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)))
+                .map(this::toTopSummaryDto)
                 .toList();
     }
 
@@ -118,9 +111,17 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setStartDate(notice.getStartDate());
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
-        dto.setRegName(notice.getRegId()); // 작성자(등록자)
         dto.setRegDtm(notice.getRegDtm());
         dto.setRoles(roles);
+        return dto;
+    }
+
+    private NoticeTopSummaryDto toTopSummaryDto(Notice notice) {
+        NoticeTopSummaryDto dto = new NoticeTopSummaryDto();
+        dto.setId(notice.getId());
+        dto.setTitle(notice.getTitle());
+        dto.setRegName(notice.getRegId()); // 작성자(등록자) 매핑
+        dto.setRegDtm(notice.getRegDtm());
         return dto;
     }
 

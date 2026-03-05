@@ -27,12 +27,11 @@ public class NoticeQueryController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "regDtm,desc") String sort) {
 
-        log.info("test");
         return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort));
     }
 
-    @GetMapping("/top3")
-    public BaseResDto<java.util.List<NoticeSummaryDto>> getTop3Notices(
+    @GetMapping("/top")
+    public BaseResDto<java.util.List<com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto>> getTop3Notices(
             @RequestParam(required = false) Long businessId) {
 
         log.info("getTop3Notices called with businessId: {}", businessId);
