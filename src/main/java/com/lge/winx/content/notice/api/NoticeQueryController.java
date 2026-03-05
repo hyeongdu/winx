@@ -30,7 +30,7 @@ public class NoticeQueryController {
         return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort));
     }
 
-    @GetMapping("/top")
+    @GetMapping("/dashboard")
     public BaseResDto<java.util.List<com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto>> getTop3Notices(
             @RequestParam(required = false) Long businessId) {
 
