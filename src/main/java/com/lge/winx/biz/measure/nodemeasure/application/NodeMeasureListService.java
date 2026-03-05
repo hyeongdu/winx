@@ -165,6 +165,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setAction(dto.getAction());
         response.setStartDate(dto.getStartDate());
         response.setEndDate(dto.getEndDate());
+        response.setDays(dto.getDays());
         return response;
     }
 
