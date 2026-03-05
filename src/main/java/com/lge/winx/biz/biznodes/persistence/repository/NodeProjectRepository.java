@@ -14,6 +14,7 @@ public interface NodeProjectRepository extends JpaRepository<NodeProject, Long> 
 
     List<NodeProject> findByNodeWorkstreamIdInAndIsActiveTrue(List<Long> nodeWorkstreamIds);
     List<NodeProject> findByNodeWorkstreamIdAndIsActiveTrue(Long nodeWorkstreamId);
+    List<NodeProject> findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(Long nodeWorkstreamId);
 
     @Query("select p.id from NodeProject p where p.nodeWorkstreamId in :nodeWorkstreamIds and p.isActive = true")
     List<Long> findIdsByNodeWorkstreamIdInAndIsActiveTrue(@Param("nodeWorkstreamIds") List<Long> nodeWorkstreamIds);
