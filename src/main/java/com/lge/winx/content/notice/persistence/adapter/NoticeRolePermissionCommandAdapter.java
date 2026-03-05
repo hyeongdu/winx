@@ -40,9 +40,6 @@ public class NoticeRolePermissionCommandAdapter implements NoticeRolePermissionC
         NoticeRolePermission permission = new NoticeRolePermission();
         permission.setNotice(notice);
         permission.setRoleCode(roleCode);
-        permission.setIsAccessible(true);
-        permission.setRegId(command.getRegId());
-        permission.setRegDtm(command.getRegDtm() != null ? command.getRegDtm() : LocalDateTime.now());
         return permission;
     }
 }
