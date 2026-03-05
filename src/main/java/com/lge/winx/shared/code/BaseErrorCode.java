@@ -22,11 +22,12 @@ public enum BaseErrorCode {
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
-    MEASURE_STATUS_INVALID(103, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
+    MEASURE_LEVEL_INVALID(103, "Measure 레벨을 확인해주세요.", HttpStatus.BAD_REQUEST),
     POTENTIAL_NOT_EXISTS(104, "Potential 정보가 없습니다.", HttpStatus.BAD_REQUEST),
     SUBMISSION_CONFLICT(105, "등록된 Submission이 있습니다.", HttpStatus.CONFLICT),
     SUBMISSION_TASK_POTENTIAL(106, "Task 또는 Potential이 변경되었습니다. 다시 확인해주세요.", HttpStatus.CONFLICT),
     SUBMISSION_EXSITS(107, "이미 제출된 Measure입니다.", HttpStatus.CONFLICT),
+    MEASURE_STATUS_INVALID(108, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
 
     // 200 승현 
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDate;
@@ -28,9 +29,11 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
-                // 1. 담당자이면서 businessId에 속한 Measure 목록 조회
-                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(userId,
-                                businessId);
+                // 1. START 상태 + IL2 레벨인 Measure 조회
+                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                                userId, businessId,
+                                ComMeasureStatusCode.START.getCode(),
+                                MeasureLevelCode.IL2.getCode());
 
                 if (myMeasures.isEmpty()) {
                         return List.of();
