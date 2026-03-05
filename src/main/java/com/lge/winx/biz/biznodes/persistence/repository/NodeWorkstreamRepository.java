@@ -13,7 +13,7 @@ public interface NodeWorkstreamRepository extends JpaRepository<NodeWorkstream, 
     java.util.Optional<NodeWorkstream> findByIdAndIsActiveTrue(Long id);
 
     List<NodeWorkstream> findByNodeModuleIdInAndIsActiveTrue(List<Long> nodeModuleIds);
-    List<NodeWorkstream> findByNodeModuleIdAndIsActiveTrue(Long nodeModuleId);
+    List<NodeWorkstream> findByNodeModuleIdAndIsActiveTrueAndIsTmpFalse(Long nodeModuleId);
 
     @Query("select w.id from NodeWorkstream w where w.nodeModuleId in :nodeModuleIds and w.isActive = true")
     List<Long> findIdsByNodeModuleIdInAndIsActiveTrue(@Param("nodeModuleIds") List<Long> nodeModuleIds);

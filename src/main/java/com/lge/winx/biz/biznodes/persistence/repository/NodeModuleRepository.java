@@ -13,6 +13,7 @@ public interface NodeModuleRepository extends JpaRepository<NodeModule, Long> {
     java.util.Optional<NodeModule> findByIdAndIsActiveTrue(Long id);
 
     List<NodeModule> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
+    List<NodeModule> findByNodeBusinessIdAndIsActiveTrueAndIsTmpFalse(Long nodeBusinessId);
 
     List<NodeModule> findByNodeFolderIdAndIsActiveTrue(Long nodeFolderId);
 

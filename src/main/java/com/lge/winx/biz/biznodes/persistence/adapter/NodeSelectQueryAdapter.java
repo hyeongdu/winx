@@ -32,26 +32,26 @@ public class NodeSelectQueryAdapter implements NodeSelectQueryPort {
 
     @Override
     public List<NodeModule> findModulesByBusinessId(Long businessId) {
-        return nodeModuleRepository.findByNodeBusinessIdAndIsActiveTrue(businessId);
+        return nodeModuleRepository.findByNodeBusinessIdAndIsActiveTrueAndIsTmpFalse(businessId);
     }
 
     @Override
     public List<NodeWorkstream> findWorkstreamsByModuleId(Long moduleId) {
-        return nodeWorkstreamRepository.findByNodeModuleIdAndIsActiveTrue(moduleId);
+        return nodeWorkstreamRepository.findByNodeModuleIdAndIsActiveTrueAndIsTmpFalse(moduleId);
     }
 
     @Override
     public List<NodeProject> findProjectsByWorkstreamId(Long workstreamId) {
-        return nodeProjectRepository.findByNodeWorkstreamIdAndIsActiveTrue(workstreamId);
+        return nodeProjectRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(workstreamId);
     }
 
     @Override
     public List<NodeInitiative> findInitiativesByWorkstreamId(Long workstreamId) {
-        return nodeInitiativeRepository.findByNodeWorkstreamIdAndIsActiveTrue(workstreamId);
+        return nodeInitiativeRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(workstreamId);
     }
 
     @Override
     public List<NodeInitiative> findInitiativesByProjectId(Long projectId) {
-        return nodeInitiativeRepository.findByNodeProjectIdAndIsActiveTrue(projectId);
+        return nodeInitiativeRepository.findByNodeProjectIdAndIsActiveTrueAndIsTmpFalse(projectId);
     }
 }
