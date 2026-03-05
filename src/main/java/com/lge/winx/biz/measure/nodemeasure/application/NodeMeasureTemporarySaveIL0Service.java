@@ -208,13 +208,13 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
                 command.setMeasureOwnerId(measure.getMeasureOwnerId());
             }
         } else {
-            // initiative 변경 시: staffing은 대상 initiative context 기준, owner 미지정 시 measure 기존값
+            // initiative 변경 시: 권한 상속 — 기존 measure에 해당 담당자가 없을 때만 initiative context 값으로 set
             NodeContextDto initiativeContext = nodeContextQueryPort.findInitiativeContext(initiativeId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
-            command.setPmoId(initiativeContext.getPmoId());
-            command.setModuleLeaderId(initiativeContext.getModuleLeaderId());
-            command.setModuleControllerId(initiativeContext.getModuleControllerId());
-            command.setBoardCoachId(initiativeContext.getBoardCoachId());
+            command.setPmoId(measure.getPmoId() != null ? measure.getPmoId() : initiativeContext.getPmoId());
+            command.setModuleLeaderId(measure.getModuleLeaderId() != null ? measure.getModuleLeaderId() : initiativeContext.getModuleLeaderId());
+            command.setModuleControllerId(measure.getModuleControllerId() != null ? measure.getModuleControllerId() : initiativeContext.getModuleControllerId());
+            command.setBoardCoachId(measure.getBoardCoachId() != null ? measure.getBoardCoachId() : initiativeContext.getBoardCoachId());
             if (command.getMeasureOwnerId() == null) {
                 command.setMeasureOwnerId(measure.getMeasureOwnerId());
             }
