@@ -38,7 +38,7 @@ public class DashboardQueryController {
                     + "현재 버전은 현재 연도(currentYear, Asia/Seoul)만 지원합니다. "
                     + "year 미입력 시 서버 현재연도를 사용하고, year를 입력한 경우 currentYear와 동일할 때만 허용합니다. "
                     + "year가 currentYear와 다르면 400(INVALID_REQUEST)를 반환합니다. "
-                    + "현재 스냅샷 집계는 status(Completed/Drop/Ready) 제외 + is_active=true 조건을 적용하고, "
+                    + "현재 스냅샷 집계는 status(Drop/Ready) 제외 + is_active=true 조건을 적용하고, "
                     + "MoM(전월 대비) 집계 모수는 status/is_active 필터 없이 business/year 범위만 적용합니다. "
                     + "실질 유입(+1) 조건은 CHANGE_STATUS(05) + is_changed_measure_status_code=true + measure_status_code=START(00) 입니다.")
     public DashboardMeasuresResponse getCommonMeasures(

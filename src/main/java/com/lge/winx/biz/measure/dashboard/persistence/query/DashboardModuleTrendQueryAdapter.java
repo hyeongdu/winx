@@ -28,7 +28,6 @@ import org.springframework.stereotype.Repository;
 public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQueryPort {
 
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
-            ComMeasureStatusCode.COMPLETED.getCode(),
             ComMeasureStatusCode.DROP.getCode());
 
     private final JPAQueryFactory queryFactory;

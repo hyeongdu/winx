@@ -31,8 +31,9 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
 
+    // READY(04)는 스냅샷 모집단에서 제외한다.
+    // READY -> START(00) 전환 시점(CHANGE_STATUS)은 MoM 유입(+1)으로 반영한다.
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
-            ComMeasureStatusCode.COMPLETED.getCode(),
             ComMeasureStatusCode.DROP.getCode(),
             ComMeasureStatusCode.Ready.getCode());
     private static final List<String> DASHBOARD_LEVEL_CODES = List.of(
