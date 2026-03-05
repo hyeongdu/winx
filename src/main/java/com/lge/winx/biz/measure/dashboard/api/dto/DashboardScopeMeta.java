@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.dashboard.api.dto;
 
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.ZonedDateTime;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,6 +11,11 @@ import lombok.Setter;
 @Setter
 @Schema(description = "대시보드 집계 스코프 메타 정보")
 public class DashboardScopeMeta {
+    private static final List<String> COMMON_SNAPSHOT_EXCLUDED_STATUS = List.of(
+            ComMeasureStatusCode.DROP.getCode(),
+            ComMeasureStatusCode.Ready.getCode());
+    private static final List<String> SNAPSHOT_ONLY_EXCLUDED_STATUS = List.of(
+            ComMeasureStatusCode.DROP.getCode());
 
     @Schema(description = "사업 ID")
     private Long businessId;
@@ -33,7 +40,7 @@ public class DashboardScopeMeta {
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
-        snapshotScope.setStatusExcluded(java.util.List.of("01", "02", "04"));
+        snapshotScope.setStatusExcluded(COMMON_SNAPSHOT_EXCLUDED_STATUS);
         snapshotScope.setIsActiveOnly(true);
         scope.snapshot = snapshotScope;
 
@@ -57,7 +64,7 @@ public class DashboardScopeMeta {
         scope.timezone = "Asia/Seoul";
 
         SnapshotScope snapshotScope = new SnapshotScope();
-        snapshotScope.setStatusExcluded(java.util.List.of("01", "02", "04"));
+        snapshotScope.setStatusExcluded(SNAPSHOT_ONLY_EXCLUDED_STATUS);
         snapshotScope.setIsActiveOnly(true);
         scope.snapshot = snapshotScope;
         return scope;

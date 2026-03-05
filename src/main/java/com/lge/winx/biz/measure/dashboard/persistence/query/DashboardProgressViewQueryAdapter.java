@@ -28,7 +28,6 @@ import org.springframework.stereotype.Repository;
 public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQueryPort {
 
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
-            ComMeasureStatusCode.COMPLETED.getCode(),
             ComMeasureStatusCode.DROP.getCode());
     private static final List<String> LEVEL_CODES = List.of(
             MeasureLevelCode.IL1.getCode(),
