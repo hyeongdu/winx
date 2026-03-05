@@ -165,6 +165,28 @@ class NodeMoveServiceTest {
     }
 
     @Test
+    void moveWorkstream_toTmpModule_throws() {
+        NodeWorkstream workstream = org.mockito.Mockito.mock(NodeWorkstream.class);
+        NodeModule targetModule = org.mockito.Mockito.mock(NodeModule.class);
+
+        when(workstream.getNodeBusinessId()).thenReturn(1L);
+        when(workstream.getIsActive()).thenReturn(true);
+        when(workstream.getIsTmp()).thenReturn(false);
+        when(workstream.getNodeModuleId()).thenReturn(100L);
+        when(nodeMoveNodeQueryPort.findWorkstreamById(10L)).thenReturn(Optional.of(workstream));
+
+        when(targetModule.getNodeBusinessId()).thenReturn(1L);
+        when(targetModule.getIsActive()).thenReturn(true);
+        when(targetModule.getIsTmp()).thenReturn(true);
+        when(nodeMoveNodeQueryPort.findModuleById(200L)).thenReturn(Optional.of(targetModule));
+
+        CustomApiException ex = assertThrows(
+                CustomApiException.class,
+                () -> nodeMoveService.move(new NodeMoveCommand(1L, NodeType.WORKSTREAM, 10L, NodeType.MODULE, 200L)));
+        assertEquals(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED, ex.getErrorCode());
+    }
+
+    @Test
     void moveProject_moduleChanged_savesHistoriesByImpactedCount() {
         NodeProject project = org.mockito.Mockito.mock(NodeProject.class);
         NodeWorkstream targetWorkstream = org.mockito.Mockito.mock(NodeWorkstream.class);

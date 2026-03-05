@@ -42,6 +42,9 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
         if (!Objects.equals(measure.getNodeBusinessId(), businessId)) {
             throw new CustomApiException(BaseErrorCode.NODE_UPDATE_BUSINESS_MISMATCH);
         }
+        if (measure.getNodeInitiative() != null && Boolean.TRUE.equals(measure.getNodeInitiative().getIsTmp())) {
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
+        }
 
         nodeMeasureCommandPort.updateStaffing(
                 measureId,

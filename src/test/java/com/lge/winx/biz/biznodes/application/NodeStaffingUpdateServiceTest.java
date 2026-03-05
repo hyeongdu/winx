@@ -14,6 +14,7 @@ import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUpdatePort;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureImpactQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStaffingUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -40,6 +41,8 @@ class NodeStaffingUpdateServiceTest {
     private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     @Mock
     private MeasureStaffingUseCase measureStaffingUseCase;
+    @Mock
+    private MeasureImpactQueryUseCase measureImpactQueryUseCase;
 
     @InjectMocks
     private NodeStaffingUpdateService nodeStaffingUpdateService;

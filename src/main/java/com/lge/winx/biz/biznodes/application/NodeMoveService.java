@@ -151,6 +151,7 @@ public class NodeMoveService implements NodeMoveUseCase {
         NodeModule targetModule = nodeMoveNodeQueryPort.findModuleById(command.getToParentId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
         validateTargetBusinessAndActive(command.getBusinessId(), targetModule.getNodeBusinessId(), targetModule.getIsActive());
+        validateTmpTarget(targetModule.getIsTmp());
         
         if (nodeMoveNameCheckPort.existsWorkstreamNameByModuleId(command.getToParentId(), workstream.getName(), workstream.getId())) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
@@ -184,6 +185,7 @@ public class NodeMoveService implements NodeMoveUseCase {
         NodeWorkstream targetWorkstream = nodeMoveNodeQueryPort.findWorkstreamById(command.getToParentId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
         validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+        validateTmpTarget(targetWorkstream.getIsTmp());
         Long toModuleId = targetWorkstream.getNodeModuleId();
         
         if (nodeMoveNameCheckPort.existsProjectNameByWorkstreamId(command.getToParentId(), project.getName(), project.getId())) {
@@ -214,6 +216,7 @@ public class NodeMoveService implements NodeMoveUseCase {
             NodeProject targetProject = nodeMoveNodeQueryPort.findProjectById(command.getToParentId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), targetProject.getNodeBusinessId(), targetProject.getIsActive());
+            validateTmpTarget(targetProject.getIsTmp());
             Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
             Long toModuleId = requireModuleIdByWorkstreamId(targetProject.getNodeWorkstreamId());
             if (nodeMoveNameCheckPort.existsInitiativeNameByProjectId(command.getToParentId(), initiative.getName(), initiative.getId())) {
@@ -236,6 +239,7 @@ public class NodeMoveService implements NodeMoveUseCase {
             NodeWorkstream targetWorkstream = nodeMoveNodeQueryPort.findWorkstreamById(command.getToParentId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), targetWorkstream.getNodeBusinessId(), targetWorkstream.getIsActive());
+            validateTmpTarget(targetWorkstream.getIsTmp());
             Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
             Long toModuleId = targetWorkstream.getNodeModuleId();
             if (nodeMoveNameCheckPort.existsInitiativeNameByWorkstreamId(command.getToParentId(), initiative.getName(), initiative.getId())) {
@@ -271,6 +275,7 @@ public class NodeMoveService implements NodeMoveUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
         validateTargetBusinessAndActive(
                 command.getBusinessId(), targetInitiative.getNodeBusinessId(), targetInitiative.getIsActive());
+        validateTmpTarget(targetInitiative.getIsTmp());
         Long toModuleId = requireModuleIdByInitiativeId(targetInitiative.getId());
 
         if (nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
@@ -435,6 +440,12 @@ public class NodeMoveService implements NodeMoveUseCase {
     }
 
     private void validateTmpSource(Boolean isTmp) {
+        if (Boolean.TRUE.equals(isTmp)) {
+            throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
+        }
+    }
+
+    private void validateTmpTarget(Boolean isTmp) {
         if (Boolean.TRUE.equals(isTmp)) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
         }
