@@ -35,20 +35,22 @@ public class AlarmHeaderController {
     private final AlarmAllReadCommandUseCase alarmAllReadCommandUseCase;
 
     @GetMapping("/unread-count")
-    @Operation(summary = "읽지 않은 알림 개수 조회", description = "현재 로그인한 사용자 기준으로 읽지 않은 알림 개수를 조회합니다.")
-    public BaseResDto<AlarmUnreadCountResponse> getUnreadCount() {
-        long count = alarmUnreadCountQueryUseCase.getMyUnreadCount();
+    @Operation(summary = "읽지 않은 알림 개수 조회", description = "현재 로그인한 사용자·사업 기준으로 읽지 않은 알림 개수를 조회합니다.")
+    public BaseResDto<AlarmUnreadCountResponse> getUnreadCount(
+            @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId) {
+        long count = alarmUnreadCountQueryUseCase.getMyUnreadCount(businessId);
         return BaseResDto.success(AlarmUnreadCountResponse.of(count));
     }
 
     @GetMapping("/unread")
     @Operation(
             summary = "읽지 않은 알림 목록 조회",
-            description = "현재 로그인한 사용자 기준으로 읽지 않은 알림 목록을 최신순으로 페이지네이션하여 조회합니다. lang으로 제목/메시지 언어를 선택합니다.")
+            description = "현재 로그인한 사용자·사업 기준으로 읽지 않은 알림 목록을 최신순으로 페이지네이션하여 조회합니다. lang으로 제목/메시지 언어를 선택합니다.")
     public BaseResDto<Page<AlarmHeaderItemResponse>> getUnreadAlarms(
+            @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId,
             @PageableDefault(size = 10, sort = "regDtm", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(description = "언어 (ko: 한글, en: 영문). title, message에 적용됨", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        Page<AlarmHeaderItem> page = alarmUnreadListQueryUseCase.getMyUnread(pageable, lang);
+        Page<AlarmHeaderItem> page = alarmUnreadListQueryUseCase.getMyUnread(businessId, pageable, lang);
         Page<AlarmHeaderItemResponse> response = page.map(AlarmHeaderItemResponse::from);
         return BaseResDto.success(response);
     }
@@ -61,9 +63,10 @@ public class AlarmHeaderController {
     }
 
     @PostMapping("/read-all")
-    @Operation(summary = "알림 전체 읽음 처리", description = "현재 로그인한 사용자 기준으로 모든 알림을 읽음 처리합니다.")
-    public BaseResDto<Object> markAllAsRead() {
-        alarmAllReadCommandUseCase.markAllAsRead();
+    @Operation(summary = "알림 전체 읽음 처리", description = "현재 로그인한 사용자·사업 기준으로 해당 사업의 모든 알림을 읽음 처리합니다.")
+    public BaseResDto<Object> markAllAsRead(
+            @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId) {
+        alarmAllReadCommandUseCase.markAllAsRead(businessId);
         return BaseResDto.success();
     }
 }

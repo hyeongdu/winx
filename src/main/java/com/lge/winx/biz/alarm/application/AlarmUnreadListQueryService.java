@@ -24,9 +24,10 @@ public class AlarmUnreadListQueryService implements AlarmUnreadListQueryUseCase 
     private final AlarmJpaRepository alarmJpaRepository;
 
     @Override
-    public Page<AlarmHeaderItem> getMyUnread(Pageable pageable, String lang) {
+    public Page<AlarmHeaderItem> getMyUnread(Long businessId, Pageable pageable, String lang) {
         String receiverId = resolveCurrentUserId();
-        Page<Alarm> page = alarmJpaRepository.findByReceiverIdAndIsReadFalseOrderByRegDtmDesc(receiverId, pageable);
+        Page<Alarm> page = alarmJpaRepository.findByReceiverIdAndNodeBusinessIdAndIsReadFalseOrderByRegDtmDesc(
+                receiverId, businessId, pageable);
         return page.map(alarm -> toHeaderItem(alarm, lang));
     }
 

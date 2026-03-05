@@ -14,13 +14,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface AlarmJpaRepository extends JpaRepository<Alarm, Long> {
 
-    long countByReceiverIdAndIsReadFalse(String receiverId);
+    long countByReceiverIdAndNodeBusinessIdAndIsReadFalse(String receiverId, Long nodeBusinessId);
 
-    Page<Alarm> findByReceiverIdAndIsReadFalseOrderByRegDtmDesc(String receiverId, Pageable pageable);
+    Page<Alarm> findByReceiverIdAndNodeBusinessIdAndIsReadFalseOrderByRegDtmDesc(
+            String receiverId, Long nodeBusinessId, Pageable pageable);
 
     Optional<Alarm> findByIdAndReceiverId(Long id, String receiverId);
 
     @Modifying
-    @Query("UPDATE Alarm a SET a.isRead = true, a.readDtm = :readDtm WHERE a.receiverId = :receiverId")
-    int markAllAsReadByReceiverId(@Param("receiverId") String receiverId, @Param("readDtm") LocalDateTime readDtm);
+    @Query("UPDATE Alarm a SET a.isRead = true, a.readDtm = :readDtm WHERE a.receiverId = :receiverId AND a.nodeBusinessId = :nodeBusinessId")
+    int markAllAsReadByReceiverIdAndNodeBusinessId(
+            @Param("receiverId") String receiverId,
+            @Param("nodeBusinessId") Long nodeBusinessId,
+            @Param("readDtm") LocalDateTime readDtm);
 }

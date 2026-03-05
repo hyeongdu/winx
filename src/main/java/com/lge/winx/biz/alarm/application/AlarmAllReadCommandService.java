@@ -19,10 +19,10 @@ public class AlarmAllReadCommandService implements AlarmAllReadCommandUseCase {
     private final AlarmJpaRepository alarmJpaRepository;
 
     @Override
-    public void markAllAsRead() {
+    public void markAllAsRead(Long businessId) {
         String receiverId = resolveCurrentUserId();
         LocalDateTime now = AppClock.nowDateTime();
-        alarmJpaRepository.markAllAsReadByReceiverId(receiverId, now);
+        alarmJpaRepository.markAllAsReadByReceiverIdAndNodeBusinessId(receiverId, businessId, now);
     }
 
     private String resolveCurrentUserId() {

@@ -6,6 +6,6 @@ import org.springframework.data.domain.Pageable;
 
 public interface AlarmUnreadListQueryUseCase {
 
-    Page<AlarmHeaderItem> getMyUnread(Pageable pageable, String lang);
+    Page<AlarmHeaderItem> getMyUnread(Long businessId, Pageable pageable, String lang);
 }
 
