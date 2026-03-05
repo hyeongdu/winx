@@ -17,9 +17,9 @@ public class AlarmUnreadCountQueryService implements AlarmUnreadCountQueryUseCas
     private final AlarmJpaRepository alarmJpaRepository;
 
     @Override
-    public long getMyUnreadCount() {
+    public long getMyUnreadCount(Long businessId) {
         String receiverId = resolveCurrentUserId();
-        return alarmJpaRepository.countByReceiverIdAndIsReadFalse(receiverId);
+        return alarmJpaRepository.countByReceiverIdAndNodeBusinessIdAndIsReadFalse(receiverId, businessId);
     }
 
     private String resolveCurrentUserId() {
