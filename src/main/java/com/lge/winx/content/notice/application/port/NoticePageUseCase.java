@@ -8,5 +8,5 @@ public interface NoticePageUseCase {
 
     Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive);
 
-    java.util.List<NoticeSummaryDto> getTop3Notices(Long businessId);
+    java.util.List<com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto> getTop3Notices(Long businessId);
 }
