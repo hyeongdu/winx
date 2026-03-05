@@ -29,6 +29,9 @@ public class Notice {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "node_business_id")
+    private Long nodeBusinessId;
+
     @Column(name = "title", length = 200)
     private String title;
 
@@ -41,17 +44,11 @@ public class Notice {
     @Column(name = "end_date")
     private LocalDate endDate;
 
-    @Column(name = "node_business_id")
-    private Long nodeBusinessId;
+    @Column(name = "is_all_role")
+    private Boolean isAllRole;
 
     @Column(name = "is_active")
     private Boolean isActive;
-
-    @Column(name = "inactive_id", length = 255)
-    private String inactiveId;
-
-    @Column(name = "inactive_dtm")
-    private LocalDateTime inactiveDtm;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

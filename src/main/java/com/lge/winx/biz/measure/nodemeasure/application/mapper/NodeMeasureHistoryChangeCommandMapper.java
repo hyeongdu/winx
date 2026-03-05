@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application.mapper;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveHistoryLogCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
@@ -9,7 +10,9 @@ import java.util.Objects;
 /**
  * NodeMeasure → NodeMeasureHistoryChangeCommand 변환. 변경 이력 저장 서비스에서 공통 사용.
  * node_measure_history 테이블(엔티티)에 있는 컬럼만 매핑한다.
- * (initiative context 조회가 필요하면 {@link com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureHistoryChangeCommandFactory} 사용.)
+ * (initiative context 조회가 필요하면
+ * {@link com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureHistoryChangeCommandFactory}
+ * 사용.)
  */
 public final class NodeMeasureHistoryChangeCommandMapper {
 
@@ -76,13 +79,36 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         c.setMeasureCustomizedCode(request.getMeasureCustomizedCode());
         c.setAssumptionOfMeasure(request.getAssumptionOfMeasure());
 
-
         // 변경 여부 설정
         c.setIsChangedDescription(!Objects.equals(m.getDescription(), request.getDescription()));
-        c.setIsChangedMeasureFrequencyCode(!Objects.equals(m.getMeasureFrequencyCode(), request.getMeasureFrequencyCode()));
-        c.setIsChangedMeasureCustomizedCode(!Objects.equals(m.getMeasureCustomizedCode(), request.getMeasureCustomizedCode()));
-        c.setIsChangedAssumptionOfMeasure(!Objects.equals(m.getAssumptionOfMeasure(), request.getAssumptionOfMeasure()));
+        c.setIsChangedMeasureFrequencyCode(
+                !Objects.equals(m.getMeasureFrequencyCode(), request.getMeasureFrequencyCode()));
+        c.setIsChangedMeasureCustomizedCode(
+                !Objects.equals(m.getMeasureCustomizedCode(), request.getMeasureCustomizedCode()));
+        c.setIsChangedAssumptionOfMeasure(
+                !Objects.equals(m.getAssumptionOfMeasure(), request.getAssumptionOfMeasure()));
 
+        c.setIsChangedMeasureStatusCode(false);
+        c.setIsChangedMeasureTypeCode(false);
+        return c;
+    }
+
+    public static NodeMeasureHistoryChangeCommand fromIL1TemporarySave(NodeMeasure m, MeasureTemporarySaveHistoryLogCommand command) {
+        NodeMeasureHistoryChangeCommand c = from(m);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode()); // 또는 TEMPORARY_SAVE 코드가 있다면 그걸로 변경
+
+        c.setDescription(command.getDescription());
+        c.setMeasureFrequencyCode(command.getMeasureFrequencyCode());
+        c.setMeasureCustomizedCode(command.getMeasureCustomizedCode());
+        c.setAssumptionOfMeasure(command.getAssumptionOfMeasure());
+
+        // command에 있는 변경 여부(isChanged)를 그대로 반영
+        c.setIsChangedDescription(command.isChangedDescription());
+        c.setIsChangedMeasureFrequencyCode(command.isChangedFrequency());
+        c.setIsChangedMeasureCustomizedCode(command.isChangedCustomized());
+        c.setIsChangedAssumptionOfMeasure(command.isChangedAssumptionOfMeasure());
+
+        // 나머지 필드는 이번 기획의 스코프 밖이므로 false 처리
         c.setIsChangedMeasureLevelCode(false);
         c.setIsChangedMeasureOwnerId(false);
         c.setIsChangedPmoId(false);

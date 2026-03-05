@@ -35,18 +35,4 @@ public class NoticeRolePermission {
     @Column(name = "role_code", length = 50)
     private String roleCode;
 
-    @Column(name = "is_accessible")
-    private Boolean isAccessible;
-
-    @Column(name = "reg_id", length = 255)
-    private String regId;
-
-    @Column(name = "reg_dtm")
-    private LocalDateTime regDtm;
-
-    @Column(name = "upd_id", length = 255)
-    private String updId;
-
-    @Column(name = "upd_dtm")
-    private LocalDateTime updDtm;
 }

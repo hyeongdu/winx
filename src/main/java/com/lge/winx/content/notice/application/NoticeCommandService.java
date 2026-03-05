@@ -33,21 +33,27 @@ public class NoticeCommandService implements NoticeCommandUseCase {
 
     @Override
     public void create(CreateNoticeV2Request request) {
+        List<String> targetRoles = request.getRoleCodes();
+        boolean isAllRole = request.isAllRole();
+
         // 유스케이스: 공지사항을 생성하고, 이어서 공지에 대한 역할 권한을 등록한다.
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
                 .title(request.getTitle())
                 .content(request.getContent())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
-                .isActive(true)
-//                .status(request.getStatus())
-//                .targetBusinessIds(request.getTargetBusinessIds())
-                .targetAudiences(request.getTargetAudiences())
+                .isActive(request.isStatus()) // boolean 상태 적용
+                .isAllRole(isAllRole) // ALL 여부 처리
+                .nodeBusinessId(request.getBusinessId()) // 사업부ID 처리
                 .regId(SYSTEM)
                 .build();
 
         Long noticeId = noticeCommandPort.save(noticeCommand);
-        saveRolePermissions(noticeId, request.getRoleCodes());
+
+        // ALL이면 NoticeRolePermission 에는 데이터를 넣지 않는다.
+        if (!isAllRole) {
+            saveRolePermissions(noticeId, targetRoles);
+        }
     }
 
     @Override
@@ -56,14 +62,18 @@ public class NoticeCommandService implements NoticeCommandUseCase {
                 .orElseThrow(
                         () -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Notice not found: " + noticeId));
 
-        Boolean isActive = (request.getIsActive() != null) ? request.getIsActive() : notice.getIsActive();
+        List<String> targetRoles = request.getRoleCodes();
+        boolean isAllRole = request.isAllRole();
+
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
                 .id(notice.getId())
                 .title(request.getTitle())
                 .content(request.getContent())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
-                .isActive(isActive)
+                .isActive(request.isStatus())
+                .isAllRole(isAllRole)
+                .nodeBusinessId(request.getBusinessId())
                 .updId(SYSTEM)
                 .build();
 
@@ -71,7 +81,9 @@ public class NoticeCommandService implements NoticeCommandUseCase {
 
         noticeRolePermissionCommandPort.deleteByNoticeId(savedNoticeId);
 
-        saveRolePermissions(savedNoticeId, request.getRoleCodes());
+        if (!isAllRole) {
+            saveRolePermissions(savedNoticeId, targetRoles);
+        }
     }
 
     private void saveRolePermissions(Long noticeId, List<String> roleCodes) {

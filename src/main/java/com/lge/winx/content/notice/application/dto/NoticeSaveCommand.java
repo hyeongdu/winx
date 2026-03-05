@@ -20,7 +20,6 @@ public class NoticeSaveCommand {
     private final String updId;
     private final LocalDateTime updDtm;
 
-    private final String status;
-    private final List<String> targetBusinessIds;
-    private final List<String> targetAudiences;
+    private final Boolean isAllRole;
+    private final Long nodeBusinessId;
 }

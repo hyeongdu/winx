@@ -30,4 +30,12 @@ public class NoticeQueryController {
         log.info("test");
         return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort));
     }
+
+    @GetMapping("/top3")
+    public BaseResDto<java.util.List<NoticeSummaryDto>> getTop3Notices(
+            @RequestParam(required = false) Long businessId) {
+
+        log.info("getTop3Notices called with businessId: {}", businessId);
+        return BaseResDto.success(noticePageUseCase.getTop3Notices(businessId));
+    }
 }
