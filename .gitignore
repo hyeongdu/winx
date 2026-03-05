@@ -79,3 +79,6 @@ compile_output*.txt
 
 ### summary
 .weekly/
+
+### measure massupload ref (spec/template 등)
+src/main/java/com/lge/winx/biz/measure/massupload/ref/
