@@ -24,197 +24,201 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryRepository {
 
-        @PersistenceContext
-        private EntityManager entityManager;
+    @PersistenceContext
+    private EntityManager entityManager;
 
-        @Override
-        public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today) {
-                String from = " from NodeMeasure n " +
-                                "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
-                                "left join NodeProject np on np.id = ni.nodeProjectId " +
-                                "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
-                                "left join NodeModule nm on nm.id = nw.nodeModuleId ";
-                String where = " where n.nodeBusinessId = :businessId" +
-                                " and (:moduleId is null or nm.id = :moduleId)" +
-                                " and (:workstreamId is null or nw.id = :workstreamId)" +
-                                " and (:projectId is null or np.id = :projectId)" +
-                                " and (:initiativeId is null or ni.id = :initiativeId)" +
-                                " and (:ownerId is null or n.measureOwnerId = :ownerId)";
-                String orderBy = buildOrderBy(pageable);
+    @Override
+    public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today) {
+        String from = " from NodeMeasure n " +
+                "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
+                "left join NodeProject np on np.id = ni.nodeProjectId " +
+                "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
+                "left join NodeModule nm on nm.id = nw.nodeModuleId ";
+        String where = " where n.nodeBusinessId = :businessId" +
+                " and (:moduleId is null or nm.id = :moduleId)" +
+                " and (:workstreamId is null or nw.id = :workstreamId)" +
+                " and (:projectId is null or np.id = :projectId)" +
+                " and (:initiativeId is null or ni.id = :initiativeId)" +
+                " and (:ownerId is null or n.measureOwnerId = :ownerId)";
+        String orderBy = buildOrderBy(pageable);
 
-                List<NodeMeasure> measures = entityManager.createQuery(
-                                "select distinct n" + from + where + orderBy, NodeMeasure.class)
-                                .setParameter("businessId", request.getBusinessId())
-                                .setParameter("moduleId", request.getModuleId())
-                                .setParameter("workstreamId", request.getWorkstreamId())
-                                .setParameter("projectId", request.getProjectId())
-                                .setParameter("initiativeId", request.getInitiativeId())
-                                .setParameter("ownerId", request.getOwnerId())
-                                .setFirstResult((int) pageable.getOffset())
-                                .setMaxResults(pageable.getPageSize())
-                                .getResultList();
+        List<NodeMeasure> measures = entityManager.createQuery(
+                        "select distinct n" + from + where + orderBy, NodeMeasure.class)
+                .setParameter("businessId", request.getBusinessId())
+                .setParameter("moduleId", request.getModuleId())
+                .setParameter("workstreamId", request.getWorkstreamId())
+                .setParameter("projectId", request.getProjectId())
+                .setParameter("initiativeId", request.getInitiativeId())
+                .setParameter("ownerId", request.getOwnerId())
+                .setFirstResult((int) pageable.getOffset())
+                .setMaxResults(pageable.getPageSize())
+                .getResultList();
 
-                Long total = entityManager.createQuery(
-                                "select count(distinct n.id)" + from + where, Long.class)
-                                .setParameter("businessId", request.getBusinessId())
-                                .setParameter("moduleId", request.getModuleId())
-                                .setParameter("workstreamId", request.getWorkstreamId())
-                                .setParameter("projectId", request.getProjectId())
-                                .setParameter("initiativeId", request.getInitiativeId())
-                                .setParameter("ownerId", request.getOwnerId())
-                                .getSingleResult();
+        Long total = entityManager.createQuery(
+                        "select count(distinct n.id)" + from + where, Long.class)
+                .setParameter("businessId", request.getBusinessId())
+                .setParameter("moduleId", request.getModuleId())
+                .setParameter("workstreamId", request.getWorkstreamId())
+                .setParameter("projectId", request.getProjectId())
+                .setParameter("initiativeId", request.getInitiativeId())
+                .setParameter("ownerId", request.getOwnerId())
+                .getSingleResult();
 
-                List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
-                Map<Long, MeasureSubmissionBriefDto> submissionByMeasureId = findSubmissionByMeasureId(ids, today);
-                Map<Long, List<MeasureTaskBriefDto>> tasksByMeasureId = findTasksByMeasureId(ids);
+        List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
+        Map<Long, MeasureSubmissionBriefDto> submissionByMeasureId =
+                findSubmissionByMeasureId(ids, today);
+        Map<Long, List<MeasureTaskBriefDto>> tasksByMeasureId =
+                findTasksByMeasureId(ids);
 
-                List<NodeMeasureListItemDto> content = measures.stream()
-                                .map(measure -> toDto(measure,
-                                                submissionByMeasureId.get(measure.getId()),
-                                                tasksByMeasureId.get(measure.getId())))
-                                .toList();
+        List<NodeMeasureListItemDto> content = measures.stream()
+                .map(measure -> toDto(measure,
+                        submissionByMeasureId.get(measure.getId()),
+                        tasksByMeasureId.get(measure.getId())))
+                .toList();
 
-                return new PageImpl<>(content, pageable, total == null ? 0L : total);
+        return new PageImpl<>(content, pageable, total == null ? 0L : total);
+    }
+
+    private String buildOrderBy(Pageable pageable) {
+        if (pageable.getSort().isUnsorted()) {
+            return " order by n.regDtm desc";
         }
+        String orderBy = pageable.getSort().stream()
+                .map(order -> "n." + order.getProperty() + " " + order.getDirection().name().toLowerCase())
+                .collect(Collectors.joining(", "));
+        return " order by " + orderBy;
+    }
 
-        private String buildOrderBy(Pageable pageable) {
-                if (pageable.getSort().isUnsorted()) {
-                        return " order by n.regDtm desc";
-                }
-                String orderBy = pageable.getSort().stream()
-                                .map(order -> "n." + order.getProperty() + " "
-                                                + order.getDirection().name().toLowerCase())
-                                .collect(Collectors.joining(", "));
-                return " order by " + orderBy;
+    private Map<Long, MeasureSubmissionBriefDto> findSubmissionByMeasureId(List<Long> ids, LocalDate today) {
+        if (ids.isEmpty()) {
+            return Map.of();
         }
+        List<MeasureSubmission> submissions = entityManager.createQuery(
+                        "select ms from MeasureSubmission ms " +
+                                "where ms.nodeMeasureId in :ids and ms.year = :year and ms.month = :month",
+                        MeasureSubmission.class)
+                .setParameter("ids", ids)
+                .setParameter("year", today.getYear())
+                .setParameter("month", today.getMonthValue())
+                .getResultList();
 
-        private Map<Long, MeasureSubmissionBriefDto> findSubmissionByMeasureId(List<Long> ids, LocalDate today) {
-                if (ids.isEmpty()) {
-                        return Map.of();
-                }
-                List<MeasureSubmission> submissions = entityManager.createQuery(
-                                "select ms from MeasureSubmission ms " +
-                                                "where ms.nodeMeasureId in :ids and ms.year = :year and ms.month = :month",
-                                MeasureSubmission.class)
-                                .setParameter("ids", ids)
-                                .setParameter("year", today.getYear())
-                                .setParameter("month", today.getMonthValue())
-                                .getResultList();
+        return submissions.stream()
+                .collect(Collectors.groupingBy(
+                        MeasureSubmission::getNodeMeasureId,
+                        Collectors.collectingAndThen(
+                                Collectors.maxBy(Comparator.comparing(MeasureSubmission::getSubmittedDate)),
+                                opt -> opt.map(this::toSubmissionDto).orElse(null)
+                        )
+                ));
+    }
 
-                return submissions.stream()
-                                .collect(Collectors.groupingBy(
-                                                MeasureSubmission::getNodeMeasureId,
-                                                Collectors.collectingAndThen(
-                                                                Collectors.maxBy(Comparator.comparing(
-                                                                                MeasureSubmission::getSubmittedDate)),
-                                                                opt -> opt.map(this::toSubmissionDto).orElse(null))));
+    private Map<Long, List<MeasureTaskBriefDto>> findTasksByMeasureId(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
         }
+        List<MeasureTask> tasks = entityManager.createQuery(
+                        "select t from MeasureTask t " +
+                                "where t.nodeMeasureId in :ids " +
+                                "and not exists (" +
+                                "  select 1 from MeasureTask t2 " +
+                                "  where t2.nodeMeasureId = t.nodeMeasureId " +
+                                "    and (t2.regDtm > t.regDtm or (t2.regDtm = t.regDtm and t2.id > t.id))" +
+                                ")",
+                        MeasureTask.class)
+                .setParameter("ids", ids)
+                .getResultList();
 
-        private Map<Long, List<MeasureTaskBriefDto>> findTasksByMeasureId(List<Long> ids) {
-                if (ids.isEmpty()) {
-                        return Map.of();
-                }
-                List<MeasureTask> tasks = entityManager.createQuery(
-                                "select t from MeasureTask t " +
-                                                "where t.nodeMeasureId in :ids " +
-                                                "and not exists (" +
-                                                "  select 1 from MeasureTask t2 " +
-                                                "  where t2.nodeMeasureId = t.nodeMeasureId " +
-                                                "    and (t2.regDtm > t.regDtm or (t2.regDtm = t.regDtm and t2.id > t.id))" +
-                                                ")",
-                                MeasureTask.class)
-                                .setParameter("ids", ids)
-                                .getResultList();
+        return tasks.stream()
+                .collect(Collectors.toMap(
+                        MeasureTask::getNodeMeasureId,
+                        task -> List.of(toTaskDto(task)),
+                        (existing, replacement) -> existing
+                ));
+    }
 
-                return tasks.stream()
-                                .collect(Collectors.toMap(
-                                                MeasureTask::getNodeMeasureId,
-                                                task -> List.of(toTaskDto(task)),
-                                                (existing, replacement) -> existing));
-        }
+    private NodeMeasureListItemDto toDto(NodeMeasure measure,
+                                         MeasureSubmissionBriefDto submission,
+                                         List<MeasureTaskBriefDto> tasks) {
+        NodeMeasureListItemDto dto = new NodeMeasureListItemDto();
+        dto.setId(measure.getId());
+        dto.setTrackingId(measure.getTrackingId());
+        dto.setName(measure.getName());
+        dto.setMeasureLevelCode(measure.getMeasureLevelCode());
+        dto.setMeasureStatusCode(measure.getMeasureStatusCode());
+        dto.setMeasureOwnerId(measure.getMeasureOwnerId());
+        dto.setRegDtm(measure.getRegDtm());
+        dto.setUpdDtm(measure.getUpdDtm());
+        dto.setSubmission(submission);
+        dto.setTasks(tasks);
+        return dto;
+    }
 
-        private NodeMeasureListItemDto toDto(NodeMeasure measure,
-                        MeasureSubmissionBriefDto submission,
-                        List<MeasureTaskBriefDto> tasks) {
-                NodeMeasureListItemDto dto = new NodeMeasureListItemDto();
-                dto.setId(measure.getId());
-                dto.setTrackingId(measure.getTrackingId());
-                dto.setName(measure.getName());
-                dto.setMeasureLevelCode(measure.getMeasureLevelCode());
-                dto.setMeasureStatusCode(measure.getMeasureStatusCode());
-                dto.setMeasureOwnerId(measure.getMeasureOwnerId());
-                dto.setRegDtm(measure.getRegDtm());
-                dto.setUpdDtm(measure.getUpdDtm());
-                dto.setSubmission(submission);
-                dto.setTasks(tasks);
-                return dto;
-        }
+    private MeasureSubmissionBriefDto toSubmissionDto(MeasureSubmission submission) {
+        MeasureSubmissionBriefDto dto = new MeasureSubmissionBriefDto();
+        dto.setSubmittedDate(submission.getSubmittedDate());
+        return dto;
+    }
 
-        private MeasureSubmissionBriefDto toSubmissionDto(MeasureSubmission submission) {
-                MeasureSubmissionBriefDto dto = new MeasureSubmissionBriefDto();
-                dto.setSubmittedDate(submission.getSubmittedDate());
-                return dto;
-        }
+    private MeasureTaskBriefDto toTaskDto(MeasureTask task) {
+        MeasureTaskBriefDto dto = new MeasureTaskBriefDto();
+        dto.setAction(task.getTaskStatusCode());
+        dto.setStartDate(task.getStartDate());
+        dto.setEndDate(task.getEndDate());
+        return dto;
+    }
 
-        private MeasureTaskBriefDto toTaskDto(MeasureTask task) {
-                return new MeasureTaskBriefDto(task.getAction(), task.getStartDate(), task.getEndDate());
-        }
+    @Override
+    public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable, OwnerTransferListFilter filter) {
+        String from = " from NodeMeasure n ";
+        StringBuilder where = new StringBuilder(" where n.nodeBusinessId = :nodeBusinessId and n.isActive = true ");
+        where.append(" and (:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)");
+        where.append(" and (:keywordParam is null or (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike)))");
+        where.append(" and (:restrictToContextUser = false or n.measureOwnerId = :contextUserId)");
+        String orderBy = buildOrderBy(pageable);
 
-        @Override
-        public Page<MeasureOwnerTransferListItemDto> findForOwnerTransferList(Pageable pageable,
-                        OwnerTransferListFilter filter) {
-                String from = " from NodeMeasure n ";
-                StringBuilder where = new StringBuilder(
-                                " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true ");
-                where.append(" and (:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)");
-                where.append(" and (:keywordParam is null or (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike)))");
-                where.append(" and (:restrictToContextUser = false or n.measureOwnerId = :contextUserId)");
-                String orderBy = buildOrderBy(pageable);
+        String keywordParam = (filter.getKeyword() != null && !filter.getKeyword().isBlank())
+                ? filter.getKeyword().trim() : null;
+        String keywordLike = keywordParam != null ? "%" + keywordParam + "%" : null;
 
-                String keywordParam = (filter.getKeyword() != null && !filter.getKeyword().isBlank())
-                                ? filter.getKeyword().trim()
-                                : null;
-                String keywordLike = keywordParam != null ? "%" + keywordParam + "%" : null;
+        var query = entityManager.createQuery(
+                        "select distinct n" + from + where + orderBy, NodeMeasure.class);
+        query.setParameter("nodeBusinessId", filter.getNodeBusinessId());
+        query.setParameter("initiativeIds", filter.getInitiativeIds());
+        query.setParameter("keywordParam", keywordParam);
+        query.setParameter("keywordLike", keywordLike);
+        query.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
+        query.setParameter("contextUserId", filter.getContextUserId());
+        query.setFirstResult((int) pageable.getOffset());
+        query.setMaxResults(pageable.getPageSize());
+        List<NodeMeasure> measures = query.getResultList();
 
-                var query = entityManager.createQuery(
-                                "select distinct n" + from + where + orderBy, NodeMeasure.class);
-                query.setParameter("nodeBusinessId", filter.getNodeBusinessId());
-                query.setParameter("initiativeIds", filter.getInitiativeIds());
-                query.setParameter("keywordParam", keywordParam);
-                query.setParameter("keywordLike", keywordLike);
-                query.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
-                query.setParameter("contextUserId", filter.getContextUserId());
-                query.setFirstResult((int) pageable.getOffset());
-                query.setMaxResults(pageable.getPageSize());
-                List<NodeMeasure> measures = query.getResultList();
+        var countQuery = entityManager.createQuery(
+                        "select count(distinct n.id)" + from + where, Long.class);
+        countQuery.setParameter("nodeBusinessId", filter.getNodeBusinessId());
+        countQuery.setParameter("initiativeIds", filter.getInitiativeIds());
+        countQuery.setParameter("keywordParam", keywordParam);
+        countQuery.setParameter("keywordLike", keywordLike);
+        countQuery.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
+        countQuery.setParameter("contextUserId", filter.getContextUserId());
+        Long total = countQuery.getSingleResult();
 
-                var countQuery = entityManager.createQuery(
-                                "select count(distinct n.id)" + from + where, Long.class);
-                countQuery.setParameter("nodeBusinessId", filter.getNodeBusinessId());
-                countQuery.setParameter("initiativeIds", filter.getInitiativeIds());
-                countQuery.setParameter("keywordParam", keywordParam);
-                countQuery.setParameter("keywordLike", keywordLike);
-                countQuery.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
-                countQuery.setParameter("contextUserId", filter.getContextUserId());
-                Long total = countQuery.getSingleResult();
+        List<MeasureOwnerTransferListItemDto> content = measures.stream()
+                .map(this::toOwnerTransferItemDto)
+                .toList();
+        return new PageImpl<>(content, pageable, total != null ? total : 0L);
+    }
 
-                List<MeasureOwnerTransferListItemDto> content = measures.stream()
-                                .map(this::toOwnerTransferItemDto)
-                                .toList();
-                return new PageImpl<>(content, pageable, total != null ? total : 0L);
-        }
-
-        private MeasureOwnerTransferListItemDto toOwnerTransferItemDto(NodeMeasure n) {
-                MeasureOwnerTransferListItemDto dto = new MeasureOwnerTransferListItemDto();
-                dto.setId(n.getId());
-                dto.setTrackingId(n.getTrackingId());
-                dto.setName(n.getName());
-                dto.setMeasureLevelCode(n.getMeasureLevelCode());
-                dto.setMeasureStatusCode(n.getMeasureStatusCode());
-                dto.setMeasureOwnerId(n.getMeasureOwnerId());
-                dto.setNodeInitiativeId(n.getNodeInitiativeId());
-                dto.setRegDtm(n.getRegDtm());
-                dto.setUpdDtm(n.getUpdDtm());
-                return dto;
-        }
+    private MeasureOwnerTransferListItemDto toOwnerTransferItemDto(NodeMeasure n) {
+        MeasureOwnerTransferListItemDto dto = new MeasureOwnerTransferListItemDto();
+        dto.setId(n.getId());
+        dto.setTrackingId(n.getTrackingId());
+        dto.setName(n.getName());
+        dto.setMeasureLevelCode(n.getMeasureLevelCode());
+        dto.setMeasureStatusCode(n.getMeasureStatusCode());
+        dto.setMeasureOwnerId(n.getMeasureOwnerId());
+        dto.setNodeInitiativeId(n.getNodeInitiativeId());
+        dto.setRegDtm(n.getRegDtm());
+        dto.setUpdDtm(n.getUpdDtm());
+        return dto;
+    }
 }

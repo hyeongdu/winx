@@ -19,9 +19,6 @@ public interface NodeMeasureQueryPort {
 
     List<NodeMeasure> findByMeasureOwnerIdAndBusinessId(Long measureOwnerId, Long businessId);
 
-    List<NodeMeasure> findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-            Long measureOwnerId, Long businessId, String measureStatusCode, String measureLevelCode);
-
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
     Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request);

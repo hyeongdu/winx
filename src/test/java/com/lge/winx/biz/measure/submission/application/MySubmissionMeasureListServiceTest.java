@@ -14,7 +14,6 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPo
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
-import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.util.List;
 import java.util.Map;
@@ -43,8 +42,6 @@ class MySubmissionMeasureListServiceTest {
     private MockedStatic<ContextInfoUtil> contextInfoUtilMockedStatic;
 
     private static final Long BUSINESS_ID = 1L;
-    private static final String STATUS_CODE = ComMeasureStatusCode.START.getCode();
-    private static final String LEVEL_CODE = MeasureLevelCode.IL2.getCode();
 
     @BeforeEach
     void setUp() {
@@ -86,10 +83,10 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure1 = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
         NodeMeasure measure2 = measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.COMPLETED);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(mockUserId), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(measure1, measure2));
 
+        // measure1만 이번 달 제출됨
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, "2월 실적 반영 완료")));
 
@@ -120,8 +117,7 @@ class MySubmissionMeasureListServiceTest {
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
 
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START);
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(mockUserId), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, null)));
@@ -140,8 +136,7 @@ class MySubmissionMeasureListServiceTest {
         // given
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(mockUserId), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of());
 
         // when
@@ -158,8 +153,7 @@ class MySubmissionMeasureListServiceTest {
         Long mockUserId = 123L;
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(mockUserId);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(mockUserId), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(
                         measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START),
                         measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.START),
@@ -187,8 +181,7 @@ class MySubmissionMeasureListServiceTest {
         measure.setName("Task C");
         measure.setMeasureStatusCode("unknown_code");
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(mockUserId), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE)))
+        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessId(eq(mockUserId), eq(BUSINESS_ID)))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
