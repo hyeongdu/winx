@@ -31,7 +31,8 @@ public class AuthzService {
     /**
      * 정책 1) Business 단위 기능 권한 검증.
      */
-    public boolean canAccessBusinessFunction(Long businessId, FunctionCode functionCode) {
+    public boolean canAccessBusinessFunction(Long businessId, String functionName) {
+        FunctionCode functionCode = resolveFunctionCode(functionName);
         Optional<AuthContext> authContextOpt = resolveAuthContext(businessId);
         if (authContextOpt.isEmpty()) {
             return false;
@@ -43,7 +44,8 @@ public class AuthzService {
     /**
      * 정책 2) Measure 단위 기능 권한 검증.
      */
-    public boolean canAccessMeasureFunction(Long businessId, FunctionCode functionCode, Long measureId) {
+    public boolean canAccessMeasureFunction(Long businessId, String functionName, Long measureId) {
+        FunctionCode functionCode = resolveFunctionCode(functionName);
         Optional<AuthContext> authContextOpt = resolveAuthContext(businessId);
         if (authContextOpt.isEmpty()) {
             return false;
@@ -108,6 +110,15 @@ public class AuthzService {
             result.add(role);
         }
         return result;
+    }
+
+    private FunctionCode resolveFunctionCode(String functionName) {
+        Optional<FunctionCode> functionCodeOpt = FunctionCode.fromName(functionName);
+        if (functionCodeOpt.isPresent()) {
+            return functionCodeOpt.get();
+        }
+        log.error("===> [Authz] function enum 변환 실패. functionName={}", functionName);
+        throw new CustomApiException(BaseErrorCode.AUTHZ_FUNCTION_POLICY_MISSING);
     }
 
     private Long resolveCurrentUserId() {

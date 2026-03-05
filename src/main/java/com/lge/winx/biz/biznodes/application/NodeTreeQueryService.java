@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +30,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
     private final NodeTreeQueryPort nodeTreeQueryPort;
 
     @Override
-//     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, T(com.lge.winx.account.access.enums.FunctionCode).NODE_TREE)")
+//     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'BUSINESS_CARD_EDIT')")
     public NodeTreeResponse getTree(Long businessId, Integer year) {
         // business
         NodeBusiness business = nodeTreeQueryPort.findBusinessById(businessId)
