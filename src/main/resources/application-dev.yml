@@ -10,34 +10,70 @@ spring:
       driver-class-name: org.mariadb.jdbc.Driver
       username: lgwinx
       password: lgwinxdbpw!!
-  # Mail (SMTP) - 로컬 테스트용
   mail:
     host: smtp.gmail.com
     port: 587
-    username: aaaaaa@gmail.com #추후 변경 필요 및 환경변수로 설정
-    password: kkkkkkkk  #추후 변경 필요 및 환경변수로 설정
+    username: aaaaaa@gmail.com
+    password: kkkkkkkk
     default-encoding: UTF-8
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
       mail.smtp.timeout: 5000
+  batch:
+    jdbc:
+      initialize-schema: never
+    job:
+      enabled: false
 
-# JWT Configuration (개발 서버 환경용)
+batch:
+  enabled: true
+
 jwt:
   secret: ${JWT_SECRET:dev-server-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security}
-  expiration: ${JWT_EXPIRATION:3600000} # milliseconds (60 minutes)
-
+  expiration: ${JWT_EXPIRATION:3600000}
 
 app:
   base-url: http://localhost:9001
 
-
-# Scheduler
 scheduler:
   global:
-    enabled: false   # 로컬에서는 스케줄러 활성화
-
-# Batch
-batch:
-  global:
-    enabled: false   # 로컬에서는 배치 활성화
+    zone: Asia/Seoul
+    jobs:
+      everyFiveSecondsAfterDone:
+        enabled: false
+        fixedDelay: 5000
+      everyTenSecondsFixed:
+        enabled: false
+        fixedRate: 10000
+      startAfterDelay:
+        enabled: false
+        initialDelay: 30000
+        fixedRate: 60000
+      everySecond:
+        enabled: false
+        cron: "* * * * * *"
+      everyMinute:
+        enabled: false
+        cron: "0 * * * * *"
+      everyFiveMinutes:
+        enabled: false
+        cron: "0 0/5 * * * *"
+      everyHour:
+        enabled: false
+        cron: "0 0 * * * *"
+      everyDayAt9am:
+        enabled: false
+        cron: "0 0 9 * * *"
+      weekdayAt9am:
+        enabled: false
+        cron: "0 0 9 * * MON-FRI"
+      everyMondayAt8am:
+        enabled: false
+        cron: "0 0 8 * * MON"
+      firstDayOfMonth:
+        enabled: false
+        cron: "0 0 0 1 * *"
+      firstDayOfYear:
+        enabled: false
+        cron: "0 0 0 1 1 *"

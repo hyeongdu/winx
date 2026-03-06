@@ -12,29 +12,6 @@ spring:
         dialect: org.hibernate.dialect.MariaDBDialect
     database-platform: org.hibernate.dialect.MariaDBDialect
 
-  # Batch 메타 테이블 초기화 전략 (always: 개발 / never: 운영)
-  batch:
-    jdbc:
-      initialize-schema: ${BATCH_SCHEMA_INIT:always}
-
-# ============================================================
-# Scheduler
-# ============================================================
-# true  : 스케줄러 활성화
-# false : 스케줄러 비활성화 (기본값)
-scheduler:
-  global:
-    enabled: false
-
-# ============================================================
-# Batch
-# ============================================================
-# true  : 배치 활성화
-# false : 배치 비활성화 (기본값)
-batch:
-  global:
-    enabled: false
-
 server:
   port: 9001
   servlet:

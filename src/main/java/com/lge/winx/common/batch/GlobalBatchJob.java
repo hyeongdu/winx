@@ -12,6 +12,7 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.repeat.RepeatStatus;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,6 +44,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Slf4j
 @Configuration
+@ConditionalOnProperty(name = "batch.enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class GlobalBatchJob {
 
@@ -59,6 +61,7 @@ public class GlobalBatchJob {
     public Job sharedJob() {
         return new JobBuilder("sharedJob", jobRepository)
                 .start(sharedStep())
+                .next(sharedStep2())
                 .build();
     }
 
@@ -74,7 +77,26 @@ public class GlobalBatchJob {
     public Step sharedStep() {
         return new StepBuilder("sharedStep", jobRepository)
                 .tasklet((contribution, chunkContext) -> {
-                    log.info("[Batch] GlobalBatchJob.sharedStep 실행");
+                    log.info("[Batch] GlobalBatchJob.sharedStep TEST");
+                    // TODO: 비즈니스 로직 작성
+                    return RepeatStatus.FINISHED;
+                }, transactionManager)
+                .build();
+    }
+
+    /**
+     * 공통 Step2 빈 (Tasklet 방식)
+     *
+     * <p>
+     * sharedStep 이후 실행되는 두 번째 Step입니다.
+     * BATCH_STEP_EXECUTION 에 독립적으로 STATUS가 기록됩니다.
+     * </p>
+     */
+    @Bean
+    public Step sharedStep2() {
+        return new StepBuilder("sharedStep2", jobRepository)
+                .tasklet((contribution, chunkContext) -> {
+                    log.info("[Batch] GlobalBatchJob.sharedStep2 TEST");
                     // TODO: 비즈니스 로직 작성
                     return RepeatStatus.FINISHED;
                 }, transactionManager)

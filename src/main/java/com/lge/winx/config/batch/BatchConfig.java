@@ -1,7 +1,7 @@
 package com.lge.winx.config.batch;
 
-import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -27,7 +27,7 @@ import javax.sql.DataSource;
  * </pre>
  */
 @Configuration
-@EnableBatchProcessing(dataSourceRef = "primaryDataSource", transactionManagerRef = "batchTransactionManager")
+@ConditionalOnProperty(name = "batch.enabled", havingValue = "true", matchIfMissing = true)
 public class BatchConfig {
 
     /**
