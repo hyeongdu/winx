@@ -92,7 +92,6 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
                         dashboardProgressViewQueryPort.findSnapshotMonthlyPotentialByCurrency(
                                 businessId, resolvedYear, effectiveFilter));
 
-        Map<Long, String> activeModules = dashboardProgressViewQueryPort.findActiveModuleNames(businessId);
         List<DashboardProgressViewQueryPort.ModuleAggregateRow> moduleAggRows =
                 dashboardProgressViewQueryPort.findModuleAggregates(businessId, resolvedYear, effectiveFilter);
         List<DashboardProgressViewQueryPort.LevelAggregateRow> levelAggRows =
@@ -105,6 +104,10 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         Map<Long, List<BigDecimal>> moduleMonthlyConverted = aggregateModuleMonthlyConverted(fx, moduleMonthlyRows);
         Map<String, List<BigDecimal>> levelMonthlyConverted = aggregateLevelMonthlyConverted(fx, levelMonthlyRows);
 
+        Map<Long, String> moduleScope = isNoneFilter || moduleId == null
+                ? dashboardProgressViewQueryPort.findActiveModuleNames(businessId)
+                : resolveFilteredModuleScope(moduleAggRows, moduleId);
+
         // 5) 응답 조립: scope/totals + donut + stacked bar
         ProgressViewResponse response = new ProgressViewResponse();
         response.setAsOf(now.toOffsetDateTime());
@@ -116,7 +119,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
                 filteredTotalsRaw.getMeasureCount(),
                 filteredTotalPotential));
         response.setDonutByModule(buildDonutByModule(
-                activeModules,
+                moduleScope,
                 moduleAggRows,
                 moduleMonthlyConverted,
                 businessTotalsRaw.getMeasureCount(),
@@ -126,7 +129,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
                 levelMonthlyConverted,
                 businessTotalsRaw.getMeasureCount(),
                 businessTotalPotential));
-        response.setStackedMonthlyByModule(buildStackedByModule(activeModules, moduleMonthlyConverted, currentMonth));
+        response.setStackedMonthlyByModule(buildStackedByModule(moduleScope, moduleMonthlyConverted, currentMonth));
         response.setStackedMonthlyByLevel(buildStackedByLevel(levelMonthlyConverted, currentMonth));
 
         log.info(
@@ -361,6 +364,17 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
         totals.setMeasureCount(count);
         totals.setPotentialTotal(nz(potential));
         return totals;
+    }
+
+    private Map<Long, String> resolveFilteredModuleScope(
+            List<DashboardProgressViewQueryPort.ModuleAggregateRow> moduleAggRows,
+            Long moduleId) {
+        for (DashboardProgressViewQueryPort.ModuleAggregateRow row : moduleAggRows) {
+            if (moduleId.equals(row.getModuleId())) {
+                return Map.of(moduleId, row.getModuleName());
+            }
+        }
+        return Map.of();
     }
 
     private Map<Long, List<BigDecimal>> aggregateModuleMonthlyConverted(
