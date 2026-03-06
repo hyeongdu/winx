@@ -22,14 +22,14 @@ public interface DashboardMeasureQueryPort {
     List<LevelCountRow> findSnapshotLevelCounts(Long businessId, int year);
 
     List<ModuleCountRow> findSnapshotModuleCounts(Long businessId, int year);
+    
+    Map<Long, String> findActiveModuleNames(Long businessId);
 
     List<MomHistoryEventRow> findMomHistoryEvents(Long businessId, int year, LocalDateTime from, LocalDateTime to);
 
     Map<Long, String> findLatestLevelBefore(Long businessId, int year, LocalDateTime before, List<Long> measureIds);
 
     Map<Long, Long> findModuleIdsByMeasureIds(List<Long> measureIds);
-
-    Map<Long, String> findModuleNamesByIds(List<Long> moduleIds);
 
     final class LevelCountRow {
         private final String levelCode;

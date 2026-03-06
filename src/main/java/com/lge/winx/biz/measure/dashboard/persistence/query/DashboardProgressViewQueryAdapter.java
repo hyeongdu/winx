@@ -28,7 +28,8 @@ import org.springframework.stereotype.Repository;
 public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQueryPort {
 
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
-            ComMeasureStatusCode.DROP.getCode());
+            ComMeasureStatusCode.DROP.getCode(),
+            ComMeasureStatusCode.Ready.getCode());
     private static final List<String> LEVEL_CODES = List.of(
             MeasureLevelCode.IL1.getCode(),
             MeasureLevelCode.IL2.getCode(),
@@ -60,14 +61,16 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
         NumberExpression<Long> countExpr = nodeMeasure.id.countDistinct();
         NumberExpression<BigDecimal> potentialExpr = measurePotentialDetail.totalAmount.sum();
         Tuple row = baseMeasureToModuleQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
-                .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
+                .leftJoin(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue())
+                .leftJoin(measurePotentialDetail).on(
+                        measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
+                        measurePotentialDetail.year.eq(year))
                 .select(countExpr, potentialExpr)
                 .where(
                         snapshotScope(businessId, year),
-                        effectiveFilterPredicate(effectiveFilter),
-                        measurePotential.isActive.isTrue(),
-                        measurePotentialDetail.year.eq(year))
+                        effectiveFilterPredicate(effectiveFilter))
                 .fetchOne();
         if (row == null) {
             return new SnapshotTotals(0L, BigDecimal.ZERO);
@@ -261,9 +264,10 @@ public class DashboardProgressViewQueryAdapter implements DashboardProgressViewQ
                 .from(nodeMeasure)
                 .join(nodeInitiative).on(nodeInitiative.id.eq(nodeMeasure.nodeInitiativeId))
                 .leftJoin(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId))
+                // Resolve to a single workstream path:
+                // initiative.nodeWorkstreamId first, otherwise project.nodeWorkstreamId.
                 .leftJoin(nodeWorkstream).on(
-                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
-                                .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId)))
+                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
     }
 
