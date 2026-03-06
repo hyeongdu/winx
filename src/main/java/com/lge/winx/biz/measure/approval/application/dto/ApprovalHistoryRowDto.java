@@ -24,4 +24,6 @@ public class ApprovalHistoryRowDto {
     private LocalDateTime regDtm;
     /** 해당 이력이 속한 레벨 (to_measure_level_code) */
     private String toLevelCode;
+    /** 승인 유형 코드 (measure_approval.approval_type_code: 00 레벨상향, 01 DROP, 02 권한이관) */
+    private String approvalTypeCode;
 }

@@ -13,15 +13,18 @@ import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApprovalJpa
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureApproverJpaRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureLevelApprovalJpaRepository;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /**
  * measure + level별 승인 이력 조회 Adapter (Persistence).
- * 조회 + 단순 매핑만 수행. 사용자 보강·역할 해석은 애플리케이션 서비스에서 수행.
+ * "그때 당시 레벨(measure_approval.measure_level_code)"에서 이루어진 승인 내역만 조회.
+ * 레벨상향·DROP·권한이관 구분 없이, 당시 레벨이 요청한 fromMeasureLevelCode와 같은 건만 포함.
  */
 @Repository
 @RequiredArgsConstructor
@@ -35,31 +38,34 @@ public class MeasureApprovalHistoryQueryAdapter implements MeasureApprovalHistor
     @Override
     public ApprovalHistoryQueryResult findApprovalHistoryByMeasureIdAndFromLevel(Long nodeMeasureId,
                                                                                  String fromMeasureLevelCode) {
-        // 1) measure_approval: 해당 measure의 레벨상향(LEVEL_UP) 승인 건들의 ID 수집
-        List<Long> approvalIds = measureApprovalJpaRepository
-                .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode())
-                .stream()
-                .map(MeasureApproval::getId)
+        // 1) 해당 measure의 레벨상향·DROP·권한이관 승인 건 전부 조회 후, "그때 당시 레벨(measure_level_code)"이 요청 레벨과 같은 것만 사용
+        List<MeasureApproval> levelUp = measureApprovalJpaRepository
+                .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.LEVEL_UP.getCode());
+        List<MeasureApproval> drop = measureApprovalJpaRepository
+                .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.DROP.getCode());
+        List<MeasureApproval> authTransfer = measureApprovalJpaRepository
+                .findByNodeMeasureIdAndApprovalTypeCode(nodeMeasureId, ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode());
+        List<MeasureApproval> approvalsForLevel = Stream.of(levelUp, drop, authTransfer)
+                .flatMap(List::stream)
+                .filter(a -> fromMeasureLevelCode.equals(a.getMeasureLevelCode()))
                 .toList();
-        if (approvalIds.isEmpty()) {
+        if (approvalsForLevel.isEmpty()) {
             return new ApprovalHistoryQueryResult(List.of(), Map.of());
         }
-        // 2) measure_level_approval: 위 승인들 중 from 레벨이 요청한 fromMeasureLevelCode인 단계만 조회
-        List<MeasureLevelApproval> levelApprovalsForLevel = measureLevelApprovalJpaRepository
-                .findByFromMeasureLevelCodeAndMeasureApprovalIdIn(fromMeasureLevelCode, approvalIds);
-        List<Long> approvalIdsForLevel = levelApprovalsForLevel.stream()
-                .map(MeasureLevelApproval::getMeasureApprovalId)
-                .toList();
-        if (approvalIdsForLevel.isEmpty()) {
-            return new ApprovalHistoryQueryResult(List.of(), Map.of());
-        }
-        Map<Long, String> approvalIdToLevelCode = levelApprovalsForLevel.stream()
+        List<Long> approvalIdsAll = approvalsForLevel.stream().map(MeasureApproval::getId).toList();
+        Map<Long, String> approvalIdToType = new HashMap<>();
+        approvalsForLevel.forEach(a -> approvalIdToType.put(a.getId(), a.getApprovalTypeCode()));
+        // 2) toLevelCode: measure_level_approval 있으면 to레벨, 없으면 당시 레벨(measure_level_code)
+        Map<Long, String> approvalIdToLevelCode = new HashMap<>();
+        List<MeasureLevelApproval> levelApprovals = measureLevelApprovalJpaRepository.findByMeasureApprovalIdIn(approvalIdsAll);
+        Map<Long, String> levelApprovalToLevel = levelApprovals.stream()
                 .collect(Collectors.toMap(MeasureLevelApproval::getMeasureApprovalId,
                         MeasureLevelApproval::getToMeasureLevelCode, (a, b) -> a));
-        // 3) measure_approval_history: 이력 전체 조회 (reg_dtm 오름차순)
+        approvalsForLevel.forEach(a -> approvalIdToLevelCode.put(a.getId(),
+                levelApprovalToLevel.getOrDefault(a.getId(), a.getMeasureLevelCode())));
+        // 3) measure_approval_history: 이력 조회 (reg_dtm 오름차순)
         List<MeasureApprovalHistory> histories = measureApprovalHistoryJpaRepository
-                .findByMeasureApprovalIdInOrderByRegDtmAsc(approvalIdsForLevel);
-        // 4) 승인자 ID 목록 및 Map (id → approvalOrder만, 역할 해석은 서비스에서)
+                .findByMeasureApprovalIdInOrderByRegDtmAsc(approvalIdsAll);
         List<Long> approverIds = histories.stream()
                 .map(MeasureApprovalHistory::getMeasureApproverId)
                 .filter(id -> id != null)
@@ -70,12 +76,14 @@ public class MeasureApprovalHistoryQueryAdapter implements MeasureApprovalHistor
                         .collect(Collectors.toMap(MeasureApprover::getId,
                                 a -> new ApproverInfoDto(a.getId(), a.getApprovalOrder()), (a, b) -> a));
         List<ApprovalHistoryRowDto> rows = histories.stream()
-                .map(h -> toRowDto(h, approvalIdToLevelCode.get(h.getMeasureApprovalId())))
+                .map(h -> toRowDto(h,
+                        approvalIdToLevelCode.get(h.getMeasureApprovalId()),
+                        approvalIdToType.get(h.getMeasureApprovalId())))
                 .toList();
         return new ApprovalHistoryQueryResult(rows, approverMap);
     }
 
-    private static ApprovalHistoryRowDto toRowDto(MeasureApprovalHistory h, String toLevelCode) {
+    private static ApprovalHistoryRowDto toRowDto(MeasureApprovalHistory h, String toLevelCode, String approvalTypeCode) {
         return ApprovalHistoryRowDto.builder()
                 .approvalLogTypeCode(h.getApprovalLogTypeCode())
                 .comment(h.getComment())
@@ -84,6 +92,7 @@ public class MeasureApprovalHistoryQueryAdapter implements MeasureApprovalHistor
                 .measureApproverId(h.getMeasureApproverId())
                 .regDtm(h.getRegDtm())
                 .toLevelCode(toLevelCode)
+                .approvalTypeCode(approvalTypeCode)
                 .build();
     }
 
