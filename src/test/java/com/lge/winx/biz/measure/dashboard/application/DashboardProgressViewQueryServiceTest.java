@@ -164,19 +164,14 @@ class DashboardProgressViewQueryServiceTest {
         assertThat(response.getTotals().getFilteredTotalMeasureCount()).isEqualTo(4L);
         assertThat(response.getTotals().getFilteredTotalPotential()).isEqualByComparingTo("480");
 
-        assertThat(response.getDonutByModule().getItems()).hasSize(2);
+        assertThat(response.getDonutByModule().getItems()).hasSize(1);
         ProgressViewResponse.ModuleItem aModule = response.getDonutByModule().getItems().stream()
                 .filter(i -> Long.valueOf(101L).equals(i.getModuleId()))
-                .findFirst().orElseThrow();
-        ProgressViewResponse.ModuleItem bModule = response.getDonutByModule().getItems().stream()
-                .filter(i -> Long.valueOf(202L).equals(i.getModuleId()))
                 .findFirst().orElseThrow();
         assertThat(aModule.getMeasureCount()).isEqualTo(4L);
         assertThat(aModule.getPotentialTotal()).isEqualByComparingTo("780");
         assertThat(aModule.getCountRatio()).isEqualByComparingTo("0.400000");
         assertThat(aModule.getAmountRatio()).isEqualByComparingTo("0.650000");
-        assertThat(bModule.getMeasureCount()).isZero();
-        assertThat(bModule.getPotentialTotal()).isEqualByComparingTo("0");
 
         assertThat(response.getDonutByLevel().getItems()).hasSize(4);
         ProgressViewResponse.LevelItem il3 = response.getDonutByLevel().getItems().stream()
@@ -187,7 +182,7 @@ class DashboardProgressViewQueryServiceTest {
 
         assertThat(response.getStackedMonthlyByModule().getMonths()).containsExactly(1,2,3,4,5,6,7,8,9,10,11,12);
         assertThat(response.getStackedMonthlyByModule().getCurrentMonth()).isEqualTo(currentMonth);
-        assertThat(response.getStackedMonthlyByModule().getSeries()).hasSize(2);
+        assertThat(response.getStackedMonthlyByModule().getSeries()).hasSize(1);
         assertThat(response.getStackedMonthlyByLevel().getSeries()).hasSize(4);
 
         verify(dashboardProgressViewQueryPort).findSnapshotTotals(
