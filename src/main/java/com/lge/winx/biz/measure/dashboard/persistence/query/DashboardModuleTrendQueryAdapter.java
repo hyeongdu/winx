@@ -28,7 +28,8 @@ import org.springframework.stereotype.Repository;
 public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQueryPort {
 
     private static final List<String> SNAPSHOT_EXCLUDED_STATUS = List.of(
-            ComMeasureStatusCode.DROP.getCode());
+            ComMeasureStatusCode.DROP.getCode(),
+            ComMeasureStatusCode.Ready.getCode());
 
     private final JPAQueryFactory queryFactory;
 
@@ -150,9 +151,10 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .from(nodeMeasure)
                 .join(nodeInitiative).on(nodeInitiative.id.eq(nodeMeasure.nodeInitiativeId))
                 .leftJoin(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId))
+                // Resolve to a single workstream path:
+                // initiative.nodeWorkstreamId first, otherwise project.nodeWorkstreamId.
                 .leftJoin(nodeWorkstream).on(
-                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
-                                .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId)))
+                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
     }
 

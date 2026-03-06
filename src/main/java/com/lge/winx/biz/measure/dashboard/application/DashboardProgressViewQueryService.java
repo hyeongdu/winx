@@ -77,6 +77,7 @@ public class DashboardProgressViewQueryService implements DashboardProgressViewQ
                 isNoneFilter);
 
         // 4) 사업부 전체(total business) + 필터 집계(filtered)를 동시에 계산
+        // Potential 데이터가 있는 measure만 계산
         DashboardProgressViewQueryPort.SnapshotTotals businessTotalsRaw =
                 dashboardProgressViewQueryPort.findSnapshotTotals(businessId, resolvedYear, NONE_FILTER);
         BigDecimal businessTotalPotential = sumConverted(
