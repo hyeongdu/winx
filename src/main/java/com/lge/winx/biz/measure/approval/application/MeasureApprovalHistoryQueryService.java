@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalHistory
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComCodeGroup;
+import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.account.user.enums.Role;
 import java.util.HashMap;
 import java.util.List;
@@ -74,11 +75,19 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
         List<ApprovalHistoryItemDto> list = result.getRows().stream()
                 .map(row -> toApprovalHistoryItemDto(row, result.getApproverMap(), userMap))
                 .toList();
-        // approval_log_type_code → 명칭(한글/영문) 매핑 (명칭이 null이면 null 반환)
-        Map<String, String> codeToName = new HashMap<>();
+        // approval_log_type_code → 명칭(한글/영문) 매핑
+        Map<String, String> logTypeCodeToName = new HashMap<>();
         comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.APPROVAL_LOG_TYPE_CODE.getGroupCode(), lang)
-                .forEach(c -> codeToName.put(c.getCode(), c.getName()));
-        list.forEach(dto -> dto.setApprovalLogTypeName(codeToName.get(dto.getApprovalLogTypeCode())));
+                .forEach(c -> logTypeCodeToName.put(c.getCode(), c.getName()));
+        list.forEach(dto -> dto.setApprovalLogTypeName(logTypeCodeToName.get(dto.getApprovalLogTypeCode())));
+        // approval_type_code → 명칭(한글/영문) 매핑 (com_code 또는 enum fallback)
+        Map<String, String> approvalTypeCodeToName = new HashMap<>();
+        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.APPROVAL_TYPE_CODE.getGroupCode(), lang)
+                .forEach(c -> approvalTypeCodeToName.put(c.getCode(), c.getName()));
+        list.forEach(dto -> dto.setApprovalTypeCodeName(
+                approvalTypeCodeToName.containsKey(dto.getApprovalTypeCode())
+                        ? approvalTypeCodeToName.get(dto.getApprovalTypeCode())
+                        : resolveApprovalTypeNameFromEnum(dto.getApprovalTypeCode(), lang)));
         return list;
     }
 
@@ -102,6 +111,7 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
                 .measureLevelCode(row.getToLevelCode())
                 .actorRoleCode(actorRole != null ? actorRole.code() : null)
                 .actorRoleName(actorRole != null ? actorRole.name() : null)
+                .approvalTypeCode(row.getApprovalTypeCode())
                 .build();
     }
 
@@ -145,6 +155,19 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
         try {
             return Long.parseLong(regId.trim());
         } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * approval_type_code가 com_code에 없을 때 enum 기준 명칭 반환 (lang에 따라 name/nameEn).
+     */
+    private static String resolveApprovalTypeNameFromEnum(String approvalTypeCode, String lang) {
+        if (approvalTypeCode == null || approvalTypeCode.isBlank()) return null;
+        try {
+            ComApprovalTypeCode type = ComApprovalTypeCode.fromCode(approvalTypeCode);
+            return "en".equalsIgnoreCase(lang) ? type.getNameEn() : type.getName();
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }

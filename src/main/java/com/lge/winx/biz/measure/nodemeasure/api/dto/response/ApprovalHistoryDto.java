@@ -44,6 +44,12 @@ public class ApprovalHistoryDto {
     @Schema(description = "행위자 역할 명", example = "Measure Owner")
     private String actorRoleName;
 
+    @Schema(description = "승인 유형 코드 (00 레벨상향, 01 DROP, 02 권한이관)", example = "00")
+    private String approvalTypeCode;
+
+    @Schema(description = "승인 유형 명칭 (lang에 따라 한글/영문)", example = "레벨 상향")
+    private String approvalTypeCodeName;
+
     public static ApprovalHistoryDto from(ApprovalHistoryItemDto item) {
         ApprovalHistoryDto dto = new ApprovalHistoryDto();
         dto.setApprovalLogTypeCode(item.getApprovalLogTypeCode());
@@ -56,6 +62,8 @@ public class ApprovalHistoryDto {
         dto.setMeasureLevelCode(item.getMeasureLevelCode());
         dto.setActorRoleCode(item.getActorRoleCode());
         dto.setActorRoleName(item.getActorRoleName());
+        dto.setApprovalTypeCode(item.getApprovalTypeCode());
+        dto.setApprovalTypeCodeName(item.getApprovalTypeCodeName());
         return dto;
     }
 

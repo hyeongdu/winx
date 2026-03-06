@@ -36,4 +36,8 @@ public class ApprovalHistoryItemDto {
     private String actorRoleCode;
     /** 행위자 역할 명 (Role.name) */
     private String actorRoleName;
+    /** 승인 유형 코드 (00 레벨상향, 01 DROP, 02 권한이관) */
+    private String approvalTypeCode;
+    /** 승인 유형 명칭 (lang에 따라 한글/영문) */
+    private String approvalTypeCodeName;
 }
