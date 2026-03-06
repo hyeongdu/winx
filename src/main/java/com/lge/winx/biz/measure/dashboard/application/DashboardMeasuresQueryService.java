@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -145,18 +146,18 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         List<DashboardMeasureQueryPort.ModuleCountRow> moduleSnapshotRows =
                 dashboardMeasureQueryPort.findSnapshotModuleCounts(businessId, year);
         Map<Long, Long> moduleSnapshot = new HashMap<>();
-        Map<Long, String> moduleNames = new HashMap<>();
+        Map<Long, String> moduleNames = new HashMap<>(
+                Objects.requireNonNullElse(dashboardMeasureQueryPort.findActiveModuleNames(businessId), Map.of()));
         for (DashboardMeasureQueryPort.ModuleCountRow row : moduleSnapshotRows) {
             if (row.getModuleId() == null) {
                 continue;
             }
             moduleSnapshot.put(row.getModuleId(), row.getCount());
-            moduleNames.put(row.getModuleId(), row.getModuleName());
         }
 
         log.debug(
-                "===> [DashboardCommon] snapshot loaded. businessId={}, year={}, totalMeasures={}, levelKeys={}, moduleKeys={}",
-                businessId, year, totalMeasures, levelSnapshot.keySet(), moduleSnapshot.keySet().size());
+                "===> [DashboardCommon] snapshot loaded. businessId={}, year={}, totalMeasures={}, levelKeys={}, moduleSnapshotSize={}, moduleNameSize={}",
+                businessId, year, totalMeasures, levelSnapshot.keySet(), moduleSnapshot.size(), moduleNames.size());
 
         return new SnapshotAggregate(
                 totalPotential, targetTotal, totalMeasures, levelSnapshot, moduleSnapshot, moduleNames);
@@ -348,25 +349,15 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         dto.setTotal(total);
 
         Map<Long, String> names = new HashMap<>(moduleNames);
-        List<Long> missingNameIds = moduleDelta.keySet().stream()
-                .filter(id -> !names.containsKey(id))
-                .toList();
-        if (!missingNameIds.isEmpty()) {
-            names.putAll(dashboardMeasureQueryPort.findModuleNamesByIds(missingNameIds));
-        }
 
-        Map<Long, Long> mergedCounts = new HashMap<>(moduleSnapshot);
-        for (Long moduleId : moduleDelta.keySet()) {
-            mergedCounts.putIfAbsent(moduleId, 0L);
-        }
-
-        List<DashboardMeasuresResponse.ModuleItem> items = mergedCounts.entrySet().stream()
+        List<DashboardMeasuresResponse.ModuleItem> items = names.entrySet().stream()
                 .map(entry -> {
+                    Long moduleId = entry.getKey();
                     DashboardMeasuresResponse.ModuleItem item = new DashboardMeasuresResponse.ModuleItem();
-                    item.setModuleId(entry.getKey());
-                    item.setModuleName(names.get(entry.getKey()));
-                    item.setCount(entry.getValue());
-                    item.setMomDelta(moduleDelta.getOrDefault(entry.getKey(), 0L));
+                    item.setModuleId(moduleId);
+                    item.setModuleName(entry.getValue());
+                    item.setCount(moduleSnapshot.getOrDefault(moduleId, 0L));
+                    item.setMomDelta(moduleDelta.getOrDefault(moduleId, 0L));
                     return item;
                 })
                 .sorted(Comparator.comparing(

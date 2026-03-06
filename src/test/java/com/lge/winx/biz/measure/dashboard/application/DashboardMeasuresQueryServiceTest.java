@@ -107,6 +107,9 @@ class DashboardMeasuresQueryServiceTest {
                 new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL3.getCode(), 5L)));
         when(dashboardMeasureQueryPort.findSnapshotModuleCounts(10L, currentYear)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.ModuleCountRow(101L, "Module A", 30L)));
+        when(dashboardMeasureQueryPort.findActiveModuleNames(10L)).thenReturn(Map.of(
+                101L, "Module A",
+                202L, "Module B"));
         when(dashboardMeasureQueryPort.countSnapshotMeasuresByOwner(10L, currentYear, 1001L)).thenReturn(4L);
         when(dashboardMeasureQueryPort.findSnapshotPotentialByOwnerAndCurrency(10L, currentYear, 1001L)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.CurrencyMonthlyAmountRow(
@@ -133,7 +136,6 @@ class DashboardMeasuresQueryServiceTest {
         );
         when(dashboardMeasureQueryPort.findMomHistoryEvents(eq(10L), eq(currentYear), any(), any())).thenReturn(events);
         when(dashboardMeasureQueryPort.findModuleIdsByMeasureIds(anyList())).thenReturn(Map.of(10001L, 202L));
-        when(dashboardMeasureQueryPort.findModuleNamesByIds(List.of(202L))).thenReturn(Map.of(202L, "Module B"));
 
         DashboardMeasuresResponse response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear, CurrencyCode.KRW);
 
@@ -169,7 +171,6 @@ class DashboardMeasuresQueryServiceTest {
         assertThat(moduleB.getMomDelta()).isEqualTo(2L);
 
         verify(dashboardMeasureQueryPort).findMomHistoryEvents(eq(10L), eq(currentYear), any(), any());
-        verify(dashboardMeasureQueryPort).findModuleNamesByIds(List.of(202L));
         verify(dashboardMeasureQueryPort).countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue());
         verify(measureApprovalCountForApproverUseCase).myApprovalCount(10L, currentYear);
     }

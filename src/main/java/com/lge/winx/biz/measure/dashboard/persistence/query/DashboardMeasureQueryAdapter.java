@@ -183,6 +183,24 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
     }
 
     @Override
+    public Map<Long, String> findActiveModuleNames(Long businessId) {
+        List<Tuple> rows = queryFactory
+                .select(nodeModule.id, nodeModule.name)
+                .from(nodeModule)
+                .where(
+                        nodeModule.nodeBusinessId.eq(businessId),
+                        nodeModule.isActive.isTrue(),
+                        nodeModule.isTmp.isFalse())
+                .fetch();
+
+        Map<Long, String> result = new LinkedHashMap<>();
+        for (Tuple row : rows) {
+            result.put(row.get(nodeModule.id), row.get(nodeModule.name));
+        }
+        return result;
+    }
+
+    @Override
     public List<MomHistoryEventRow> findMomHistoryEvents(Long businessId, int year, LocalDateTime from, LocalDateTime to) {
         List<Tuple> rows = queryFactory
                 .select(
@@ -266,25 +284,6 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         return result;
     }
 
-    @Override
-    public Map<Long, String> findModuleNamesByIds(List<Long> moduleIds) {
-        if (moduleIds == null || moduleIds.isEmpty()) {
-            return Map.of();
-        }
-
-        List<Tuple> rows = queryFactory
-                .select(nodeModule.id, nodeModule.name)
-                .from(nodeModule)
-                .where(nodeModule.id.in(moduleIds), nodeModule.isTmp.isFalse())
-                .fetch();
-
-        Map<Long, String> result = new LinkedHashMap<>();
-        for (Tuple row : rows) {
-            result.put(row.get(nodeModule.id), row.get(nodeModule.name));
-        }
-        return result;
-    }
-
     private BooleanExpression snapshotScope(
             com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure measure,
             Long businessId,
@@ -318,9 +317,10 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .from(nodeMeasure)
                 .join(nodeInitiative).on(nodeInitiative.id.eq(nodeMeasure.nodeInitiativeId))
                 .leftJoin(nodeProject).on(nodeProject.id.eq(nodeInitiative.nodeProjectId))
+                // Resolve to a single workstream path:
+                // initiative.nodeWorkstreamId first, otherwise project.nodeWorkstreamId.
                 .leftJoin(nodeWorkstream).on(
-                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId)
-                                .or(nodeWorkstream.id.eq(nodeProject.nodeWorkstreamId)))
+                        nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
     }
 
