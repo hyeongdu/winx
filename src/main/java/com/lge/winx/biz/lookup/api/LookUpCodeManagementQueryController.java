@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Lookup 테이블 관리 페이지용 조회 API.
  * 모든 목록은 페이지네이션 필수. 검색 조건(키워드·활성여부) 옵션, 조건 없으면 전체 조회, 조건 조합 가능.
+ *
+ * <p>(1) 전사업 코드 관리 페이지/수정/등록: 아래 API로 구현되어 있음. 추가 수정 없음.
+ * <p>TODO (2) 사업별 코드 관리 페이지/수정/등록: 사업별 목록·is active 수정 API 및 화면 추가 필요.
  */
 @Tag(name = "V2 Lookup Code (관리)", description = "Lookup 테이블 관리 페이지용 조회 API (페이지네이션·검색)")
 @RestController

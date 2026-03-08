@@ -24,50 +24,75 @@ public class LookUpCodeQueryController {
 
     private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
 
-    @Operation(summary = "Measure Type 목록 조회", description = "Measure Type(과제유형) 코드 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @Operation(summary = "Measure Type 목록 조회", description = "Measure Type(과제유형) 코드 목록. lang 필수. nodeBusinessId/isActive 미입력 시 전사 활성만. Fallback: 비즈니스 전용 → 마스터.")
     @GetMapping("/measure-type")
     public BaseResDto<List<LookupCodeResponse>> getMeasureType(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
-            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureType(lang);
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            @Parameter(description = "사업 ID (옵션, 미입력 시 전사 기준)")
+            @RequestParam(name = "nodeBusinessId", required = false) Long nodeBusinessId,
+            @Parameter(description = "활성 여부 (미입력: 활성만(기본), true: 활성만, false: 전체 조회)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive) {
+        Boolean effectiveActive = (isActive == null || isActive) ? true : null;
+        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureType(lang, nodeBusinessId, effectiveActive);
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "Measure Frequency 목록 조회", description = "Measure Frequency(빈도) 코드 목록을 반환합니다.")
+    @Operation(summary = "Measure Frequency 목록 조회", description = "Measure Frequency(빈도) 코드 목록. nodeBusinessId/isActive 옵션, Fallback 적용.")
     @GetMapping("/measure-frequency")
     public BaseResDto<List<LookupCodeResponse>> getMeasureFrequency(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
-            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureFrequency(lang);
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            @Parameter(description = "사업 ID (옵션)")
+            @RequestParam(name = "nodeBusinessId", required = false) Long nodeBusinessId,
+            @Parameter(description = "활성 여부 (미입력: 활성만(기본), true: 활성만, false: 전체 조회)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive) {
+        Boolean effectiveActive = (isActive == null || isActive) ? true : null;
+        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureFrequency(lang, nodeBusinessId, effectiveActive);
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "Measure Customized 목록 조회", description = "Measure Customized(특화구분) 코드 목록을 반환합니다.")
+    @Operation(summary = "Measure Customized 목록 조회", description = "Measure Customized(특화구분) 코드 목록. nodeBusinessId/isActive 옵션, Fallback 적용.")
     @GetMapping("/measure-customized")
     public BaseResDto<List<LookupCodeResponse>> getMeasureCustomized(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
-            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureCustomized(lang);
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            @Parameter(description = "사업 ID (옵션)")
+            @RequestParam(name = "nodeBusinessId", required = false) Long nodeBusinessId,
+            @Parameter(description = "활성 여부 (미입력: 활성만(기본), true: 활성만, false: 전체 조회)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive) {
+        Boolean effectiveActive = (isActive == null || isActive) ? true : null;
+        List<LookupCodeResponse> result = lookUpCodeQueryUseCase.getMeasureCustomized(lang, nodeBusinessId, effectiveActive);
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "Measure Account 계층 목록 조회", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. 활성(is_active=true) 계정만 조회합니다.")
+    @Operation(summary = "Measure Account 계층 목록 조회", description = "Measure Account(계정) 계층 구조. 파라미터 없으면 전사 활성만. nodeBusinessId/isActive 옵션, Fallback 적용.")
     @GetMapping("/measure-account")
     public BaseResDto<List<LookupCodeTreeNodeResponse>> getMeasureAccount(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
-            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
-        List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang);
+            @RequestParam(name = "lang", defaultValue = "ko") String lang,
+            @Parameter(description = "사업 ID (옵션)")
+            @RequestParam(name = "nodeBusinessId", required = false) Long nodeBusinessId,
+            @Parameter(description = "활성 여부 (미입력: 활성만(기본), true: 활성만, false: 전체 조회)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive) {
+        Boolean effectiveActive = (isActive == null || isActive) ? true : null;
+        List<LookupCodeTreeNodeResponse> result = (nodeBusinessId == null && isActive == null)
+                ? lookUpCodeQueryUseCase.getMeasureAccount(lang)
+                : lookUpCodeQueryUseCase.getMeasureAccount(lang, nodeBusinessId, effectiveActive);
         return BaseResDto.success(result);
     }
 
-    @Operation(summary = "Measure Account 계층 목록 조회 (isActive 필터)", description = "Measure Account(계정) 코드를 parent_code 기준 계층 구조로 반환합니다. isActive 미입력 시 전체, true: 활성만, false: 비활성만 조회.")
+    @Operation(summary = "Measure Account 계층 목록 조회 (isActive 필터)", description = "미입력: 활성만(기본), true: 활성만, false: 전체 조회. nodeBusinessId 옵션, Fallback 적용.")
     @GetMapping("/measure-account/by-active")
     public BaseResDto<List<LookupCodeTreeNodeResponse>> getMeasureAccountByActive(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko")
             @RequestParam(name = "lang", defaultValue = "ko") String lang,
-            @Parameter(description = "활성 여부 (미입력: 전체, true: 활성만, false: 비활성만)")
-            @RequestParam(name = "isActive", required = false) Boolean isActive) {
-        List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang, isActive);
+            @Parameter(description = "활성 여부 (미입력: 활성만(기본), true: 활성만, false: 전체 조회)")
+            @RequestParam(name = "isActive", required = false) Boolean isActive,
+            @Parameter(description = "사업 ID (옵션)")
+            @RequestParam(name = "nodeBusinessId", required = false) Long nodeBusinessId) {
+        Boolean effectiveActive = (isActive == null || isActive) ? true : null;
+        List<LookupCodeTreeNodeResponse> result = lookUpCodeQueryUseCase.getMeasureAccount(lang, nodeBusinessId, effectiveActive);
         return BaseResDto.success(result);
     }
 
