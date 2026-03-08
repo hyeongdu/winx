@@ -38,6 +38,12 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     }
 
     @Override
+    public List<LookupCodeResponse> getMeasureType(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureType> list = lookUpCodeQueryPort.getMeasureTypeByEffectiveActive(nodeBusinessId, isActive);
+        return list.stream().map(e -> toLookupCodeResponse(e, lang)).toList();
+    }
+
+    @Override
     public List<LookupCodeResponse> getMeasureFrequency(String lang) {
         List<LookupCodeResponse> result = lookUpCodeQueryPort.getActiveMeasureFrequency().stream()
                 .map(e -> toLookupCodeResponse(e, lang))
@@ -46,11 +52,23 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     }
 
     @Override
+    public List<LookupCodeResponse> getMeasureFrequency(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureFrequency> list = lookUpCodeQueryPort.getMeasureFrequencyByEffectiveActive(nodeBusinessId, isActive);
+        return list.stream().map(e -> toLookupCodeResponse(e, lang)).toList();
+    }
+
+    @Override
     public List<LookupCodeResponse> getMeasureCustomized(String lang) {
         List<LookupCodeResponse> result = lookUpCodeQueryPort.getActiveMeasureCustomized().stream()
                 .map(e -> toLookupCodeResponseFromCustomized(e, lang))
                 .toList();
         return result;
+    }
+
+    @Override
+    public List<LookupCodeResponse> getMeasureCustomized(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureCustomized> list = lookUpCodeQueryPort.getMeasureCustomizedByEffectiveActive(nodeBusinessId, isActive);
+        return list.stream().map(e -> toLookupCodeResponseFromCustomized(e, lang)).toList();
     }
 
     @Override
@@ -65,6 +83,15 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     @Override
     public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Boolean isActive) {
         List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive);
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
+                .map(e -> toTreeNode(e, lang))
+                .toList();
+        return buildAccountTree(nodes);
+    }
+
+    @Override
+    public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive, nodeBusinessId);
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();

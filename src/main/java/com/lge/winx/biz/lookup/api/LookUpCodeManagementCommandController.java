@@ -48,6 +48,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p><b>Update</b> Measure Type/Frequency/Customized: sortOrder 변경 시 해당 값 이상인 건 제외하고 +1, 저장 후 전체 1..n 재부여.
  * Measure Account: level 1은 level 1만 밀고 저장 후 level 1 전체 1..n 재부여(기타 KPI=맨 뒤). level 2는 같은 부모만 밀고 저장 후 해당 부모 밑 1..n 재부여.
+ *
+ * <p>(1) 전사업 코드 관리 페이지/수정/등록: 아래 API로 구현되어 있음. 추가 수정 없음.
+ * <p>TODO (2) 사업별 코드 관리 페이지/수정/등록: 사업별 목록·is_active 수정 API 및 화면 추가 필요.
+ *    가이드: docs/LOOKUP_BUSINESS_ACTIVATION_GUIDE.md (구현 방향, 엔티티, 시퀀스, 다른 서비스 호출 방법·Fallback 기준)
  */
 @Tag(name = "V2 Lookup Code (관리) 등록/수정", description = "Lookup 테이블 등록·수정 API")
 @RestController

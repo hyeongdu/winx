@@ -11,14 +11,38 @@ public interface LookUpCodeQueryPort {
 
     List<MeasureType> getActiveMeasureType();
 
+    /** nodeBusinessId null: 마스터 is_active만 사용. non-null: measure_type_business 있으면 그 값, 없으면 마스터 is_active (Fallback). */
+    List<MeasureType> getActiveMeasureType(Long nodeBusinessId);
+
+    /** isActive null/true: 활성만, false: 비활성만. nodeBusinessId null이면 마스터만, non-null이면 Fallback 적용. */
+    List<MeasureType> getMeasureTypeByEffectiveActive(Long nodeBusinessId, Boolean isActive);
+
     List<MeasureFrequency> getActiveMeasureFrequency();
+
+    /** nodeBusinessId null: 마스터만. non-null: Fallback(비즈니스 → 마스터). */
+    List<MeasureFrequency> getActiveMeasureFrequency(Long nodeBusinessId);
+
+    /** isActive null/true: 활성만, false: 비활성만. nodeBusinessId null이면 마스터만, non-null이면 Fallback 적용. */
+    List<MeasureFrequency> getMeasureFrequencyByEffectiveActive(Long nodeBusinessId, Boolean isActive);
 
     List<MeasureCustomized> getActiveMeasureCustomized();
 
+    /** nodeBusinessId null: 마스터만. non-null: Fallback(비즈니스 → 마스터). */
+    List<MeasureCustomized> getActiveMeasureCustomized(Long nodeBusinessId);
+
+    /** isActive null/true: 활성만, false: 비활성만. nodeBusinessId null이면 마스터만, non-null이면 Fallback 적용. */
+    List<MeasureCustomized> getMeasureCustomizedByEffectiveActive(Long nodeBusinessId, Boolean isActive);
+
     List<MeasureAccount> getActiveMeasureAccount();
+
+    /** nodeBusinessId null: 마스터만. non-null: Fallback(비즈니스 → 마스터). */
+    List<MeasureAccount> getActiveMeasureAccount(Long nodeBusinessId);
 
     /** isActive null: 전체, true: 활성만, false: 비활성만. sortOrder 오름차순. */
     List<MeasureAccount> getMeasureAccountByIsActive(Boolean isActive);
+
+    /** nodeBusinessId null: getMeasureAccountByIsActive(isActive)와 동일. non-null: Fallback 적용 후 isActive 필터. */
+    List<MeasureAccount> getMeasureAccountByIsActive(Boolean isActive, Long nodeBusinessId);
 
     Optional<MeasureType> findMeasureTypeByCode(String code);
 
