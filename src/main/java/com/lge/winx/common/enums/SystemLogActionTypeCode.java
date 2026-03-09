@@ -24,6 +24,8 @@ public enum SystemLogActionTypeCode {
     TEMPORARY_SAVE("11", "임시저장", "Temporary Save"),
     EXCEL_DOWNLOAD("12", "엑셀다운로드", "Excel Download"),
     EXCEL_UPLOAD("13", "엑셀업로드", "Excel Upload"),
+    DROP("14", "Drop", "Drop"),
+    COMPLETED("15", "종료", "Completed"),
     ;
 
     private final String code;
