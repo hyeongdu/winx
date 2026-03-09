@@ -101,6 +101,28 @@
 
 ---
 
+## 7-1. Measure List (07) — 로그 기록 화면 형식
+
+로그 기록 화면에 **순번, 일시, 사용자, Measure ID, Measure Name, 메뉴, 액션 타입, 상세 내용, IP** 형태로 노출되도록 저장한다.
+
+| 화면 컬럼 | 저장/보강 방식 |
+|-----------|----------------|
+| **순번** | DB id 자동 채번 (표시 시 1부터 순번) |
+| **일시** | `reg_dtm` (저장 시점 `AppClock.nowDateTime()`) |
+| **사용자** | `reg_id` → 조회 시 사용자 이름·소속 팀 등 보강 (SystemLogListItemEnricher) |
+| **Measure ID** | `node_measure_id` 저장 → 조회 시 `NodeMeasure.trackingId` (예: M-1005) 로 표시 |
+| **Measure Name** | `node_measure_id` 저장 → 조회 시 `NodeMeasure.name` 로 표시 |
+| **메뉴** | `system_log_menu_type_code` = **07** (MEASURE). com_code로 "Measure List" 등 표시명 노출 |
+| **액션 타입** | `system_log_action_type_code` (예: 엑셀다운로드 12, Drop·종료는 com_code에 등록된 코드 사용) |
+| **상세 내용** | `log_detail` / `log_detail_en` (예: "엑셀 다운로드", "PMO Drop", "Measure 종료") |
+| **IP** | `ip` (저장 시 `ContextInfoUtil.getClientIp()` 또는 요청값) |
+
+- **regId**: `ContextInfoUtil.getContextMemberNoToString()` 저장 (미제공 시 "SYSTEM").
+- **nodeBusinessId**: 해당 Measure의 사업 ID 저장 (목록/필터 시 사용).
+- Measure 미관련 액션(예: 엑셀 다운로드만)인 경우 `node_measure_id` / `node_measure_name` 은 null 가능하며, 화면에는 "-" 등으로 표시.
+
+---
+
 ## 8. User Information (08)
 
 | 항목 | 내용 |

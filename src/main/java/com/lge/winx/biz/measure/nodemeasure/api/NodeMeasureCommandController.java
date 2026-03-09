@@ -11,7 +11,11 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporar
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureListCompleteRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureListDropRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListCompleteUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListDropUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +38,8 @@ public class NodeMeasureCommandController {
     private final NodeMeasureIl2SaveUseCase nodeMeasureIl2SaveUseCase;
     private final TaskExecutionSaveUseCase taskExecutionSaveUseCase;
     private final PotentialExecutionSaveUseCase potentialExecutionSaveUseCase;
+    private final MeasureListDropUseCase measureListDropUseCase;
+    private final MeasureListCompleteUseCase measureListCompleteUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "")
@@ -71,5 +77,17 @@ public class NodeMeasureCommandController {
     @Operation(summary = "실행 Potential 저장", description = "실행 Potential 현황 일괄 저장 (월별 금액 수정)")
     public void saveExecutionPotentials(@Valid @RequestBody SavePotentialExecutionRequest request) {
         potentialExecutionSaveUseCase.savePotentials(request);
+    }
+
+    @PostMapping("/save/drop")
+    @Operation(summary = "Measure Drop", description = "measureIds 목록 전체 검증 후 건별 Drop")
+    public void drop(@Valid @RequestBody MeasureListDropRequest request) {
+        measureListDropUseCase.drop(request);
+    }
+
+    @PostMapping("/save/complete")
+    @Operation(summary = "Measure 종료", description = "measureIds 목록 전체 검증 후 건별 종료")
+    public void complete(@Valid @RequestBody MeasureListCompleteRequest request) {
+        measureListCompleteUseCase.complete(request);
     }
 }
