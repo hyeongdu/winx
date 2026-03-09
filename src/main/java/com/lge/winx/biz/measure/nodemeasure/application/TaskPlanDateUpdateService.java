@@ -86,7 +86,6 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
                         newTask.setPlanStartDate(item.getStartDate());
                         newTask.setPlanEndDate(item.getEndDate());
                         newTask.setAction(item.getName());
-                        newTask.setRemarks(item.getRemarks());
                         newTask.setIsActive(true);
                         newTask.setRegId(userId);
                         newTask.setRegDtm(now);
