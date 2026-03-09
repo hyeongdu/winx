@@ -498,7 +498,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         }
     }
 
-    /** task plan 목록 내부: 요소 null 불가, 각 항목 name/startDate/endDate/trackingId 필수. remarks는 선택. */
+    /** task plan 목록 내부: 요소 null 불가, 각 항목 name/startDate/endDate/trackingId 필수. remarks는 plan에서 미수신. */
     private void validateTaskPlanListAllRequired(List<TaskPlanItemRequest> taskPlanList) {
         if (taskPlanList == null) {
             return;
@@ -662,7 +662,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         cmd.setTaskStatusCode(ComTaskStatusCode.STARTED.getCode());
         cmd.setStartDate(req.getStartDate());
         cmd.setEndDate(req.getEndDate());
-        cmd.setRemarks(req.getRemarks());
         cmd.setTrackingId(req.getTrackingId());
         return cmd;
     }
