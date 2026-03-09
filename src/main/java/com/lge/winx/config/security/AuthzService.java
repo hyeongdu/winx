@@ -23,8 +23,8 @@ public class AuthzService {
 
     private final UserBusinessRoleResolver userBusinessRoleResolver;
     // TODO: function_role_permission
-    // TODO: Redis cache (key: functionCode, value: accessible roleCode set)
-    // TODO: apply cache invalidation strategy together when policy is changed.
+    // TODO: Redis 캐시 이관 (key: functionCode, value: 접근 가능한 roleCode 집합)
+    // TODO: 정책 변경 시 캐시 무효화 전략을 함께 적용.
     private final FunctionRolePermissionQueryPort functionRolePermissionQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
@@ -38,14 +38,24 @@ public class AuthzService {
             return false;
         }
         AuthContext authContext = authContextOpt.get();
-        return functionRolePermissionQueryPort.existsAccessible(authContext.myRoleCode(), functionCode.getCode());
+        return functionRolePermissionQueryPort.existsAccessible(
+                authContext.myRoleCode(), functionCode.getCode());
     }
 
     /**
      * 정책 2) Measure 단위 기능 권한 검증.
+     * businessId는 파라미터로 받지 않고 measureId로 staffing 조회 시 함께 가져옵니다.
      */
-    public boolean canAccessMeasureFunction(Long businessId, String functionName, Long measureId) {
+    public boolean canAccessMeasureFunction(String functionName, Long measureId) {
         FunctionCode functionCode = resolveFunctionCode(functionName);
+
+        NodeMeasureStaffingProjection staffing = nodeMeasureQueryPort.findStaffingByMeasureId(measureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
+        Long businessId = staffing.getNodeBusinessId();
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.AUTHZ_MEASURE_BUSINESS_INVALID);
+        }
+
         Optional<AuthContext> authContextOpt = resolveAuthContext(businessId);
         if (authContextOpt.isEmpty()) {
             return false;
@@ -62,12 +72,6 @@ public class AuthzService {
 
         if (isPmoOrAdmin(authContext.myRole()) && allowedRolesForFunction.contains(Role.PMO)) {
             return true;
-        }
-
-        NodeMeasureStaffingProjection staffing = nodeMeasureQueryPort.findStaffingByMeasureId(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
-        if (!businessId.equals(staffing.getNodeBusinessId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND);
         }
 
         // 내 role + 내 하위 role 전체
@@ -100,7 +104,8 @@ public class AuthzService {
 
     private Set<Role> resolveAllowedRoles(FunctionCode functionCode) {
         Set<Role> result = new HashSet<>();
-        for (String roleCode : functionRolePermissionQueryPort.findAccessibleRoleCodesByFunctionCode(functionCode.getCode())) {
+        for (String roleCode :
+                functionRolePermissionQueryPort.findAccessibleRoleCodesByFunctionCode(functionCode.getCode())) {
             Role role = Role.fromCode(roleCode);
             if (role == null) {
                 log.error("===> [Authz] function_role_permission role 매핑 오류. functionCode={}, roleCode={}",
