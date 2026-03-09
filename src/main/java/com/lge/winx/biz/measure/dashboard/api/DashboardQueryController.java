@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.dashboard.api;
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
@@ -133,5 +134,35 @@ public class DashboardQueryController {
             @NotNull
             @RequestParam String periodType) {
         return dashboardTargetViewQueryUseCase.getTargetView(businessId, year, currency, periodType);
+    }
+
+    @GetMapping("/target-view/measures")
+    @Operation(
+            summary = "Target View Act/FC 셀 Measure 목록 조회",
+            description = "Target View의 Potential Trend Table에서 Act/FC 셀 클릭 시 Measure 목록을 조회합니다. "
+                    + "year는 옵션이며 currentYear(Asia/Seoul)만 허용합니다. "
+                    + "periodType은 MONTH|QUARTER, periodNo는 MONTH일 때 1~12 / QUARTER일 때 1~4 입니다. "
+                    + "moduleId 미입력 시 Total 기준 목록을 조회합니다. "
+                    + "응답은 periodPotential > 0 인 Measure만 포함하며 Slice 방식(cursor,size)으로 조회합니다.")
+    public TargetViewMeasureListResponse getTargetViewMeasures(
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull
+            @RequestParam Long businessId,
+            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)", example = "2026")
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "집계 주기(MONTH|QUARTER, 대소문자 허용)", example = "MONTH")
+            @NotNull
+            @RequestParam String periodType,
+            @Parameter(description = "조회 주기 번호(MONTH:1~12, QUARTER:1~4)", example = "3")
+            @NotNull
+            @RequestParam Integer periodNo,
+            @Parameter(description = "모듈 ID(옵션, 미입력 시 Total 기준)", example = "1")
+            @RequestParam(required = false) Long moduleId,
+            @Parameter(description = "다음 조회용 커서(직전 응답의 nextCursor)", example = "M068607")
+            @RequestParam(required = false) String cursor,
+            @Parameter(description = "슬라이스 크기", example = "20")
+            @RequestParam(required = false, defaultValue = "20") Integer size) {
+        return dashboardTargetViewQueryUseCase.getTargetViewMeasures(
+                businessId, year, periodType, periodNo, moduleId, cursor, size);
     }
 }

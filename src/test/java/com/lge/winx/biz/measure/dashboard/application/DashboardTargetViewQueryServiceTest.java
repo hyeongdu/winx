@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardTargetViewQueryPort;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
@@ -126,5 +127,32 @@ class DashboardTargetViewQueryServiceTest {
         assertThat(response.getPotentialTrend().getTargetSeries()).hasSize(4);
         assertThat(response.getPotentialTrendTable().getPeriods()).containsExactly(1, 2, 3, 4);
     }
-}
 
+    @Test
+    void getTargetViewMeasures_returnsSliceItems_withOwnerAndStatus() {
+        int currentYear = AppClock.nowDateTime().getYear();
+        when(dashboardTargetViewQueryPort.findTargetViewMeasureSlice(10L, currentYear, 101L, 12, 12, null, 20))
+                .thenReturn(new DashboardTargetViewQueryPort.MeasureListSlice(
+                        false,
+                        null,
+                        List.of(new DashboardTargetViewQueryPort.MeasureListItemRow(
+                                1L, "M-0001", "A", 7L, "Alice", "00", new BigDecimal("10")))));
+
+        TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
+                10L, currentYear, "MONTH", 12, 101L, null, 20);
+
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M-0001");
+        assertThat(response.getItems().get(0).getMeasureOwnerName()).isEqualTo("Alice");
+        assertThat(response.getItems().get(0).getMeasureStatusName()).isEqualTo("Start");
+        assertThat(response.getSlice().isHasNext()).isFalse();
+    }
+
+    @Test
+    void getTargetViewMeasures_throwsWhenPeriodNoOutOfRange() {
+        int currentYear = AppClock.nowDateTime().getYear();
+
+        assertThrows(CustomApiException.class, () -> dashboardTargetViewQueryService.getTargetViewMeasures(
+                10L, currentYear, "QUARTER", 5, null, null, 20));
+    }
+}

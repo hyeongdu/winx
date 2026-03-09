@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.persistence.query;
 
+import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProject;
@@ -17,6 +18,7 @@ import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,6 +137,64 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                 .toList();
     }
 
+    @Override
+    public MeasureListSlice findTargetViewMeasureSlice(
+            Long businessId,
+            int year,
+            Long moduleId,
+            int fromMonth,
+            int toMonth,
+            String cursor,
+            int size) {
+        NumberExpression<BigDecimal> periodPotential = periodPotentialExpression(fromMonth, toMonth);
+
+        List<Tuple> contentRows = baseMeasureToModuleQuery()
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
+                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
+                .select(
+                        nodeMeasure.id,
+                        nodeMeasure.trackingId,
+                        nodeMeasure.name,
+                        nodeMeasure.measureOwnerId,
+                        user.name,
+                        nodeMeasure.measureStatusCode,
+                        periodPotential)
+                .where(
+                        snapshotScope(businessId, year),
+                        moduleId != null ? nodeModule.id.eq(moduleId) : null,
+                        cursor != null ? nodeMeasure.trackingId.gt(cursor) : null,
+                        measurePotential.isActive.isTrue(),
+                        measurePotentialDetail.year.eq(year))
+                .groupBy(
+                        nodeMeasure.id,
+                        nodeMeasure.trackingId,
+                        nodeMeasure.name,
+                        nodeMeasure.measureOwnerId,
+                        user.name,
+                        nodeMeasure.measureStatusCode)
+                .having(periodPotential.gt(BigDecimal.ZERO))
+                .orderBy(nodeMeasure.trackingId.asc())
+                .limit(size + 1L)
+                .fetch();
+
+        boolean hasNext = contentRows.size() > size;
+        List<Tuple> slicedRows = hasNext ? contentRows.subList(0, size) : contentRows;
+        List<MeasureListItemRow> rows = slicedRows.stream()
+                .map(row -> new MeasureListItemRow(
+                        row.get(nodeMeasure.id),
+                        row.get(nodeMeasure.trackingId),
+                        row.get(nodeMeasure.name),
+                        row.get(nodeMeasure.measureOwnerId),
+                        row.get(user.name),
+                        row.get(nodeMeasure.measureStatusCode),
+                        nz(row.get(periodPotential))))
+                .toList();
+
+        String nextCursor = hasNext && !rows.isEmpty() ? rows.get(rows.size() - 1).getTrackingId() : null;
+        return new MeasureListSlice(hasNext, nextCursor, new ArrayList<>(rows));
+    }
+
     private BooleanExpression snapshotScope(Long businessId, int year) {
         return nodeMeasure.nodeBusinessId.eq(businessId)
                 .and(nodeMeasure.startYear.isNotNull())
@@ -159,5 +219,27 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
     private BigDecimal nz(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
-}
 
+    private NumberExpression<BigDecimal> periodPotentialExpression(int fromMonth, int toMonth) {
+        List<NumberExpression<BigDecimal>> monthly = List.of(
+                measurePotentialDetail.amountJan.sum(),
+                measurePotentialDetail.amountFeb.sum(),
+                measurePotentialDetail.amountMar.sum(),
+                measurePotentialDetail.amountApr.sum(),
+                measurePotentialDetail.amountMay.sum(),
+                measurePotentialDetail.amountJun.sum(),
+                measurePotentialDetail.amountJul.sum(),
+                measurePotentialDetail.amountAug.sum(),
+                measurePotentialDetail.amountSep.sum(),
+                measurePotentialDetail.amountOct.sum(),
+                measurePotentialDetail.amountNov.sum(),
+                measurePotentialDetail.amountDec.sum());
+
+        NumberExpression<BigDecimal> sum = monthly.get(fromMonth - 1);
+        for (int i = fromMonth; i <= toMonth - 1; i++) {
+            sum = sum.add(monthly.get(i));
+        }
+        return sum;
+    }
+
+}

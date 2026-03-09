@@ -12,6 +12,15 @@ public interface DashboardTargetViewQueryPort {
 
     List<ModuleMonthlyPotentialRow> findSnapshotMonthlyPotentialByModule(Long businessId, int year);
 
+    MeasureListSlice findTargetViewMeasureSlice(
+            Long businessId,
+            int year,
+            Long moduleId,
+            int fromMonth,
+            int toMonth,
+            String cursor,
+            int size);
+
     final class ModuleMonthlyTargetRow {
         private final Long moduleId;
         private final BigDecimal amountJan;
@@ -137,5 +146,55 @@ public interface DashboardTargetViewQueryPort {
         public BigDecimal getAmountNov() { return amountNov; }
         public BigDecimal getAmountDec() { return amountDec; }
     }
-}
 
+    final class MeasureListItemRow {
+        private final Long nodeMeasureId;
+        private final String trackingId;
+        private final String name;
+        private final Long measureOwnerId;
+        private final String measureOwnerName;
+        private final String measureStatusCode;
+        private final BigDecimal periodPotential;
+
+        public MeasureListItemRow(
+                Long nodeMeasureId,
+                String trackingId,
+                String name,
+                Long measureOwnerId,
+                String measureOwnerName,
+                String measureStatusCode,
+                BigDecimal periodPotential) {
+            this.nodeMeasureId = nodeMeasureId;
+            this.trackingId = trackingId;
+            this.name = name;
+            this.measureOwnerId = measureOwnerId;
+            this.measureOwnerName = measureOwnerName;
+            this.measureStatusCode = measureStatusCode;
+            this.periodPotential = periodPotential;
+        }
+
+        public Long getNodeMeasureId() { return nodeMeasureId; }
+        public String getTrackingId() { return trackingId; }
+        public String getName() { return name; }
+        public Long getMeasureOwnerId() { return measureOwnerId; }
+        public String getMeasureOwnerName() { return measureOwnerName; }
+        public String getMeasureStatusCode() { return measureStatusCode; }
+        public BigDecimal getPeriodPotential() { return periodPotential; }
+    }
+
+    final class MeasureListSlice {
+        private final boolean hasNext;
+        private final String nextCursor;
+        private final List<MeasureListItemRow> rows;
+
+        public MeasureListSlice(boolean hasNext, String nextCursor, List<MeasureListItemRow> rows) {
+            this.hasNext = hasNext;
+            this.nextCursor = nextCursor;
+            this.rows = rows;
+        }
+
+        public boolean isHasNext() { return hasNext; }
+        public String getNextCursor() { return nextCursor; }
+        public List<MeasureListItemRow> getRows() { return rows; }
+    }
+}

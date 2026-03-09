@@ -1,9 +1,11 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewPeriodType;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardTargetViewQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardTargetViewQueryPort;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -27,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class DashboardTargetViewQueryService implements DashboardTargetViewQueryUseCase {
+
+    private static final int DEFAULT_SIZE = 20;
 
     private final DashboardTargetViewQueryPort dashboardTargetViewQueryPort;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
@@ -137,6 +141,71 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
         return response;
     }
 
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
+    public TargetViewMeasureListResponse getTargetViewMeasures(
+            Long businessId,
+            Integer year,
+            String periodType,
+            Integer periodNo,
+            Long moduleId,
+            String cursor,
+            Integer size) {
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
+        }
+
+        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
+        int resolvedYear = resolveAndValidateYear(year, now.getYear());
+        TargetViewPeriodType resolvedPeriodType = TargetViewPeriodType.from(periodType);
+        validatePeriodNo(resolvedPeriodType, periodNo);
+
+        int pageSize = size == null ? DEFAULT_SIZE : size;
+        if (pageSize < 1) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "size must be >= 1.");
+        }
+        int fromMonth = resolvedPeriodType == TargetViewPeriodType.MONTH ? periodNo : ((periodNo - 1) * 3 + 1);
+        int toMonth = resolvedPeriodType == TargetViewPeriodType.MONTH ? periodNo : (periodNo * 3);
+        DashboardTargetViewQueryPort.MeasureListSlice sliceQueryResult =
+                dashboardTargetViewQueryPort.findTargetViewMeasureSlice(
+                        businessId, resolvedYear, moduleId, fromMonth, toMonth, cursor, pageSize);
+
+        List<TargetViewMeasureListResponse.Item> items = new ArrayList<>();
+        for (int i = 0; i < sliceQueryResult.getRows().size(); i++) {
+            DashboardTargetViewQueryPort.MeasureListItemRow row = sliceQueryResult.getRows().get(i);
+            TargetViewMeasureListResponse.Item item = new TargetViewMeasureListResponse.Item();
+            item.setNo(i + 1L);
+            item.setNodeMeasureId(row.getNodeMeasureId());
+            item.setTrackingId(row.getTrackingId());
+            item.setName(row.getName());
+            item.setMeasureOwnerId(row.getMeasureOwnerId());
+            item.setMeasureOwnerName(row.getMeasureOwnerName() == null ? "-" : row.getMeasureOwnerName());
+            item.setMeasureStatusCode(row.getMeasureStatusCode());
+            item.setMeasureStatusName(ComMeasureStatusCode.fromCode(row.getMeasureStatusCode()).getName());
+            item.setPeriodPotential(row.getPeriodPotential());
+            items.add(item);
+        }
+
+        TargetViewMeasureListResponse.Scope scope = new TargetViewMeasureListResponse.Scope();
+        scope.setBusinessId(businessId);
+        scope.setYear(resolvedYear);
+        scope.setPeriodType(resolvedPeriodType.name());
+        scope.setPeriodNo(periodNo);
+        scope.setModuleId(moduleId);
+
+        TargetViewMeasureListResponse.SliceInfo sliceInfo = new TargetViewMeasureListResponse.SliceInfo();
+        sliceInfo.setSize(pageSize);
+        sliceInfo.setHasNext(sliceQueryResult.isHasNext());
+        sliceInfo.setNextCursor(sliceQueryResult.getNextCursor());
+
+        TargetViewMeasureListResponse response = new TargetViewMeasureListResponse();
+        response.setAsOf(now.toOffsetDateTime());
+        response.setScope(scope);
+        response.setSlice(sliceInfo);
+        response.setItems(items);
+        return response;
+    }
+
     private Map<Long, DashboardTargetViewQueryPort.ModuleMonthlyTargetRow> buildTargetByModule(
             Long businessId,
             int year) {
@@ -207,6 +276,18 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
                     String.format("Only current year is supported. currentYear=%d, requestYear=%d", currentYear, requestYear));
         }
         return requestYear;
+    }
+
+    private void validatePeriodNo(TargetViewPeriodType periodType, Integer periodNo) {
+        if (periodNo == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "periodNo is required.");
+        }
+        int max = periodType == TargetViewPeriodType.MONTH ? 12 : 4;
+        if (periodNo < 1 || periodNo > max) {
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    String.format("periodNo out of range. periodType=%s, periodNo=%d", periodType.name(), periodNo));
+        }
     }
 
     private List<Integer> periods(TargetViewPeriodType periodType) {
