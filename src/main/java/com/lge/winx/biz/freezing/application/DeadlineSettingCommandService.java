@@ -54,10 +54,8 @@ public class DeadlineSettingCommandService implements DeadlineSettingCommandUseC
         Integer yearInt = Integer.parseInt(req.getYear());
         Integer monthInt = Integer.parseInt(req.getMonth());
 
-        int updateCount = deadlineSettingRepository.deactivateActiveSettingsByYearAndMonth(yearInt, monthInt,
-                req.getNodeBusinessId());
-        log.info("Deactivated {} active deadline settings for year {}, month {} for new MANUAL setting.", updateCount,
-                req.getYear(), req.getMonth());
+        int updateCount = deadlineSettingRepository.deactivateAllActiveSettings();
+        log.info("Deactivated {} active deadline settings for new MANUAL setting.", updateCount);
 
         DeadlineSetting newSetting = new DeadlineSetting();
         newSetting.setNodeBusinessId(req.getNodeBusinessId());

@@ -43,7 +43,7 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
 
         private DeadlineSettingHistoryRes convertToResDto(DeadlineSetting entity) {
                 String registererName = entity.getRegId() != null ? entity.getRegId() : "알수없음";
-                String statusDisplay = Boolean.TRUE.equals(entity.getIsActive()) ? "진행중" : "마감";
+                String statusDisplay = Boolean.TRUE.equals(entity.getIsActive()) ? "활성" : "종료";
                 String deadlineDisplay = "";
 
                 SettingType type = Boolean.TRUE.equals(entity.getIsMonthlyRepeat()) ? SettingType.AUTO
