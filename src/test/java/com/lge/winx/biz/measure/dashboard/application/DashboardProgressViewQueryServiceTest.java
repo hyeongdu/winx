@@ -109,11 +109,6 @@ class DashboardProgressViewQueryServiceTest {
                         new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("40"),
                         new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("40"))));
 
-        Map<Long, String> activeModules = new LinkedHashMap<>();
-        activeModules.put(101L, "A Module");
-        activeModules.put(202L, "B Module");
-        when(dashboardProgressViewQueryPort.findActiveModuleNames(10L)).thenReturn(activeModules);
-
         when(dashboardProgressViewQueryPort.findModuleAggregates(
                 eq(10L),
                 eq(currentYear),
