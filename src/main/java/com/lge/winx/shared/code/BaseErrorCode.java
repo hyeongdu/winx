@@ -19,6 +19,7 @@ public enum BaseErrorCode {
     AUTHZ_USER_BUSINESS_ROLE_INVALID(16, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     AUTHZ_FUNCTION_ROLE_INVALID(17, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     AUTHZ_FUNCTION_POLICY_MISSING(18, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    AUTHZ_MEASURE_BUSINESS_INVALID(19, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
