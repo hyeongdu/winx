@@ -4,14 +4,18 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemReque
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.UpdateTaskPlanDateRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeDto;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateSnapshot;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveChangeFlags;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveHistoryLogCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureIL1TemporarySaveHistoryLogUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialPlanUpdateUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
@@ -36,8 +40,10 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import org.springframework.util.StringUtils;
 import java.util.Collections;
-import java.util.Objects;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -64,9 +70,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final MeasurePotentialPlanCommandPort measurePotentialPlanCommandPort;
     private final ProcessTemporarySaveSystemLogUseCase processTemporarySaveSystemLogUseCase;
     private final UserBusinessQueryPort userBusinessQueryPort;
-    // TODO : 활성화 예정
-    // private final MeasureIL1TemporarySaveHistoryLogUseCase measureIL1TemporarySaveHistoryLogUseCase;
     private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
+    private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
     // TODO : 활성화 예정
     //private final PotentialCurrencyChangeUseCase potentialCurrencyChangeUseCase;
 
@@ -103,6 +108,15 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         String toCurrencyCode = resolveCurrencyCode(request.getCurrency());
         // measure 업데이트 전에 변경 여부 감지 (이력 UseCase는 호출 전에 이미 업데이트되므로 비교 불가)
         MeasureTemporarySaveChangeFlags changeFlags = detectMeasureFieldChanges(measure, request, toCurrencyCode);
+        // TASK 연동용: 저장 전 기존 plan 스냅샷 (수정 건 prev 비교용)
+        List<MeasureTaskPlan> existingPlansBeforeSave = measureTaskPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
+                ? measureTaskPlanQueryPort.findByNodeMeasureId(measure.getId())
+                : Collections.emptyList();
+        // POTENTIAL 연동용: 저장 전 기존 potential plan 스냅샷 (수정 건 prev 비교용)
+        List<MeasurePotentialPlan> existingPotentialPlansBeforeSave =
+                measurePotentialPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
+                        ? measurePotentialPlanQueryPort.findByNodeMeasureId(measure.getId())
+                        : Collections.emptyList();
 
         // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
         applyCommonTemporarySave(request, measure.getId(), regId);
@@ -110,13 +124,14 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         // MEASURE - UPDATE[ACT/FC]  연동
         // frequency/customized/description/assumption 4개 필드 변경 시에만 이력·로그 UseCase 호출
         recordTemporarySaveHistoryLogIfNeeded(measure, request, regId, changeFlags);
-        // 포덴셜 - UPDATE[ACT/FC]  연동
+
+        // TASK - UPDATE[ACT/FC] 연동: 수정·추가 건만 Map<taskPlanId, prev/current>로 UseCase 호출 (action·startDate·endDate 변경 건만)
+        updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList(), existingPlansBeforeSave);
+
+        // POTENTIAL - UPDATE[ACT/FC] 연동: measureId·from/to 통화·수정·추가 건 Map 한 번에 UseCase 호출 (accountCode/accountName 변경 시 수정, 신규 시 detailList 포함)
         String fromCurrencyCode = measure.getCurrencyCode();
-        // currency 변경의 경우 호출
-        applyPotentialCurrencyChangeWhenChanged(measure, fromCurrencyCode, toCurrencyCode);
-        // TASK - - UPDATE[ACT/FC]  연동
-        // IL2 이상일 때 Task Plan별 계획일 업데이트 UseCase 호출 (내부에서 검증·이력 처리)
-        updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList());
+        updatePotentialPlansForIL2(measure.getId(), fromCurrencyCode, toCurrencyCode,
+                request.getPotentialPlanList(), existingPotentialPlansBeforeSave);
 
         // IL2 이상일 때만 Process(02) 임시저장 SysLog 저장(detail=DETAILING_PLAN)
         saveTemporarySaveSysLogIfNeeded(measure.getMeasureLevelCode(), measure.getNodeBusinessId(), measure.getId());
@@ -136,12 +151,210 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return flags;
     }
 
-    /** IL2 이상: 요청의 Task Plan 목록별로 계획일 업데이트 UseCase 호출 (trackingId = plan의 trackingId, 내부 검증) */
-    private void updateTaskPlanDatesForIL2(Long measureId, List<TaskPlanItemRequest> taskPlanList) {
+    /** IL2 이상: 수정·추가된 Task Plan만 Map<taskPlanId, prev/current>로 구성해 계획일 업데이트 UseCase 호출. remarks 제외, action·startDate·endDate 변경 건만 포함. */
+    private void updateTaskPlanDatesForIL2(Long measureId, List<TaskPlanItemRequest> taskPlanList,
+            List<MeasureTaskPlan> existingPlansBeforeSave) {
         if (taskPlanList == null || taskPlanList.isEmpty()) {
             return;
         }
-        taskPlanDateUpdateUseCase.updateTaskPlanDate(measureId,taskPlanList);
+        Map<Long, TaskPlanDateChangeDto> changes = buildTaskPlanDateChanges(
+                measureId, taskPlanList, existingPlansBeforeSave);
+        if (changes.isEmpty()) {
+            return;
+        }
+        taskPlanDateUpdateUseCase.updateTaskPlanDate(measureId, changes);
+    }
+
+    /**
+     * TASK 계획일 연동용 변경 Map 구성.
+     * <ul>
+     *   <li>수정 건: 저장 전 기존 plan과 요청을 비교해 action/startDate/endDate 중 하나라도 다를 때만 포함 (prev·current 모두 설정)</li>
+     *   <li>신규 건: prev=null, current만 설정. 저장 후 생성된 plan의 taskPlanId는 trackingId로 매칭해 사용</li>
+     * </ul>
+     * remarks는 plan에서 받지 않으므로 비교·전달 대상에 포함하지 않음.
+     */
+    private Map<Long, TaskPlanDateChangeDto> buildTaskPlanDateChanges(Long measureId,
+            List<TaskPlanItemRequest> taskPlanList, List<MeasureTaskPlan> existingPlansBeforeSave) {
+        Set<Long> existingIds = existingPlansBeforeSave.stream()
+                .map(MeasureTaskPlan::getId)
+                .collect(Collectors.toSet());
+        Map<Long, MeasureTaskPlan> existingById = existingPlansBeforeSave.stream()
+                .collect(Collectors.toMap(MeasureTaskPlan::getId, p -> p));
+
+        List<MeasureTaskPlan> afterSavePlans = measureTaskPlanQueryPort.findByNodeMeasureId(measureId);
+        List<MeasureTaskPlan> newPlans = afterSavePlans.stream()
+                .filter(p -> !existingIds.contains(p.getId()))
+                .collect(Collectors.toList());
+
+        Map<Long, TaskPlanDateChangeDto> result = new LinkedHashMap<>();
+        for (TaskPlanItemRequest item : taskPlanList) {
+            Long taskPlanId = item.getTaskPlanId();
+            boolean isModified = taskPlanId != null && existingIds.contains(taskPlanId);
+
+            if (isModified) {
+                MeasureTaskPlan prevPlan = existingById.get(taskPlanId);
+                TaskPlanDateSnapshot prev = snapshotFromPlan(prevPlan);
+                TaskPlanDateSnapshot current = snapshotFromRequest(item, taskPlanId);
+                if (isActionOrDatesChanged(prev, current)) {
+                    TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
+                    dto.setPrev(prev);
+                    dto.setCurrent(current);
+                    result.put(taskPlanId, dto);
+                }
+            } else {
+                MeasureTaskPlan newPlan = findAndRemoveNewPlanByTrackingId(newPlans, item.getTrackingId());
+                if (newPlan != null) {
+                    TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
+                    dto.setPrev(null);
+                    dto.setCurrent(snapshotFromRequest(item, newPlan.getId()));
+                    result.put(newPlan.getId(), dto);
+                }
+            }
+        }
+        return result;
+    }
+
+    private TaskPlanDateSnapshot snapshotFromPlan(MeasureTaskPlan plan) {
+        TaskPlanDateSnapshot s = new TaskPlanDateSnapshot();
+        s.setTaskPlanId(plan.getId());
+        s.setAction(plan.getAction());
+        s.setStartDate(plan.getStartDate());
+        s.setEndDate(plan.getEndDate());
+        s.setTrackingId(plan.getTrackingId());
+        return s;
+    }
+
+    private TaskPlanDateSnapshot snapshotFromRequest(TaskPlanItemRequest req, Long taskPlanId) {
+        TaskPlanDateSnapshot s = new TaskPlanDateSnapshot();
+        s.setTaskPlanId(taskPlanId);
+        s.setAction(req.getName());
+        s.setStartDate(req.getStartDate());
+        s.setEndDate(req.getEndDate());
+        s.setTrackingId(req.getTrackingId());
+        return s;
+    }
+
+    private boolean isActionOrDatesChanged(TaskPlanDateSnapshot prev, TaskPlanDateSnapshot current) {
+        return !Objects.equals(prev.getAction(), current.getAction())
+                || !Objects.equals(prev.getStartDate(), current.getStartDate())
+                || !Objects.equals(prev.getEndDate(), current.getEndDate());
+    }
+
+    private MeasureTaskPlan findAndRemoveNewPlanByTrackingId(List<MeasureTaskPlan> newPlans, Integer trackingId) {
+        for (int i = 0; i < newPlans.size(); i++) {
+            if (Objects.equals(newPlans.get(i).getTrackingId(), trackingId)) {
+                return newPlans.remove(i);
+            }
+        }
+        return null;
+    }
+
+    /** IL2 이상: POTENTIAL 수정·추가 건만 Map<potentialPlanId, prev/current>로 구성해 measureId·from/to 통화와 함께 UseCase 호출. */
+    private void updatePotentialPlansForIL2(Long measureId, String fromCurrencyCode, String toCurrencyCode,
+            List<PotentialPlanItemRequest> potentialPlanList, List<MeasurePotentialPlan> existingPotentialPlansBeforeSave) {
+        if (potentialPlanList == null || potentialPlanList.isEmpty()) {
+            return;
+        }
+        Map<Long, PotentialPlanChangeDto> changes = buildPotentialPlanChanges(
+                measureId, potentialPlanList, existingPotentialPlansBeforeSave);
+        if (changes.isEmpty()) {
+            return;
+        }
+        PotentialPlanUpdateCommand command = new PotentialPlanUpdateCommand();
+        command.setMeasureId(measureId);
+        command.setFromCurrencyCode(fromCurrencyCode);
+        command.setToCurrencyCode(toCurrencyCode);
+        command.setChanges(changes);
+        potentialPlanUpdateUseCase.updatePotentialPlan(command);
+    }
+
+    /**
+     * POTENTIAL 연동용 변경 Map 구성.
+     * <ul>
+     *   <li>수정 건: potentialPlanId가 기존과 동일할 때 accountCode/accountName(null 가능) 중 하나라도 다르면 포함 (prev·current 모두, current에 detailList 미포함)</li>
+     *   <li>신규 건: potentialPlanId가 신규일 때 prev=null, current에 accountCode/accountName/detailList 포함. trackingId는 미포함.</li>
+     * </ul>
+     */
+    private Map<Long, PotentialPlanChangeDto> buildPotentialPlanChanges(Long measureId,
+            List<PotentialPlanItemRequest> potentialPlanList, List<MeasurePotentialPlan> existingPotentialPlansBeforeSave) {
+        Set<Long> existingIds = existingPotentialPlansBeforeSave.stream()
+                .map(MeasurePotentialPlan::getId)
+                .collect(Collectors.toSet());
+        Map<Long, MeasurePotentialPlan> existingById = existingPotentialPlansBeforeSave.stream()
+                .collect(Collectors.toMap(MeasurePotentialPlan::getId, p -> p));
+
+        List<MeasurePotentialPlan> afterSavePlans = measurePotentialPlanQueryPort.findByNodeMeasureId(measureId);
+        List<MeasurePotentialPlan> newPlans = afterSavePlans.stream()
+                .filter(p -> !existingIds.contains(p.getId()))
+                .collect(Collectors.toList());
+
+        Map<Long, PotentialPlanChangeDto> result = new LinkedHashMap<>();
+        for (PotentialPlanItemRequest item : potentialPlanList) {
+            Long potentialPlanId = item.getPotentialPlanId();
+            boolean isModified = potentialPlanId != null && existingIds.contains(potentialPlanId);
+
+            if (isModified) {
+                MeasurePotentialPlan prevPlan = existingById.get(potentialPlanId);
+                PotentialPlanChangeSnapshot prev = snapshotFromPotentialPlan(prevPlan);
+                PotentialPlanChangeSnapshot current = snapshotFromPotentialRequest(item, potentialPlanId, false);
+                if (isAccountCodeOrNameChanged(prev, current)) {
+                    PotentialPlanChangeDto dto = new PotentialPlanChangeDto();
+                    dto.setPrev(prev);
+                    dto.setCurrent(current);
+                    result.put(potentialPlanId, dto);
+                }
+            } else {
+                MeasurePotentialPlan newPlan = findAndRemoveNewPotentialPlanByAccount(newPlans, item.getAccountCode(), item.getAccountName());
+                if (newPlan != null) {
+                    PotentialPlanChangeDto dto = new PotentialPlanChangeDto();
+                    dto.setPrev(null);
+                    dto.setCurrent(snapshotFromPotentialRequest(item, newPlan.getId(), true));
+                    result.put(newPlan.getId(), dto);
+                }
+            }
+        }
+        return result;
+    }
+
+    private PotentialPlanChangeSnapshot snapshotFromPotentialPlan(MeasurePotentialPlan plan) {
+        PotentialPlanChangeSnapshot s = new PotentialPlanChangeSnapshot();
+        s.setPotentialPlanId(plan.getId());
+        s.setAccountCode(plan.getMeasureAccountCode());
+        s.setAccountName(plan.getMeasureAccountName());
+        s.setDetailList(null);
+        return s;
+    }
+
+    /** includeDetailList: true면 신규 건용(current에 detailList 포함), false면 수정 건용(current에 detailList 미포함) */
+    private PotentialPlanChangeSnapshot snapshotFromPotentialRequest(PotentialPlanItemRequest req, Long potentialPlanId,
+            boolean includeDetailList) {
+        PotentialPlanChangeSnapshot s = new PotentialPlanChangeSnapshot();
+        s.setPotentialPlanId(potentialPlanId);
+        s.setAccountCode(req.getAccountCode());
+        s.setAccountName(req.getAccountName());
+        s.setDetailList(includeDetailList ? req.getDetailList() : null);
+        return s;
+    }
+
+    private boolean isAccountCodeOrNameChanged(PotentialPlanChangeSnapshot prev, PotentialPlanChangeSnapshot current) {
+        return !Objects.equals(prev.getAccountCode(), current.getAccountCode())
+                || !Objects.equals(prev.getAccountName(), current.getAccountName());
+    }
+
+    /** accountCode로 매칭. accountName이 null이면 accountCode만 보고, null이 아니면 accountCode+accountName 둘 다 일치할 때만 매칭. */
+    private MeasurePotentialPlan findAndRemoveNewPotentialPlanByAccount(List<MeasurePotentialPlan> newPlans,
+            String accountCode, String accountName) {
+        for (int i = 0; i < newPlans.size(); i++) {
+            MeasurePotentialPlan p = newPlans.get(i);
+            if (!Objects.equals(p.getMeasureAccountCode(), accountCode)) {
+                continue;
+            }
+            if (StringUtils.hasText(accountName) && !Objects.equals(p.getMeasureAccountName(), accountName)) {
+                continue;
+            }
+            return newPlans.remove(i);
+        }
+        return null;
     }
 
     /** frequency/customized/description/assumption 4개 필드 중 변경된 경우에만 이력·로그 UseCase 호출 */
@@ -182,17 +395,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return command;
     }
 
-    /** IL2+ 통화 변경 시 potential 반영(plan_potential 환율 적용 + measure_potential·이력). */
-    // TODO : 활성화 예정
-    private void applyPotentialCurrencyChangeWhenChanged(NodeMeasure measure, String fromCurrencyCode, String toCurrencyCode) {
-        // if (!fromCurrencyCode.equals(toCurrencyCode)) {
-        //     potentialCurrencyChangeUseCase.applyCurrencyChange(
-        //             measure.getId(),
-        //             measure.getNodeBusinessId(),
-        //             CurrencyCode.fromCode(fromCurrencyCode),
-        //             CurrencyCode.fromCode(toCurrencyCode));
-        // }
-    }
 
     /**
      * 공통 임시저장 처리: IL1 measure 컬럼 update → task plan 삭제/수정/추가 → potential plan(및 detail) 삭제/수정/추가.
@@ -261,12 +463,10 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private void validateTemporarySavePermissionByLevel(NodeMeasure measure) {
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         boolean isIL0 = MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode());
-        // IL0이고 현재 사용자가 measure owner면 통과
         if (isIL0 && currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
             return;
         }
-        // 해당 사업의 PMO 또는 Admin이면 통과
         if (currentUserId != null && measure.getNodeBusinessId() != null) {
             boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
                     .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
@@ -298,7 +498,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         }
     }
 
-    /** task plan 목록 내부: 요소 null 불가, 각 항목 name/startDate/endDate/trackingId not null */
+    /** task plan 목록 내부: 요소 null 불가, 각 항목 name/startDate/endDate/trackingId 필수. remarks는 선택. */
     private void validateTaskPlanListAllRequired(List<TaskPlanItemRequest> taskPlanList) {
         if (taskPlanList == null) {
             return;
@@ -311,22 +511,18 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         }
     }
 
-    /** potential plan 목록 내부: 요소 null 불가, accountCode/trackingId/detailList 필수, detail 연·월·합계 전부 not null */
+    /** potential plan 목록 내부: 요소 null 불가, accountCode/detailList 필수. detail은 year만 필수, 월별·총합은 선택. */
     private void validatePotentialPlanListAllRequired(List<PotentialPlanItemRequest> potentialPlanList) {
         if (potentialPlanList == null) {
             return;
         }
         for (PotentialPlanItemRequest item : potentialPlanList) {
             if (item == null || !StringUtils.hasText(item.getAccountCode())
-                    || item.getTrackingId() == null || item.getDetailList() == null) {
+                    || item.getDetailList() == null) {
                 throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
             }
             for (PotentialPlanDetailItemRequest detail : item.getDetailList()) {
-                if (detail == null || detail.getYear() == null || detail.getTotalAmount() == null
-                        || detail.getAmountJan() == null || detail.getAmountFeb() == null || detail.getAmountMar() == null
-                        || detail.getAmountApr() == null || detail.getAmountMay() == null || detail.getAmountJun() == null
-                        || detail.getAmountJul() == null || detail.getAmountAug() == null || detail.getAmountSep() == null
-                        || detail.getAmountOct() == null || detail.getAmountNov() == null || detail.getAmountDec() == null) {
+                if (detail == null || detail.getYear() == null) {
                     throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
                 }
             }
@@ -485,7 +681,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         cmd.setPotentialPlanId(req.getPotentialPlanId());
         cmd.setAccountCode(req.getAccountCode());
         cmd.setAccountName(req.getAccountName());
-        cmd.setTrackingId(req.getTrackingId());
         if (req.getDetailList() != null) {
             cmd.setDetailList(req.getDetailList().stream().map(this::toPotentialPlanDetailSaveCommand).collect(Collectors.toList()));
         }

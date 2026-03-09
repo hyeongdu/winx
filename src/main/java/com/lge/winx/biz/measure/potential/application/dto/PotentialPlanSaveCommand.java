@@ -13,6 +13,5 @@ public class PotentialPlanSaveCommand {
     private Long potentialPlanId;
     private String accountCode;
     private String accountName;
-    private Integer trackingId;
     private List<PotentialPlanDetailSaveCommand> detailList;
 }

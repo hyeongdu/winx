@@ -21,9 +21,6 @@ public class PotentialPlanItemRequest {
     @Schema(description = "계정명")
     private String accountName;
 
-    @Schema(description = "정렬/추적용 ID")
-    private Integer trackingId;
-
     @Schema(description = "연도별·월별 금액 상세 목록")
     private List<PotentialPlanDetailItemRequest> detailList;
 }

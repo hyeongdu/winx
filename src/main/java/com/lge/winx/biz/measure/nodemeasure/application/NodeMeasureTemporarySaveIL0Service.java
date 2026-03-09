@@ -31,13 +31,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * IL0 Measure 임시저장 UseCase 구현.
- * <p>레벨별 분기: IL0 = measureOwner 또는 PMO/Admin, IL1 이상 = 모든 필수값 검증 + period 수정 불가 + PMO/Admin만.
+ * <p>레벨별 분기: IL0/IL1 = period 요청값 반영, IL2 이상 = startYear 고정 + endYear 확장만 허용(축소 불가) + PMO/Admin만.
  * 메저 히스토리(node_measure_history)는 initiative 변경 시 적재. measure_log는 적재하지 않음.</p>
  */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporarySaveIL0UseCase {
+
+    /** period 반영 정책: 요청 그대로 vs IL2 확장만(endYear 확장만 허용) */
+    private enum PeriodPolicy {
+        /** IL0, IL1: 요청의 startYear/endYear 그대로 반영 */
+        FROM_REQUEST,
+        /** IL2 이상: startYear는 measure 기존값, endYear는 확장만 허용(축소 시 예외) */
+        IL2_EXTEND_ONLY
+    }
 
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
@@ -57,49 +65,53 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         // 레벨별 접근 권한 검증(IL0=owner/PMO/Admin, IL1+=PMO/Admin만)
         validateTemporarySavePermissionByLevel(measure);
 
-        // 레벨에 따라 분기: IL0 전용 플로우 vs IL1 이상 전용 플로우
+        // 레벨에 따라 분기: IL0 / IL1 / IL2 이상
         if (MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode())) {
             return executeForIL0(request, measure, updId);
         }
-        return executeForIL1OrAbove(request, measure, updId);
+        if (MeasureLevelCode.IL1.getCode().equals(measure.getMeasureLevelCode())) {
+            return executeForIL1(request, measure, updId);
+        }
+        return executeForIL2OrAbove(request, measure, updId);
     }
 
     /** IL0 전용: 필수값 검증 없음, period 요청값 반영. 공통 저장 후 SysLog 미저장. */
     private Long executeForIL0(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
-        // 요청 initiative 또는 measure 기존 initiative 결정
         Long initiativeId = resolveInitiativeId(request, measure);
-        // 공통: 이름 중복 검사 → command 빌드 → update → initiative 변경 시 히스토리
-        applyTemporarySave(request, measure, initiativeId, false, updId);
+        applyTemporarySave(request, measure, initiativeId, PeriodPolicy.FROM_REQUEST, updId);
         return request.getMeasureId();
     }
 
-    /** IL1 이상 전용: 전체 필수값 검증, period 수정 불가. 공통 저장 후 IL2 이상일 때만 Process(02) 임시저장 SysLog 저장. */
-    private Long executeForIL1OrAbove(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
-        // IL1+ 호출 시 요청 필드 전체 필수(initiative, LE, CC, owner, period, name, type 등)
+    /** IL1 전용: 전체 필수값 검증, period 요청값 그대로 반영. 공통 저장 후 SysLog 미저장. */
+    private Long executeForIL1(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
         validateAllDataRequiredForIL0Request(request);
-        // 요청 initiative 또는 measure 기존 initiative 결정
         Long initiativeId = resolveInitiativeId(request, measure);
-        // 공통 저장(period는 measure 기존값 유지)
-        applyTemporarySave(request, measure, initiativeId, true, updId);
-        // IL2 이상일 때만 Process(02) 임시저장 SysLog 저장(detail=IDENTIFICATION)
+        applyTemporarySave(request, measure, initiativeId, PeriodPolicy.FROM_REQUEST, updId);
+        return request.getMeasureId();
+    }
+
+    /** IL2 이상 전용: 전체 필수값 검증, startYear 고정 + endYear 확장만 허용. 공통 저장 후 Process(02) 임시저장 SysLog 저장. */
+    private Long executeForIL2OrAbove(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
+        validateAllDataRequiredForIL0Request(request);
+        validateEndYearNotReduced(request, measure);
+        Long initiativeId = resolveInitiativeId(request, measure);
+        applyTemporarySave(request, measure, initiativeId, PeriodPolicy.IL2_EXTEND_ONLY, updId);
         saveTemporarySaveSysLogIfNeeded(measure.getMeasureLevelCode(), measure.getNodeBusinessId(), request.getMeasureId());
         return request.getMeasureId();
     }
 
     /**
      * 공통 임시저장 처리: 이름 중복 검사 → command 생성 → update → initiative 변경 시 히스토리 적재.
-     * IL1 이상이면 period는 measure 기존값 유지(isIL1OrAbove=true).
+     * period는 PeriodPolicy에 따라 반영(FROM_REQUEST=요청 그대로, IL2_EXTEND_ONLY=startYear 고정+endYear 확장만).
      */
     private void applyTemporarySave(
             SaveNodeMeasureTemporaryRequest request,
             NodeMeasure measure,
             Long initiativeId,
-            boolean isIL1OrAbove,
+            PeriodPolicy periodPolicy,
             String updId) {
-        // 동일 initiative 내 measure 이름 중복 시 MEASURE_EXIST
         validateNameNotDuplicate(request, measure, initiativeId);
-        // IL1+이면 period는 measure 기존값으로 고정
-        NodeMeasureTemporarySaveCommand command = buildTemporarySaveCommand(request, initiativeId, measure, isIL1OrAbove);
+        NodeMeasureTemporarySaveCommand command = buildTemporarySaveCommand(request, initiativeId, measure, periodPolicy);
         // IL0 스키마 기준 임시저장 update
         nodeMeasureCommandPort.updateTemporaryForIL0(request.getMeasureId(), command, updId);
         // initiative 변경 시 node_measure_history에 MOVE_NODE 이력 적재(measure_log 미적재)
@@ -134,6 +146,15 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             }
         }
         throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
+    }
+
+    /** IL2 이상: endYear 축소 불가. 요청 endYear가 measure 기존 endYear보다 작으면 INVALID_REQUEST */
+    private void validateEndYearNotReduced(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        Integer requestEndYear = request.getEndYear();
+        Integer measureEndYear = measure.getEndYear();
+        if (requestEndYear != null && measureEndYear != null && requestEndYear < measureEndYear) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
     }
 
     /** IL1 이상일 때만: 요청 필드 전체 필수. 하나라도 비어 있으면 INVALID_REQUEST */
@@ -185,18 +206,17 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     /**
      * IL0 임시저장용 command 생성.
      * staffing은 initiative 동일 시 measure 기준, 변경 시 initiative context 기준.
-     * IL1 이상이면 period(startYear/endYear)는 요청 무시하고 measure 기존값으로 고정.
+     * FROM_REQUEST: 요청의 startYear/endYear 그대로. IL2_EXTEND_ONLY: startYear는 measure 기존값, endYear는 요청값(확장만 허용, 검증은 호출 전 수행).
      */
     private NodeMeasureTemporarySaveCommand buildTemporarySaveCommand(
             SaveNodeMeasureTemporaryRequest request,
             Long initiativeId,
             NodeMeasure measure,
-            boolean isIL1OrAbove) {
+            PeriodPolicy periodPolicy) {
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
-        // IL1 이상이면 period는 요청 무시, measure 기존값으로 고정
-        if (isIL1OrAbove) {
+        if (periodPolicy == PeriodPolicy.IL2_EXTEND_ONLY) {
             command.setStartYear(measure.getStartYear());
-            command.setEndYear(measure.getEndYear());
+            command.setEndYear(request.getEndYear());
         }
         // initiative 동일 시: staffing은 measure 기준
         if (Objects.equals(initiativeId, measure.getNodeInitiativeId())) {

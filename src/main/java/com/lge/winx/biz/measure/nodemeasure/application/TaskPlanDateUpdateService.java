@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
 import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -16,6 +17,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,14 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
         private final MeasureTaskCommandPort measureTaskCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
+
+        @Override
+        public void updateTaskPlanDate(Long measureId, Map<Long, TaskPlanDateChangeDto> changes) {
+                // TODO: 나중에 구현. 수정·추가 건만 action/startDate/endDate 기준으로 전달됨.
+                if (changes != null && !changes.isEmpty()) {
+                        log.info("updateTaskPlanDate(by changes): measureId={}, count={}", measureId, changes.size());
+                }
+        }
 
         @Override
         public void updateTaskPlanDate(Long measureId, List<TaskPlanItemRequest> taskPlanList) {
