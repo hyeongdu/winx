@@ -3,9 +3,11 @@ package com.lge.winx.biz.measure.dashboard.api;
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
+import com.lge.winx.biz.measure.dashboard.application.port.DashboardTargetViewQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,6 +32,7 @@ public class DashboardQueryController {
     private final DashboardMeasuresQueryUseCase dashboardMeasuresQueryUseCase;
     private final DashboardModuleTrendsQueryUseCase dashboardModuleTrendsQueryUseCase;
     private final DashboardProgressViewQueryUseCase dashboardProgressViewQueryUseCase;
+    private final DashboardTargetViewQueryUseCase dashboardTargetViewQueryUseCase;
 
     @GetMapping("/business-home/common")
     @Operation(
@@ -106,5 +109,29 @@ public class DashboardQueryController {
             @RequestParam(required = false) Long initiativeId) {
         return dashboardProgressViewQueryUseCase.getProgressView(
                 businessId, year, currency, moduleId, workstreamId, projectId, initiativeId);
+    }
+
+    @GetMapping("/target-view")
+    @Operation(
+            summary = "Target View 대시보드 조회",
+            description = "Target View의 Potential Trend, Potential by Module, Potential Trend Table 데이터를 조회합니다. "
+                    + "year는 옵션이며 currentYear(Asia/Seoul)만 지원합니다. "
+                    + "year가 currentYear와 다르면 400(INVALID_REQUEST)을 반환합니다. "
+                    + "periodType은 MONTH 또는 QUARTER이며, quarter는 3개월 단위(Q1~Q4) 합계로 계산합니다. "
+                    + "통화 변환은 기존 대시보드와 동일한 환율 계산 규칙을 사용합니다. "
+                    + "모듈 목록은 활성 모듈 전체를 반환하고, 데이터가 없는 모듈은 0으로 채워 응답합니다. "
+                    + "diff는 potential - target(부호 포함)으로 계산됩니다.")
+    public TargetViewResponse getTargetView(
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull
+            @RequestParam Long businessId,
+            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하며 다르면 400(INVALID_REQUEST)", example = "2026")
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "조회 통화 코드", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
+            @Parameter(description = "집계 주기(MONTH|QUARTER, 대소문자 허용)", example = "MONTH")
+            @NotNull
+            @RequestParam String periodType) {
+        return dashboardTargetViewQueryUseCase.getTargetView(businessId, year, currency, periodType);
     }
 }
