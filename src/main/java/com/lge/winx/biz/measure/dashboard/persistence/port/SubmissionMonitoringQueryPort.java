@@ -7,7 +7,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface SubmissionMonitoringQueryPort {
 
-    DeadlineSettingRow findLatestActiveDeadline(Long businessId);
+    DeadlineSettingRow findEffectiveDeadline(Long businessId, int year, int month);
 
     List<ActiveModuleRow> findActiveModules(Long businessId);
 

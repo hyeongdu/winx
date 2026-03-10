@@ -26,6 +26,19 @@ public class SubmissionMonitoringSubmissionPageResponse {
     @Schema(description = "목록 데이터")
     private List<Item> items = new ArrayList<>();
 
+    public static SubmissionMonitoringSubmissionPageResponse of(
+            OffsetDateTime asOf,
+            Scope scope,
+            Page page,
+            List<Item> items) {
+        SubmissionMonitoringSubmissionPageResponse response = new SubmissionMonitoringSubmissionPageResponse();
+        response.setAsOf(asOf);
+        response.setScope(scope);
+        response.setPage(page);
+        response.setItems(items == null ? new ArrayList<>() : items);
+        return response;
+    }
+
     @Getter
     @Setter
     @Schema(description = "조회 스코프 정보")
@@ -50,6 +63,31 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private Long measureId;
         @Schema(description = "키워드")
         private String keyword;
+
+        public static Scope of(
+                Long businessId,
+                Integer year,
+                Integer month,
+                SubmissionStatus submissionStatus,
+                Long moduleId,
+                Long workstreamId,
+                Long projectId,
+                Long initiativeId,
+                Long measureId,
+                String keyword) {
+            Scope scope = new Scope();
+            scope.setBusinessId(businessId);
+            scope.setYear(year);
+            scope.setMonth(month);
+            scope.setSubmissionStatus(submissionStatus);
+            scope.setModuleId(moduleId);
+            scope.setWorkstreamId(workstreamId);
+            scope.setProjectId(projectId);
+            scope.setInitiativeId(initiativeId);
+            scope.setMeasureId(measureId);
+            scope.setKeyword(keyword);
+            return scope;
+        }
     }
 
     @Getter
@@ -64,6 +102,19 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private Long totalElements;
         @Schema(description = "전체 페이지 수")
         private Integer totalPages;
+
+        public static Page of(
+                Integer page,
+                Integer size,
+                Long totalElements,
+                Integer totalPages) {
+            Page pageDto = new Page();
+            pageDto.setPage(page);
+            pageDto.setSize(size);
+            pageDto.setTotalElements(totalElements);
+            pageDto.setTotalPages(totalPages);
+            return pageDto;
+        }
     }
 
     @Getter
