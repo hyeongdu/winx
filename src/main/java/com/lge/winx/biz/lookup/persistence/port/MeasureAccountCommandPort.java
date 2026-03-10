@@ -3,6 +3,7 @@ package com.lge.winx.biz.lookup.persistence.port;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Measure Account 등록/수정용 Port.
@@ -47,6 +48,12 @@ public interface MeasureAccountCommandPort {
     MeasureAccount save(MeasureAccount entity);
 
     Optional<MeasureAccount> findByCode(String code);
+
+    /** 코드 목록으로 계정 목록 조회 (시스템 예약 4개 계정의 name/name_en 중복 방지용). */
+    List<MeasureAccount> findByCodeIn(List<String> codes);
+
+    /** 시스템 예약 4개 계정(AC0001, AC0145, AC0146, AC0000)의 name/name_en을 DB에서 조회해 소문자 Set 반환. excludeCode 있으면 해당 코드 제외(수정 시 자기 자신 제외). */
+    Set<String> getSystemReservedNameAndNameEnLower(String excludeCode);
 
     /** AC0000(기타 KPI)의 sortOrder. 없으면 null. */
     Optional<Integer> getOtherKpiSortOrder();

@@ -1,11 +1,14 @@
 package com.lge.winx.biz.lookup.persistence.adapter;
 
-import com.lge.winx.biz.lookup.LookupConstants;
+import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;
 import com.lge.winx.biz.lookup.persistence.repository.MeasureAccountJpaRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
@@ -74,8 +77,28 @@ public class MeasureAccountCommandAdapter implements MeasureAccountCommandPort {
     }
 
     @Override
+    public List<MeasureAccount> findByCodeIn(List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
+        return measureAccountJpaRepository.findAllById(codes);
+    }
+
+    @Override
+    public Set<String> getSystemReservedNameAndNameEnLower(String excludeCode) {
+        List<String> codes = MeasureAccountExcludedFromManagement.getCodes();
+        return measureAccountJpaRepository.findAllById(codes).stream()
+                .filter(e -> excludeCode == null || !excludeCode.equals(e.getCode()))
+                .flatMap(e -> Stream.of(
+                        e.getName() != null && !e.getName().isBlank() ? e.getName().trim().toLowerCase() : null,
+                        e.getNameEn() != null && !e.getNameEn().isBlank() ? e.getNameEn().trim().toLowerCase() : null))
+                .filter(s -> s != null)
+                .collect(Collectors.toSet());
+    }
+
+    @Override
     public Optional<Integer> getOtherKpiSortOrder() {
-        return measureAccountJpaRepository.findById(LookupConstants.MEASURE_ACCOUNT_OTHER_KPI_CODE)
+        return measureAccountJpaRepository.findById(MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode())
                 .map(MeasureAccount::getSortOrder);
     }
 

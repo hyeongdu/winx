@@ -32,8 +32,8 @@ public interface MeasureAccountJpaRepository extends JpaRepository<MeasureAccoun
 
     boolean existsByNameEnIgnoreCaseAndCodeNot(String nameEn, String code);
 
-    /** level=1 행들만 sortOrder 오름차순, 동일 시 기타 KPI(AC0000)는 맨 뒤. level 1 순서 재부여(1..n) 시 사용. */
-    @Query("SELECT e FROM MeasureAccount e WHERE e.level = 1 ORDER BY e.sortOrder ASC, CASE WHEN e.code = 'AC0000' THEN 1 ELSE 0 END ASC")
+    /** level=1 행들만: Not Applicable(AC0001) 맨 앞, 그 다음 sortOrder 오름차순, 기타 KPI(AC0000) 맨 뒤. level 1 순서 재부여(1..n) 시 사용. */
+    @Query("SELECT e FROM MeasureAccount e WHERE e.level = 1 ORDER BY CASE WHEN e.code = 'AC0001' THEN 0 ELSE 1 END ASC, e.sortOrder ASC, CASE WHEN e.code = 'AC0000' THEN 1 ELSE 0 END ASC")
     List<MeasureAccount> findLevel1OrderBySortOrderAscOtherKpiLast();
 
     /** 같은 부모(parentCode) 밑 자식(level 2)만 sortOrder 오름차순. level 2 순서 재부여(1..n) 시 사용. */

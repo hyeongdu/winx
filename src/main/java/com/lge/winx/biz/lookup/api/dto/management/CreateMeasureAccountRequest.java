@@ -1,6 +1,7 @@
 package com.lge.winx.biz.lookup.api.dto.management;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -29,7 +30,8 @@ public class CreateMeasureAccountRequest {
     private String nameEn;
 
     @NotNull
-    @Schema(description = "정렬 순서 (필수). 기타 KPI(AC0000)보다 작아야 함", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Min(1)
+    @Schema(description = "정렬 순서 (필수, 1 이상). 0 미만·0 불가. 기타 KPI(AC0000)보다 작아야 함", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer sortOrder;
 
     @Schema(description = "합계 여부", example = "false")
