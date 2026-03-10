@@ -40,4 +40,18 @@ public class MeasureAccountManagementQueryService implements MeasureAccountManag
                 .collect(Collectors.toMap(MeasureAccount::getCode, p -> p));
         return page.map(e -> mapper.toMeasureAccountResponse(e, parentByCode.get(e.getParentCode())));
     }
+
+    @Override
+    public List<MeasureAccountManagementResponse> getMeasureAccountForManagementAll(MeasureAccountListFilter filter) {
+        List<MeasureAccount> content = measureAccountManagementQueryPort.findMeasureAccountForManagementAll(filter);
+        Set<String> parentCodes = content.stream()
+                .filter(e -> e.getLevel() != null && e.getLevel() == 2 && e.getParentCode() != null)
+                .map(MeasureAccount::getParentCode)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> parentByCode = measureAccountManagementQueryPort.findMeasureAccountsByCodeIn(parentCodes).stream()
+                .collect(Collectors.toMap(MeasureAccount::getCode, p -> p));
+        return content.stream()
+                .map(e -> mapper.toMeasureAccountResponse(e, parentByCode.get(e.getParentCode())))
+                .toList();
+    }
 }

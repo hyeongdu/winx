@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.application.dto.MeasureAccountCreateCommand;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountCreateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;
+import java.util.Set;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -55,6 +56,15 @@ public class MeasureAccountCreateService implements MeasureAccountCreateUseCase 
         }
         if (command.getNameEn() != null && !command.getNameEn().isBlank()
                 && measureAccountCommandPort.existsByNameEnIgnoreCase(command.getNameEn())) {
+            throw new CustomApiException(BaseErrorCode.LOOKUP_DUPLICATE_NAME_EN);
+        }
+        // 시스템 예약 4개 계정(AC0001, AC0145, AC0146, AC0000)의 name/name_en과 겹치면 등록 불가
+        Set<String> reservedNamesLower = measureAccountCommandPort.getSystemReservedNameAndNameEnLower(null);
+        if (reservedNamesLower.contains(command.getName().trim().toLowerCase())) {
+            throw new CustomApiException(BaseErrorCode.LOOKUP_DUPLICATE_NAME);
+        }
+        if (command.getNameEn() != null && !command.getNameEn().isBlank()
+                && reservedNamesLower.contains(command.getNameEn().trim().toLowerCase())) {
             throw new CustomApiException(BaseErrorCode.LOOKUP_DUPLICATE_NAME_EN);
         }
         if (command.getLevel() != null && command.getLevel() == 2 && (command.getParentCode() == null || command.getParentCode().isBlank())) {

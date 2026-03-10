@@ -3,6 +3,7 @@ package com.lge.winx.biz.lookup.application;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
+import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
@@ -74,6 +75,7 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     @Override
     public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang) {
         List<MeasureAccount> flat = lookUpCodeQueryPort.getActiveMeasureAccount();
+        flat = excludeForNormalTree(flat);
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
@@ -83,6 +85,7 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     @Override
     public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Boolean isActive) {
         List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive);
+        flat = excludeForNormalTree(flat);
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
@@ -92,10 +95,63 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
     @Override
     public List<LookupCodeTreeNodeResponse> getMeasureAccount(String lang, Long nodeBusinessId, Boolean isActive) {
         List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive, nodeBusinessId);
+        flat = excludeForNormalTree(flat);
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
         return buildAccountTree(nodes);
+    }
+
+    @Override
+    public List<LookupCodeTreeNodeResponse> getMeasureOhAccount(String lang) {
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getActiveMeasureAccount();
+        flat = excludeForOhTree(flat);
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
+                .map(e -> toTreeNode(e, lang))
+                .toList();
+        return buildAccountTree(nodes);
+    }
+
+    @Override
+    public List<LookupCodeTreeNodeResponse> getMeasureOhAccount(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive, nodeBusinessId);
+        flat = excludeForOhTree(flat);
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
+                .map(e -> toTreeNode(e, lang))
+                .toList();
+        return buildAccountTree(nodes);
+    }
+
+    @Override
+    public List<LookupCodeTreeNodeResponse> getMeasureAccountExcludeSystemCodes(String lang, Long nodeBusinessId, Boolean isActive) {
+        List<MeasureAccount> flat = lookUpCodeQueryPort.getMeasureAccountByIsActive(isActive, nodeBusinessId);
+        flat = excludeForByActive(flat);
+        List<LookupCodeTreeNodeResponse> nodes = flat.stream()
+                .map(e -> toTreeNode(e, lang))
+                .toList();
+        return buildAccountTree(nodes);
+    }
+
+    private List<MeasureAccount> excludeForByActive(List<MeasureAccount> flat) {
+        List<String> excludeCodes = MeasureAccountExcludedFromManagement.getCodes();
+        return flat.stream()
+                .filter(e -> !excludeCodes.contains(e.getCode()))
+                .toList();
+    }
+
+    private List<MeasureAccount> excludeForNormalTree(List<MeasureAccount> flat) {
+        String notApplicableCode = MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode();
+        return flat.stream()
+                .filter(e -> !notApplicableCode.equals(e.getCode()))
+                .toList();
+    }
+
+    private List<MeasureAccount> excludeForOhTree(List<MeasureAccount> flat) {
+        String othersKpisCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode();
+        String othersKpisChildCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        return flat.stream()
+                .filter(e -> !othersKpisCode.equals(e.getCode()) && !othersKpisChildCode.equals(e.getCode()))
+                .toList();
     }
 
     private List<LookupCodeTreeNodeResponse> buildAccountTree(List<LookupCodeTreeNodeResponse> nodes) {

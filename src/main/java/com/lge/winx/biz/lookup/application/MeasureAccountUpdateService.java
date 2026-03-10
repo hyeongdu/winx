@@ -1,7 +1,7 @@
 package com.lge.winx.biz.lookup.application;
 
-import com.lge.winx.biz.lookup.LookupConstants;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountUpdateCommand;
+import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountUpdateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;
@@ -9,6 +9,7 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,11 +110,24 @@ public class MeasureAccountUpdateService implements MeasureAccountUpdateUseCase 
         }
         MeasureAccount entity = measureAccountCommandPort.findByCode(code)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.LOOKUP_NOT_FOUND));
-        boolean isOtherKpi = LookupConstants.MEASURE_ACCOUNT_OTHER_KPI_CODE.equals(code);
+        // 시스템 예약 4개 계정(AC0001, AC0145, AC0146, AC0000)의 name/name_en과 겹치면 수정 불가 (수정 대상 자신 제외)
+        Set<String> reservedNamesLower = measureAccountCommandPort.getSystemReservedNameAndNameEnLower(code);
+        if (reservedNamesLower.contains(command.getName().trim().toLowerCase())) {
+            throw new CustomApiException(BaseErrorCode.LOOKUP_DUPLICATE_NAME);
+        }
+        if (command.getNameEn() != null && !command.getNameEn().isBlank()
+                && reservedNamesLower.contains(command.getNameEn().trim().toLowerCase())) {
+            throw new CustomApiException(BaseErrorCode.LOOKUP_DUPLICATE_NAME_EN);
+        }
+        boolean isOtherKpiParent = MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(code);
+        boolean isOtherKpiChild = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(code);
+        boolean isNotApplicableOrChild = MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode().equals(code)
+                || MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode().equals(entity.getParentCode());
+        boolean sortLocked = isOtherKpiParent || isOtherKpiChild || isNotApplicableOrChild;
         entity.setName(command.getName());
         entity.setNameEn(command.getNameEn());
         entity.setIsActive(command.getIsActive());
-        if (!isOtherKpi) {
+        if (!sortLocked) {
             // 클라이언트가 요청한 sortOrder를 보정 없이 그대로 사용 (기타 KPI보다 뒤로 두라는 제한 없음)
             int newSort = command.getSortOrder();
             if (entity.getSortOrder() != null && !entity.getSortOrder().equals(newSort)) {
@@ -131,7 +145,8 @@ public class MeasureAccountUpdateService implements MeasureAccountUpdateUseCase 
         entity.setUpdId(ContextInfoUtil.getContextMemberNoToString());
         entity.setUpdDtm(AppClock.nowDateTime());
         measureAccountCommandPort.save(entity);
-        if (entity.getLevel() != null && entity.getLevel() == 1 && !isOtherKpi) {
+        boolean isNotApplicableParent = MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode().equals(code);
+        if (entity.getLevel() != null && entity.getLevel() == 1 && !isOtherKpiParent && !isNotApplicableParent) {
             ensureOtherKpiLast();
         } else if (entity.getLevel() != null && entity.getLevel() == 2 && entity.getParentCode() != null && !entity.getParentCode().isBlank()) {
             renumberSiblings(entity.getParentCode());
@@ -140,7 +155,7 @@ public class MeasureAccountUpdateService implements MeasureAccountUpdateUseCase 
     }
 
     /**
-     * level 1 행들을 현재 순서대로 1..n 재부여. 기타 KPI(AC0000)는 항상 맨 뒤(n번)가 됨.
+     * level 1 행들을 현재 순서대로 1..n 재부여. Not Applicable(AC0001)은 항상 1번, 기타 KPI(AC0000)는 항상 맨 뒤(n번).
      */
     private void ensureOtherKpiLast() {
         String updId = ContextInfoUtil.getContextMemberNoToString();

@@ -169,7 +169,7 @@ public class LookUpCodeManagementCommandController {
         return BaseResDto.success(response);
     }
 
-    @Operation(summary = "Measure Account 수정", description = "name, nameEn, sortOrder, isActive만 수정. level 1은 level 1만 밀고 수정 후 1..n 재부여(기타 KPI=맨 뒤). level 2는 같은 부모만 밀고 수정 후 해당 부모 밑 1..n 재부여. AC0000(기타 KPI)은 sortOrder 변경 불가.")
+    @Operation(summary = "Measure Account 수정", description = "name, nameEn, sortOrder, isActive만 수정. sortOrder는 1 이상만 허용(0 불가). level 1은 level 1만 밀고 수정 후 1..n 재부여(Not Applicable=1번, 기타 KPI=맨 뒤). level 2는 같은 부모만 밀고 수정 후 해당 부모 밑 1..n 재부여. AC0001(Not Applicable) 및 그 자식, AC0000/AC0146(기타 KPI)은 sortOrder 변경 불가.")
     @PostMapping("/measure-account/{code}")
     public BaseResDto<LookupCommandResponse> updateMeasureAccount(
             @Parameter(description = "Measure Account 코드") @PathVariable String code,

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.lookup.persistence.adapter;
 
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
+import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.QMeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountManagementQueryPort;
@@ -91,6 +92,27 @@ public class MeasureAccountManagementQueryAdapter implements MeasureAccountManag
     }
 
     @Override
+    public List<MeasureAccount> findMeasureAccountForManagementAll(MeasureAccountListFilter filter) {
+        QMeasureAccount child = QMeasureAccount.measureAccount;
+        QMeasureAccount parent = new QMeasureAccount("parent");
+        BooleanExpression where = predicate(filter);
+        NumberExpression<Integer> parentSortKey = Expressions.numberTemplate(
+                Integer.class, "COALESCE({0}, {1})", parent.sortOrder, child.sortOrder);
+        List<OrderSpecifier<?>> orderSpecifiers = List.of(
+                parentSortKey.asc(),
+                child.level.asc(),
+                child.sortOrder.asc(),
+                child.isActive.asc());
+        return queryFactory
+                .select(child)
+                .from(child)
+                .leftJoin(parent).on(child.parentCode.eq(parent.code))
+                .where(where)
+                .orderBy(orderSpecifiers.toArray(new OrderSpecifier[0]))
+                .fetch();
+    }
+
+    @Override
     public List<MeasureAccount> findMeasureAccountsByCodeIn(Collection<String> codes) {
         if (codes == null || codes.isEmpty()) {
             return List.of();
@@ -117,6 +139,10 @@ public class MeasureAccountManagementQueryAdapter implements MeasureAccountManag
             BooleanExpression cond = q.isActive.eq(filter.getIsActive());
             where = where != null ? where.and(cond) : cond;
         }
+
+        BooleanExpression excludeCodesCond = q.code.notIn(MeasureAccountExcludedFromManagement.getCodes());
+        where = where != null ? where.and(excludeCodesCond) : excludeCodesCond;
+
         return where != null ? where : Expressions.booleanTemplate("true");
     }
 }
