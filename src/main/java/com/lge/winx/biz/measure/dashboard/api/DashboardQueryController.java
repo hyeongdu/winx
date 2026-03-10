@@ -153,10 +153,9 @@ public class DashboardQueryController {
             @Parameter(description = "집계 주기(MONTH|QUARTER, 대소문자 허용)", example = "MONTH")
             @NotNull
             @RequestParam String periodType,
-            @Parameter(description = "조회 주기 번호(MONTH:1~12, QUARTER:1~4)", example = "3")
-            @NotNull
-            @RequestParam Integer periodNo,
-            @Parameter(description = "모듈 ID(옵션, 미입력 시 Total 기준)", example = "1")
+            @Parameter(description = "조회 주기 번호(MONTH:1~12, QUARTER:1~4, 미입력 시 연간 기준)")
+            @RequestParam(required = false) Integer periodNo,
+            @Parameter(description = "모듈 ID(옵션, 미입력 시 Total 기준)")
             @RequestParam(required = false) Long moduleId,
             @Parameter(description = "다음 조회용 커서(직전 응답의 nextCursor)", example = "M068607")
             @RequestParam(required = false) String cursor,

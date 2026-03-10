@@ -164,8 +164,18 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
         if (pageSize < 1) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "size must be >= 1.");
         }
-        int fromMonth = resolvedPeriodType == TargetViewPeriodType.MONTH ? periodNo : ((periodNo - 1) * 3 + 1);
-        int toMonth = resolvedPeriodType == TargetViewPeriodType.MONTH ? periodNo : (periodNo * 3);
+        int fromMonth;
+        int toMonth;
+        if (periodNo == null) {
+            fromMonth = 1;
+            toMonth = 12;
+        } else if (resolvedPeriodType == TargetViewPeriodType.MONTH) {
+            fromMonth = periodNo;
+            toMonth = periodNo;
+        } else {
+            fromMonth = ((periodNo - 1) * 3 + 1);
+            toMonth = (periodNo * 3);
+        }
         DashboardTargetViewQueryPort.MeasureListSlice sliceQueryResult =
                 dashboardTargetViewQueryPort.findTargetViewMeasureSlice(
                         businessId, resolvedYear, moduleId, fromMonth, toMonth, cursor, pageSize);
@@ -280,7 +290,7 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
 
     private void validatePeriodNo(TargetViewPeriodType periodType, Integer periodNo) {
         if (periodNo == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "periodNo is required.");
+            return;
         }
         int max = periodType == TargetViewPeriodType.MONTH ? 12 : 4;
         if (periodNo < 1 || periodNo > max) {

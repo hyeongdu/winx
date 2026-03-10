@@ -155,4 +155,17 @@ class DashboardTargetViewQueryServiceTest {
         assertThrows(CustomApiException.class, () -> dashboardTargetViewQueryService.getTargetViewMeasures(
                 10L, currentYear, "QUARTER", 5, null, null, 20));
     }
+
+    @Test
+    void getTargetViewMeasures_whenPeriodNoNull_usesAnnualRange() {
+        int currentYear = AppClock.nowDateTime().getYear();
+        when(dashboardTargetViewQueryPort.findTargetViewMeasureSlice(10L, currentYear, null, 1, 12, null, 20))
+                .thenReturn(new DashboardTargetViewQueryPort.MeasureListSlice(false, null, List.of()));
+
+        TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
+                10L, currentYear, "MONTH", null, null, null, 20);
+
+        assertThat(response.getItems()).isEmpty();
+        assertThat(response.getScope().getPeriodNo()).isNull();
+    }
 }
