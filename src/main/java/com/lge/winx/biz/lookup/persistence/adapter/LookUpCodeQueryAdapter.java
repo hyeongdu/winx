@@ -220,4 +220,28 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
     public Optional<MeasureAccount> findMeasureAccountByCode(String code) {
         return measureAccountJpaRepository.findById(code);
     }
+
+    @Override
+    public Optional<MeasureType> findMeasureTypeByNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return measureTypeJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
+    }
+
+    @Override
+    public Optional<MeasureFrequency> findMeasureFrequencyByNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return measureFrequencyJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
+    }
+
+    @Override
+    public Optional<MeasureAccount> findMeasureAccountByNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return measureAccountJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
+    }
 }

@@ -22,6 +22,8 @@ public interface MeasureFrequencyJpaRepository extends JpaRepository<MeasureFreq
 
     Optional<MeasureFrequency> findFirstByCodeStartingWithOrderByCodeDesc(String prefix);
 
+    Optional<MeasureFrequency> findFirstByNameEnIgnoreCase(String nameEn);
+
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameEnIgnoreCase(String nameEn);

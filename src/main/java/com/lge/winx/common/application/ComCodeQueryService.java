@@ -5,8 +5,14 @@ import com.lge.winx.common.api.dto.ComGroupCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
+import com.lge.winx.common.persistence.entity.CostCenter;
+import com.lge.winx.common.persistence.entity.LegalEntity;
+import com.lge.winx.common.enums.ComCodeGroup;
 import com.lge.winx.common.persistence.port.ComCodeQueryPort;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +74,57 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
                 .findFirst()
                 .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
                 .orElse(null);
+    }
+
+    @Override
+    public Optional<String> getCodeByGroupCodeAndNameEn(String groupCode, String nameEn) {
+        return comCodeQueryPort.findCodeByGroupCodeAndNameEn(groupCode, nameEn)
+                .map(ComCode::getCode);
+    }
+
+    @Override
+    public Optional<String> getLegalEntityCodeByNameEn(String nameEn) {
+        return comCodeQueryPort.findLegalEntityByNameEn(nameEn)
+                .map(LegalEntity::getCode);
+    }
+
+    @Override
+    public Optional<String> getCostCenterCodeByNameEn(String nameEn) {
+        return comCodeQueryPort.findCostCenterByNameEn(nameEn)
+                .map(CostCenter::getCode);
+    }
+
+    @Override
+    public Map<String, String> getLegalEntityNameEnToCodeMap() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (LegalEntity e : comCodeQueryPort.findActiveLegalEntities()) {
+            if (e.getNameEn() != null && !e.getNameEn().isBlank()) {
+                map.put(e.getNameEn().trim().toLowerCase(), e.getCode());
+            }
+        }
+        return map;
+    }
+
+    @Override
+    public Map<String, String> getCostCenterNameEnToCodeMap() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (CostCenter e : comCodeQueryPort.findActiveCostCenters()) {
+            if (e.getNameEn() != null && !e.getNameEn().isBlank()) {
+                map.put(e.getNameEn().trim().toLowerCase(), e.getCode());
+            }
+        }
+        return map;
+    }
+
+    @Override
+    public Map<String, String> getTaskStatusNameEnToCodeMap() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (ComCode e : comCodeQueryPort.findActiveCodesByGroupCode(ComCodeGroup.TASK_STATUS_CODE.getGroupCode())) {
+            if (e.getNameEn() != null && !e.getNameEn().isBlank()) {
+                map.put(e.getNameEn().trim().toLowerCase(), e.getCode());
+            }
+        }
+        return map;
     }
 
     private boolean isEnglish(String lang) {

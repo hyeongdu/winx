@@ -41,4 +41,7 @@ public class SaveNodeMeasureTemporaryRequest {
 
     @Schema(description = "Measure Type 코드")
     private String measureTypeCode;
+
+    @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
+    private String currency;
 }

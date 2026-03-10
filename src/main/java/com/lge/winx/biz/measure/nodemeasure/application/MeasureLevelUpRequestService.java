@@ -43,7 +43,7 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
             case IL1 -> {
                 measureLevelUpPort.updateMeasureLevelCode(nodeMeasureId, code);
                 measureLevelChangeHistoryUseCase.changeLevel(nodeMeasureId, code);
-                measureStatusPort.updateMeasureStatusCode(nodeMeasureId, ComMeasureStatusCode.START.getCode());  // READY -> START 전환
+                measureStatusPort.updateMeasureStatusCode(nodeMeasureId, ComMeasureStatusCode.START.getCode());  // Ready -> START 전환
                 measureStatusChangeHistoryUseCase.saveMeasureStatusChangeToHistory(nodeMeasureId);
             }
             case IL2 -> {

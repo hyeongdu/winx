@@ -101,7 +101,7 @@ class MySubmissionMeasureListServiceTest {
 
         MySubmissionMeasureItemResponse res1 = result.get(0);
         assertThat(res1.getMeasureId()).isEqualTo(10L);
-        assertThat(res1.getMeasureStatus()).isEqualTo("Start");
+        assertThat(res1.getMeasureStatus()).isEqualTo("Started");
         assertThat(res1.getIsSubmitted()).isTrue();
         assertThat(res1.getComment()).isEqualTo("2월 실적 반영 완료");
 

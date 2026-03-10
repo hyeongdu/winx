@@ -3,7 +3,6 @@ package com.lge.winx.biz.syslog.application;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.syslog.application.dto.SystemLogSaveCommand;
-import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.biz.syslog.application.port.MeasureListCompleteSystemLogUseCase;
 import com.lge.winx.biz.syslog.application.port.SaveSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
@@ -32,7 +31,7 @@ public class MeasureListCompleteSystemLogService implements MeasureListCompleteS
     public void save(Long nodeMeasureId, Long nodeBusinessId) {
         String regId = ContextInfoUtil.getContextMemberNoToString();
         String roleName = resolveRoleName(nodeBusinessId);
-        String statusName = ComMeasureStatusCode.COMPLETED.getName();
+        String statusName = "Completion";
         String logDetail = roleName + " " + statusName;
         String logDetailEn = roleName + " " + statusName;
 

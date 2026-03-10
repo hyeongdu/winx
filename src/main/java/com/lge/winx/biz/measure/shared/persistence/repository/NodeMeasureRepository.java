@@ -84,7 +84,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
                         "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
                         "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
-                        "n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+                        "n.currencyCode = :currencyCode, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
         int updateTemporary(@Param("id") Long id,
                         @Param("nodeInitiativeId") Long nodeInitiativeId,
                         @Param("name") String name,
@@ -98,6 +98,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("startYear") Integer startYear,
                         @Param("endYear") Integer endYear,
                         @Param("measureTypeCode") String measureTypeCode,
+                        @Param("currencyCode") String currencyCode,
                         @Param("updId") String updId,
                         @Param("updDtm") LocalDateTime updDtm);
 

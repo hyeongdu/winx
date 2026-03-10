@@ -17,6 +17,7 @@ public class NodeMeasureMapper {
         nodeMeasure.setMeasureLevelCode(command.getMeasureLevelCode());
         nodeMeasure.setNodeInitiativeId(command.getInitiativeId());
         nodeMeasure.setMeasureOwnerId(command.getOwnerId());
+        nodeMeasure.setCurrencyCode(command.getCurrencyCode() != null ? command.getCurrencyCode() : "KRW");
         nodeMeasure.setPmoId(command.getPmoId());
         nodeMeasure.setModuleLeaderId(command.getModuleLeaderId());
         nodeMeasure.setModuleControllerId(command.getModuleControllerId());
