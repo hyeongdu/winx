@@ -20,6 +20,11 @@ public class MeasurePotentialQueryAdapter implements MeasurePotentialQueryPort {
     }
 
     @Override
+    public Optional<MeasurePotential> findActiveByNodeMeasureIdAndTrackingId(Long nodeMeasureId, Integer trackingId) {
+        return measurePotentialRepository.findByNodeMeasureIdAndTrackingIdAndIsActiveTrue(nodeMeasureId, trackingId);
+    }
+
+    @Override
     public Optional<Integer> findMaxTrackingIdByNodeMeasureId(Long nodeMeasureId) {
         return measurePotentialRepository.findMaxTrackingIdByNodeMeasureId(nodeMeasureId);
     }

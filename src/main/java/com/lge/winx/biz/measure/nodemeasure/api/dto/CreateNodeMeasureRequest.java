@@ -40,6 +40,9 @@ public class CreateNodeMeasureRequest {
     @Schema(description = "Measure Owner ID")
     private Long measureOwnerId;
 
+    @Schema(description = "Currency code (KRW, USD, EUR). Default KRW if blank.")
+    private String currency;
+
     @Schema(description = "PMO ID")
     private Long pmoId;
 

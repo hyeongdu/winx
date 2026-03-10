@@ -12,10 +12,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ComMeasureStatusCode {
 
-    START("00", "Start"),
+    /** 메저 시작 상태 */
+    START("00", "Started"),
+    /** 메저 완료 상태 */
     COMPLETED("01", "Completed"),
-    DROP("02", "Drop"),
-    Ready("04", "Ready"),
+    /** 메저 드랍 상태 */
+    DROP("02", "Dropped"),
+    /** 메저 생성 상태 */
+    Ready("04", "Not Started"),
     ;
 
     private final String code;

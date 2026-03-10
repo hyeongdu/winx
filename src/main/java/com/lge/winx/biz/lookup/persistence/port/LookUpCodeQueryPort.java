@@ -46,9 +46,18 @@ public interface LookUpCodeQueryPort {
 
     Optional<MeasureType> findMeasureTypeByCode(String code);
 
+    /** name_en으로 Measure Type 1건 조회 (Mass Upload 영문 → code 매칭). */
+    Optional<MeasureType> findMeasureTypeByNameEn(String nameEn);
+
     Optional<MeasureFrequency> findMeasureFrequencyByCode(String code);
+
+    /** name_en으로 Measure Frequency 1건 조회 (Mass Upload 영문 → code 매칭). */
+    Optional<MeasureFrequency> findMeasureFrequencyByNameEn(String nameEn);
 
     Optional<MeasureCustomized> findMeasureCustomizedByCode(String code);
 
     Optional<MeasureAccount> findMeasureAccountByCode(String code);
+
+    /** name_en으로 계정 1건 조회 (Mass Upload Account2 → account_code 매칭). */
+    Optional<MeasureAccount> findMeasureAccountByNameEn(String nameEn);
 }

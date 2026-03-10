@@ -5,6 +5,7 @@ import com.lge.winx.common.persistence.entity.ComGroupCode;
 import com.lge.winx.common.persistence.entity.CostCenter;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import java.util.List;
+import java.util.Optional;
 
 public interface ComCodeQueryPort {
 
@@ -12,11 +13,17 @@ public interface ComCodeQueryPort {
 
     List<ComCode> findActiveCodesByGroupCodeAndCodeIn(String groupCode, List<String> codes);
 
+    Optional<ComCode> findCodeByGroupCodeAndNameEn(String groupCode, String nameEn);
+
     List<ComGroupCode> findAllActiveGroupCodes();
 
     List<LegalEntity> findActiveLegalEntities();
 
     List<CostCenter> findActiveCostCenters();
+
+    Optional<LegalEntity> findLegalEntityByNameEn(String nameEn);
+
+    Optional<CostCenter> findCostCenterByNameEn(String nameEn);
 
     List<LegalEntity> findLegalEntitiesByCodes(List<String> codes);
 

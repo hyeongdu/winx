@@ -4,7 +4,6 @@ import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.syslog.application.dto.SystemLogSaveCommand;
 import com.lge.winx.biz.syslog.application.port.MeasureListDropSystemLogUseCase;
-import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.biz.syslog.application.port.SaveSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.enums.SystemLogMenuTypeCode;
@@ -32,9 +31,9 @@ public class MeasureListDropSystemLogService implements MeasureListDropSystemLog
     public void save(Long nodeMeasureId, Long nodeBusinessId) {
         String regId = ContextInfoUtil.getContextMemberNoToString();
         String roleName = resolveRoleName(nodeBusinessId);
-        String statusName = ComMeasureStatusCode.DROP.getName();
+        String statusName = "Drop / 종료";
         String logDetail = roleName + " " + statusName;
-        String logDetailEn = roleName + " " + statusName;
+        String logDetailEn = roleName + " Drop";
 
         SystemLogSaveCommand command = SystemLogSaveCommand.builder()
                 .regId(regId)

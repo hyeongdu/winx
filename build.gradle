@@ -78,6 +78,9 @@ dependencies {
     // Thymeleaf (메일 HTML 템플릿용)
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 
+    // Apache POI (Mass Upload Excel)
+    implementation 'org.apache.poi:poi-ooxml:5.2.5'
+
 }
 
 tasks.named('test') {

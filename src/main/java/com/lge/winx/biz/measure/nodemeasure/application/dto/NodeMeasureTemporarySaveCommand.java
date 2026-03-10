@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application.dto;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,6 +24,7 @@ public class NodeMeasureTemporarySaveCommand {
     private Integer startYear;
     private Integer endYear;
     private String measureTypeCode;
+    private String currencyCode;
 
     public static NodeMeasureTemporarySaveCommand of(SaveNodeMeasureTemporaryRequest request, Long initiativeId) {
         NodeMeasureTemporarySaveCommand command = new NodeMeasureTemporarySaveCommand();
@@ -34,6 +36,18 @@ public class NodeMeasureTemporarySaveCommand {
         command.setStartYear(request.getStartYear());
         command.setEndYear(request.getEndYear());
         command.setMeasureTypeCode(request.getMeasureTypeCode());
+        command.setCurrencyCode(resolveCurrencyCode(request.getCurrency()));
         return command;
+    }
+
+    private static String resolveCurrencyCode(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return null;
+        }
+        try {
+            return CurrencyCode.fromCode(currency.trim()).getCode();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

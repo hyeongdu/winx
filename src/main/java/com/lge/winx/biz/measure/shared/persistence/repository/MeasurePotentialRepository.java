@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 public interface MeasurePotentialRepository extends JpaRepository<MeasurePotential, Long> {
     List<MeasurePotential> findByNodeMeasureIdAndIsActiveTrue(Long nodeMeasureId);
 
+    Optional<MeasurePotential> findByNodeMeasureIdAndTrackingIdAndIsActiveTrue(
+            @Param("nodeMeasureId") Long nodeMeasureId, @Param("trackingId") Integer trackingId);
+
     @Query("SELECT MAX(p.trackingId) FROM MeasurePotential p WHERE p.nodeMeasureId = :nodeMeasureId")
     Optional<Integer> findMaxTrackingIdByNodeMeasureId(@Param("nodeMeasureId") Long nodeMeasureId);
 }

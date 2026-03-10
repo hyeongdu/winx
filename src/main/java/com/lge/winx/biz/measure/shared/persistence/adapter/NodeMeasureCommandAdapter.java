@@ -37,6 +37,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 command.getStartYear(),
                 command.getEndYear(),
                 command.getMeasureTypeCode(),
+                command.getCurrencyCode() != null ? command.getCurrencyCode() : "KRW",
                 updId,
                 AppClock.nowDateTime()
         );

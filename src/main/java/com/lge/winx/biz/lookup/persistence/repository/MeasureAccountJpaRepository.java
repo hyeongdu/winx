@@ -18,6 +18,9 @@ public interface MeasureAccountJpaRepository extends JpaRepository<MeasureAccoun
 
     List<MeasureAccount> findByIsActiveFalseOrderBySortOrderAsc();
 
+    /** name_en으로 계정 1건 조회 (Mass Upload Account2 매칭용). 대소문자 무시. */
+    java.util.Optional<MeasureAccount> findFirstByNameEnIgnoreCase(String nameEn);
+
     @Query("SELECT e FROM MeasureAccount e WHERE e.code LIKE 'AC%' AND e.code <> 'AC0000' ORDER BY e.code DESC")
     List<MeasureAccount> findTop1ByCodeLikeAcExcludeOtherKpiOrderByCodeDesc(Pageable pageable);
 

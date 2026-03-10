@@ -10,6 +10,7 @@ import com.lge.winx.common.persistence.repository.ComGroupCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.CostCenterJpaRepository;
 import com.lge.winx.common.persistence.repository.LegalEntityJpaRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -36,6 +37,14 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     }
 
     @Override
+    public Optional<ComCode> findCodeByGroupCodeAndNameEn(String groupCode, String nameEn) {
+        if (groupCode == null || groupCode.isBlank() || nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return comCodeJpaRepository.findFirstByGroupCodeAndNameEnIgnoreCase(groupCode, nameEn.trim());
+    }
+
+    @Override
     public List<ComGroupCode> findAllActiveGroupCodes() {
         return comGroupCodeJpaRepository.findByIsActiveTrueOrderByGroupCodeAsc();
     }
@@ -48,6 +57,22 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     @Override
     public List<CostCenter> findActiveCostCenters() {
         return costCenterJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+
+    @Override
+    public Optional<LegalEntity> findLegalEntityByNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return legalEntityJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
+    }
+
+    @Override
+    public Optional<CostCenter> findCostCenterByNameEn(String nameEn) {
+        if (nameEn == null || nameEn.isBlank()) {
+            return Optional.empty();
+        }
+        return costCenterJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application.dto;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -17,6 +18,7 @@ public class NodeMeasureCreateCommand {
     private String description;
     private Long initiativeId;
     private Long ownerId;
+    private String currencyCode;
     private Long pmoId;
     private Long moduleLeaderId;
     private Long moduleControllerId;
@@ -35,10 +37,22 @@ public class NodeMeasureCreateCommand {
         command.setDescription(request.getDescription());
         command.setInitiativeId(request.getInitiativeId());
         command.setOwnerId(request.getMeasureOwnerId());
+        command.setCurrencyCode(resolveCurrencyCode(request.getCurrency()));
         command.setPmoId(request.getPmoId());
         command.setModuleLeaderId(request.getModuleLeaderId());
         command.setModuleControllerId(request.getModuleControllerId());
         command.setBoardCoachId(request.getBoardCoachId());
         return command;
+    }
+
+    private static String resolveCurrencyCode(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return CurrencyCode.KRW.getCode();
+        }
+        try {
+            return CurrencyCode.fromCode(currency.trim()).getCode();
+        } catch (IllegalArgumentException e) {
+            return CurrencyCode.KRW.getCode();
+        }
     }
 }

@@ -22,6 +22,8 @@ public interface MeasureTypeJpaRepository extends JpaRepository<MeasureType, Str
 
     Optional<MeasureType> findFirstByCodeStartingWithOrderByCodeDesc(String prefix);
 
+    Optional<MeasureType> findFirstByNameEnIgnoreCase(String nameEn);
+
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameEnIgnoreCase(String nameEn);

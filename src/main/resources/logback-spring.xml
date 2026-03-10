@@ -47,11 +47,11 @@
         <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
         <!-- <logger name="org.springframework.web" level="DEBUG"/> -->
 
-        <!-- JPA/Hibernate SQL 로그 -->
-        <logger name="org.hibernate.SQL" level="DEBUG"/>
+        <!-- JPA/Hibernate SQL 로그 (다시 보려면 DEBUG / TRACE) -->
+        <logger name="org.hibernate.SQL" level="WARN"/>
 
         <!-- 바인딩 파라미터 (Hibernate 6 / Boot 3.x) -->
-        <logger name="org.hibernate.orm.jdbc.bind" level="TRACE"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
 
         <!-- 트랜잭션 흐름이 필요하면 -->
         <!-- <logger name="org.springframework.transaction" level="DEBUG"/> -->
