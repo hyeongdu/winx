@@ -1,4 +1,4 @@
-package com.lge.winx.biz.lookup.domain;
+package com.lge.winx.biz.lookup.enums;
 
 import java.util.Arrays;
 import java.util.List;

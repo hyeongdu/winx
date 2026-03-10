@@ -1,7 +1,7 @@
 package com.lge.winx.biz.lookup.application;
 
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountUpdateCommand;
-import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountUpdateUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountCommandPort;

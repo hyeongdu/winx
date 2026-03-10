@@ -1,7 +1,7 @@
 package com.lge.winx.biz.lookup.persistence.adapter;
 
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
-import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.QMeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.MeasureAccountManagementQueryPort;

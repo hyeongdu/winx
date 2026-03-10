@@ -3,7 +3,7 @@ package com.lge.winx.biz.lookup.application;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.api.dto.LookupCodeTreeNodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
-import com.lge.winx.biz.lookup.domain.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
