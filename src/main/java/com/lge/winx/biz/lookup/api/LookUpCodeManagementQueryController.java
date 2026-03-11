@@ -4,11 +4,16 @@ import com.lge.winx.biz.lookup.api.dto.management.MeasureAccountManagementRespon
 import com.lge.winx.biz.lookup.api.dto.management.MeasureCustomizedManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureFrequencyManagementResponse;
 import com.lge.winx.biz.lookup.api.dto.management.MeasureTypeManagementResponse;
+import com.lge.winx.biz.lookup.application.dto.BusinessManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.ManagementListFilter;
 import com.lge.winx.biz.lookup.application.dto.MeasureAccountListFilter;
+import com.lge.winx.biz.lookup.application.port.MeasureAccountBusinessManagementQueryUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureCustomizedBusinessManagementQueryUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureCustomizedManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureFrequencyBusinessManagementQueryUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureFrequencyManagementQueryUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureTypeBusinessManagementQueryUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureTypeManagementQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,6 +47,10 @@ public class LookUpCodeManagementQueryController {
     private final MeasureFrequencyManagementQueryUseCase measureFrequencyManagementQueryUseCase;
     private final MeasureCustomizedManagementQueryUseCase measureCustomizedManagementQueryUseCase;
     private final MeasureAccountManagementQueryUseCase measureAccountManagementQueryUseCase;
+    private final MeasureTypeBusinessManagementQueryUseCase measureTypeBusinessManagementQueryUseCase;
+    private final MeasureFrequencyBusinessManagementQueryUseCase measureFrequencyBusinessManagementQueryUseCase;
+    private final MeasureCustomizedBusinessManagementQueryUseCase measureCustomizedBusinessManagementQueryUseCase;
+    private final MeasureAccountBusinessManagementQueryUseCase measureAccountBusinessManagementQueryUseCase;
 
     @Operation(summary = "Measure Type 관리 목록", description = "Measure Type(과제유형) 목록. 페이지네이션 필수. 키워드(한글명/영문명)·활성여부 옵션, 조건 없으면 전체 조회.")
     @GetMapping("/measure-type")
@@ -87,6 +96,67 @@ public class LookUpCodeManagementQueryController {
                 .build();
         return BaseResDto.success(
                 measureAccountManagementQueryUseCase.getMeasureAccountForManagement(accountFilter, pageable));
+    }
+
+    @Operation(summary = "Measure Type 사업별 관리 목록", description = "Measure Type(과제유형) 사업별 목록. nodeBusinessId 필수. 페이지네이션 필수. 키워드(한글명/영문명)·활성여부 옵션. Fallback 적용.")
+    @GetMapping("/measure-type/business")
+    public BaseResDto<Page<MeasureTypeManagementResponse>> getMeasureTypeForManagementByBusiness(
+            @Parameter(description = "사업 ID", required = true) @RequestParam Long nodeBusinessId,
+            @Parameter(description = "키워드 (한글명/영문명 검색, 옵션)") @RequestParam(required = false) String keyword,
+            @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
+            @Parameter(description = "페이징·정렬 (page, size, sort). 기본: size=20, sort=sortOrder,asc / isActive,asc")
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        BusinessManagementListFilter filter = BusinessManagementListFilter.builder()
+                .nodeBusinessId(nodeBusinessId)
+                .keyword(keyword)
+                .isActive(isActive)
+                .build();
+        return BaseResDto.success(measureTypeBusinessManagementQueryUseCase.getMeasureTypeForManagementByBusiness(filter, pageable));
+    }
+
+    @Operation(summary = "Measure Frequency 사업별 관리 목록", description = "Measure Frequency(빈도) 사업별 목록. nodeBusinessId 필수. 페이지네이션 필수. 키워드(한글명/영문명)·활성여부 옵션. Fallback 적용.")
+    @GetMapping("/measure-frequency/business")
+    public BaseResDto<Page<MeasureFrequencyManagementResponse>> getMeasureFrequencyForManagementByBusiness(
+            @Parameter(description = "사업 ID", required = true) @RequestParam Long nodeBusinessId,
+            @Parameter(description = "키워드 (한글명/영문명 검색, 옵션)") @RequestParam(required = false) String keyword,
+            @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        BusinessManagementListFilter filter = BusinessManagementListFilter.builder()
+                .nodeBusinessId(nodeBusinessId)
+                .keyword(keyword)
+                .isActive(isActive)
+                .build();
+        return BaseResDto.success(measureFrequencyBusinessManagementQueryUseCase.getMeasureFrequencyForManagementByBusiness(filter, pageable));
+    }
+
+    @Operation(summary = "Measure Customized 사업별 관리 목록", description = "Measure Customized(특화구분) 사업별 목록. nodeBusinessId 필수. 페이지네이션 필수. 키워드(한글명)·활성여부 옵션. Fallback 적용.")
+    @GetMapping("/measure-customized/business")
+    public BaseResDto<Page<MeasureCustomizedManagementResponse>> getMeasureCustomizedForManagementByBusiness(
+            @Parameter(description = "사업 ID", required = true) @RequestParam Long nodeBusinessId,
+            @Parameter(description = "키워드 (한글명 검색, 옵션)") @RequestParam(required = false) String keyword,
+            @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrder", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        BusinessManagementListFilter filter = BusinessManagementListFilter.builder()
+                .nodeBusinessId(nodeBusinessId)
+                .keyword(keyword)
+                .isActive(isActive)
+                .build();
+        return BaseResDto.success(measureCustomizedBusinessManagementQueryUseCase.getMeasureCustomizedForManagementByBusiness(filter, pageable));
+    }
+
+    @Operation(summary = "Measure Account 사업별 관리 목록", description = "Measure Account(계정) 사업별 목록. nodeBusinessId 필수. 페이지네이션 필수. 키워드(영문명/한글명)·활성여부 옵션. Fallback 적용.")
+    @GetMapping("/measure-account/business")
+    public BaseResDto<Page<MeasureAccountManagementResponse>> getMeasureAccountForManagementByBusiness(
+            @Parameter(description = "사업 ID", required = true) @RequestParam Long nodeBusinessId,
+            @Parameter(description = "키워드 (영문명/한글명 검색, 옵션)") @RequestParam(required = false) String keyword,
+            @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
+            @ParameterObject @PageableDefault(size = 20, sort = {"sortOrderParentChild", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        BusinessManagementListFilter filter = BusinessManagementListFilter.builder()
+                .nodeBusinessId(nodeBusinessId)
+                .keyword(keyword)
+                .isActive(isActive)
+                .build();
+        return BaseResDto.success(measureAccountBusinessManagementQueryUseCase.getMeasureAccountForManagementByBusiness(filter, pageable));
     }
 
     private static ManagementListFilter managementListFilter(String keyword, Boolean isActive) {

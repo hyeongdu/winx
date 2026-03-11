@@ -5,6 +5,7 @@ import com.lge.winx.biz.lookup.api.dto.management.CreateMeasureCustomizedRequest
 import com.lge.winx.biz.lookup.api.dto.management.CreateMeasureFrequencyRequest;
 import com.lge.winx.biz.lookup.api.dto.management.CreateMeasureTypeRequest;
 import com.lge.winx.biz.lookup.api.dto.management.LookupCommandResponse;
+import com.lge.winx.biz.lookup.api.dto.management.UpdateLookupBusinessRequest;
 import com.lge.winx.biz.lookup.api.dto.management.UpdateMeasureAccountRequest;
 import com.lge.winx.biz.lookup.api.dto.management.UpdateMeasureCustomizedRequest;
 import com.lge.winx.biz.lookup.api.dto.management.UpdateMeasureFrequencyRequest;
@@ -17,12 +18,16 @@ import com.lge.winx.biz.lookup.application.dto.MeasureFrequencyCreateCommand;
 import com.lge.winx.biz.lookup.application.dto.MeasureFrequencyUpdateCommand;
 import com.lge.winx.biz.lookup.application.dto.MeasureTypeCreateCommand;
 import com.lge.winx.biz.lookup.application.dto.MeasureTypeUpdateCommand;
+import com.lge.winx.biz.lookup.application.port.MeasureAccountBusinessUpdateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountCreateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureAccountUpdateUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureCustomizedBusinessUpdateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureCustomizedCreateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureCustomizedUpdateUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureFrequencyBusinessUpdateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureFrequencyCreateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureFrequencyUpdateUseCase;
+import com.lge.winx.biz.lookup.application.port.MeasureTypeBusinessUpdateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureTypeCreateUseCase;
 import com.lge.winx.biz.lookup.application.port.MeasureTypeUpdateUseCase;
 import com.lge.winx.shared.res.BaseResDto;
@@ -67,6 +72,10 @@ public class LookUpCodeManagementCommandController {
     private final MeasureCustomizedUpdateUseCase measureCustomizedUpdateUseCase;
     private final MeasureAccountCreateUseCase measureAccountCreateUseCase;
     private final MeasureAccountUpdateUseCase measureAccountUpdateUseCase;
+    private final MeasureTypeBusinessUpdateUseCase measureTypeBusinessUpdateUseCase;
+    private final MeasureFrequencyBusinessUpdateUseCase measureFrequencyBusinessUpdateUseCase;
+    private final MeasureCustomizedBusinessUpdateUseCase measureCustomizedBusinessUpdateUseCase;
+    private final MeasureAccountBusinessUpdateUseCase measureAccountBusinessUpdateUseCase;
 
     @Operation(summary = "Measure Type 등록", description = "sortOrder 필수. 해당 값 이상인 기존 건의 sortOrder는 +1 밀린 뒤 등록.")
     @PostMapping("/measure-type")
@@ -182,6 +191,46 @@ public class LookUpCodeManagementCommandController {
                 .build());
         LookupCommandResponse response =  LookupCommandResponse.builder().code(updatedCode).isSuccess(true).build();
 
+        return BaseResDto.success(response);
+    }
+
+    @Operation(summary = "Measure Type 사업별 활성 여부 수정", description = "특정 사업에 대한 Measure Type의 활성 여부만 수정. 마스터 테이블은 수정하지 않고 measure_type_business 테이블에만 저장(upsert).")
+    @PostMapping("/measure-type/{code}/business")
+    public BaseResDto<LookupCommandResponse> updateMeasureTypeBusiness(
+            @Parameter(description = "Measure Type 코드") @PathVariable String code,
+            @Valid @RequestBody UpdateLookupBusinessRequest request) {
+        measureTypeBusinessUpdateUseCase.updateMeasureTypeBusiness(code, request.getNodeBusinessId(), request.getIsActive());
+        LookupCommandResponse response = LookupCommandResponse.builder().code(code).isSuccess(true).build();
+        return BaseResDto.success(response);
+    }
+
+    @Operation(summary = "Measure Frequency 사업별 활성 여부 수정", description = "특정 사업에 대한 Measure Frequency의 활성 여부만 수정. 마스터 테이블은 수정하지 않고 measure_frequency_business 테이블에만 저장(upsert).")
+    @PostMapping("/measure-frequency/{code}/business")
+    public BaseResDto<LookupCommandResponse> updateMeasureFrequencyBusiness(
+            @Parameter(description = "Measure Frequency 코드") @PathVariable String code,
+            @Valid @RequestBody UpdateLookupBusinessRequest request) {
+        measureFrequencyBusinessUpdateUseCase.updateMeasureFrequencyBusiness(code, request.getNodeBusinessId(), request.getIsActive());
+        LookupCommandResponse response = LookupCommandResponse.builder().code(code).isSuccess(true).build();
+        return BaseResDto.success(response);
+    }
+
+    @Operation(summary = "Measure Customized 사업별 활성 여부 수정", description = "특정 사업에 대한 Measure Customized의 활성 여부만 수정. 마스터 테이블은 수정하지 않고 measure_customized_business 테이블에만 저장(upsert).")
+    @PostMapping("/measure-customized/{code}/business")
+    public BaseResDto<LookupCommandResponse> updateMeasureCustomizedBusiness(
+            @Parameter(description = "Measure Customized 코드") @PathVariable String code,
+            @Valid @RequestBody UpdateLookupBusinessRequest request) {
+        measureCustomizedBusinessUpdateUseCase.updateMeasureCustomizedBusiness(code, request.getNodeBusinessId(), request.getIsActive());
+        LookupCommandResponse response = LookupCommandResponse.builder().code(code).isSuccess(true).build();
+        return BaseResDto.success(response);
+    }
+
+    @Operation(summary = "Measure Account 사업별 활성 여부 수정", description = "특정 사업에 대한 Measure Account의 활성 여부만 수정. 마스터 테이블은 수정하지 않고 measure_account_business 테이블에만 저장(upsert).")
+    @PostMapping("/measure-account/{code}/business")
+    public BaseResDto<LookupCommandResponse> updateMeasureAccountBusiness(
+            @Parameter(description = "Measure Account 코드") @PathVariable String code,
+            @Valid @RequestBody UpdateLookupBusinessRequest request) {
+        measureAccountBusinessUpdateUseCase.updateMeasureAccountBusiness(code, request.getNodeBusinessId(), request.getIsActive());
+        LookupCommandResponse response = LookupCommandResponse.builder().code(code).isSuccess(true).build();
         return BaseResDto.success(response);
     }
 }
