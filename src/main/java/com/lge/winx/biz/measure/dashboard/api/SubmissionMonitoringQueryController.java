@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "V2 Submission Monitoring", description = "Submission Monitoring 議고쉶 API")
+@Tag(name = "V2 Submission Monitoring", description = "Submission Monitoring 조회 API")
 @RestController
 @RequestMapping("/v2/dashboard/submission-monitoring")
 @RequiredArgsConstructor
@@ -31,17 +31,17 @@ public class SubmissionMonitoringQueryController {
 
     @GetMapping("/modules/summary")
     @Operation(
-            summary = "Submission Monitoring 紐⑤뱢蹂??쒖텧 ?붿빟 議고쉶",
-            description = "?곷떒 移대뱶 ?꾩슜 API?낅땲?? ?대쾲 ??湲곗? ?쒖텧 ?꾪솴留?吏묎퀎?섎ŉ, 紐⑸줉 ?꾪꽣/?섏씠吏뺢낵 臾닿??⑸땲?? "
-                    + "吏묎퀎 ??곸? node_measure.node_business_id=businessId, measure_level_code in (02,03,04), "
-                    + "measure_status_code=START(00), is_active=true 議곌굔??紐⑤몢 留뚯”?섎뒗 Measure?낅땲?? "
-                    + "?쒖텧 ?щ???measure_submission(year, month) 議댁옱 ?щ?濡??먮떒?⑸땲?? "
-                    + "submissionRate 怨꾩궛?앹? (submittedCount / requiredSubmissionCount) * 100 ?대ŉ, "
-                    + "?뚯닔 1?먮━ HALF_UP 諛섏삱由쇱쓣 ?곸슜?⑸땲?? requiredSubmissionCount媛 0?대㈃ 0.0?쇰줈 諛섑솚?⑸땲?? "
-                    + "?뺣젹 ?뚮씪誘명꽣??吏?먰븯吏 ?딆쑝硫??쒕쾭 湲곕낯 ?뺣젹? submissionRate ?대┝李⑥닚, ?숇쪧 ??moduleId ?ㅻ쫫李⑥닚?낅땲?? "
-                    + "移대뱶 ?쒖꽌 蹂寃쎌? FE?먯꽌 ?ъ젙?ы빀?덈떎.")
+            summary = "Submission Monitoring 모듈별 제출 요약 조회",
+            description = "상단 모듈 카드 전용 API입니다. 이번 달 기준 제출 현황만 집계하며, 목록 필터/페이징과 무관합니다. "
+                    + "집계 대상은 node_measure.node_business_id=businessId, measure_level_code in (02,03,04), "
+                    + "measure_status_code=START(00), is_active=true 조건을 모두 만족하는 Measure입니다. "
+                    + "제출 여부는 measure_submission(year, month) 존재 여부로 판단합니다. "
+                    + "submissionRate는 (submittedCount / requiredSubmissionCount) * 100이며, 소수 1자리 HALF_UP 반올림을 적용합니다. "
+                    + "requiredSubmissionCount가 0이면 0.0으로 반환합니다. "
+                    + "정렬 파라미터는 지원하지 않으며, 서버 기본 정렬은 submissionRate 내림차순 후 moduleId 오름차순입니다. "
+                    + "카드 순서 변경은 FE에서 처리합니다.")
     public SubmissionMonitoringModuleSummaryResponse getModuleSummary(
-            @Parameter(description = "?ъ뾽 ID", example = "1")
+            @Parameter(description = "사업 ID", example = "1")
             @NotNull
             @RequestParam Long businessId) {
         return submissionMonitoringQueryUseCase.getModuleSummary(businessId);
