@@ -1,0 +1,190 @@
+package com.lge.winx.biz.measure.dashboard.application;
+
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskIdleResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskOverdueResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
+import com.lge.winx.biz.measure.dashboard.application.model.ShortfallResult;
+import com.lge.winx.biz.measure.dashboard.application.port.DashboardHighRiskMeasuresQueryUseCase;
+import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
+import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskMeasuresQueryUseCase {
+
+    private static final int DEFAULT_SIZE = 7;
+
+    private final DashboardHighRiskMeasuresQueryPort dashboardHighRiskMeasuresQueryPort;
+    private final DashboardCurrencyConverter dashboardCurrencyConverter;
+    private final DashboardShortfallCalculator dashboardShortfallCalculator;
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
+    public HighRiskIdleResponse getIdleMeasures(Long businessId, Integer year, Integer size) {
+        QueryContext ctx = resolveQueryContext(year, size);
+
+        List<DashboardHighRiskMeasuresQueryPort.IdleRow> rows =
+                dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(businessId, ctx.year(), ctx.size());
+
+        HighRiskIdleResponse response = new HighRiskIdleResponse();
+        response.setAsOf(ctx.now().toOffsetDateTime());
+        response.setScope(scope(businessId, ctx.year(), ctx.size()));
+        response.setItems(rows.stream().map(this::toIdleItem).toList());
+        return response;
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
+    public HighRiskShortfallResponse getShortfallMeasures(Long businessId, Integer year, CurrencyCode currency, Integer size) {
+        QueryContext ctx = resolveQueryContext(year, size);
+        CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
+
+        // 1) 월별 raw 데이터 조회
+        List<DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow> planRows =
+                dashboardHighRiskMeasuresQueryPort.findShortfallPlanMonthlyByMeasure(businessId, ctx.year());
+        List<DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow> potentialRows =
+                dashboardHighRiskMeasuresQueryPort.findShortfallPotentialMonthlyByMeasure(businessId, ctx.year());
+
+        // 2) 환율 컨텍스트 생성 후 shortfall 계산 위임
+        DashboardCurrencyConverter.RequestContext fx =
+                dashboardCurrencyConverter.newContext(businessId, ctx.year(), requestedCurrency);
+        List<ShortfallResult> results =
+                dashboardShortfallCalculator.calculateTopShortfalls(planRows, potentialRows, fx, ctx.size());
+
+        // 3) 응답 조립
+        HighRiskShortfallResponse response = new HighRiskShortfallResponse();
+        response.setAsOf(ctx.now().toOffsetDateTime());
+        HighRiskShortfallResponse.Scope scope = new HighRiskShortfallResponse.Scope();
+        scope.setBusinessId(businessId);
+        scope.setYear(ctx.year());
+        scope.setCurrency(requestedCurrency.getCode());
+        scope.setSize(ctx.size());
+        response.setScope(scope);
+        response.setItems(results.stream().map(this::toShortfallItem).toList());
+        return response;
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
+    public HighRiskOverdueResponse getOverdueMeasures(Long businessId, Integer year, Integer size) {
+        QueryContext ctx = resolveQueryContext(year, size);
+
+        List<DashboardHighRiskMeasuresQueryPort.OverdueRow> rows =
+                dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(businessId, ctx.year(), ctx.size());
+
+        HighRiskOverdueResponse response = new HighRiskOverdueResponse();
+        response.setAsOf(ctx.now().toOffsetDateTime());
+        response.setScope(scopeOverdue(businessId, ctx.year(), ctx.size()));
+        response.setItems(rows.stream().map(this::toOverdueItem).toList());
+        return response;
+    }
+
+    private HighRiskIdleResponse.Scope scope(Long businessId, int year, int size) {
+        HighRiskIdleResponse.Scope scope = new HighRiskIdleResponse.Scope();
+        scope.setBusinessId(businessId);
+        scope.setYear(year);
+        scope.setSize(size);
+        return scope;
+    }
+
+    private HighRiskOverdueResponse.Scope scopeOverdue(Long businessId, int year, int size) {
+        HighRiskOverdueResponse.Scope scope = new HighRiskOverdueResponse.Scope();
+        scope.setBusinessId(businessId);
+        scope.setYear(year);
+        scope.setSize(size);
+        return scope;
+    }
+
+    private HighRiskIdleResponse.Item toIdleItem(DashboardHighRiskMeasuresQueryPort.IdleRow row) {
+        HighRiskIdleResponse.Item item = new HighRiskIdleResponse.Item();
+        item.setNodeMeasureId(row.getNodeMeasureId());
+        item.setTrackingId(row.getTrackingId());
+        item.setModuleName(row.getModuleName());
+        item.setMeasureName(row.getMeasureName());
+        item.setOwnerId(row.getOwnerId());
+        item.setOwnerName(row.getOwnerName());
+        item.setLastUpdate(toOffsetDateTime(row.getLastUpdate()));
+        return item;
+    }
+
+    private HighRiskShortfallResponse.Item toShortfallItem(ShortfallResult result) {
+        HighRiskShortfallResponse.Item item = new HighRiskShortfallResponse.Item();
+        item.setNodeMeasureId(result.nodeMeasureId());
+        item.setTrackingId(result.trackingId());
+        item.setModuleName(result.moduleName());
+        item.setMeasureName(result.measureName());
+        item.setOwnerId(result.ownerId());
+        item.setOwnerName(result.ownerName());
+        item.setAnnualPlan(result.annualPlan());
+        item.setAnnualPotential(result.annualPotential());
+        item.setAnnualDiff(result.annualDiff());
+        return item;
+    }
+
+    private HighRiskOverdueResponse.Item toOverdueItem(DashboardHighRiskMeasuresQueryPort.OverdueRow row) {
+        HighRiskOverdueResponse.Item item = new HighRiskOverdueResponse.Item();
+        item.setNodeMeasureId(row.getNodeMeasureId());
+        item.setTrackingId(row.getTrackingId());
+        item.setModuleName(row.getModuleName());
+        item.setMeasureName(row.getMeasureName());
+        item.setOwnerId(row.getOwnerId());
+        item.setOwnerName(row.getOwnerName());
+        item.setPlanEndDate(row.getPlanEndDate());
+        item.setEndDate(row.getEndDate());
+        item.setDiffEndDay(row.getDiffEndDay());
+        return item;
+    }
+
+    /**
+     * 공통 요청 파라미터(year, size) 해석.
+     * - year: currentYear만 허용
+     * - size: 기본 7, 허용 1~50
+     */
+    private QueryContext resolveQueryContext(Integer year, Integer size) {
+        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
+        int resolvedYear = resolveAndValidateYear(year, now.getYear());
+        int resolvedSize = validateAndResolveSize(size);
+        return new QueryContext(now, resolvedYear, resolvedSize);
+    }
+
+    private int resolveAndValidateYear(Integer requestYear, int currentYear) {
+        if (requestYear == null) {
+            return currentYear;
+        }
+        if (requestYear != currentYear) {
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    String.format("Only current year is supported. currentYear=%d, requestYear=%d", currentYear, requestYear));
+        }
+        return requestYear;
+    }
+
+    private int validateAndResolveSize(Integer size) {
+        if (size == null) {
+            return DEFAULT_SIZE;
+        }
+        if (size < 1 || size > 50) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "size must be between 1 and 50.");
+        }
+        return size;
+    }
+
+    private OffsetDateTime toOffsetDateTime(java.time.LocalDateTime value) {
+        return value == null ? null : value.atZone(AppClock.getDefaultZoneId()).toOffsetDateTime();
+    }
+
+    private record QueryContext(ZonedDateTime now, int year, int size) { }
+}
