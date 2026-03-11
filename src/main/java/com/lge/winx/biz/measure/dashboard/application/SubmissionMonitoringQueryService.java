@@ -1,9 +1,10 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSummaryResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionRequest;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
-import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -52,7 +53,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     private final SubmissionMonitoringQueryPort submissionMonitoringQueryPort;
 
     @Override
-    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'SUBMISSION_MONITORING_VIEW')")
     public SubmissionMonitoringModuleSummaryResponse getModuleSummary(Long businessId) {
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
@@ -62,15 +63,10 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         int year = now.getYear();
         int month = now.getMonthValue();
 
-        // 활성 모듈 전체 조회
         List<SubmissionMonitoringQueryPort.ActiveModuleRow> activeModules =
                 submissionMonitoringQueryPort.findActiveModules(businessId);
-
-        // 대상 measure를 모듈별 required count로 집계
         List<SubmissionMonitoringQueryPort.ModuleRequiredCountRow> requiredRows =
                 submissionMonitoringQueryPort.findModuleRequiredCounts(businessId);
-
-        // 이번 달 제출된 measure를 모듈별 submitted count로 집계
         List<SubmissionMonitoringQueryPort.ModuleSubmittedCountRow> submittedRows =
                 submissionMonitoringQueryPort.findModuleSubmittedCounts(businessId, year, month);
 
@@ -126,64 +122,36 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     }
 
     @Override
-    @PreAuthorize("@authzService.canAccessBusinessFunction(#reqDto.businessId, 'DASHBOARD_VIEW')")
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#reqDto.businessId, 'SUBMISSION_MONITORING_VIEW')")
     public SubmissionMonitoringSubmissionPageResponse getSubmissions(
             SubmissionMonitoringSubmissionRequest reqDto,
             Pageable pageable) {
-        // businessId는 권한/조회 범위 검증을 위한 필수 값
-        if (reqDto == null || reqDto.getBusinessId() == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
-        }
-        Long businessId = reqDto.getBusinessId();
-
-        // 이번 달(year/month) 기준으로 제출/마감 상태 계산
-        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
-        int year = now.getYear();
-        int month = now.getMonthValue();
-
-        // 정렬 필드 검증 + 기본 정렬(trackingId asc) 보정
         Pageable resolvedPageable = resolvePageable(pageable);
-        PageSortUtil.validateSort(resolvedPageable, ALLOWED_SUBMISSION_SORT_FIELDS);
+        SubmissionQueryContext context = buildSubmissionQueryContext(reqDto, resolvedPageable.getSort());
 
-        // 마감 설정으로 마감 경과 여부 판단(해당 연/월 우선, 없으면 반복 설정 fallback)
-        SubmissionMonitoringQueryPort.DeadlineSettingRow deadline =
-                submissionMonitoringQueryPort.findEffectiveDeadline(businessId, year, month);
-        boolean hasDeadline = deadline != null && deadline.getDay() != null && deadline.getTime() != null;
-        boolean deadlinePassed = hasDeadline && isDeadlinePassed(year, month, deadline, now.toLocalDateTime());
-        String normalizedKeyword = normalizeKeyword(reqDto.getKeyword());
-
-        // API 요청 DTO를 persistence 조회 조건 객체로 변환
-        SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery = new SubmissionMonitoringQueryPort.SubmissionSearchQuery(
-                businessId,
-                reqDto.getSubmissionStatus(),
-                reqDto.getModuleId(),
-                reqDto.getWorkstreamId(),
-                reqDto.getProjectId(),
-                reqDto.getInitiativeId(),
-                reqDto.getMeasureId(),
-                normalizedKeyword);
-
-        // 목록/전체건수를 DB에서 조회(페이지네이션 적용)
         SubmissionMonitoringQueryPort.SubmissionPageResult pageResult =
                 submissionMonitoringQueryPort.findSubmissionPage(
-                        searchQuery, year, month, hasDeadline, deadlinePassed, resolvedPageable);
+                        context.searchQuery(),
+                        context.year(),
+                        context.month(),
+                        context.hasDeadline(),
+                        context.deadlinePassed(),
+                        resolvedPageable);
 
-        // Row -> API 응답 Item 변환(상태/변경여부 계산 포함)
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items = pageResult.getRows().stream()
-                .map(row -> toItem(row, hasDeadline, deadlinePassed))
-                .toList();
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
+                toItems(pageResult.getRows(), context.hasDeadline(), context.deadlinePassed());
 
-                SubmissionMonitoringSubmissionPageResponse.Scope scope = SubmissionMonitoringSubmissionPageResponse.Scope.of(
-                businessId,
-                year,
-                month,
+        SubmissionMonitoringSubmissionPageResponse.Scope scope = SubmissionMonitoringSubmissionPageResponse.Scope.of(
+                context.businessId(),
+                context.year(),
+                context.month(),
                 reqDto.getSubmissionStatus(),
                 reqDto.getModuleId(),
                 reqDto.getWorkstreamId(),
                 reqDto.getProjectId(),
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
-                normalizedKeyword);
+                context.normalizedKeyword());
 
         int pageSize = resolvedPageable.getPageSize();
         long total = pageResult.getTotalCount();
@@ -194,17 +162,104 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 pageSize <= 0 ? 0 : (int) Math.ceil((double) total / pageSize));
 
         return SubmissionMonitoringSubmissionPageResponse.of(
-                now.toOffsetDateTime(),
+                context.now().toOffsetDateTime(),
                 scope,
                 page,
                 items);
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#reqDto.businessId, 'SUBMISSION_MONITORING_EXCEL_DOWNLOAD')")
+    public SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(
+            SubmissionMonitoringSubmissionRequest reqDto,
+            Pageable pageable) {
+        Sort resolvedSort = resolveSort(pageable);
+        SubmissionQueryContext context = buildSubmissionQueryContext(reqDto, resolvedSort);
+
+        List<SubmissionMonitoringQueryPort.SubmissionRow> rows = submissionMonitoringQueryPort.findSubmissionList(
+                context.searchQuery(),
+                context.year(),
+                context.month(),
+                context.hasDeadline(),
+                context.deadlinePassed(),
+                resolvedSort);
+
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
+                toItems(rows, context.hasDeadline(), context.deadlinePassed());
+
+        SubmissionMonitoringSubmissionExcelResponse.Scope scope = SubmissionMonitoringSubmissionExcelResponse.Scope.of(
+                context.businessId(),
+                context.year(),
+                context.month(),
+                reqDto.getSubmissionStatus(),
+                reqDto.getModuleId(),
+                reqDto.getWorkstreamId(),
+                reqDto.getProjectId(),
+                reqDto.getInitiativeId(),
+                reqDto.getMeasureId(),
+                context.normalizedKeyword());
+
+        return SubmissionMonitoringSubmissionExcelResponse.of(
+                context.now().toOffsetDateTime(),
+                scope,
+                (long) items.size(),
+                items);
+    }
+
+    private SubmissionQueryContext buildSubmissionQueryContext(
+            SubmissionMonitoringSubmissionRequest reqDto,
+            Sort sort) {
+        if (reqDto == null || reqDto.getBusinessId() == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
+        }
+
+        PageSortUtil.validateSort(PageRequest.of(0, 1, sort), ALLOWED_SUBMISSION_SORT_FIELDS);
+
+        Long businessId = reqDto.getBusinessId();
+        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
+        int year = now.getYear();
+        int month = now.getMonthValue();
+
+        SubmissionMonitoringQueryPort.DeadlineSettingRow deadline =
+                submissionMonitoringQueryPort.findEffectiveDeadline(businessId, year, month);
+        boolean hasDeadline = deadline != null && deadline.getDay() != null && deadline.getTime() != null;
+        boolean deadlinePassed = hasDeadline && isDeadlinePassed(year, month, deadline, now.toLocalDateTime());
+        String normalizedKeyword = normalizeKeyword(reqDto.getKeyword());
+
+        SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery = new SubmissionMonitoringQueryPort.SubmissionSearchQuery(
+                businessId,
+                reqDto.getSubmissionStatus(),
+                reqDto.getModuleId(),
+                reqDto.getWorkstreamId(),
+                reqDto.getProjectId(),
+                reqDto.getInitiativeId(),
+                reqDto.getMeasureId(),
+                normalizedKeyword);
+
+        return new SubmissionQueryContext(
+                businessId,
+                now,
+                year,
+                month,
+                hasDeadline,
+                deadlinePassed,
+                normalizedKeyword,
+                searchQuery);
+    }
+
+    private List<SubmissionMonitoringSubmissionPageResponse.Item> toItems(
+            List<SubmissionMonitoringQueryPort.SubmissionRow> rows,
+            boolean hasDeadline,
+            boolean deadlinePassed) {
+        return rows.stream()
+                .map(row -> toItem(row, hasDeadline, deadlinePassed))
+                .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
             SubmissionMonitoringQueryPort.SubmissionRow row,
             boolean hasDeadline,
             boolean deadlinePassed) {
-        // 제출여부 + 마감경과를 기반으로 화면 상태코드 계산
         SubmissionStatus status = resolveStatus(row.isSubmitted(), hasDeadline, deadlinePassed);
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
@@ -219,7 +274,6 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
 
         SubmissionMonitoringSubmissionPageResponse.UpdateStatus updateStatus =
                 new SubmissionMonitoringSubmissionPageResponse.UpdateStatus();
-        // 가장 최근 제출(reg_dtm) 이후 이력 존재 여부를 Y/N으로 계산
         updateStatus.setTaskUpdatedYn(resolveUpdatedAfterSubmissionYn(row.getTaskLastUpdateDate(), row.getSubmissionRegDtm()));
         updateStatus.setPotentialUpdatedYn(resolveUpdatedAfterSubmissionYn(row.getPotentialLastUpdateDate(), row.getSubmissionRegDtm()));
         updateStatus.setLastUpdateDate(lastUpdateDate);
@@ -250,6 +304,13 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                     Sort.by(Sort.Direction.ASC, "trackingId"));
         }
         return pageable;
+    }
+
+    private Sort resolveSort(Pageable pageable) {
+        if (pageable == null || pageable.getSort().isUnsorted()) {
+            return Sort.by(Sort.Direction.ASC, "trackingId");
+        }
+        return pageable.getSort();
     }
 
     private String normalizeKeyword(String keyword) {
@@ -345,5 +406,16 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             return -1;
         }
         return a.compareTo(b);
+    }
+
+    private record SubmissionQueryContext(
+            Long businessId,
+            ZonedDateTime now,
+            int year,
+            int month,
+            boolean hasDeadline,
+            boolean deadlinePassed,
+            String normalizedKeyword,
+            SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery) {
     }
 }

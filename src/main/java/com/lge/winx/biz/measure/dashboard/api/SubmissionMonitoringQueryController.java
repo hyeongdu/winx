@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.api;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSummaryResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionRequest;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
@@ -65,5 +66,21 @@ public class SubmissionMonitoringQueryController {
             @ParameterObject
             @PageableDefault(size = 20, sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable) {
         return submissionMonitoringQueryUseCase.getSubmissions(query, pageable);
+    }
+
+    @GetMapping("/submissions/excel")
+    @Operation(
+            summary = "Submission Monitoring 엑셀 다운로드용 목록 조회",
+            description = "엑셀 다운로드를 위한 전체 목록 조회 API입니다. "
+                    + "필터 조건과 상태 판정, 정렬 규칙은 /submissions와 동일하며 페이징은 적용하지 않습니다. "
+                    + "정렬은 Pageable sort로 복수 정렬을 지원하며, 허용 필드는 "
+                    + "trackingId, moduleName, workstreamName, measureName, departmentName, measureOwnerName, currentIl, ilApprovedDate, submissionStatus, submissionDate, lastUpdateDate, isApprovalInProgress 입니다. "
+                    + "모든 정렬의 마지막 tie-breaker는 nodeMeasureId 오름차순이 강제 적용됩니다. "
+                    + "기본 정렬은 trackingId 오름차순입니다.")
+    public SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(
+            @Valid @ParameterObject SubmissionMonitoringSubmissionRequest query,
+            @ParameterObject
+            @PageableDefault(sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable) {
+        return submissionMonitoringQueryUseCase.getSubmissionsExcel(query, pageable);
     }
 }
