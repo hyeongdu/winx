@@ -1,0 +1,162 @@
+package com.lge.winx.biz.measure.dashboard.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskIdleResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskOverdueResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
+import com.lge.winx.biz.measure.dashboard.application.model.ShortfallResult;
+import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
+import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.exception.CustomApiException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class DashboardHighRiskMeasuresQueryServiceTest {
+
+    @Mock
+    private DashboardHighRiskMeasuresQueryPort dashboardHighRiskMeasuresQueryPort;
+
+    @Mock
+    private DashboardCurrencyConverter dashboardCurrencyConverter;
+
+    @Mock
+    private DashboardCurrencyConverter.RequestContext requestContext;
+
+    @Mock
+    private DashboardShortfallCalculator dashboardShortfallCalculator;
+
+    @InjectMocks
+    private DashboardHighRiskMeasuresQueryService dashboardHighRiskMeasuresQueryService;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
+        lenient().when(requestContext.convertMonthly(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
+    }
+
+    @Test
+    void getIdleMeasures_returnsDefaultSizeAndKeepsNullOwner() {
+        int currentYear = AppClock.nowDateTime().getYear();
+        when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
+                .thenReturn(List.of(
+                        new DashboardHighRiskMeasuresQueryPort.IdleRow(
+                                1L, "M000001", "M1", "Measure A", 100L, null, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
+
+        HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null);
+
+        assertThat(response.getScope().getSize()).isEqualTo(7);
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getOwnerName()).isNull();
+        verify(dashboardHighRiskMeasuresQueryPort).findIdleTopMeasures(10L, currentYear, 7);
+    }
+
+    @Test
+    void getShortfallMeasures_filtersOnlyPositiveDiffAndSortsByDiffDesc() {
+        int currentYear = AppClock.nowDateTime().getYear();
+
+        when(dashboardHighRiskMeasuresQueryPort.findShortfallPlanMonthlyByMeasure(10L, currentYear))
+                .thenReturn(List.of(
+                        monthlyRow(1L, "M000001", "M1", "A", 100L, "Alice", "KRW", new BigDecimal("10")),
+                        monthlyRow(2L, "M000002", "M2", "B", 200L, "Bob", "KRW", new BigDecimal("5"))));
+        when(dashboardHighRiskMeasuresQueryPort.findShortfallPotentialMonthlyByMeasure(10L, currentYear))
+                .thenReturn(List.of(
+                        monthlyRow(1L, "M000001", "M1", "A", 100L, "Alice", "KRW", new BigDecimal("8")),
+                        monthlyRow(2L, "M000002", "M2", "B", 200L, "Bob", "KRW", new BigDecimal("7"))));
+        when(dashboardShortfallCalculator.calculateTopShortfalls(anyList(), anyList(), any(), anyInt()))
+                .thenReturn(List.of(new ShortfallResult(
+                        1L,
+                        "M000001",
+                        "M1",
+                        "A",
+                        100L,
+                        "Alice",
+                        new BigDecimal("120"),
+                        new BigDecimal("96"))));
+
+        HighRiskShortfallResponse response =
+                dashboardHighRiskMeasuresQueryService.getShortfallMeasures(10L, currentYear, CurrencyCode.KRW, 7);
+
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getNodeMeasureId()).isEqualTo(1L);
+        assertThat(response.getItems().get(0).getAnnualDiff()).isEqualByComparingTo("24");
+    }
+
+    @Test
+    void getOverdueMeasures_returnsRowsAndScope() {
+        int currentYear = AppClock.nowDateTime().getYear();
+        when(dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(10L, currentYear, 5))
+                .thenReturn(List.of(new DashboardHighRiskMeasuresQueryPort.OverdueRow(
+                        1L,
+                        "M000001",
+                        "M1",
+                        "Measure A",
+                        100L,
+                        "Alice",
+                        LocalDate.of(currentYear, 2, 1),
+                        LocalDate.of(currentYear, 2, 10),
+                        9)));
+
+        HighRiskOverdueResponse response = dashboardHighRiskMeasuresQueryService.getOverdueMeasures(10L, currentYear, 5);
+
+        assertThat(response.getScope().getSize()).isEqualTo(5);
+        assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getDiffEndDay()).isEqualTo(9);
+    }
+
+    @Test
+    void getIdleMeasures_throwsWhenYearIsNotCurrentYear() {
+        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
+        assertThrows(CustomApiException.class,
+                () -> dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, nonCurrentYear, 7));
+    }
+
+    private DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow monthlyRow(
+            Long measureId,
+            String trackingId,
+            String moduleName,
+            String measureName,
+            Long ownerId,
+            String ownerName,
+            String currency,
+            BigDecimal eachMonthAmount) {
+        return new DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow(
+                measureId,
+                trackingId,
+                moduleName,
+                measureName,
+                ownerId,
+                ownerName,
+                currency,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount,
+                eachMonthAmount);
+    }
+}
