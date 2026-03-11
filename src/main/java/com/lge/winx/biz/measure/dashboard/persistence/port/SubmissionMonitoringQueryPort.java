@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 public interface SubmissionMonitoringQueryPort {
 
@@ -22,6 +23,14 @@ public interface SubmissionMonitoringQueryPort {
             boolean hasDeadline,
             boolean deadlinePassed,
             Pageable pageable);
+
+    List<SubmissionRow> findSubmissionList(
+            SubmissionSearchQuery query,
+            int year,
+            int month,
+            boolean hasDeadline,
+            boolean deadlinePassed,
+            Sort sort);
 
     final class DeadlineSettingRow {
         private final Integer day;

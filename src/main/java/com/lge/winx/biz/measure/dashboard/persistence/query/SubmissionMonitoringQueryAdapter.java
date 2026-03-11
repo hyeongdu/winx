@@ -250,6 +250,96 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         return new SubmissionPageResult(total == null ? 0L : total, rows);
     }
 
+    @Override
+    public List<SubmissionRow> findSubmissionList(
+            SubmissionSearchQuery query,
+            int year,
+            int month,
+            boolean hasDeadline,
+            boolean deadlinePassed,
+            Sort sort) {
+        com.lge.winx.common.persistence.entity.QComCode departmentCode =
+                new com.lge.winx.common.persistence.entity.QComCode("departmentCode");
+        QMeasureSubmission msCurrent = new QMeasureSubmission("msCurrent");
+
+        BooleanExpression submittedExists = msCurrent.id.isNotNull();
+        Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
+        Expression<LocalDateTime> submissionRegDtmExpr = msCurrent.regDtm;
+        Expression<String> commentExpr = msCurrent.comment;
+        Expression<LocalDateTime> ilApprovedDateExpr = ilApprovedDateExpr();
+        Expression<LocalDateTime> taskLastUpdateExpr = taskLastUpdateExpr();
+        Expression<LocalDateTime> potentialLastUpdateExpr = potentialLastUpdateExpr();
+        Expression<LocalDateTime> lastUpdateDateExpr = lastUpdateDateExpr(taskLastUpdateExpr, potentialLastUpdateExpr);
+        BooleanExpression approvalInProgressExistsExpr = approvalInProgressExists();
+        NumberExpression<Integer> submissionStatusRankExpr =
+                submissionStatusRankExpr(submittedExists, hasDeadline, deadlinePassed);
+        NumberExpression<Integer> approvalProgressRankExpr = new CaseBuilder()
+                .when(approvalInProgressExistsExpr).then(0)
+                .otherwise(1);
+
+        BooleanExpression where = baseScope(query.getBusinessId())
+                .and(optionalEq(nodeModule.id, query.getModuleId()))
+                .and(optionalEq(nodeWorkstream.id, query.getWorkstreamId()))
+                .and(optionalEq(nodeProject.id, query.getProjectId()))
+                .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
+                .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
+                .and(keywordCondition(query.getKeyword(), departmentCode))
+                .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists, hasDeadline, deadlinePassed));
+
+        List<Tuple> contentRows = baseMeasureQuery()
+                .leftJoin(msCurrent).on(
+                        msCurrent.nodeMeasureId.eq(nodeMeasure.id),
+                        msCurrent.year.eq(year),
+                        msCurrent.month.eq(month))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(departmentCode).on(
+                        departmentCode.groupCode.eq(ComCodeGroup.DEPARTMENT_CODE.getGroupCode()),
+                        departmentCode.code.eq(user.departmentCode))
+                .select(
+                        nodeMeasure.id,
+                        nodeMeasure.trackingId,
+                        nodeModule.name,
+                        nodeWorkstream.name,
+                        nodeMeasure.name,
+                        departmentCode.name,
+                        user.name,
+                        nodeMeasure.measureLevelCode,
+                        ilApprovedDateExpr,
+                        submittedExists,
+                        submissionDateExpr,
+                        submissionRegDtmExpr,
+                        commentExpr,
+                        taskLastUpdateExpr,
+                        potentialLastUpdateExpr,
+                        approvalInProgressExistsExpr)
+                .where(where)
+                .orderBy(toOrderSpecifiers(sort, submissionStatusRankExpr, approvalProgressRankExpr,
+                        ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, departmentCode))
+                .fetch();
+
+        List<SubmissionRow> rows = new ArrayList<>();
+        for (Tuple row : contentRows) {
+            rows.add(new SubmissionRow(
+                    row.get(nodeMeasure.id),
+                    row.get(nodeMeasure.trackingId),
+                    row.get(nodeModule.name),
+                    row.get(nodeWorkstream.name),
+                    row.get(nodeMeasure.name),
+                    row.get(departmentCode.name),
+                    row.get(user.name),
+                    row.get(nodeMeasure.measureLevelCode),
+                    row.get(ilApprovedDateExpr),
+                    Boolean.TRUE.equals(row.get(submittedExists)),
+                    row.get(submissionDateExpr),
+                    row.get(submissionRegDtmExpr),
+                    row.get(commentExpr),
+                    row.get(taskLastUpdateExpr),
+                    row.get(potentialLastUpdateExpr),
+                    Boolean.TRUE.equals(row.get(approvalInProgressExistsExpr))));
+        }
+        return rows;
+    }
+
     private BooleanExpression baseScope(Long businessId) {
         return nodeMeasure.nodeBusinessId.eq(businessId)
                 .and(nodeMeasure.isActive.isTrue())
