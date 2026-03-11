@@ -84,4 +84,50 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
                 logTypeCode,
                 savedHistory.getId());
     }
+
+    @Override
+    public void savePotentialHistoryAndLog(
+            MeasurePotential potential,
+            MeasurePotentialDetail originalDetail,
+            MeasurePotentialDetail newDetail,
+            NodeMeasure measure,
+            String requesterId,
+            LocalDateTime now,
+            boolean isNew) {
+
+        int version = 1;
+        String changeTypeCode = ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode();
+        String logTypeCode = ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode();
+
+        if (!isNew) {
+            version = measurePotentialHistoryQueryPort
+                    .findMaxVersionByMeasurePotentialId(potential.getId())
+                    .map(v -> v + 1)
+                    .orElse(0);
+            changeTypeCode = ComPotentialChangeTypeCode.UPDATE.getCode();
+            logTypeCode = ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode();
+        }
+
+        MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
+                potential, originalDetail, newDetail, version, requesterId, now);
+
+        MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
+        history.setPotentialChangeTypeCode(changeTypeCode);
+
+        MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
+
+        MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = command.getDetail();
+        if (detailCmd != null) {
+            MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
+                    .toDetailHistoryEntity(savedHistory.getId(), version, detailCmd, requesterId, now);
+            measurePotentialDetailHistoryCommandPort.save(detailHistory);
+        }
+
+        measureLogCommandPort.save(
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                ComMeasureLogTargetCode.POTENTIAL.getCode(),
+                logTypeCode,
+                savedHistory.getId());
+    }
 }

@@ -127,6 +127,81 @@ public class MeasurePotentialHistoryCreateCommand {
                 .build();
     }
 
+    /**
+     * MeasurePotentialDetail 기반 오버로드.
+     * 통화 변경·신규 추가 등 SavePotentialExecutionItemRequest 없이 Detail 엔티티만으로 History Command 생성.
+     */
+    public static MeasurePotentialHistoryCreateCommand of(
+            MeasurePotential originalPotential,
+            MeasurePotentialDetail originalDetail,
+            MeasurePotentialDetail newDetail,
+            int version,
+            String regId,
+            LocalDateTime regDtm) {
+
+        DetailCommand detailCommand = null;
+        if (originalDetail != null || newDetail != null) {
+            BigDecimal origJan = originalDetail != null ? originalDetail.getAmountJan() : null;
+            BigDecimal origFeb = originalDetail != null ? originalDetail.getAmountFeb() : null;
+            BigDecimal origMar = originalDetail != null ? originalDetail.getAmountMar() : null;
+            BigDecimal origApr = originalDetail != null ? originalDetail.getAmountApr() : null;
+            BigDecimal origMay = originalDetail != null ? originalDetail.getAmountMay() : null;
+            BigDecimal origJun = originalDetail != null ? originalDetail.getAmountJun() : null;
+            BigDecimal origJul = originalDetail != null ? originalDetail.getAmountJul() : null;
+            BigDecimal origAug = originalDetail != null ? originalDetail.getAmountAug() : null;
+            BigDecimal origSep = originalDetail != null ? originalDetail.getAmountSep() : null;
+            BigDecimal origOct = originalDetail != null ? originalDetail.getAmountOct() : null;
+            BigDecimal origNov = originalDetail != null ? originalDetail.getAmountNov() : null;
+            BigDecimal origDec = originalDetail != null ? originalDetail.getAmountDec() : null;
+            BigDecimal origTotal = originalDetail != null ? originalDetail.getTotalAmount() : null;
+
+            Long detailId = originalDetail != null ? originalDetail.getId() : newDetail.getId();
+            Integer year = originalDetail != null ? originalDetail.getYear() : newDetail.getYear();
+
+            detailCommand = DetailCommand.builder()
+                    .measurePotentialDetailId(detailId)
+                    .year(year)
+                    .amountJan(newDetail.getAmountJan())
+                    .amountFeb(newDetail.getAmountFeb())
+                    .amountMar(newDetail.getAmountMar())
+                    .amountApr(newDetail.getAmountApr())
+                    .amountMay(newDetail.getAmountMay())
+                    .amountJun(newDetail.getAmountJun())
+                    .amountJul(newDetail.getAmountJul())
+                    .amountAug(newDetail.getAmountAug())
+                    .amountSep(newDetail.getAmountSep())
+                    .amountOct(newDetail.getAmountOct())
+                    .amountNov(newDetail.getAmountNov())
+                    .amountDec(newDetail.getAmountDec())
+                    .totalAmount(newDetail.getTotalAmount())
+                    .isChangedJan(isChanged(origJan, newDetail.getAmountJan()))
+                    .isChangedFeb(isChanged(origFeb, newDetail.getAmountFeb()))
+                    .isChangedMar(isChanged(origMar, newDetail.getAmountMar()))
+                    .isChangedApr(isChanged(origApr, newDetail.getAmountApr()))
+                    .isChangedMay(isChanged(origMay, newDetail.getAmountMay()))
+                    .isChangedJun(isChanged(origJun, newDetail.getAmountJun()))
+                    .isChangedJul(isChanged(origJul, newDetail.getAmountJul()))
+                    .isChangedAug(isChanged(origAug, newDetail.getAmountAug()))
+                    .isChangedSep(isChanged(origSep, newDetail.getAmountSep()))
+                    .isChangedOct(isChanged(origOct, newDetail.getAmountOct()))
+                    .isChangedNov(isChanged(origNov, newDetail.getAmountNov()))
+                    .isChangedDec(isChanged(origDec, newDetail.getAmountDec()))
+                    .isChangedTotalAmount(isChanged(origTotal, newDetail.getTotalAmount()))
+                    .build();
+        }
+
+        return MeasurePotentialHistoryCreateCommand.builder()
+                .measurePotentialId(originalPotential.getId())
+                .measureAccountCode(originalPotential.getMeasureAccountCode())
+                .measureAccountName(originalPotential.getMeasureAccountName())
+                .trackingId(originalPotential.getTrackingId())
+                .version(version)
+                .regId(regId)
+                .regDtm(regDtm)
+                .detail(detailCommand)
+                .build();
+    }
+
     private static boolean isChanged(BigDecimal orig, BigDecimal req) {
         if (orig == null && req == null)
             return false;
