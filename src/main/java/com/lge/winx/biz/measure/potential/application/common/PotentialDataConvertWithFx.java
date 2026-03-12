@@ -126,10 +126,10 @@ public class PotentialDataConvertWithFx {
         // 입력 목록에서 연도 구간 산출
         int startYear = inputList.stream().map(PotentialDetailAmounts::getYear).filter(y -> y != null).min(Integer::compareTo).orElse(0);
         int endYear = inputList.stream().map(PotentialDetailAmounts::getYear).filter(y -> y != null).max(Integer::compareTo).orElse(0);
-        // 연도·통화쌍별 환율 조회 (subsidiary/exchangeType null → fx adapter 기본값)
+        // 연도·통화쌍별 환율 조회 (exchangeType null → fx adapter 기본값)
         List<ExchangeRate> rates = exchangeRateQueryPort.findRatesWithFallback(
                 nodeBusinessId, startYear, endYear,
-                fromCurrencyCode, toCurrencyCode, null, null);
+                fromCurrencyCode, toCurrencyCode, null);
         Map<Integer, ExchangeRate> yearToRate = rates.stream().collect(Collectors.toMap(ExchangeRate::getYear, r -> r));
 
         List<PotentialDetailAmounts> result = new ArrayList<>();

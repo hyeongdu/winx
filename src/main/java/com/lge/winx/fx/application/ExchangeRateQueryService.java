@@ -59,9 +59,9 @@ public class ExchangeRateQueryService implements ExchangeRateQueryUseCase {
             return ExchangeRateQueryResponse.builder().byYear(same).build();
         }
 
-        // 1) 직접 from→to 조회 (Fallback: 비즈니스 → 글로벌). subsidiary/exchangeType null이면 adapter에서 HQ/TTM 처리
+        // 1) 직접 from→to 조회 (Fallback: 비즈니스 → 글로벌). exchangeType null이면 adapter에서 기본 환율 타입 코드(01) 처리
         List<ExchangeRate> directRates = exchangeRateQueryPort.findRatesWithFallback(
-                nodeBusinessId, startYear, endYear, from.getCode(), to.getCode(), request.getSubsidiary(), request.getExchangeType());
+                nodeBusinessId, startYear, endYear, from.getCode(), to.getCode(), request.getExchangeType());
         log.info("[FX-RATE] step1 direct from→to: size={}, from={}, to={}", directRates.size(), from.getCode(), to.getCode());
 
         if (!directRates.isEmpty()) {
@@ -74,7 +74,7 @@ public class ExchangeRateQueryService implements ExchangeRateQueryUseCase {
 
         // 2) 직접 없음 → to→from(역방향) 조회 후 역산(1/rate) 적용. DB에 역방향만 있을 때 우선 사용
         List<ExchangeRate> reverseRates = exchangeRateQueryPort.findRatesWithFallback(
-                nodeBusinessId, startYear, endYear, to.getCode(), from.getCode(), request.getSubsidiary(), request.getExchangeType());
+                nodeBusinessId, startYear, endYear, to.getCode(), from.getCode(), request.getExchangeType());
         log.info("[FX-RATE] step2 reverse to→from: size={}, query to={}, from={}, years={}",
                 reverseRates.size(), to.getCode(), from.getCode(),
                 reverseRates.stream().map(ExchangeRate::getYear).toList());
@@ -88,9 +88,9 @@ public class ExchangeRateQueryService implements ExchangeRateQueryUseCase {
         // 3) 역방향도 없음 → from→KRW, to→KRW 로 cross-rate. 단, from 또는 to가 KRW면 DB에 KRW→KRW가 없으므로 별도 처리
         log.info("[FX-RATE] step3 cross-rate: query from→KRW, to→KRW");
         List<ExchangeRate> fromKrw = exchangeRateQueryPort.findRatesWithFallback(
-                nodeBusinessId, startYear, endYear, from.getCode(), KRW_CODE, request.getSubsidiary(), request.getExchangeType());
+                nodeBusinessId, startYear, endYear, from.getCode(), KRW_CODE, request.getExchangeType());
         List<ExchangeRate> toKrw = exchangeRateQueryPort.findRatesWithFallback(
-                nodeBusinessId, startYear, endYear, to.getCode(), KRW_CODE, request.getSubsidiary(), request.getExchangeType());
+                nodeBusinessId, startYear, endYear, to.getCode(), KRW_CODE, request.getExchangeType());
         log.info("[FX-RATE] step3 fromKrw size={} (from={}→KRW), toKrw size={} (to={}→KRW), fromIsKrw={}, toIsKrw={}",
                 fromKrw.size(), from.getCode(), toKrw.size(), to.getCode(), KRW_CODE.equals(from.getCode()), KRW_CODE.equals(to.getCode()));
 

@@ -37,11 +37,7 @@ public class ExchangeRateQueryRequest {
     @NotNull
     private CurrencyCode toCurrency;
 
-    /** 법인/본사 구분. null/blank면 adapter에서 HQ로 처리 */
-    @Schema(description = "법인/본사 구분 (null이면 디폴트 HQ)")
-    private String subsidiary;
-
-    /** 환율 타입. null/blank면 adapter에서 TTM으로 처리 */
-    @Schema(description = "환율 타입 (null이면 디폴트 TTM)")
+    /** 환율 타입 코드 (com_code.group_code='exchange_type_code'). null/blank면 adapter에서 기본값(01) 처리 */
+    @Schema(description = "환율 타입 코드 (null이면 디폴트 01)")
     private String exchangeType;
 }
