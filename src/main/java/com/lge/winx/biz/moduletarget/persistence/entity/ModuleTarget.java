@@ -89,4 +89,39 @@ public class ModuleTarget {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    public void updateForTargetUpload(
+            String currencyCode,
+            BigDecimal totalAmount,
+            BigDecimal amountJan,
+            BigDecimal amountFeb,
+            BigDecimal amountMar,
+            BigDecimal amountApr,
+            BigDecimal amountMay,
+            BigDecimal amountJun,
+            BigDecimal amountJul,
+            BigDecimal amountAug,
+            BigDecimal amountSep,
+            BigDecimal amountOct,
+            BigDecimal amountNov,
+            BigDecimal amountDec,
+            String updId,
+            LocalDateTime updDtm) {
+        this.currencyCode = currencyCode;
+        this.totalAmount = totalAmount;
+        this.amountJan = amountJan;
+        this.amountFeb = amountFeb;
+        this.amountMar = amountMar;
+        this.amountApr = amountApr;
+        this.amountMay = amountMay;
+        this.amountJun = amountJun;
+        this.amountJul = amountJul;
+        this.amountAug = amountAug;
+        this.amountSep = amountSep;
+        this.amountOct = amountOct;
+        this.amountNov = amountNov;
+        this.amountDec = amountDec;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

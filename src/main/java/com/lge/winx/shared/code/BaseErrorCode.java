@@ -97,6 +97,7 @@ public enum BaseErrorCode {
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    MODULE_TARGET_NOT_FOUND(402, "MODULE TARGET 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
     ;
 
