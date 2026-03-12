@@ -104,7 +104,7 @@ class NoticePageServiceTest {
 
     @Test
     void getTop3Notices_success() {
-        when(noticeQueryPort.findTop3ByBusinessId(1L))
+        when(noticeQueryPort.findTop3ByBusinessId(1L, "00"))
                 .thenReturn(List.of(createNotice(1L), createNotice(2L), createNotice(3L)));
 
         List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L);
@@ -114,7 +114,7 @@ class NoticePageServiceTest {
 
     @Test
     void getTop3Notices_emptyResult() {
-        when(noticeQueryPort.findTop3ByBusinessId(1L)).thenReturn(Collections.emptyList());
+        when(noticeQueryPort.findTop3ByBusinessId(1L, "00")).thenReturn(Collections.emptyList());
 
         List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L);
 
