@@ -39,10 +39,6 @@ public class ExchangeRate {
     @Column(name = "node_business_id")
     private Long nodeBusinessId;
 
-    /** 법인/본사 구분 */
-    @Column(name = "subsidiary", length = 50)
-    private String subsidiary = "HQ";
-
     /** 기준 통화 (From) */
     @Column(name = "from_currency_code", length = 10, nullable = false)
     private String fromCurrencyCode;
