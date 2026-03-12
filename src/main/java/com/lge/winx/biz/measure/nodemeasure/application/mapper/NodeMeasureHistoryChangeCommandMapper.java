@@ -93,6 +93,14 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         return c;
     }
 
+    public static NodeMeasureHistoryChangeCommand fromPotentialExecutionSave(NodeMeasure m, String currency) {
+        NodeMeasureHistoryChangeCommand c = from(m);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());
+        c.setCurrencyCode(currency);
+        c.setIsChangedCurrencyCode(!Objects.equals(m.getCurrencyCode(), currency));
+        return c;
+    }
+
     public static NodeMeasureHistoryChangeCommand fromIL1TemporarySave(NodeMeasure m, MeasureTemporarySaveHistoryLogCommand command) {
         NodeMeasureHistoryChangeCommand c = from(m);
         c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode()); // 또는 TEMPORARY_SAVE 코드가 있다면 그걸로 변경

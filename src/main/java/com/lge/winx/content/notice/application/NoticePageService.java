@@ -35,12 +35,12 @@ public class NoticePageService implements NoticePageUseCase {
     private final RoleQueryPort roleQueryPort;
 
     @Override
-    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort) {
+    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId) {
         Pageable pageable = PageRequest.of(page, size, parseSort(sort));
 
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
-        Page<Notice> notices = noticeQueryPort.findAll(pageable);
+        Page<Notice> notices = noticeQueryPort.findAll(businessId, pageable);
         return mapWithRoles(notices);
     }
 

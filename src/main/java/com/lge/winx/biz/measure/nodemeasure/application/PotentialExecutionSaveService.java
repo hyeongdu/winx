@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
+import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
@@ -36,6 +37,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
+        private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
 
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -54,6 +56,14 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+                }
+
+                // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
+                // dirty checking은 Transaction 이 끝날 때 변경 내용이 있는 경우 자동으로 업데이트를 해줌
+                if (request.getCurrency() != null
+                                && !request.getCurrency().equals(measure.getCurrencyCode())) {
+                        measure.setCurrencyCode(request.getCurrency());
+                        measureHistoryLogSaveUseCase.saveMeasureHistory(measure, request.getCurrency(), userId);
                 }
 
                 Map<Long, MeasurePotential> potentialMap = measurePotentialQueryPort

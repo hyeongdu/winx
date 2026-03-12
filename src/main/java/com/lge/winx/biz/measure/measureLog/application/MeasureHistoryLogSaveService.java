@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
@@ -35,6 +36,35 @@ public class MeasureHistoryLogSaveService implements MeasureHistoryLogSaveUseCas
         // 1. History Command 조립
         NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper.fromIl2Save(measure,
                 request);
+
+        // 2. 채번 (최대 버전 + 1)
+        int version = nodeMeasureHistoryQueryPort.findMaxVersionByNodeMeasureId(measure.getId())
+                .map(v -> v + 1)
+                .orElse(0);
+        historyCommand.setVersion(version);
+
+        // 3. Measure History 저장
+        Long historyId = nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, requesterId);
+
+        // 4. Measure Log 저장
+        measureLogCommandPort.save(
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                ComMeasureLogTargetCode.MEASURE.getCode(),
+                ComMeasureLogTypeCode.MEASURE_UPDATE_INFO.getCode(),
+                historyId);
+    }
+
+    @Override
+    public void saveMeasureHistory(NodeMeasure measure, String currency, String requesterId) {
+        if (measure == null || currency == null) {
+            log.warn("saveMeasureHistory(currency) invalid parameters: requesterId={}", requesterId);
+            return;
+        }
+
+        // 1. History Command 조립 (currency 변경 이력)
+        NodeMeasureHistoryChangeCommand historyCommand =
+                NodeMeasureHistoryChangeCommandMapper.fromPotentialExecutionSave(measure, currency);
 
         // 2. 채번 (최대 버전 + 1)
         int version = nodeMeasureHistoryQueryPort.findMaxVersionByNodeMeasureId(measure.getId())

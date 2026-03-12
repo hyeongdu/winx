@@ -18,6 +18,9 @@ public class SavePotentialExecutionRequest {
     @Schema(description = "Node Measure ID")
     private Long nodeMeasureId;
 
+    @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
+    private String currency;
+
     @Valid
     @NotNull
     @Schema(description = "저장할 Potential 목록")

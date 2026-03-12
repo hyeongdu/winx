@@ -144,6 +144,12 @@ public class NodeMeasureHistory {
     @Column(name = "is_changed_node_initiative_id")
     private Boolean isChangedNodeInitiativeId;
 
+    @Column(name = "currency_code", length = 10)
+    private String currencyCode;
+
+    @Column(name = "is_changed_currency_code")
+    private Boolean isChangedCurrencyCode;
+
     @Column(name = "reg_id", length = 255)
     private String regId;
 

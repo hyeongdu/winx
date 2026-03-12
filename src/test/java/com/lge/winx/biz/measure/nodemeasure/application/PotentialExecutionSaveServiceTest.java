@@ -120,7 +120,7 @@ class PotentialExecutionSaveServiceTest {
                 verify(potentialHistoryLogSaveUseCase).savePotentialHistoryAndLog(
                                 any(),
                                 any(),
-                                any(),
+                                any(SavePotentialExecutionItemRequest.class),
                                 any(),
                                 any(),
                                 any(),
@@ -171,7 +171,7 @@ class PotentialExecutionSaveServiceTest {
                 verify(potentialHistoryLogSaveUseCase).savePotentialHistoryAndLog(
                                 any(),
                                 any(),
-                                any(),
+                                any(SavePotentialExecutionItemRequest.class),
                                 any(),
                                 any(),
                                 any(),
