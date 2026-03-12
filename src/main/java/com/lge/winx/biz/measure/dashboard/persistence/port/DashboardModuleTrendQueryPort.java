@@ -14,6 +14,7 @@ public interface DashboardModuleTrendQueryPort {
 
     final class ModuleMonthlyTargetRow {
         private final Long moduleId;
+        private final String currencyCode;
         private final BigDecimal amountJan;
         private final BigDecimal amountFeb;
         private final BigDecimal amountMar;
@@ -29,6 +30,7 @@ public interface DashboardModuleTrendQueryPort {
 
         public ModuleMonthlyTargetRow(
                 Long moduleId,
+                String currencyCode,
                 BigDecimal amountJan,
                 BigDecimal amountFeb,
                 BigDecimal amountMar,
@@ -42,6 +44,7 @@ public interface DashboardModuleTrendQueryPort {
                 BigDecimal amountNov,
                 BigDecimal amountDec) {
             this.moduleId = moduleId;
+            this.currencyCode = currencyCode;
             this.amountJan = amountJan;
             this.amountFeb = amountFeb;
             this.amountMar = amountMar;
@@ -57,6 +60,7 @@ public interface DashboardModuleTrendQueryPort {
         }
 
         public Long getModuleId() { return moduleId; }
+        public String getCurrencyCode() { return currencyCode; }
         public BigDecimal getAmountJan() { return amountJan; }
         public BigDecimal getAmountFeb() { return amountFeb; }
         public BigDecimal getAmountMar() { return amountMar; }

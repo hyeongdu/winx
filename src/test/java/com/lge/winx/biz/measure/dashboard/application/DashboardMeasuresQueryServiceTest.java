@@ -97,10 +97,11 @@ class DashboardMeasuresQueryServiceTest {
                         new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"),
                         new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"), new BigDecimal("250"))));
         when(dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(10L, currentYear)).thenReturn(
-                new DashboardMeasureQueryPort.MonthlyAmountRow(
+                List.of(new DashboardMeasureQueryPort.CurrencyMonthlyAmountRow(
+                        "USD",
                         new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
                         new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
-                        new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3337")));
+                        new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3337"))));
         when(dashboardMeasureQueryPort.countSnapshotMeasures(10L, currentYear)).thenReturn(30L);
         when(dashboardMeasureQueryPort.findSnapshotLevelCounts(10L, currentYear)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL2.getCode(), 10L),

@@ -91,7 +91,7 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
     }
 
     @Override
-    public MonthlyAmountRow findModuleTargetMonthlyTotal(Long businessId, int year) {
+    public List<CurrencyMonthlyAmountRow> findModuleTargetMonthlyTotal(Long businessId, int year) {
         QModuleTarget moduleTarget = QModuleTarget.moduleTarget;
         NumberExpression<BigDecimal> jan = moduleTarget.amountJan.sum();
         NumberExpression<BigDecimal> feb = moduleTarget.amountFeb.sum();
@@ -105,21 +105,24 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
         NumberExpression<BigDecimal> oct = moduleTarget.amountOct.sum();
         NumberExpression<BigDecimal> nov = moduleTarget.amountNov.sum();
         NumberExpression<BigDecimal> dec = moduleTarget.amountDec.sum();
-        Tuple row = queryFactory
+        List<Tuple> rows = queryFactory
                 .select(
+                        moduleTarget.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
                 .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
-                .fetchOne();
-        if (row == null) {
-            return new MonthlyAmountRow(
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+                .groupBy(moduleTarget.currencyCode)
+                .fetch();
+        if (rows.isEmpty()) {
+            return List.of();
         }
-        return new MonthlyAmountRow(
-                nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
-                nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
-                nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec)));
+        return rows.stream()
+                .map(row -> new CurrencyMonthlyAmountRow(
+                        row.get(moduleTarget.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
     }
 
     @Override

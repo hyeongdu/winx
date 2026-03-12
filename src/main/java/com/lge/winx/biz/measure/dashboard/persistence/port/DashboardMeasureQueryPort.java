@@ -11,7 +11,7 @@ public interface DashboardMeasureQueryPort {
 
     List<CurrencyMonthlyAmountRow> findSnapshotPotentialByOwnerAndCurrency(Long businessId, int year, Long ownerId);
 
-    MonthlyAmountRow findModuleTargetMonthlyTotal(Long businessId, int year);
+    List<CurrencyMonthlyAmountRow> findModuleTargetMonthlyTotal(Long businessId, int year);
 
     long countSnapshotMeasures(Long businessId, int year);
 

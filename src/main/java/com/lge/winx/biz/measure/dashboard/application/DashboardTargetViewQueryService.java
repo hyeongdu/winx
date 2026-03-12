@@ -325,7 +325,7 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
         if (row == null) {
             return zeroMonths();
         }
-        return fx.convertMonthly("KRW", toMonthlyList(row));
+        return fx.convertMonthly(row.getCurrencyCode(), toMonthlyList(row));
     }
 
     private List<BigDecimal> toMonthlyList(DashboardTargetViewQueryPort.ModuleMonthlyTargetRow row) {

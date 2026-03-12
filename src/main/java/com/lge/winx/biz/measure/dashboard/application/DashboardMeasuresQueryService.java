@@ -137,8 +137,8 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
             Long businessId, int year, DashboardCurrencyConverter.RequestContext fx) {
         BigDecimal totalPotential = sumConverted(
                 fx, dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(businessId, year));
-        BigDecimal targetTotal = fx.sumConvertedMonthly("KRW", toMonthlyList(
-                dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(businessId, year)));
+        BigDecimal targetTotal = sumConverted(
+                fx, dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(businessId, year));
         long totalMeasures = dashboardMeasureQueryPort.countSnapshotMeasures(businessId, year);
 
         Map<String, Long> levelSnapshot = toLevelMap(dashboardMeasureQueryPort.findSnapshotLevelCounts(businessId, year));
@@ -390,13 +390,6 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     }
 
     private List<BigDecimal> toMonthlyList(DashboardMeasureQueryPort.CurrencyMonthlyAmountRow row) {
-        return List.of(
-                row.getAmountJan(), row.getAmountFeb(), row.getAmountMar(), row.getAmountApr(),
-                row.getAmountMay(), row.getAmountJun(), row.getAmountJul(), row.getAmountAug(),
-                row.getAmountSep(), row.getAmountOct(), row.getAmountNov(), row.getAmountDec());
-    }
-
-    private List<BigDecimal> toMonthlyList(DashboardMeasureQueryPort.MonthlyAmountRow row) {
         return List.of(
                 row.getAmountJan(), row.getAmountFeb(), row.getAmountMar(), row.getAmountApr(),
                 row.getAmountMay(), row.getAmountJun(), row.getAmountJul(), row.getAmountAug(),
