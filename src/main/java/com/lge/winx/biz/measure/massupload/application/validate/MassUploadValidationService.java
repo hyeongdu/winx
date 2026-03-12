@@ -8,6 +8,9 @@ import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialD
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
@@ -23,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Mass Upload 검증. 스펙 5.1~5.4, 7: Measure/Task/Potential 행별 검증 후 applied/notApplied 구분.
@@ -41,8 +45,11 @@ public class MassUploadValidationService {
     /** Measure Upload: 기간 (스펙 3-5a) */
     private static final String COL_START_YEAR = "Start Year";
     private static final String COL_END_YEAR = "End Year";
+    /** Measure Upload: OH Account (account level 2, AC0052 제외) */
+    private static final String COL_OH_ACCOUNT = "OH Account";
 
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
+    private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     /**
      * 파싱·Map 구성 결과를 검증. Measure ID 중복, mappingCode 중복, Measure 존재·소속, 신규 행 mappingCode 필수 등 적용.
@@ -64,6 +71,10 @@ public class MassUploadValidationService {
                     .notAppliedItems(notAppliedItems)
                     .build();
         }
+
+        // OH Account 검증용: account level 2 중 AC0052 제외한 코드 Set + nameEn→code Map
+        Set<String> ohAccountValidCodes = buildOhAccountValidCodes(nodeBusinessId);
+        Map<String, String> ohAccountNameEnToCode = buildOhAccountNameEnToCodeMap(nodeBusinessId);
 
         // 1) Measure 시트 원본 행 기준으로 Measure ID·mappingCode 중복 검사 (스펙 1-1, 1-2)
         List<MeasureUploadRowDto> measureRows = parseResult.getMeasureRows() != null ? parseResult.getMeasureRows() : List.of();
@@ -250,6 +261,9 @@ public class MassUploadValidationService {
                     notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, COL_MEASURE_ID, MassUploadErrorCode.MEASURE_ID_BUSINESS_MISMATCH, measureId));
                     continue;
                 }
+                if (!isOhAccountValid(measureRow, ohAccountValidCodes, ohAccountNameEnToCode, notAppliedItems)) {
+                    continue;
+                }
                 appliedItems.add(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
                         .row(rowNum)
@@ -261,6 +275,9 @@ public class MassUploadValidationService {
                 // 신규 행: mappingCode 필수 (스펙 1-3)
                 if (!hasMappingCode) {
                     notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, COL_MAPPING_CODE, MassUploadErrorCode.MAPPING_CODE_REQUIRED_FOR_NEW_ROW, null));
+                    continue;
+                }
+                if (!isOhAccountValid(measureRow, ohAccountValidCodes, ohAccountNameEnToCode, notAppliedItems)) {
                     continue;
                 }
                 appliedItems.add(MassUploadAppliedItemDto.builder()
@@ -319,6 +336,57 @@ public class MassUploadValidationService {
         for (var row : dto.getPotentialRows()) {
             notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber(), COL_MEASURE_ID, err, null));
         }
+    }
+
+    /** OH Account: account level 2 중 AC0052 제외한 코드 Set */
+    private Set<String> buildOhAccountValidCodes(Long nodeBusinessId) {
+        List<MeasureAccount> list = nodeBusinessId != null
+                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
+                : lookUpCodeQueryPort.getActiveMeasureAccount();
+        String excludeCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        return list.stream()
+                .filter(a -> a.getLevel() != null && a.getLevel() == 2)
+                .filter(a -> !excludeCode.equals(a.getCode()))
+                .map(MeasureAccount::getCode)
+                .collect(Collectors.toSet());
+    }
+
+    /** OH Account: nameEn → code Map (level 2, AC0052 제외) */
+    private Map<String, String> buildOhAccountNameEnToCodeMap(Long nodeBusinessId) {
+        List<MeasureAccount> list = nodeBusinessId != null
+                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
+                : lookUpCodeQueryPort.getActiveMeasureAccount();
+        String excludeCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        Map<String, String> map = new LinkedHashMap<>();
+        for (MeasureAccount a : list) {
+            if (a.getLevel() != null && a.getLevel() == 2 && !excludeCode.equals(a.getCode())
+                    && a.getNameEn() != null && !a.getNameEn().isBlank()) {
+                map.put(a.getNameEn().trim().toLowerCase(), a.getCode());
+            }
+        }
+        return map;
+    }
+
+    /** OH Account 셀 값이 있으면 유효한지 검사. 무효 시 notApplied 추가 후 false */
+    private boolean isOhAccountValid(MeasureUploadRowDto measureRow,
+                                     Set<String> ohAccountValidCodes,
+                                     Map<String, String> ohAccountNameEnToCode,
+                                     List<MassUploadNotAppliedItemDto> notAppliedItems) {
+        String value = cell(measureRow, COL_OH_ACCOUNT);
+        if (value == null || value.isBlank()) {
+            return true;
+        }
+        String trimmed = value.trim();
+        if (ohAccountValidCodes.contains(trimmed)) {
+            return true;
+        }
+        String codeByName = ohAccountNameEnToCode.get(trimmed.toLowerCase());
+        if (codeByName != null && ohAccountValidCodes.contains(codeByName)) {
+            return true;
+        }
+        notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, measureRow.getRowNumber(),
+                COL_OH_ACCOUNT, MassUploadErrorCode.OH_ACCOUNT_INVALID, value));
+        return false;
     }
 
     private static String cell(MeasureUploadRowDto row, String col) {
