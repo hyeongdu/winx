@@ -17,7 +17,7 @@ public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
     private final ExchangeRateJpaRepository exchangeRateJpaRepository;
 
     private static final String DEFAULT_SUBSIDIARY = "HQ";
-    private static final String DEFAULT_EXCHANGE_TYPE = "TTM";
+    private static final String DEFAULT_EXCHANGE_TYPE = "01";
 
     @Override
     public List<ExchangeRate> findRatesWithFallback(

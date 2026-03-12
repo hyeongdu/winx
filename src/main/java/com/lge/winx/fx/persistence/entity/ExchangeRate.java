@@ -51,9 +51,9 @@ public class ExchangeRate {
     @Column(name = "to_currency_code", length = 10)
     private String toCurrencyCode = "KRW";
 
-    /** 환율 타입 (예: TTM) */
-    @Column(name = "exchange_type", length = 20)
-    private String exchangeType = "TTM";
+    /** 환율 타입 코드 (com_code.group_code='exchange_type_code' 참조) */
+    @Column(name = "exchange_type_code", length = 20)
+    private String exchangeTypeCode = "01";
 
     @Column(name = "jan", precision = 18, scale = 4)
     private BigDecimal jan;
