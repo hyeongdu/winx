@@ -1,8 +1,11 @@
 package com.lge.winx.account.access.api;
 
+import com.lge.winx.account.access.api.dto.AccessibleMenuResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessContextResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
+import com.lge.winx.account.access.application.dto.AccessibleMenuTreeDto;
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
+import com.lge.winx.account.access.application.port.AccessibleMenuQueryUseCase;
 import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UserBusinessQueryController {
 
+    private final AccessibleMenuQueryUseCase accessibleMenuQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final MeasureOwnerCandidateQueryUseCase measureOwnerCandidateQueryUseCase;
@@ -53,13 +57,24 @@ public class UserBusinessQueryController {
     @GetMapping("/measure-owner-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
-        // TODO: Spring Security 적용 후 토큰에서 사용자/권한 확인
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
         }
         List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(businessId, userId);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
+    }
+
+    @Operation(summary = "접근 가능한 메뉴 목록 조회", description = "현재 로그인 사용자의 businessId 기준 접근 가능한 메뉴 트리를 조회합니다.")
+    @GetMapping("/menus")
+    public BaseResDto<List<AccessibleMenuResponse>> getAccessibleMenus(
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+        if (userId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
+        }
+        List<AccessibleMenuTreeDto> menuTree = accessibleMenuQueryUseCase.getAccessibleMenuTree(userId, businessId);
+        return BaseResDto.success(menuTree.stream().map(this::toResponse).toList());
     }
 
     private UserBusinessContextResponse toResponse(UserBusinessContextDto dto) {
@@ -70,5 +85,18 @@ public class UserBusinessQueryController {
                 dto.getBusinessName(),
                 dto.getRoleCode(),
                 dto.getRoleName());
+    }
+
+    private AccessibleMenuResponse toResponse(AccessibleMenuTreeDto dto) {
+        AccessibleMenuResponse response = new AccessibleMenuResponse(
+                dto.getCode(),
+                dto.getName(),
+                dto.getParentCode(),
+                dto.getLevel());
+        if (dto.getChildren() == null || dto.getChildren().isEmpty()) {
+            return response;
+        }
+        response.setChildren(dto.getChildren().stream().map(this::toResponse).toList());
+        return response;
     }
 }

@@ -26,9 +26,6 @@ public class Menu {
     @Column(name = "parent_code", length = 10)
     private String parentCode;
 
-    @Column(name = "sort_order")
-    private Integer sortOrder;
-
     @Column(name = "level")
     private Integer level;
 
