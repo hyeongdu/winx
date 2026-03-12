@@ -52,4 +52,7 @@ public class NodeMeasureHistoryChangeCommand {
     private Boolean isChangedAssumptionOfMeasure;
     private Boolean isChangedNodeModuleId;
     private Boolean isChangedNodeInitiativeId;
+
+    private String currencyCode;
+    private Boolean isChangedCurrencyCode;
 }

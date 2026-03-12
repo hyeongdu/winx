@@ -20,8 +20,8 @@ public class NoticeQueryAdapter implements NoticeQueryPort {
     private final NoticeQuerydslRepository noticeQuerydslRepository;
 
     @Override
-    public Page<Notice> findAll(Pageable pageable) {
-        return noticeRepository.findAll(pageable);
+    public Page<Notice> findAll(Long businessId, Pageable pageable) {
+        return noticeRepository.findAllByNodeBusinessId(businessId, pageable);
     }
 
     @Override
