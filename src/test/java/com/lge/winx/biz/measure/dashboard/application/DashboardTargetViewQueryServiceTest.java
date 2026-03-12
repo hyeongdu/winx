@@ -74,6 +74,7 @@ class DashboardTargetViewQueryServiceTest {
         when(dashboardTargetViewQueryPort.findModuleMonthlyTargets(10L, currentYear)).thenReturn(List.of(
                 new DashboardTargetViewQueryPort.ModuleMonthlyTargetRow(
                         101L,
+                        "USD",
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"))));
@@ -144,7 +145,7 @@ class DashboardTargetViewQueryServiceTest {
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M-0001");
         assertThat(response.getItems().get(0).getMeasureOwnerName()).isEqualTo("Alice");
-        assertThat(response.getItems().get(0).getMeasureStatusName()).isEqualTo("Start");
+        assertThat(response.getItems().get(0).getMeasureStatusName()).isEqualTo("Started");
         assertThat(response.getSlice().isHasNext()).isFalse();
     }
 

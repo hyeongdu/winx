@@ -68,15 +68,16 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
         NumberExpression<BigDecimal> dec = moduleTarget.amountDec.sum();
 
         List<Tuple> rows = queryFactory
-                .select(moduleTarget.nodeModuleId, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .select(moduleTarget.nodeModuleId, moduleTarget.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
                 .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
-                .groupBy(moduleTarget.nodeModuleId)
+                .groupBy(moduleTarget.nodeModuleId, moduleTarget.currencyCode)
                 .fetch();
 
         return rows.stream()
                 .map(row -> new ModuleMonthlyTargetRow(
                         row.get(moduleTarget.nodeModuleId),
+                        row.get(moduleTarget.currencyCode),
                         nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
                         nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
                         nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))

@@ -80,7 +80,7 @@ public class DashboardModuleTrendsQueryService implements DashboardModuleTrendsQ
             DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow targetRow = moduleTargets.get(moduleId);
             item.setTarget(targetRow == null
                     ? BigDecimal.ZERO
-                    : fx.sumConvertedMonthly("KRW", monthlyValues(targetRow)));
+                    : fx.sumConvertedMonthly(targetRow.getCurrencyCode(), monthlyValues(targetRow)));
 
             List<DashboardModuleTrendQueryPort.ModuleMonthlyPotentialRow> monthlyRows =
                     monthlyPotentialByModule.getOrDefault(moduleId, List.of());

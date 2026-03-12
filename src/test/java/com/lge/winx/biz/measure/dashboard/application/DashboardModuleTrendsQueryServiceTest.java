@@ -93,11 +93,13 @@ class DashboardModuleTrendsQueryServiceTest {
         when(dashboardModuleTrendQueryPort.findModuleMonthlyTargets(10L, currentYear)).thenReturn(List.of(
                 new DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow(
                         101L,
+                        "USD",
                         new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"),
                         new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"),
                         new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75"), new BigDecimal("75")),
                 new DashboardModuleTrendQueryPort.ModuleMonthlyTargetRow(
                         202L,
+                        "KRW",
                         new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"),
                         new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"),
                         new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3333"), new BigDecimal("58.3337"))));
