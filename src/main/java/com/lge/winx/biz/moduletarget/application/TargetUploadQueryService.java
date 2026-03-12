@@ -4,6 +4,8 @@ import com.lge.winx.biz.moduletarget.api.dto.TargetUploadItemResponse;
 import com.lge.winx.biz.moduletarget.api.dto.TargetUploadSearchRequest;
 import com.lge.winx.biz.moduletarget.application.port.TargetUploadQueryUseCase;
 import com.lge.winx.biz.moduletarget.persistence.port.ModuleTargetQueryPort;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +29,14 @@ public class TargetUploadQueryService implements TargetUploadQueryUseCase {
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_EXCEL_DOWNLOAD')")
     public List<TargetUploadItemResponse> getTargetUploadExcel(TargetUploadSearchRequest request) {
         return queryTargetUpload(request);
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'TARGET_UPLOAD_VIEW')")
+    public TargetUploadItemResponse getTargetUploadDetail(Long businessId, Long targetId) {
+        return moduleTargetQueryPort.findTargetUploadDetail(businessId, targetId)
+                .map(TargetUploadItemResponse::from)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "targetId: " + targetId));
     }
 
     private List<TargetUploadItemResponse> queryTargetUpload(TargetUploadSearchRequest request) {

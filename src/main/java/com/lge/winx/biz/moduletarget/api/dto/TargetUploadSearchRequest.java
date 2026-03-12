@@ -13,10 +13,10 @@ public record TargetUploadSearchRequest(
         Long businessId,
 
         @Positive
-        @Schema(description = "Module ID (미입력 시 전체)", example = "12")
+        @Schema(description = "Module ID (미입력 시 전체)", example = "1")
         Long moduleId,
 
-        @Schema(description = "시작 연도 (미입력 시 하한 없음)", example = "2025")
+        @Schema(description = "시작 연도 (미입력 시 하한 없음)", example = "2026")
         Integer startYear,
 
         @Schema(description = "종료 연도 (미입력 시 상한 없음)", example = "2026")

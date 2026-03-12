@@ -9,4 +9,6 @@ public interface TargetUploadQueryUseCase {
     List<TargetUploadItemResponse> getTargetUploadList(TargetUploadSearchRequest request);
 
     List<TargetUploadItemResponse> getTargetUploadExcel(TargetUploadSearchRequest request);
+
+    TargetUploadItemResponse getTargetUploadDetail(Long businessId, Long targetId);
 }

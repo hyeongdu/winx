@@ -2,6 +2,7 @@ package com.lge.winx.biz.moduletarget.persistence.port;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 public interface ModuleTargetQueryPort {
 
@@ -10,6 +11,10 @@ public interface ModuleTargetQueryPort {
             Long moduleId,
             Integer startYear,
             Integer endYear);
+
+    Optional<ModuleTargetRow> findTargetUploadDetail(
+            Long businessId,
+            Long targetId);
 
     final class ModuleTargetRow {
         private final Long moduleTargetId;
