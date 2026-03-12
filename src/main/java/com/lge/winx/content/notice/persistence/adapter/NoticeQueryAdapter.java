@@ -30,8 +30,8 @@ public class NoticeQueryAdapter implements NoticeQueryPort {
     }
 
     @Override
-    public List<Notice> findTop3ByBusinessId(Long businessId) {
-        return noticeQuerydslRepository.findTop3ByBusinessId(businessId);
+    public List<Notice> findTop3ByBusinessId(Long businessId, String userRoleCode) {
+        return noticeQuerydslRepository.findTop3ByBusinessId(businessId, userRoleCode);
     }
 
     @Override

@@ -12,7 +12,7 @@ public interface NoticeQueryPort {
 
     Page<Notice> findAll(NoticeSearchCondition condition, Pageable pageable);
 
-    List<Notice> findTop3ByBusinessId(Long businessId);
+    List<Notice> findTop3ByBusinessId(Long businessId, String userRoleCode);
 
     Optional<Notice> findById(Long noticeId);
 }
