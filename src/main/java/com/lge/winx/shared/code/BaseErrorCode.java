@@ -29,6 +29,8 @@ public enum BaseErrorCode {
     SUBMISSION_TASK_POTENTIAL(106, "Task 또는 Potential이 변경되었습니다. 다시 확인해주세요.", HttpStatus.CONFLICT),
     SUBMISSION_EXSITS(107, "이미 제출된 Measure입니다.", HttpStatus.CONFLICT),
     MEASURE_STATUS_INVALID(108, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
+    SUBMISSION_FREEZING(109, "Freezing 기간에는 제출할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    SUBMISSION_DEADLINE_EXCEEDED(110, "제출 마감일이 지났습니다.", HttpStatus.BAD_REQUEST),
 
     // 200 승현 
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

@@ -1,17 +1,24 @@
 package com.lge.winx.biz.measure.submission.application;
 
+import com.lge.winx.biz.freezing.application.port.FreezingActiveCheckUseCase;
+import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
+import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
+import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogQueryPort;
+import com.lge.winx.biz.measure.submission.domain.DeadlineDateResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotentialDetail;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialSavePort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionSavePort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.request.SubmitMeasureRequest;
 import com.lge.winx.biz.measure.submission.application.port.MeasureSubmissionUseCase;
 import java.math.BigDecimal;
@@ -22,7 +29,9 @@ import java.util.stream.Collectors;
 
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,10 +54,21 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
     private final MeasureSubmissionPotentialQueryPort measureSubmissionPotentialQueryPort;
     private final MeasureSubmissionSavePort measureSubmissionSavePort;
     private final MeasureSubmissionPotentialSavePort measureSubmissionPotentialSavePort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
+    private final FreezingActiveCheckUseCase freezingActiveCheckUseCase;
+    private final DeadlineSettingQueryPort deadlineSettingQueryPort;
 
     @Override
     public void submit(Long measureId, SubmitMeasureRequest request) {
-        // 1. AC0000 제외한 active Potential 조회
+        String requesterId = ContextInfoUtil.getContextMemberNoToString();
+
+        // 1. NodeMeasure 조회
+        NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(measureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                        "NodeMeasure not found: " + measureId));
+
+        // 2. AC0000 제외한 active Potential 조회
         List<MeasurePotential> potentials = measurePotentialQueryPort
                 .findActiveByNodeMeasureId(measureId)
                 .stream()
@@ -60,8 +80,23 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
             throw new CustomApiException(BaseErrorCode.POTENTIAL_NOT_EXISTS);
         }
 
-        // TODO: Freezing 여부 체크 필요 (freezing 상태이면 제출 불가)
-        // TODO: 제출 마감일 체크 필요 (마감일 이후이면 제출 불가)
+        Long businessId = nodeMeasure.getNodeBusinessId();
+
+        // Freezing 여부 체크 (freezing 기간이면 제출 불가)
+        if (freezingActiveCheckUseCase.isFreezingActive(businessId)) {
+            throw new CustomApiException(BaseErrorCode.SUBMISSION_FREEZING);
+        }
+
+        // 제출 마감일 체크 (마감일 이후이면 제출 불가)
+        DeadlineSetting deadlineSetting = deadlineSettingQueryPort
+                .findActiveByBusinessId(businessId)
+                .orElse(null);
+
+        LocalDate deadlineDate = DeadlineDateResolver.resolve(deadlineSetting);
+        LocalDateTime deadlineDateTime = deadlineDate.atTime(deadlineSetting.getTime());
+        if (AppClock.nowDateTime().isAfter(deadlineDateTime)) {
+            throw new CustomApiException(BaseErrorCode.SUBMISSION_DEADLINE_EXCEEDED);
+        }
 
         // 2. stale 검증
         validateNotStale(measureId, request.getFetchedAt());
@@ -74,22 +109,16 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
         MeasureSubmission savedSubmission = resolveSubmission(
                 measureId, currentYear, currentMonth, request, now);
 
-        // 4. Potential ID 목록으로 Detail 한 번에 bulk 조회 (Potential:Detail = 1:1)
+        // 5. Potential ID 목록으로 Detail 한 번에 bulk 조회 (Potential:Detail = 1:N, 연도별 다건)
         List<Long> potentialIds = potentials.stream().map(MeasurePotential::getId).toList();
         List<MeasurePotentialDetail> allDetails = measurePotentialDetailQueryPort
                 .findByMeasurePotentialIdIn(potentialIds);
 
-        // potentialId → single detail 매핑 (1:1)
-        Map<Long, MeasurePotentialDetail> detailByPotentialId = allDetails.stream()
-                .collect(Collectors.toMap(MeasurePotentialDetail::getMeasurePotentialId, d -> d,
-                        (a, b) -> {
-                            log.warn("[MeasureSubmission] potentialId={} 중복 detail 발견. 첫 번째 데이터 사용.",
-                                    a.getMeasurePotentialId());
-                            return a;
-                        }));
+        // potentialId → detail 목록 매핑 (1:N)
+        Map<Long, List<MeasurePotentialDetail>> detailsByPotentialId = allDetails.stream()
+                .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
 
-        // 5. 각 Potential → MeasureSubmissionPotential + SubmissionPotentialDetail 저장
-        // (1:1)
+        // 6. 각 Potential → MeasureSubmissionPotential + SubmissionPotentialDetail 저장 (1:N)
         for (MeasurePotential potential : potentials) {
             MeasureSubmissionPotential sp = new MeasureSubmissionPotential();
             sp.setMeasureSubmissionId(savedSubmission.getId());
@@ -100,33 +129,42 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
             sp.setRegDtm(now);
             MeasureSubmissionPotential savedSp = measureSubmissionPotentialSavePort.save(sp);
 
-            MeasurePotentialDetail d = detailByPotentialId.get(potential.getId());
-            if (d == null) {
+            List<MeasurePotentialDetail> details = detailsByPotentialId.get(potential.getId());
+            if (details == null || details.isEmpty()) {
                 log.warn("[MeasureSubmission] measureId={}, potentialId={} detail이 없어 제출 항목에서 제외.",
                         measureId, potential.getId());
                 continue;
             }
 
-            MeasureSubmissionPotentialDetail sd = new MeasureSubmissionPotentialDetail();
-            sd.setMeasureSubmissionPotentialId(savedSp.getId());
-            sd.setMeasurePotentialDetailId(d.getId());
-            sd.setYear(d.getYear());
-            sd.setAmountJan(nullSafe(d.getAmountJan()));
-            sd.setAmountFeb(nullSafe(d.getAmountFeb()));
-            sd.setAmountMar(nullSafe(d.getAmountMar()));
-            sd.setAmountApr(nullSafe(d.getAmountApr()));
-            sd.setAmountMay(nullSafe(d.getAmountMay()));
-            sd.setAmountJun(nullSafe(d.getAmountJun()));
-            sd.setAmountJul(nullSafe(d.getAmountJul()));
-            sd.setAmountAug(nullSafe(d.getAmountAug()));
-            sd.setAmountSep(nullSafe(d.getAmountSep()));
-            sd.setAmountOct(nullSafe(d.getAmountOct()));
-            sd.setAmountNov(nullSafe(d.getAmountNov()));
-            sd.setAmountDec(nullSafe(d.getAmountDec()));
-            sd.setTotalAmount(calcTotal(d));
-            sd.setRegDtm(now);
-            measureSubmissionPotentialSavePort.saveAllDetails(List.of(sd));
+            List<MeasureSubmissionPotentialDetail> sdList = details.stream()
+                    .map(d -> {
+                        MeasureSubmissionPotentialDetail sd = new MeasureSubmissionPotentialDetail();
+                        sd.setMeasureSubmissionPotentialId(savedSp.getId());
+                        sd.setMeasurePotentialDetailId(d.getId());
+                        sd.setYear(d.getYear());
+                        sd.setAmountJan(nullSafe(d.getAmountJan()));
+                        sd.setAmountFeb(nullSafe(d.getAmountFeb()));
+                        sd.setAmountMar(nullSafe(d.getAmountMar()));
+                        sd.setAmountApr(nullSafe(d.getAmountApr()));
+                        sd.setAmountMay(nullSafe(d.getAmountMay()));
+                        sd.setAmountJun(nullSafe(d.getAmountJun()));
+                        sd.setAmountJul(nullSafe(d.getAmountJul()));
+                        sd.setAmountAug(nullSafe(d.getAmountAug()));
+                        sd.setAmountSep(nullSafe(d.getAmountSep()));
+                        sd.setAmountOct(nullSafe(d.getAmountOct()));
+                        sd.setAmountNov(nullSafe(d.getAmountNov()));
+                        sd.setAmountDec(nullSafe(d.getAmountDec()));
+                        sd.setTotalAmount(calcTotal(d));
+                        sd.setRegDtm(now);
+                        return sd;
+                    })
+                    .toList();
+            measureSubmissionPotentialSavePort.saveAllDetails(sdList);
         }
+
+        // 4. Submission 로그 저장
+        measureHistoryLogSaveUseCase.saveSubmissionLog(nodeMeasure, savedSubmission.getId(), requesterId);
+
     }
 
     /**
@@ -185,6 +223,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
 
         // 재제출: ID 일치 확인
         if (existing == null || !requestedId.equals(existing.getId())) {
+            log.warn("데이터 불일치 - 요청 ID: {}, 기존 ID: {}", requestedId, existing != null ? existing.getId() : null);
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST); // TODO: 재제출 불일치 전용 에러코드 추가 시 교체
         }
 
