@@ -2,6 +2,7 @@ package com.lge.winx.content.notice.application;
 
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
 import com.lge.winx.content.notice.application.port.NoticePageUseCase;
 import com.lge.winx.content.notice.application.port.RoleQueryPort;
@@ -9,6 +10,7 @@ import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ public class NoticePageService implements NoticePageUseCase {
     private final NoticeQueryPort noticeQueryPort;
     private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
     private final RoleQueryPort roleQueryPort;
+    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
     @Override
     public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId) {
@@ -59,7 +62,13 @@ public class NoticePageService implements NoticePageUseCase {
 
     @Override
     public List<NoticeTopSummaryDto> getTop3Notices(Long businessId) {
-        List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId);
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+        String userRoleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
+                .orElse(null);
+
+        List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId, userRoleCode);
+
+        String memberNo = ContextInfoUtil.getContextMemberNoToString();
 
         if (notices.isEmpty()) {
             return Collections.emptyList();
