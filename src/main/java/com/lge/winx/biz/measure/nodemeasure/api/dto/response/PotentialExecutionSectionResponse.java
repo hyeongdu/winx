@@ -10,6 +10,9 @@ import lombok.Getter;
 @Schema(description = "실행 Potential 영역 응답 (Plan 및 Act/FC)")
 public class PotentialExecutionSectionResponse {
 
+    @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
+    private String currency;
+
     @Schema(description = "Potential Plan (계획) 목록")
     private List<PotentialExecutionItemResponse> planList;
 
