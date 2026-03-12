@@ -2,7 +2,6 @@ package com.lge.winx.content.notice.application;
 
 import com.lge.winx.content.notice.api.dto.NoticeDetailResponse;
 import com.lge.winx.content.notice.application.port.NoticeDetailUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
@@ -33,10 +32,7 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         if (!Boolean.TRUE.equals(notice.getIsAllRole())) {
             roleCodes = noticeRolePermissionQueryPort.findByNoticeIds(List.of(noticeId))
                     .stream()
-                    .map(permission -> {
-                        Role role = Role.fromCode(permission.getRoleCode());
-                        return role != null ? role.getName() : permission.getRoleCode();
-                    })
+                    .map(NoticeRolePermission::getRoleCode)
                     .toList();
         }
 
