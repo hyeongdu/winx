@@ -1,11 +1,15 @@
 package com.lge.winx.biz.measure.submission.application;
 
+import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
+import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
+import com.lge.winx.biz.measure.submission.domain.DeadlineDateResolver;
+import com.lge.winx.biz.measure.submission.domain.MeasureSubmitPolicy;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -24,6 +28,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
 
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
+        private final DeadlineSettingQueryPort deadlineSettingQueryPort;
 
         @Override
         public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId) {
@@ -51,16 +56,26 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .findCurrentMonthGroupedByNodeMeasureIds(
                                                 measureIds, today.getYear(), today.getMonthValue());
 
-                // 4. 응답 DTO 조합
+                // 4. 활성 마감일 설정 조회
+                DeadlineSetting deadlineSetting = deadlineSettingQueryPort
+                                .findActiveByBusinessId(businessId)
+                                .orElse(null);
+
+                // 5. 응답 DTO 조합
                 return myMeasures.stream()
-                                .map(measure -> mapToResponse(measure, submissionMap.get(measure.getId())))
+                                .map(measure -> mapToResponse(measure, submissionMap.get(measure.getId()),
+                                                deadlineSetting))
                                 .toList();
         }
 
-        private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission) {
+        private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission,
+                        DeadlineSetting setting) {
                 boolean isSubmitted = submission != null;
                 Long submissionId = isSubmitted ? submission.getId() : null;
                 String comment = isSubmitted ? submission.getComment() : null;
+
+                LocalDate deadline = DeadlineDateResolver.resolve(setting);
+                boolean canSubmit = MeasureSubmitPolicy.canSubmit(measure, setting);
 
                 return MySubmissionMeasureItemResponse.builder()
                                 .measureId(measure.getId())
@@ -71,8 +86,9 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .isSubmitted(isSubmitted)
                                 .submissionId(submissionId)
                                 .comment(comment)
-                                .deadline(LocalDate.now()) // TODO: 실제 마감일 로직으로 교체 필요
-                                .canSubmit(true) // TODO: 실제 제출 가능 여부 로직으로 교체 필요
+                                .deadline(deadline)
+                                .canSubmit(canSubmit)
                                 .build();
         }
+
 }
