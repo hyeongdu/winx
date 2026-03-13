@@ -16,8 +16,19 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
 
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessId(Long measureOwnerId, Long nodeBusinessId);
 
+        @Query("select n from NodeMeasure n " +
+                        "where n.measureOwnerId = :measureOwnerId " +
+                        "and n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode = :measureLevelCode " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) " +
+                        "order by n.id")
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCode(
-                        Long measureOwnerId, Long nodeBusinessId, String measureStatusCode, String measureLevelCode);
+                        @Param("measureOwnerId") Long measureOwnerId,
+                        @Param("businessId") Long nodeBusinessId,
+                        @Param("measureStatusCode") String measureStatusCode,
+                        @Param("measureLevelCode") String measureLevelCode,
+                        @Param("search") String search);
 
         boolean existsByTrackingId(String trackingId);
 

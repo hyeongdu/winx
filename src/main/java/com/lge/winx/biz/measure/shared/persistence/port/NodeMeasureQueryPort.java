@@ -20,7 +20,7 @@ public interface NodeMeasureQueryPort {
     List<NodeMeasure> findByMeasureOwnerIdAndBusinessId(Long measureOwnerId, Long businessId);
 
     List<NodeMeasure> findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-            Long measureOwnerId, Long businessId, String measureStatusCode, String measureLevelCode);
+            Long measureOwnerId, Long businessId, String measureStatusCode, String measureLevelCode, String search);
 
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
