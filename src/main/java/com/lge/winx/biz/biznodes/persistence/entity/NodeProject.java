@@ -104,6 +104,14 @@ public class NodeProject {
                 regId, regDtm);
     }
 
+    public static NodeProject createTemp(String name, Long nodeBusinessId, Long nodeWorkstreamId,
+            String regId, LocalDateTime regDtm) {
+        NodeProject project = new NodeProject(name, nodeBusinessId, nodeWorkstreamId,
+                null, null, null, null, regId, regDtm);
+        project.isTmp = true;
+        return project;
+    }
+
     public void rename(String name, String updId, LocalDateTime updDtm) {
         this.name = name;
         this.updId = updId;

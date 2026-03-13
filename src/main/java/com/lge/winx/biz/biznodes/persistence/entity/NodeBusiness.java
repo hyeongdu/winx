@@ -48,4 +48,17 @@ public class NodeBusiness {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private NodeBusiness(String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
+        this.name = name;
+        this.description = null;
+        this.isActive = true;
+        this.isHidden = isHidden;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static NodeBusiness create(String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
+        return new NodeBusiness(name, isHidden, regId, regDtm);
+    }
 }

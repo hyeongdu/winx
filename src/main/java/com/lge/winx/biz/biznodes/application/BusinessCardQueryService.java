@@ -2,18 +2,22 @@ package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
 import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
+import com.lge.winx.biz.biznodes.support.BusinessImageUrls;
+import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,7 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserBusinessQueryUseCase userBusinessQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final AttachmentQueryUseCase attachmentQueryUseCase;
 
     @Override
     public List<BusinessCardResponse> getBusinessCards() {
@@ -41,22 +46,24 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
         Map<Long, UserBusinessRoleDto> userBusinessRoleMap =
                 userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(userId);
 
-        List<NodeBusiness> businesses;
-        if (isAdmin) {
-            businesses = businessCardQueryPort.findActiveBusinessesOrderByName();
-        } else {
-            businesses = businessCardQueryPort.findActiveVisibleBusinessesOrderByName();
-        }
+        List<NodeBusiness> businesses = isAdmin
+                ? businessCardQueryPort.findActiveBusinessesOrderByName()
+                : businessCardQueryPort.findActiveVisibleBusinessesOrderByName();
 
-        // TODO: 파일 정보 추가.
+        // 이미지 조회
+        Set<Long> businessIdsWithImage = attachmentQueryUseCase.findActiveRefIds(
+                AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(),
+                businesses.stream().map(NodeBusiness::getId).toList());
 
         return businesses.stream()
-                .map(business -> toResponse(business, userBusinessRoleMap, isAdmin))
+                .map(business -> toResponse(business, userBusinessRoleMap, businessIdsWithImage, isAdmin))
                 .toList();
     }
 
     private BusinessCardResponse toResponse(NodeBusiness business,
-            Map<Long, UserBusinessRoleDto> userBusinessRoleMap, boolean isAdmin) {
+            Map<Long, UserBusinessRoleDto> userBusinessRoleMap,
+            Set<Long> businessIdsWithImage,
+            boolean isAdmin) {
         UserBusinessRoleDto userBusinessRole = userBusinessRoleMap.get(business.getId());
         BusinessCardResponse response = new BusinessCardResponse();
         response.setBusinessId(business.getId());
@@ -66,7 +73,9 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
         response.setIsMyBusiness(userBusinessRole != null);
         response.setIsPmo(userBusinessRole != null && Role.PMO.getCode().equals(userBusinessRole.getRoleCode()));
         response.setIsAdmin(isAdmin);
-        response.setFile(null);
+        response.setFile(businessIdsWithImage.contains(business.getId())
+                ? BusinessImageUrls.of(business.getId())
+                : null);
         response.setRegDtm(business.getRegDtm());
         response.setUpdDtm(business.getUpdDtm());
         return response;

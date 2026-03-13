@@ -113,6 +113,14 @@ public class NodeInitiative {
                 regId, regDtm);
     }
 
+    public static NodeInitiative createTemp(String name, Long nodeBusinessId, Long nodeProjectId,
+            String regId, LocalDateTime regDtm) {
+        NodeInitiative initiative = new NodeInitiative(name, nodeBusinessId, null, nodeProjectId,
+                null, null, null, null, regId, regDtm);
+        initiative.isTmp = true;
+        return initiative;
+    }
+
     public void rename(String name, String updId, LocalDateTime updDtm) {
         this.name = name;
         this.updId = updId;
