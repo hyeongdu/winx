@@ -1,5 +1,6 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
@@ -8,10 +9,15 @@ import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
 import com.lge.winx.content.notice.application.port.RoleQueryPort;
+import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -22,10 +28,12 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,8 +48,33 @@ class NoticePageServiceTest {
     @Mock
     private RoleQueryPort roleQueryPort;
 
+    @Mock
+    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+
     @InjectMocks
     private NoticePageService noticePageService;
+
+    private MockedStatic<ContextInfoUtil> contextInfoUtilMockedStatic;
+    private MockedStatic<AppClock> appClockMockedStatic;
+
+    private static final Long MOCK_USER_ID = 123L;
+
+    @BeforeEach
+    void setUp() {
+        contextInfoUtilMockedStatic = mockStatic(ContextInfoUtil.class);
+        appClockMockedStatic = mockStatic(AppClock.class);
+
+
+        contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(MOCK_USER_ID);
+        contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToString).thenReturn(String.valueOf(MOCK_USER_ID));
+    }
+
+    @AfterEach
+    void tearDown() {
+        appClockMockedStatic.close();
+        contextInfoUtilMockedStatic.close();
+    }
+
 
     // ======================== getNoticesLegacy ========================
 
@@ -104,6 +137,7 @@ class NoticePageServiceTest {
 
     @Test
     void getTop3Notices_success() {
+        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
         when(noticeQueryPort.findTop3ByBusinessId(1L, "00"))
                 .thenReturn(List.of(createNotice(1L), createNotice(2L), createNotice(3L)));
 
@@ -114,6 +148,7 @@ class NoticePageServiceTest {
 
     @Test
     void getTop3Notices_emptyResult() {
+        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
         when(noticeQueryPort.findTop3ByBusinessId(1L, "00")).thenReturn(Collections.emptyList());
 
         List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L);
