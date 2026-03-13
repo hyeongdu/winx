@@ -31,14 +31,15 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         private final DeadlineSettingQueryPort deadlineSettingQueryPort;
 
         @Override
-        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId) {
+        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId, String search) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
                 // 1. START 상태 + IL2 레벨인 Measure 조회
                 List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
                                 userId, businessId,
                                 ComMeasureStatusCode.START.getCode(),
-                                MeasureLevelCode.IL2.getCode());
+                                MeasureLevelCode.IL2.getCode(),
+                                search);
 
                 if (myMeasures.isEmpty()) {
                         return List.of();

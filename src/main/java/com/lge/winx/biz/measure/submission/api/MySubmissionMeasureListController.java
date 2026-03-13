@@ -30,7 +30,7 @@ public class MySubmissionMeasureListController {
     public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(
             @RequestParam Long businessId,
             @RequestParam(required = false) String search) {
-        return mySubmissionMeasureListUseCase.getMySubmissionMeasures(businessId);
+        return mySubmissionMeasureListUseCase.getMySubmissionMeasures(businessId, search);
     }
 
     @Operation(summary = "실행 현황 (Task 및 Potential) 조회", description = "특정 Measure의 실행 현황(Task) 및 수익화 현황(Potential)을 조회합니다.")
