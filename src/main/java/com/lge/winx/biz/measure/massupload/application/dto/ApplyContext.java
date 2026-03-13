@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.massupload.application.dto;
 
-import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
@@ -43,14 +42,14 @@ public class ApplyContext {
     /** "workstreamId:nameLower" → NodeInitiative (project 없이 workstream 직하위) */
     private Map<String, NodeInitiative> initiativeByWorkstreamKey = new HashMap<>();
 
-    // ---------- 키별 타깃 Initiative (Apply 시 Measure 생성/이동에 사용) ----------
-    private Map<String, InitiativeContextDto> keyToTargetContext = new HashMap<>();
+    // ---------- 키별 타깃 Initiative + staffing (Apply 시 Measure 생성/이동에 사용, Mass Upload 전용) ----------
+    private Map<String, TargetInitiativeWithStaffing> keyToTargetContext = new HashMap<>();
 
-    public void putTargetContext(String key, InitiativeContextDto dto) {
-        keyToTargetContext.put(key, dto);
+    public void putTargetContext(String key, TargetInitiativeWithStaffing target) {
+        keyToTargetContext.put(key, target);
     }
 
-    public InitiativeContextDto getTargetContext(String key) {
+    public TargetInitiativeWithStaffing getTargetContext(String key) {
         return keyToTargetContext.get(key);
     }
 }

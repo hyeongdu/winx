@@ -20,6 +20,7 @@ import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedItemDto;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
+import com.lge.winx.biz.measure.massupload.application.dto.TargetInitiativeWithStaffing;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadApplyResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadValidationResult;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
@@ -54,7 +55,9 @@ import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
+import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,7 +76,24 @@ import java.util.stream.Collectors;
 
 /**
  * Mass Upload 적용 단계 (스펙 3). 검증 통과 건만 DB 반영.
- * <p>순서: Measure(수정/신규) → Task → Potential. 신규 Measure의 mappingCode→trackingId는 반환하여 응답에 반영.</p>
+ *
+ * <h3>처리 순서 (apply() 기준)</h3>
+ * <ol>
+ *   <li><b>준비</b> — applied 키 수집, updId 결정</li>
+ *   <li><b>buildApplyContext</b> — Lookup 맵(name_en→code 등) + 노드 트리(Module/Workstream/Project/Initiative) 한 번 로드 후 이름·부모 기준 인덱스 구성</li>
+ *   <li><b>prepareTreeAndMeasures</b> — 적용 키마다 엑셀 Module/WS/Project/Initiative 기준으로 트리 확정(없으면 생성), 기존 Measure는 Initiative 다를 때 이동, 키별 타깃 Initiative를 ctx에 저장</li>
+ *   <li><b>Measure 적용 루프</b> — applied 키 순서대로:
+ *     <ul>
+ *       <li>기존 Measure(trackingId 있음) → applyMeasureUpdate (IL0 필드 갱신, status 레벨별 제한)</li>
+ *       <li>신규 Measure(trackingId 없음) → applyMeasureCreate (ctx의 타깃 Initiative 사용, 없으면 Temp fallback → IL0/IL1 필드 반영)</li>
+ *       <li>해당 Measure가 IL1 이상이면 Task/Potential 행 적용 (applyTaskRows, applyPotentialRows)</li>
+ *     </ul>
+ *   </li>
+ *   <li><b>반환</b> — 신규 Measure의 mappingCode→trackingId (응답 applied.items 반영용)</li>
+ * </ol>
+ *
+ * <p>신규 Measure는 ctx.getTargetContext(key)로 엑셀 행의 Module/Workstream/Project/Initiative에 해당하는 Initiative에 생성되며,
+ * 해당 경로가 없으면 NodeCreateUseCase로 Workstream/Project/Initiative를 생성한 뒤 그 Initiative에 매핑한다.</p>
  */
 @Slf4j
 @Service
@@ -98,8 +118,11 @@ public class MassUploadApplyService {
     private final UserQueryPort userQueryPort;
     private final MeasureStatusPort measureStatusPort;
 
+
+    private static final String DEFAULT_UPDATER = "SYSTEM";
     /**
      * 검증 결과의 applied 건만 순서대로 적용.
+     * <p>오케스트레이션: 적용 대상 확인 → 컨텍스트 구성 → 트리 준비 → Measure/Task/Potential 반영.</p>
      *
      * @param nodeBusinessId   사업 ID
      * @param map              MapBuilder 결과
@@ -117,17 +140,28 @@ public class MassUploadApplyService {
             return MassUploadApplyResult.builder().mappingCodeToTrackingId(mappingCodeToTrackingId).build();
         }
 
-        // 첫 번째 적용 행 data 전부 로그 (Year 등 미반영 원인 확인용)
-        boolean firstRowLogged = false;
-
-        String updId = ContextInfoUtil.getContextMemberNoToString();
-        if (updId == null || updId.isBlank()) {
-            updId = "mass-upload";
-        }
-
+        String updId = resolveUpdId();
         ApplyContext ctx = buildApplyContext(nodeBusinessId, map, validationResult);
         prepareTreeAndMeasures(nodeBusinessId, map, validationResult, ctx, updId);
+        applyMeasuresTasksAndPotentials(nodeBusinessId, map, appliedKeys, validationResult, ctx, updId, mappingCodeToTrackingId);
 
+        return MassUploadApplyResult.builder().mappingCodeToTrackingId(mappingCodeToTrackingId).build();
+    }
+
+    /** 적용 단계 수정자 ID. 요청 컨텍스트 없으면 "mass-upload". */
+    private static String resolveUpdId() {
+        String updId = ContextInfoUtil.getContextMemberNoToString();
+        return (updId != null && !updId.isBlank()) ? updId : DEFAULT_UPDATER;
+    }
+
+    /**
+     * 적용 대상 키 순서대로 Measure(수정/신규) 반영 후, IL1 이상이면 Task/Potential 반영.
+     * 신규 Measure의 mappingCode→trackingId는 mappingCodeToTrackingId에 누적.
+     */
+    private void applyMeasuresTasksAndPotentials(Long nodeBusinessId, Map<String, MeasureTaskPotentialDto> map,
+                                                 Set<String> appliedKeys, MassUploadValidationResult validationResult,
+                                                 ApplyContext ctx, String updId, Map<String, String> mappingCodeToTrackingId) {
+        boolean firstRowLogged = false;
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
             if (!appliedKeys.contains(key)) {
@@ -138,16 +172,8 @@ public class MassUploadApplyService {
                 continue;
             }
 
-            // 첫 번째 적용 행: data 전체 + 파싱값 로그 (Year 등 미반영 원인 확인)
             if (!firstRowLogged) {
-                MeasureUploadRowDto row = dto.getMeasureRow();
-                String startYearCell = cell(row, MassUploadHeader.START_YEAR);
-                String endYearCell = cell(row, MassUploadHeader.END_YEAR);
-                log.info("[MassUpload] first applied row data | key={} | cells={}", key, row.getCells());
-                log.info("[MassUpload] first row parsed | startYearRaw={} endYearRaw={} startYear={} endYear={} | measureType={} legalEntity={} costCenter={} descriptionPresent={} ohAccount={}",
-                        startYearCell, endYearCell, parseYear(startYearCell), parseYear(endYearCell),
-                        cell(row, MassUploadHeader.MEASURE_TYPE), cell(row, MassUploadHeader.LEGAL_ENTITY), cell(row, MassUploadHeader.COST_CENTER),
-                        cell(row, MassUploadHeader.DESCRIPTION) != null, cell(row, MassUploadHeader.OH_ACCOUNT));
+                logFirstAppliedRow(key, dto.getMeasureRow());
                 firstRowLogged = true;
             }
 
@@ -168,7 +194,6 @@ public class MassUploadApplyService {
                     ? trackingId
                     : mappingCodeToTrackingId.get(cell(dto.getMeasureRow(), MassUploadHeader.MAPPING_CODE));
             if (effectiveTrackingId != null) {
-                // Task / Potential은 IL1 단계 이상에서만 적용 (IL0에서는 스킵)
                 Optional<NodeMeasure> measureForLevel = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(effectiveTrackingId, nodeBusinessId);
                 if (measureForLevel.isPresent() && !MeasureLevelCode.IL0.getCode().equals(measureForLevel.get().getMeasureLevelCode())) {
                     applyTaskRows(nodeBusinessId, effectiveTrackingId, measureForLevel.get().getMeasureLevelCode(), dto, ctx.getTaskStatusNameEnToCode());
@@ -176,8 +201,17 @@ public class MassUploadApplyService {
                 }
             }
         }
+    }
 
-        return MassUploadApplyResult.builder().mappingCodeToTrackingId(mappingCodeToTrackingId).build();
+    /** 첫 번째 적용 행 디버그 로그 (Year 등 미반영 원인 확인용). */
+    private void logFirstAppliedRow(String key, MeasureUploadRowDto row) {
+        String startYearCell = cell(row, MassUploadHeader.START_YEAR);
+        String endYearCell = cell(row, MassUploadHeader.END_YEAR);
+        log.info("[MassUpload] first applied row data | key={} | cells={}", key, row.getCells());
+        log.info("[MassUpload] first row parsed | startYearRaw={} endYearRaw={} startYear={} endYear={} | measureType={} legalEntity={} costCenter={} descriptionPresent={} ohAccount={}",
+                startYearCell, endYearCell, parseYear(startYearCell), parseYear(endYearCell),
+                cell(row, MassUploadHeader.MEASURE_TYPE), cell(row, MassUploadHeader.LEGAL_ENTITY), cell(row, MassUploadHeader.COST_CENTER),
+                cell(row, MassUploadHeader.DESCRIPTION) != null, cell(row, MassUploadHeader.OH_ACCOUNT));
     }
 
     private Set<String> collectAppliedKeys(MassUploadValidationResult validationResult) {
@@ -212,6 +246,7 @@ public class MassUploadApplyService {
         ctx.setOhAccountValidCodes(buildOhAccountValidCodes(nodeBusinessId));
         ctx.setOhAccountNameEnToCode(buildOhAccountNameEnToCodeMap(nodeBusinessId));
 
+        // 노드 트리 한 번 로드 후 이름(·부모) 기준 인덱스 구성
         List<NodeModule> modules = nodeTreeQueryPort.findModulesByBusinessId(nodeBusinessId);
         for (NodeModule m : modules) {
             if (m.getName() != null && !m.getName().isBlank()) {
@@ -252,7 +287,12 @@ public class MassUploadApplyService {
     }
 
     /**
-     * 적용 대상 키마다 엑셀 Module/Workstream/Project/Initiative 기준으로 트리 확정·Measure 이동 후, 키별 타깃 Initiative를 ctx에 저장.
+     * 적용 키마다 엑셀 행의 Module/Workstream/Project/Initiative 경로를 확정하고, 키별 타깃 Initiative를 ctx에 넣음.
+     * <ul>
+     *   <li>Module은 이름으로 조회(검증에서 이미 존재·staffing 확인됨).</li>
+     *   <li>Workstream/Project/Initiative는 이름으로 찾고 없으면 NodeCreateUseCase로 생성(staffing은 상위에서 상속).</li>
+     *   <li>기존 Measure(trackingId 있음)인데 엑셀 Initiative와 다르면 해당 Initiative로 이동(updateTemporaryForIL0).</li>
+     * </ul>
      */
     private void prepareTreeAndMeasures(Long nodeBusinessId, Map<String, MeasureTaskPotentialDto> map,
                                         MassUploadValidationResult validationResult, ApplyContext ctx, String updId) {
@@ -271,33 +311,39 @@ public class MassUploadApplyService {
             if (module == null) {
                 continue;
             }
-            InitiativeContextDto target = resolveOrCreateInitiativePath(nodeBusinessId, ctx, module,
+            // WS/Project/Initiative 찾거나 생성 → 타깃 Initiative + staffing 저장
+            TargetInitiativeWithStaffing target = resolveOrCreateInitiativePath(nodeBusinessId, ctx, module,
                     cell(row, MassUploadHeader.WORKSTREAM),
                     cell(row, MassUploadHeader.PROJECT),
                     cell(row, MassUploadHeader.INITIATIVE));
             if (target != null) {
                 ctx.putTargetContext(key, target);
             }
+            // 기존 Measure인데 엑셀 Initiative와 다르면 해당 Initiative로 이동
             String trackingId = resolveTrackingIdForKey(key, validationResult);
             if (trackingId != null && !trackingId.isBlank()) {
                 Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(trackingId, nodeBusinessId);
                 if (measureOpt.isPresent() && target != null
-                        && !java.util.Objects.equals(measureOpt.get().getNodeInitiativeId(), target.getInitiativeId())) {
-                    moveMeasureToInitiative(measureOpt.get(), target, updId);
+                        && !java.util.Objects.equals(measureOpt.get().getNodeInitiativeId(), target.getInitiativeContext().getInitiativeId())) {
+                    moveMeasureToInitiative(measureOpt.get(), target.getInitiativeContext(), updId);
                 }
             }
         }
     }
 
     /**
-     * Workstream/Project/Initiative 이름으로 찾거나 없으면 생성 후, InitiativeContextDto 반환.
-     * Workstream 또는 Initiative 이름이 없으면 null.
+     * 엑셀 행의 Workstream/Project/Initiative 이름으로 경로를 찾거나, 없으면 생성 후 타깃 Initiative + staffing 반환.
+     * <p>순서: Module(이미 있음) → Workstream(찾기/생성) → Project(선택, 찾기/생성) → Initiative(찾기/생성).
+     * Staffing은 Module → Workstream → Project 순으로 상속.</p>
+     *
+     * @return Workstream 또는 Initiative 이름이 비어 있으면 null
      */
-    private InitiativeContextDto resolveOrCreateInitiativePath(Long nodeBusinessId, ApplyContext ctx, NodeModule module,
+    private TargetInitiativeWithStaffing resolveOrCreateInitiativePath(Long nodeBusinessId, ApplyContext ctx, NodeModule module,
                                                               String workstreamName, String projectName, String initiativeName) {
         if ((workstreamName == null || workstreamName.isBlank()) || (initiativeName == null || initiativeName.isBlank())) {
             return null;
         }
+        // 1) Workstream: 인덱스에 있으면 사용, 없으면 생성 후 맵에 추가
         String wsNameLower = workstreamName.trim().toLowerCase();
         String wsKey = module.getId() + ":" + wsNameLower;
         NodeWorkstream workstream = ctx.getWorkstreamByKey().get(wsKey);
@@ -317,12 +363,17 @@ public class MassUploadApplyService {
             workstream = nodeTreeQueryPort.findWorkstreamsByModuleIds(List.of(module.getId())).stream()
                     .filter(w -> w.getId().equals(res.getId()))
                     .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Workstream not found after create: id=" + res.getId()));
+                    .orElseThrow(() -> {
+                        String msg = "Workstream not found after create: id=" + res.getId();
+                        log.error("[MassUpload] {}", msg);
+                        return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
+                    });
             ctx.getWorkstreamByKey().put(wsKey, workstream);
         }
         Long workstreamId = workstream.getId();
         Long projectId = null;
         NodeProject project = null;
+        // 2) Project(선택): 있으면 찾기/생성, 없으면 Initiative는 Workstream 직하위
         if (projectName != null && !projectName.isBlank()) {
             String prjNameLower = projectName.trim().toLowerCase();
             String prjKey = workstreamId + ":" + prjNameLower;
@@ -343,11 +394,16 @@ public class MassUploadApplyService {
                 project = nodeTreeQueryPort.findProjectsByWorkstreamIds(List.of(workstreamId)).stream()
                         .filter(p -> p.getId().equals(res.getId()))
                         .findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Project not found after create: id=" + res.getId()));
+                        .orElseThrow(() -> {
+                            String msg = "Project not found after create: id=" + res.getId();
+                            log.error("[MassUpload] {}", msg);
+                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
+                        });
                 ctx.getProjectByKey().put(prjKey, project);
             }
             projectId = project.getId();
         }
+        // 3) Initiative: Project 있으면 Project 하위, 없으면 Workstream 직하위
         String iniNameLower = initiativeName.trim().toLowerCase();
         NodeInitiative initiative;
         if (projectId != null) {
@@ -369,10 +425,15 @@ public class MassUploadApplyService {
                 initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
                         .filter(i -> i.getId().equals(res.getId()))
                         .findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Initiative not found after create: id=" + res.getId()));
+                        .orElseThrow(() -> {
+                            String msg = "Initiative not found after create: id=" + res.getId();
+                            log.error("[MassUpload] {}", msg);
+                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
+                        });
                 ctx.getInitiativeByProjectKey().put(iniKey, initiative);
             }
         } else {
+            // Initiative under Workstream (no Project)
             String iniKey = workstreamId + ":" + iniNameLower;
             initiative = ctx.getInitiativeByWorkstreamKey().get(iniKey);
             if (initiative == null) {
@@ -391,11 +452,15 @@ public class MassUploadApplyService {
                 initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
                         .filter(i -> i.getId().equals(res.getId()))
                         .findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Initiative not found after create: id=" + res.getId()));
+                        .orElseThrow(() -> {
+                            String msg = "Initiative not found after create: id=" + res.getId();
+                            log.error("[MassUpload] {}", msg);
+                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
+                        });
                 ctx.getInitiativeByWorkstreamKey().put(iniKey, initiative);
             }
         }
-        return new InitiativeContextDto(
+        InitiativeContextDto initiativeContext = new InitiativeContextDto(
                 nodeBusinessId,
                 null,
                 module.getId(),
@@ -406,8 +471,15 @@ public class MassUploadApplyService {
                 project != null ? project.getName() : null,
                 initiative.getId(),
                 initiative.getName());
+        return new TargetInitiativeWithStaffing(
+                initiativeContext,
+                initiative.getPmoId(),
+                initiative.getModuleLeaderId(),
+                initiative.getModuleControllerId(),
+                initiative.getBoardCoachId());
     }
 
+    /** 기존 Measure를 다른 Initiative로 이동. nodeInitiativeId 등 IL0 필드를 타깃 Initiative 기준으로 갱신. */
     private void moveMeasureToInitiative(NodeMeasure measure, InitiativeContextDto target, String updId) {
         NodeMeasureTemporarySaveCommand command = new NodeMeasureTemporarySaveCommand();
         command.setInitiativeId(target.getInitiativeId());
@@ -427,6 +499,7 @@ public class MassUploadApplyService {
         log.debug("[MassUpload] measure moved to initiative measureId={} initiativeId={}", measure.getId(), target.getInitiativeId());
     }
 
+    /** appliedItems에서 해당 키의 trackingId 반환. 기존 Measure면 값 있음, 신규면 null. */
     private String resolveTrackingIdForKey(String key, MassUploadValidationResult validationResult) {
         for (MassUploadAppliedItemDto item : validationResult.getAppliedItems()) {
             if (!MassUploadExcelParser.SHEET_MEASURE_UPLOAD.equals(item.getSheet())) {
@@ -442,6 +515,10 @@ public class MassUploadApplyService {
         return null;
     }
 
+    /**
+     * 기존 Measure 수정. 엑셀 행 기준으로 name, year, measureType, legalEntity, costCenter, measureOwner, currency 등 IL0 필드 반영.
+     * Initiative는 prepareTreeAndMeasures에서 이미 이동했을 수 있으므로 여기서는 measure 기준 유지.
+     */
     private void applyMeasureUpdate(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto, String updId,
                                     ApplyContext ctx) {
         Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(trackingId, nodeBusinessId);
@@ -480,7 +557,11 @@ public class MassUploadApplyService {
     }
 
     /**
-     * Measure status 레벨별 제한: IL0 = Not Started만 허용, IL4에서만 Completed 허용.
+     * Measure status 레벨별 제한 적용.
+     * <ul>
+     *   <li>IL0: Not Started(Ready)만 허용.</li>
+     *   <li>IL4가 아니면 Completed는 허용하지 않고 START로 되돌림.</li>
+     * </ul>
      */
     private void enforceMeasureStatusByLevel(NodeMeasure measure) {
         if (measure == null) {
@@ -500,6 +581,10 @@ public class MassUploadApplyService {
         }
     }
 
+    /**
+     * 신규 Measure 생성. 타깃 Initiative는 ctx.getTargetContext(key)(prepareTreeAndMeasures에서 채움), 없으면 Temp fallback.
+     * 생성 후 IL0 필드(year, measureType, legalEntity 등) 반영, 이어서 IL1 필드(description, assumption, frequency 등) 반영.
+     */
     private String applyMeasureCreate(Long nodeBusinessId, String key, MeasureTaskPotentialDto dto, String updId,
                                       ApplyContext ctx) {
         MeasureUploadRowDto row = dto.getMeasureRow();
@@ -515,20 +600,30 @@ public class MassUploadApplyService {
             return null;
         }
 
-        InitiativeContextDto targetContext = ctx.getTargetContext(key);
-        if (targetContext == null) {
-            targetContext = tempInitiativeContextQueryUseCase.getTempContext(nodeBusinessId);
+        // 엑셀 Module/WS/Project/Initiative로 확정된 타깃 사용, 없으면 Temp Initiative fallback
+        TargetInitiativeWithStaffing target = ctx.getTargetContext(key);
+        InitiativeContextDto initiativeContext;
+        if (target != null) {
+            initiativeContext = target.getInitiativeContext();
+        } else {
+            initiativeContext = tempInitiativeContextQueryUseCase.getTempContext(nodeBusinessId);
         }
         CreateNodeMeasureRequest request = new CreateNodeMeasureRequest();
         request.setName(name.trim());
         request.setBusinessId(nodeBusinessId);
         request.setMeasureOwnerId(measureOwnerId);
-        request.setModuleId(targetContext.getModuleId());
-        request.setWorkstreamId(targetContext.getWorkstreamId());
-        request.setProjectId(targetContext.getProjectId());
-        request.setInitiativeId(targetContext.getInitiativeId());
+        request.setModuleId(initiativeContext.getModuleId());
+        request.setWorkstreamId(initiativeContext.getWorkstreamId());
+        request.setProjectId(initiativeContext.getProjectId());
+        request.setInitiativeId(initiativeContext.getInitiativeId());
         request.setDescription(cell(row, MassUploadHeader.DESCRIPTION));
         request.setCurrency(MassUploadCurrencyResolver.toCurrencyCode(cell(row, MassUploadHeader.CURRENCY)));
+        if (target != null && target.hasStaffing()) {
+            request.setPmoId(target.getPmoId());
+            request.setModuleLeaderId(target.getModuleLeaderId());
+            request.setModuleControllerId(target.getModuleControllerId());
+            request.setBoardCoachId(target.getBoardCoachId());
+        }
 
         Long nodeMeasureId = nodeMeasureCommandUseCase.create(request);
         Optional<NodeMeasure> created = nodeMeasureQueryPort.findById(nodeMeasureId);
@@ -538,7 +633,7 @@ public class MassUploadApplyService {
         NodeMeasure measure = created.get();
         String newTrackingId = measure.getTrackingId();
 
-        // Create 직후 파싱한 값으로 IL0 필드 반영 (year, measureType, legalEntity, costCenter 등)
+        // 직후 엑셀 파싱값으로 IL0 필드 반영
         Integer startYear = parseYear(cell(row, MassUploadHeader.START_YEAR));
         Integer endYear = parseYear(cell(row, MassUploadHeader.END_YEAR));
         String measureTypeCode = resolveCodeFromMap(cell(row, MassUploadHeader.MEASURE_TYPE), ctx.getMeasureTypeNameEnToCode());
@@ -562,7 +657,7 @@ public class MassUploadApplyService {
         command.setCurrencyCode(currencyCode != null ? currencyCode : "KRW");
         nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
 
-        // IL1 필드 반영 (description, assumption, OH account, frequency, customized)
+        // IL1 필드 반영
         String description = cell(row, MassUploadHeader.DESCRIPTION);
         String assumptionOfMeasure = cell(row, MassUploadHeader.ASSUMPTION);
         String measureFrequencyCode = resolveCodeFromMap(cell(row, MassUploadHeader.FREQUENCY), ctx.getFrequencyNameEnToCode());
@@ -571,7 +666,6 @@ public class MassUploadApplyService {
         String measureAccountCode = resolveOhAccountCode(ohAccountRaw, ctx.getOhAccountValidCodes(), ctx.getOhAccountNameEnToCode());
         nodeMeasureCommandPort.updateTemporaryForIL1(measure.getId(), measureCustomizedCode, measureFrequencyCode, measureAccountCode, description, assumptionOfMeasure, currencyCode != null ? currencyCode : "KRW", updId);
 
-        // 신규 생성은 IL0 → Not Started만 허용이므로 상태 강제
         enforceMeasureStatusByLevel(measure);
 
         log.debug("[MassUpload] measure created key={} trackingId={}", key, newTrackingId);
@@ -591,7 +685,7 @@ public class MassUploadApplyService {
     }
 
     /**
-     * Task 적용. IL1일 때는 Act/FC 일자(Start, End)는 넣지 않고 Plan(Plan Start, Plan End)만 반영.
+     * Task 시트 행 적용. IL1일 때는 Act/FC(Start, End)는 반영하지 않고 Plan(Plan Start, Plan End)만 반영.
      */
     private void applyTaskRows(Long nodeBusinessId, String trackingId, String measureLevelCode, MeasureTaskPotentialDto dto, Map<String, String> taskStatusNameEnToCode) {
         if (dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
@@ -643,7 +737,7 @@ public class MassUploadApplyService {
     }
 
     /**
-     * Potential 적용. IL1일 때는 Act/FC 금액은 넣지 않고 Plan 컬럼만 합산.
+     * Potential 시트 행 적용. IL1일 때는 Act/FC 금액은 반영하지 않고 Plan 컬럼만 합산.
      */
     private void applyPotentialRows(Long nodeBusinessId, String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto, Map<String, MeasureAccount> accountByNameEn) {
         if (dto.getPotentialRows() == null || dto.getPotentialRows().isEmpty()) {
@@ -733,7 +827,7 @@ public class MassUploadApplyService {
         log.debug("[MassUpload] potentials saved trackingId={} rows={}", trackingId, dto.getPotentialRows().size());
     }
 
-    /** list 한 번 조회 후 만든 name_en → code 맵에서 엑셀 영문 셀값으로 code 반환 (대소문자 무시). */
+    /** Lookup 맵에서 엑셀 셀값(영문명 등)으로 code 반환. 대소문자 무시. */
     private static String resolveCodeFromMap(String cellValue, Map<String, String> nameEnToCode) {
         if (cellValue == null || cellValue.isBlank() || nameEnToCode == null) {
             return null;
@@ -741,7 +835,7 @@ public class MassUploadApplyService {
         return nameEnToCode.get(cellValue.trim().toLowerCase());
     }
 
-    /** Measure Owner 셀 값 → user id(Long). 숫자면 그대로, 아니면 이메일로 사용자 조회 후 id 반환. */
+    /** Measure Owner 셀 값 → userId. 숫자면 그대로, 아니면 이메일로 사용자 조회. */
     private Long resolveMeasureOwnerId(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -756,7 +850,7 @@ public class MassUploadApplyService {
                 .orElse(null);
     }
 
-    /** Measure Type list 한 번 조회 후 name_en → code 맵 생성. */
+    /** Measure Type lookup → name_en → code 맵 (Apply 시 한 번만 구성). */
     private Map<String, String> buildMeasureTypeNameEnToCodeMap(Long nodeBusinessId) {
         List<MeasureType> list = nodeBusinessId != null
                 ? lookUpCodeQueryPort.getActiveMeasureType(nodeBusinessId)
@@ -770,7 +864,7 @@ public class MassUploadApplyService {
         return map;
     }
 
-    /** Measure Account list 한 번 조회 후 name_en → entity 맵 생성 (Potential Account2 매칭용). */
+    /** Measure Account lookup → name_en → entity 맵 (Potential Account2 매칭). */
     private Map<String, MeasureAccount> buildAccountByNameEnMap(Long nodeBusinessId) {
         List<MeasureAccount> list = nodeBusinessId != null
                 ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
@@ -780,7 +874,7 @@ public class MassUploadApplyService {
                 .collect(Collectors.toMap(e -> e.getNameEn().trim().toLowerCase(), e -> e, (a, b) -> a, LinkedHashMap::new));
     }
 
-    /** Frequency name_en → code (Create 시 IL1 반영용). */
+    /** Frequency lookup → name_en → code. */
     private Map<String, String> buildFrequencyNameEnToCodeMap(Long nodeBusinessId) {
         List<MeasureFrequency> list = nodeBusinessId != null
                 ? lookUpCodeQueryPort.getActiveMeasureFrequency(nodeBusinessId)
@@ -794,7 +888,7 @@ public class MassUploadApplyService {
         return map;
     }
 
-    /** Customized name → code (MeasureCustomized는 nameEn 없음, name으로 매칭). */
+    /** Customized lookup → name → code (nameEn 없음, name으로 매칭). */
     private Map<String, String> buildCustomizedNameToCodeMap(Long nodeBusinessId) {
         List<MeasureCustomized> list = nodeBusinessId != null
                 ? lookUpCodeQueryPort.getActiveMeasureCustomized(nodeBusinessId)
@@ -821,7 +915,7 @@ public class MassUploadApplyService {
                 .collect(Collectors.toSet());
     }
 
-    /** OH Account nameEn → code (level 2, AC0052 제외). */
+    /** OH Account lookup → nameEn → code (level 2, AC0052 제외). */
     private Map<String, String> buildOhAccountNameEnToCodeMap(Long nodeBusinessId) {
         List<MeasureAccount> list = nodeBusinessId != null
                 ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
@@ -845,6 +939,7 @@ public class MassUploadApplyService {
         return (v != null && !v.isBlank()) ? v.trim() : null;
     }
 
+    /** Task 시트 행에서 헤더명으로 셀 값 조회. */
     private static String cellTask(TaskUploadRowDto row, String col) {
         if (row == null || row.getCells() == null) {
             return null;
@@ -853,6 +948,7 @@ public class MassUploadApplyService {
         return (v != null && !v.isBlank()) ? v.trim() : null;
     }
 
+    /** Potential 시트 행에서 헤더명으로 셀 값 조회. */
     private static String cellPotential(PotentialUploadRowDto row, String col) {
         if (row == null || row.getCells() == null) {
             return null;
@@ -861,7 +957,7 @@ public class MassUploadApplyService {
         return (v != null && !v.isBlank()) ? v.trim() : null;
     }
 
-    /** 연도 파싱. "2026" 또는 "Y2026" 형식 지원 (Y 접두어 제거 후 뒤 4자리 사용) */
+    /** 연도 파싱. "2026" 또는 "Y2026" 형식. Y 접두어 제거 후 4자리 숫자만 사용. */
     private static Integer parseYear(String s) {
         if (s == null || s.isBlank()) {
             return null;
@@ -926,9 +1022,9 @@ public class MassUploadApplyService {
     }
 
     /**
-     * 해당 연도 금액 계산: 연도 단일 컬럼("2024")이 있으면 그 값을 쓰고, 없으면 해당 연도 월별 컬럼 합산.
+     * Potential 행에서 해당 연도 금액 계산. 연도 단일 컬럼("2024")이 있으면 사용, 없으면 해당 연도 월별(202401 등) 합산.
      *
-     * @param planOnly true면 헤더에 "(Plan)"이 포함된 컬럼만 합산 (IL1에서 Act/FC 제외)
+     * @param planOnly true면 "(Plan)" 포함 컬럼만 합산 (IL1 시 Act/FC 제외)
      */
     private static BigDecimal sumYearAmountFromCells(Map<String, String> cells, int year, boolean planOnly) {
         if (cells == null || cells.isEmpty()) {
