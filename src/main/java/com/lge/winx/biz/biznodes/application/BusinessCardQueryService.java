@@ -1,6 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
+import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
@@ -10,9 +12,8 @@ import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,6 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
 
     @Override
     public List<BusinessCardResponse> getBusinessCards() {
-        // TODO: Spring Security 권한 매핑 완료 후 @PreAuthorize 기반으로 권한 분기하도록 변경.
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
@@ -38,7 +38,8 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
         boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin());
 
-        Set<Long> myBusinessIds = new HashSet<>(userBusinessQueryUseCase.getActiveBusinessIdsByUserId(userId));
+        Map<Long, UserBusinessRoleDto> userBusinessRoleMap =
+                userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(userId);
 
         List<NodeBusiness> businesses;
         if (isAdmin) {
@@ -50,17 +51,21 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
         // TODO: 파일 정보 추가.
 
         return businesses.stream()
-                .map(business -> toResponse(business, myBusinessIds))
+                .map(business -> toResponse(business, userBusinessRoleMap, isAdmin))
                 .toList();
     }
 
-    private BusinessCardResponse toResponse(NodeBusiness business, Set<Long> myBusinessIds) {
+    private BusinessCardResponse toResponse(NodeBusiness business,
+            Map<Long, UserBusinessRoleDto> userBusinessRoleMap, boolean isAdmin) {
+        UserBusinessRoleDto userBusinessRole = userBusinessRoleMap.get(business.getId());
         BusinessCardResponse response = new BusinessCardResponse();
         response.setBusinessId(business.getId());
         response.setBusinessName(business.getName());
         response.setDescription(business.getDescription());
         response.setIsHidden(business.getIsHidden());
-        response.setIsMyBusiness(myBusinessIds.contains(business.getId()));
+        response.setIsMyBusiness(userBusinessRole != null);
+        response.setIsPmo(userBusinessRole != null && Role.PMO.getCode().equals(userBusinessRole.getRoleCode()));
+        response.setIsAdmin(isAdmin);
         response.setFile(null);
         response.setRegDtm(business.getRegDtm());
         response.setUpdDtm(business.getUpdDtm());

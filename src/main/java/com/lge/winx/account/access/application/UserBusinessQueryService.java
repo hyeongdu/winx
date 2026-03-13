@@ -1,9 +1,11 @@
 package com.lge.winx.account.access.application;
 
+import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,14 @@ public class UserBusinessQueryService implements UserBusinessQueryUseCase {
     @Override
     public List<Long> getActiveBusinessIdsByUserId(Long userId) {
         return userBusinessQueryPort.findActiveBusinessIdsByUserId(userId);
+    }
+
+    @Override
+    public Map<Long, UserBusinessRoleDto> getActiveUserBusinessRoleMapByUserId(Long userId) {
+        if (userId == null) {
+            return Map.of();
+        }
+        return userBusinessQueryPort.findActiveUserBusinessRoleMapByUserId(userId);
     }
 
     @Override

@@ -13,10 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCase {
 
     private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public Optional<String> findRoleCode(Long userId, Long businessId) {
-        return userBusinessQueryPort.findRoleCode(userId, businessId);
+        return userBusinessRoleResolver.findRoleCode(userId, businessId);
     }
 
     @Override
