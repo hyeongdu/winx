@@ -27,8 +27,10 @@ public final class MassUploadHeader {
     public static final String MEASURE_TYPE = "Measure Type";
     /** Legal Entity */
     public static final String LEGAL_ENTITY = "Legal Entity";
-    /** Cost Center */
+    /** Cost Center (또는 동일 용도로 Department 단일 사용 가능. 둘 다 있으면 에러) */
     public static final String COST_CENTER = "Cost Center";
+    /** Department (Cost Center 대체 헤더. Cost Center와 동시에 있으면 에러) */
+    public static final String DEPARTMENT = "Department";
     /** Measure Owner */
     public static final String MEASURE_OWNER = "Measure Owner";
     /** Currency */
@@ -51,28 +53,30 @@ public final class MassUploadHeader {
     public static final String PROJECT = "Project";
     /** Initiative */
     public static final String INITIATIVE = "Initiative";
+    /** Implementation Level (엑셀 헤더명. 기존 Measure일 때 시트 값이 DB 레벨보다 낮으면 notApplied) */
+    public static final String MEASURE_LEVEL = "Implementation Level";
+    /** Status (Measure 상태. IL0일 때는 Not Started만 허용) */
+    public static final String MEASURE_STATUS = "Status";
 
     // ---------- Task Upload 시트 ----------
-    /** Task trackingId */
-    public static final String TASK_TRACKING_ID = "Task trackingId";
-    /** Action */
-    public static final String ACTION = "Action";
-    /** Remarks (이슈·비고 등) */
-    public static final String REMARKS = "Remarks";
+    /** Task trackingId (엑셀 헤더: No.) */
+    public static final String TASK_TRACKING_ID = "No.";
+    /** Action (엑셀 헤더: Action Plan) */
+    public static final String ACTION = "Action Plan";
+    /** Remarks (엑셀 헤더: Issues & Remarks) */
+    public static final String REMARKS = "Issues & Remarks";
     /** Task Status */
     public static final String TASK_STATUS = "Task Status";
-    /** Plan Start (Start date Plan) */
-    public static final String PLAN_START = "Plan Start";
-    /** Plan End (End date Plan) */
-    public static final String PLAN_END = "Plan End";
-    /** Start (Act/FC Start) */
-    public static final String START = "Start";
-    /** End (Act/FC End) */
-    public static final String END = "End";
+    /** Plan Start (엑셀 헤더: Start date (Plan)) */
+    public static final String PLAN_START = "Start date\n(Plan)";
+    /** Plan End (엑셀 헤더: End date (Plan)) */
+    public static final String PLAN_END = "End date\n(Plan)";
+    /** Start (엑셀 헤더: Start date (Act/FC)) */
+    public static final String START = "Start date\n(Act/FC)";
+    /** End (엑셀 헤더: End date (Act/FC)) */
+    public static final String END = "End date\n(Act/FC)";
 
     // ---------- Potential Upload 시트 (고정 컬럼만, 연도/월 컬럼은 동적) ----------
-    /** No (Potential tracking_id) */
-    public static final String POTENTIAL_NO = "No";
-    /** Account2 (Account/Medium 등) */
-    public static final String ACCOUNT2 = "Account2";
+    /** Account2 (엑셀 헤더: Account(Medium)) */
+    public static final String ACCOUNT2 = "Account(Medium)";
 }

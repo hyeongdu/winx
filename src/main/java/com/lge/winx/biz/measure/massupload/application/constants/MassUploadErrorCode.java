@@ -26,6 +26,26 @@ public enum MassUploadErrorCode {
     FILE_EMPTY_OR_INVALID("FILE_EMPTY_OR_INVALID", "파일이 비어 있거나 형식이 올바르지 않습니다.", "xlsx 파일을 확인하세요."),
     NO_DATA("NO_DATA", "1~3번 시트에 데이터 행이 없습니다.", "각 시트에 1행은 헤더, 2행부터 데이터를 넣으세요. (빈 시트/헤더만 있으면 이 오류 발생)"),
     SHEET_COUNT("SHEET_COUNT", "시트 수 부족.", "최소 3개 시트가 필요합니다. 1번=Measure, 2번=Task, 3번=Potential 순서로 두세요."),
+    /** Measure ID 있는 행: DB 레벨보다 낮은 레벨로 변경 불가 */
+    MEASURE_LEVEL_DOWN_NOT_ALLOWED("MEASURE_LEVEL_DOWN_NOT_ALLOWED", "Measure 레벨을 하향할 수 없습니다.", "현재 레벨보다 낮은 레벨로 변경할 수 없습니다."),
+    /** Measure ID 있는 행: 시트에서 요청한 레벨 상승 시 해당 레벨 필수값 미충족 */
+    MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING("MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING", "요청한 레벨에 필요한 필수 데이터가 없습니다.", "해당 레벨(IL1/IL2 등)에 필요한 필드를 모두 입력하세요."),
+    /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
+    MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Task·Potential에 Act/FC 데이터를 입력할 수 없습니다.", "Plan 데이터만 입력하세요. Act/FC는 IL2 이상에서 입력 가능합니다."),
+    /** Mass Upload에서는 IL3, IL4 입력·수정 불가 (시트에 IL3/IL4 입력 불가, DB가 IL3/IL4인 Measure 수정 불가) */
+    MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED("MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED", "IL3, IL4는 Mass Upload에서 입력·수정할 수 없습니다.", "Implementation Level은 IL0, IL1, IL2만 입력 가능합니다. DB가 이미 IL3/IL4인 Measure는 수정할 수 없습니다."),
+    /** IL0 단계에서는 시트의 Status가 Not Started만 허용 */
+    MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하거나 비워두세요."),
+    /** Measure Upload 시트에 Cost Center와 Department 컬럼을 동시에 사용 불가 */
+    COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT("COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT", "Cost Center와 Department 컬럼을 동시에 사용할 수 없습니다.", "Cost Center 또는 Department 중 하나의 컬럼만 사용하세요."),
+    /** Measure / Potential 시트 간 통화(Currency) 불일치 */
+    MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS("MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS", "Measure Upload와 Potential Upload의 통화(Currency)가 일치하지 않습니다.", "Measure Upload 시트의 Currency와 Potential Upload 시트의 Currency를 동일하게 맞춰주세요."),
+    /** Measure Upload에는 없고 Potential Upload에만 있는 Measure ID의 통화가 DB와 불일치 */
+    MEASURE_CURRENCY_MISMATCH_WITH_DB("MEASURE_CURRENCY_MISMATCH_WITH_DB", "DB의 Measure 통화와 Potential Upload 시트의 통화가 일치하지 않습니다.", "해당 Measure의 통화를 확인하고 Potential Upload 시트의 Currency를 일치시키거나, 다른 Measure ID를 사용하세요."),
+    /** Potential: 같은 Measure 내 Account2 텍스트 중복 */
+    POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET("POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET", "같은 Measure 내 Account2 텍스트가 중복됩니다.", "같은 Measure 내에서는 Account2 텍스트를 고유하게 입력하거나, 중복 행을 제거하세요."),
+    /** Potential: 기존 DB Potential과 같은 Account2 의미 중복 */
+    POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB("POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB", "해당 Measure에 같은 Account2 의미의 Potential이 이미 존재합니다.", "기존 Potential을 수정/삭제하거나, Account2를 변경한 뒤 다시 업로드하세요."),
     ;
 
     private final String code;

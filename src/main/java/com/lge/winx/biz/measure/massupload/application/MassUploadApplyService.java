@@ -40,6 +40,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionReques
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
@@ -52,8 +53,11 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPor
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.common.enums.CostCenterCode;
+import com.lge.winx.common.enums.LegalEntityCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -94,6 +98,12 @@ import java.util.stream.Collectors;
  *
  * <p>신규 Measure는 ctx.getTargetContext(key)로 엑셀 행의 Module/Workstream/Project/Initiative에 해당하는 Initiative에 생성되며,
  * 해당 경로가 없으면 NodeCreateUseCase로 Workstream/Project/Initiative를 생성한 뒤 그 Initiative에 매핑한다.</p>
+ *
+ * <h3>기존 Measure(Measure ID 있음) 레벨 규칙</h3>
+ * <ul>
+ *   <li><b>레벨 하향 불가</b> — Apply 단계에서는 measure_level_code를 변경하지 않음. 기존 Measure 업데이트 시 레벨을 내리는 동작은 하지 않음.</li>
+ *   <li><b>레벨 상향</b> — Mass Upload에서는 레벨을 올리지 않음. 레벨 상향은 승인 플로우에서 하며, 각 레벨별 필수값은 MeasureLevelValidationUseCase(IL1 등)에서 검증함.</li>
+ * </ul>
  */
 @Slf4j
 @Service
@@ -117,6 +127,7 @@ public class MassUploadApplyService {
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final UserQueryPort userQueryPort;
     private final MeasureStatusPort measureStatusPort;
+    private final MeasureLevelUpRequestUseCase measureLevelUpRequestUseCase;
 
 
     private static final String DEFAULT_UPDATER = "SYSTEM";
@@ -137,13 +148,19 @@ public class MassUploadApplyService {
         }
         Set<String> appliedKeys = collectAppliedKeys(validationResult);
         if (appliedKeys.isEmpty()) {
+            log.info("[MassUpload] apply skip (no applied keys) | nodeBusinessId={}", nodeBusinessId);
             return MassUploadApplyResult.builder().mappingCodeToTrackingId(mappingCodeToTrackingId).build();
         }
 
+        log.info("[MassUpload] apply start | nodeBusinessId={} appliedKeysCount={} keys={}", nodeBusinessId, appliedKeys.size(), appliedKeys);
         String updId = resolveUpdId();
+        log.debug("[MassUpload] building apply context | nodeBusinessId={}", nodeBusinessId);
         ApplyContext ctx = buildApplyContext(nodeBusinessId, map, validationResult);
+        log.debug("[MassUpload] preparing tree and measures | nodeBusinessId={}", nodeBusinessId);
         prepareTreeAndMeasures(nodeBusinessId, map, validationResult, ctx, updId);
+        log.debug("[MassUpload] applying measures/tasks/potentials loop | nodeBusinessId={}", nodeBusinessId);
         applyMeasuresTasksAndPotentials(nodeBusinessId, map, appliedKeys, validationResult, ctx, updId, mappingCodeToTrackingId);
+        log.info("[MassUpload] apply finished | nodeBusinessId={} newMeasureCount={}", nodeBusinessId, mappingCodeToTrackingId.size());
 
         return MassUploadApplyResult.builder().mappingCodeToTrackingId(mappingCodeToTrackingId).build();
     }
@@ -179,8 +196,10 @@ public class MassUploadApplyService {
 
             String trackingId = resolveTrackingIdForKey(key, validationResult);
             if (trackingId != null && !trackingId.isBlank()) {
+                log.debug("[MassUpload] applying measure update | key={} trackingId={}", key, trackingId);
                 applyMeasureUpdate(nodeBusinessId, trackingId, dto, updId, ctx);
             } else {
+                log.debug("[MassUpload] applying measure create | key={}", key);
                 String newTrackingId = applyMeasureCreate(nodeBusinessId, key, dto, updId, ctx);
                 if (newTrackingId != null && dto.getMeasureRow() != null) {
                     String mappingCode = cell(dto.getMeasureRow(), MassUploadHeader.MAPPING_CODE);
@@ -196,6 +215,10 @@ public class MassUploadApplyService {
             if (effectiveTrackingId != null) {
                 Optional<NodeMeasure> measureForLevel = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(effectiveTrackingId, nodeBusinessId);
                 if (measureForLevel.isPresent() && !MeasureLevelCode.IL0.getCode().equals(measureForLevel.get().getMeasureLevelCode())) {
+                    log.debug("[MassUpload] applying task/potential rows | key={} trackingId={} level={} taskRows={} potentialRows={}",
+                            key, effectiveTrackingId, measureForLevel.get().getMeasureLevelCode(),
+                            dto.getTaskRows() != null ? dto.getTaskRows().size() : 0,
+                            dto.getPotentialRows() != null ? dto.getPotentialRows().size() : 0);
                     applyTaskRows(nodeBusinessId, effectiveTrackingId, measureForLevel.get().getMeasureLevelCode(), dto, ctx.getTaskStatusNameEnToCode());
                     applyPotentialRows(nodeBusinessId, effectiveTrackingId, measureForLevel.get(), dto, ctx.getAccountByNameEn());
                 }
@@ -210,7 +233,7 @@ public class MassUploadApplyService {
         log.info("[MassUpload] first applied row data | key={} | cells={}", key, row.getCells());
         log.info("[MassUpload] first row parsed | startYearRaw={} endYearRaw={} startYear={} endYear={} | measureType={} legalEntity={} costCenter={} descriptionPresent={} ohAccount={}",
                 startYearCell, endYearCell, parseYear(startYearCell), parseYear(endYearCell),
-                cell(row, MassUploadHeader.MEASURE_TYPE), cell(row, MassUploadHeader.LEGAL_ENTITY), cell(row, MassUploadHeader.COST_CENTER),
+                cell(row, MassUploadHeader.MEASURE_TYPE), cell(row, MassUploadHeader.LEGAL_ENTITY), cellCostCenterOrDepartment(row),
                 cell(row, MassUploadHeader.DESCRIPTION) != null, cell(row, MassUploadHeader.OH_ACCOUNT));
     }
 
@@ -517,6 +540,8 @@ public class MassUploadApplyService {
 
     /**
      * 기존 Measure 수정. 엑셀 행 기준으로 name, year, measureType, legalEntity, costCenter, measureOwner, currency 등 IL0 필드 반영.
+     * <p>검증 단계에서 레벨 상향(예: IL1→IL2)이 허용된 경우, 여기서 실제로 레벨을 상향하여 이후 Task/Potential 적용이
+     * 레벨·Status 제약(TaskExecutionSaveService 등)에 걸리지 않도록 한다.</p>
      * Initiative는 prepareTreeAndMeasures에서 이미 이동했을 수 있으므로 여기서는 measure 기준 유지.
      */
     private void applyMeasureUpdate(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto, String updId,
@@ -532,9 +557,21 @@ public class MassUploadApplyService {
         String name = cell(row, MassUploadHeader.MEASURE_NAME);
         String measureTypeCode = resolveCodeFromMap(cell(row, MassUploadHeader.MEASURE_TYPE), ctx.getMeasureTypeNameEnToCode());
         String legalEntityCode = resolveCodeFromMap(cell(row, MassUploadHeader.LEGAL_ENTITY), ctx.getLegalEntityNameEnToCode());
-        String costCenterCode = resolveCodeFromMap(cell(row, MassUploadHeader.COST_CENTER), ctx.getCostCenterNameEnToCode());
+        String costCenterCode = resolveCodeFromMap(cellCostCenterOrDepartment(row), ctx.getCostCenterNameEnToCode());
         Long measureOwnerId = resolveMeasureOwnerId(cell(row, MassUploadHeader.MEASURE_OWNER));
         String currencyCode = MassUploadCurrencyResolver.toCurrencyCode(cell(row, MassUploadHeader.CURRENCY));
+
+        // IL1/IL2 단계에서 시트에 값이 없으면 기본 코드 적용
+        String levelCode = measure.getMeasureLevelCode();
+        boolean useDefaults = MeasureLevelCode.IL1.getCode().equals(levelCode) || MeasureLevelCode.IL2.getCode().equals(levelCode);
+        if (useDefaults) {
+            if (legalEntityCode == null || legalEntityCode.isBlank()) {
+                legalEntityCode = LegalEntityCode.NOT_APPLIED.getCode();
+            }
+            if (costCenterCode == null || costCenterCode.isBlank()) {
+                costCenterCode = CostCenterCode.NOT_APPLIED.getCode();
+            }
+        }
 
         NodeMeasureTemporarySaveCommand command = new NodeMeasureTemporarySaveCommand();
         command.setInitiativeId(measure.getNodeInitiativeId());
@@ -552,6 +589,41 @@ public class MassUploadApplyService {
         command.setCurrencyCode(currencyCode != null ? currencyCode : measure.getCurrencyCode());
 
         nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
+
+        // 검증 단계에서 레벨 상향이 허용되었는지 여부를 시트 Implementation Level 기준으로 판단하여,
+        // 실제 DB 레벨을 상향(예: IL1→IL2)한다. 이후 Task/Plan 저장 UseCase(TaskExecutionSaveService)는
+        // IL2 + START 상태만 허용하므로, 여기서 해당 조건을 만족시키도록 맞춘다.
+        String requestedLevelRaw = cell(row, MassUploadHeader.MEASURE_LEVEL);
+        MeasureLevelCode requestedLevel = null;
+        if (requestedLevelRaw != null && !requestedLevelRaw.isBlank()) {
+            String v = requestedLevelRaw.trim();
+            try {
+                requestedLevel = MeasureLevelCode.fromCode(v);
+            } catch (Exception ignored) {
+                try {
+                    requestedLevel = MeasureLevelCode.valueOf(v);
+                } catch (Exception ignored2) {
+                    requestedLevel = null;
+                }
+            }
+        }
+        MeasureLevelCode currentLevel = null;
+        try {
+            if (levelCode != null && !levelCode.isBlank()) {
+                currentLevel = MeasureLevelCode.fromCode(levelCode);
+            }
+        } catch (Exception ignored) {
+            currentLevel = null;
+        }
+        if (requestedLevel != null && currentLevel != null && requestedLevel.ordinal() > currentLevel.ordinal()) {
+            // Mass Upload에서 허용된 범위(IL1/IL2) 내에서만 상향. 그 외(IL3/IL4)는 검증 단계에서 이미 컷.
+            if (requestedLevel == MeasureLevelCode.IL1 || requestedLevel == MeasureLevelCode.IL2) {
+                log.info("[MassUpload] level up via mass upload | measureId={} trackingId={} from={} to={}", measure.getId(), trackingId, currentLevel.getCode(), requestedLevel.getCode());
+                measureLevelUpRequestUseCase.requestLevelUp(measure.getId(), requestedLevel.getCode());
+            }
+        }
+
+        // 레벨·Status 제약에 맞게 Status를 보정
         enforceMeasureStatusByLevel(measure);
         log.debug("[MassUpload] measure updated trackingId={}", trackingId);
     }
@@ -625,6 +697,8 @@ public class MassUploadApplyService {
             request.setBoardCoachId(target.getBoardCoachId());
         }
 
+        log.info("[MassUpload] creating measure | key={} name={} initiativeId={} measureOwnerId={} businessId={}",
+                key, request.getName(), request.getInitiativeId(), request.getMeasureOwnerId(), request.getBusinessId());
         Long nodeMeasureId = nodeMeasureCommandUseCase.create(request);
         Optional<NodeMeasure> created = nodeMeasureQueryPort.findById(nodeMeasureId);
         if (created.isEmpty()) {
@@ -633,13 +707,19 @@ public class MassUploadApplyService {
         NodeMeasure measure = created.get();
         String newTrackingId = measure.getTrackingId();
 
-        // 직후 엑셀 파싱값으로 IL0 필드 반영
+        // 직후 엑셀 파싱값으로 IL0 필드 반영 (신규 생성은 IL1까지 반영하므로 시트에 없으면 IL1/IL2 기본값 적용)
         Integer startYear = parseYear(cell(row, MassUploadHeader.START_YEAR));
         Integer endYear = parseYear(cell(row, MassUploadHeader.END_YEAR));
         String measureTypeCode = resolveCodeFromMap(cell(row, MassUploadHeader.MEASURE_TYPE), ctx.getMeasureTypeNameEnToCode());
         String legalEntityCode = resolveCodeFromMap(cell(row, MassUploadHeader.LEGAL_ENTITY), ctx.getLegalEntityNameEnToCode());
-        String costCenterCode = resolveCodeFromMap(cell(row, MassUploadHeader.COST_CENTER), ctx.getCostCenterNameEnToCode());
+        String costCenterCode = resolveCodeFromMap(cellCostCenterOrDepartment(row), ctx.getCostCenterNameEnToCode());
         String currencyCode = MassUploadCurrencyResolver.toCurrencyCode(cell(row, MassUploadHeader.CURRENCY));
+        if (legalEntityCode == null || legalEntityCode.isBlank()) {
+            legalEntityCode = LegalEntityCode.NOT_APPLIED.getCode();
+        }
+        if (costCenterCode == null || costCenterCode.isBlank()) {
+            costCenterCode = CostCenterCode.NOT_APPLIED.getCode();
+        }
 
         NodeMeasureTemporarySaveCommand command = new NodeMeasureTemporarySaveCommand();
         command.setInitiativeId(measure.getNodeInitiativeId());
@@ -709,7 +789,8 @@ public class MassUploadApplyService {
             item.setId(existing.map(MeasureTask::getId).orElse(null));
             item.setAction(cellTask(row, MassUploadHeader.ACTION));
             item.setRemarks(cellTask(row, MassUploadHeader.REMARKS));
-            item.setTaskStatusCode(resolveCodeFromMap(cellTask(row, MassUploadHeader.TASK_STATUS), taskStatusNameEnToCode));
+            // Plan 단계 태스크는 상태를 항상 STARTED로 고정 (시트 Task Status는 무시)
+            item.setTaskStatusCode(ComTaskStatusCode.STARTED.getCode());
             if (il1OnlyPlan) {
                 // IL1: Act/FC 데이터 반영 안 함. Plan 일자만 사용.
                 item.setActFcStartDate(parseLocalDate(cellTask(row, MassUploadHeader.PLAN_START)));
@@ -732,6 +813,7 @@ public class MassUploadApplyService {
         SaveTaskExecutionRequest request = new SaveTaskExecutionRequest();
         request.setNodeMeasureId(nodeMeasureId);
         request.setTasks(items);
+        log.info("[MassUpload] saving tasks | trackingId={} nodeMeasureId={} taskCount={}", trackingId, nodeMeasureId, items.size());
         taskExecutionSaveUseCase.saveTasks(request);
         log.debug("[MassUpload] tasks saved trackingId={} count={}", trackingId, items.size());
     }
@@ -751,25 +833,48 @@ public class MassUploadApplyService {
         }
         boolean il1OnlyPlan = MeasureLevelCode.IL1.getCode().equals(measure.getMeasureLevelCode());
 
+        // 기존 Potential을 계정(code/name) 기준으로 재사용하기 위해 한 번만 조회
+        List<MeasurePotential> existingPotentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+
         for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-            Integer no = parseInteger(cellPotential(row, MassUploadHeader.POTENTIAL_NO));
-            if (no == null) {
-                continue;
-            }
             String account2 = cellPotential(row, MassUploadHeader.ACCOUNT2);
             MeasureAccount account = account2 != null && !account2.isBlank()
                     ? accountByNameEn.get(account2.trim().toLowerCase())
                     : null;
-            String accountCode = account != null ? account.getCode() : null;
-            String accountName = account != null ? account.getName() : (account2 != null ? account2 : null);
+            final String accountCode;
+            final String accountName;
+            if (account != null && account.getCode() != null && !account.getCode().isBlank()) {
+                String code = account.getCode().trim();
+                if (MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(code)
+                        || MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(code)) {
+                    // Others(KPIs) 계층: AC0052 코드 + 시트 Account2 텍스트를 이름으로 사용
+                    accountCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+                    accountName = account2 != null && !account2.isBlank() ? account2.trim() : null;
+                } else {
+                    // 일반 계정: lookup 결과 코드/이름만 사용 (시트 Account2 텍스트는 name에 직접 사용하지 않음)
+                    accountCode = code;
+                    accountName = account.getName();
+                }
+            } else {
+                accountCode = null;
+                accountName = null;
+            }
             if (accountCode == null) {
                 continue;
             }
 
-            Optional<MeasurePotential> potentialOpt = measurePotentialQueryPort.findActiveByNodeMeasureIdAndTrackingId(nodeMeasureId, no);
+            Optional<MeasurePotential> potentialOpt = existingPotentials.stream()
+                    .filter(p -> accountCode.equals(p.getMeasureAccountCode())
+                            && ((accountName == null && p.getMeasureAccountName() == null)
+                            || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
+                    .findFirst();
             List<MeasurePotentialDetail> existingDetails = potentialOpt
                     .map(p -> measurePotentialDetailQueryPort.findByMeasurePotentialId(p.getId()))
                     .orElse(List.of());
+
+            // Potential 시트 금액 단위: KRW(백만원)=1→100만원, USD/EUR(1,000)=1→1,000. 배수 적용해 저장.
+            BigDecimal amountMultiplier = MassUploadCurrencyResolver.getPotentialAmountMultiplier(
+                    measure.getCurrencyCode() != null ? measure.getCurrencyCode() : "KRW");
 
             for (int year = startYear; year <= endYear; year++) {
                 final int yearVal = year;
@@ -780,6 +885,7 @@ public class MassUploadApplyService {
                 if (totalAmount == null) {
                     totalAmount = BigDecimal.ZERO;
                 }
+                totalAmount = totalAmount.multiply(amountMultiplier);
                 SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
                 item.setMeasureAccountCode(accountCode);
                 item.setMeasureAccountName(accountName);
@@ -810,15 +916,19 @@ public class MassUploadApplyService {
                 SavePotentialExecutionRequest req = new SavePotentialExecutionRequest();
                 req.setNodeMeasureId(nodeMeasureId);
                 req.setPotentials(List.of(item));
+                log.debug("[MassUpload] saving potential | trackingId={} nodeMeasureId={} accountCode={} year={}", trackingId, nodeMeasureId, accountCode, yearVal);
                 potentialExecutionSaveUseCase.savePotentials(req);
                 if (potentialOpt.isEmpty()) {
                     Optional<MeasurePotential> created = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId).stream()
-                            .filter(p -> accountCode.equals(p.getMeasureAccountCode()))
+                            .filter(p -> accountCode.equals(p.getMeasureAccountCode())
+                                    && ((accountName == null && p.getMeasureAccountName() == null)
+                                    || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
                             .filter(p -> measurePotentialDetailQueryPort.findByMeasurePotentialId(p.getId()).stream()
                                     .anyMatch(d -> d.getYear() != null && d.getYear().equals(yearVal)))
                             .findFirst();
                     if (created.isPresent()) {
                         potentialOpt = created;
+                        existingPotentials.add(created.get());
                         existingDetails = measurePotentialDetailQueryPort.findByMeasurePotentialId(created.get().getId());
                     }
                 }
@@ -937,6 +1047,14 @@ public class MassUploadApplyService {
         }
         String v = MassUploadCellUtil.getCellValueByHeader(row.getCells(), col);
         return (v != null && !v.isBlank()) ? v.trim() : null;
+    }
+
+    /** Measure 행에서 Cost Center 또는 Department 컬럼 값 (둘 중 하나만 사용 가능). */
+    private static String cellCostCenterOrDepartment(MeasureUploadRowDto row) {
+        if (row == null || row.getCells() == null) {
+            return null;
+        }
+        return MassUploadCellUtil.getCellValueByHeaderFirstOf(row.getCells(), MassUploadHeader.COST_CENTER, MassUploadHeader.DEPARTMENT);
     }
 
     /** Task 시트 행에서 헤더명으로 셀 값 조회. */

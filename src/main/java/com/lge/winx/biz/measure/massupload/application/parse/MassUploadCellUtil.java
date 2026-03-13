@@ -39,4 +39,45 @@ public final class MassUploadCellUtil {
         }
         return null;
     }
+
+    /**
+     * 행의 헤더(키) 중 주어진 헤더 이름과 대소문자 무시로 일치하는 키가 있는지 여부.
+     *
+     * @param cells      행의 컬럼명 → 셀값 Map
+     * @param headerName 헤더 이름 (예: "Cost Center", "Department")
+     * @return 해당 헤더 컬럼이 존재하면 true
+     */
+    public static boolean hasHeader(Map<String, String> cells, String headerName) {
+        if (cells == null || headerName == null || headerName.isBlank()) {
+            return false;
+        }
+        String lower = headerName.trim().toLowerCase();
+        for (String key : cells.keySet()) {
+            if (key != null && key.trim().toLowerCase().equals(lower)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 주어진 헤더 이름 순서대로 셀 값을 찾아, 첫 번째로 존재하고 비어 있지 않은 값을 반환.
+     * (예: Cost Center / Department 중 하나만 사용할 때 "Cost Center", "Department" 순으로 조회)
+     *
+     * @param cells       행의 컬럼명 → 셀값 Map
+     * @param headerNames 조회할 헤더 이름 순서 (첫 번째로 값이 있는 컬럼 사용)
+     * @return 첫 번째로 non-null·non-blank인 셀 값, 없으면 null
+     */
+    public static String getCellValueByHeaderFirstOf(Map<String, String> cells, String... headerNames) {
+        if (cells == null || headerNames == null) {
+            return null;
+        }
+        for (String headerName : headerNames) {
+            String v = getCellValueByHeader(cells, headerName);
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return null;
+    }
 }
