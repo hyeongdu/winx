@@ -19,6 +19,7 @@ import com.lge.winx.biz.syslog.application.port.MassUploadSystemLogUseCase;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +32,7 @@ import java.util.Map;
  * Mass Upload 실행 오케스트레이션.
  * <p>처리 순서: 파싱 → Map 구성 → 검증(Phase 2~) → 적용(Phase 3~) → 응답 JSON 생성 → mass_upload 저장 및 시스템 로그 → 동일 응답 반환.</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -39,7 +41,7 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
     private final MassUploadExcelParser massUploadExcelParser;
     private final MassUploadMapBuilder massUploadMapBuilder;
     private final MassUploadValidationService massUploadValidationService;
-    private final MassUploadApplyService massUploadApplyService;
+    private final MassUploadApplyExecutor massUploadApplyExecutor;
     private final MassUploadResponseBuilder massUploadResponseBuilder;
     private final MassUploadFileNameGenerator massUploadFileNameGenerator;
     private final MassUploadResponseSerializer massUploadResponseSerializer;
@@ -79,14 +81,22 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
      * 파싱 에러 또는 예외 시 에러 전용 응답 반환.
      */
     private MassUploadResponseDto runParseValidateAndApply(MultipartFile file, Long businessId) {
+        MassUploadValidationResult validationResult = null;
+        MassUploadParseResult parseResult = null;
         try {
-            MassUploadParseResult parseResult = stepParse(file);
+            parseResult = stepParse(file);
             if (parseResult.hasParseErrors()) {
+                log.warn("[MassUpload] parse errors | businessId={} errors={}", businessId, parseResult.getParseErrors());
                 return massUploadResponseBuilder.buildWithParseErrors(parseResult.getParseErrors());
             }
 
             Map<String, MeasureTaskPotentialDto> map = stepBuildMap(parseResult);
-            MassUploadValidationResult validationResult = stepValidate(businessId, map, parseResult);
+            validationResult = stepValidate(businessId, map, parseResult);
+            int appliedCount = validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : 0;
+            int notAppliedCount = validationResult.getNotAppliedItems() != null ? validationResult.getNotAppliedItems().size() : 0;
+            log.info("[MassUpload] validate done | businessId={} applied={} notApplied={} totalRows={}",
+                    businessId, appliedCount, notAppliedCount, parseResult.getTotalRows());
+
             MassUploadApplyResult applyResult = stepApply(businessId, map, validationResult);
 
             enrichAppliedWithNewTrackingIds(validationResult.getAppliedItems(), applyResult.getMappingCodeToTrackingId());
@@ -95,6 +105,15 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
                     validationResult.getAppliedItems(),
                     validationResult.getNotAppliedItems());
         } catch (Exception e) {
+            log.error("[MassUpload] apply or earlier step failed | businessId={} appliedCount={} notAppliedCount={} totalRows={}",
+                    businessId,
+                    validationResult != null && validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : null,
+                    validationResult != null && validationResult.getNotAppliedItems() != null ? validationResult.getNotAppliedItems().size() : null,
+                    parseResult != null ? parseResult.getTotalRows() : null);
+            log.error("[MassUpload] exception type={} message={}", e.getClass().getName(), e.getMessage(), e);
+            if (e.getCause() != null) {
+                log.error("[MassUpload] cause type={} message={}", e.getCause().getClass().getName(), e.getCause().getMessage(), e.getCause());
+            }
             String message = MassUploadErrorCode.FILE_EMPTY_OR_INVALID.getCode() + ": " + (e.getMessage() != null ? e.getMessage() : "파일 형식 오류");
             return massUploadResponseBuilder.buildWithParseErrors(List.of(message));
         }
@@ -115,9 +134,9 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
         return massUploadValidationService.validate(businessId, map, parseResult);
     }
 
-    /** 4단계: 검증 통과 건만 node_measure / measure_task / measure_potential 등에 반영. */
+    /** 4단계: 검증 통과 건만 별도 트랜잭션으로 반영. Apply 예외 시 바깥 트랜잭션은 커밋 가능. */
     private MassUploadApplyResult stepApply(Long businessId, Map<String, MeasureTaskPotentialDto> map, MassUploadValidationResult validationResult) {
-        return massUploadApplyService.apply(businessId, map, validationResult);
+        return massUploadApplyExecutor.runInNewTransaction(businessId, map, validationResult);
     }
 
     /** 신규 생성된 Measure의 mappingCode → trackingId를 applied 항목에 채워 넣음. */

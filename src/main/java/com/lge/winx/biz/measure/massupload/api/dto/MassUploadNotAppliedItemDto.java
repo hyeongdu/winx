@@ -38,4 +38,10 @@ public class MassUploadNotAppliedItemDto {
 
     @Schema(description = "조치 안내")
     private String actionHint;
+
+    @Schema(description = "Measure ID (기존 Measure 행인 경우)")
+    private String trackingId;
+
+    @Schema(description = "Mapping Code (신규 행인 경우)")
+    private String mappingCode;
 }
