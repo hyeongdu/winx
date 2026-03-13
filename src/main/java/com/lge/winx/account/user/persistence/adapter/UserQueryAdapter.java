@@ -23,4 +23,12 @@ public class UserQueryAdapter implements UserQueryPort {
     public List<User> findAllById(Iterable<Long> ids) {
         return userJpaRepository.findAllById(ids);
     }
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return userJpaRepository.findByEmail(email.trim());
+    }
 }

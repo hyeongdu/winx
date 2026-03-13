@@ -11,6 +11,18 @@ import org.springframework.data.repository.query.Param;
 public interface MenuRolePermissionRepository extends JpaRepository<MenuRolePermission, MenuRolePermissionId> {
 
     @Query("""
+            select count(mrp) > 0
+            from MenuRolePermission mrp
+            join Menu m on m.code = mrp.menuCode
+            where mrp.roleCode = :roleCode
+              and mrp.menuCode = :menuCode
+              and mrp.isAccessible = true
+              and m.isActive = true
+            """)
+    boolean existsAccessibleActiveMenu(@Param("roleCode") String roleCode,
+            @Param("menuCode") String menuCode);
+
+    @Query("""
             select m.code as code,
                    m.name as name,
                    m.parentCode as parentCode,

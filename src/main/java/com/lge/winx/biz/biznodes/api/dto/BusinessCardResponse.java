@@ -29,6 +29,12 @@ public class BusinessCardResponse {
     @Schema(description = "내 사업 여부")
     private Boolean isMyBusiness;
 
+    @Schema(description = "해당 사업의 PMO 여부")
+    private Boolean isPmo;
+
+    @Schema(description = "전역 Admin 여부")
+    private Boolean isAdmin;
+
     @Schema(description = "파일 (현재는 null 고정, 추후 변경 예정)")
     private String file;
 

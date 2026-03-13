@@ -1,8 +1,10 @@
 package com.lge.winx.biz.measure.massupload.application;
 
+import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedItemDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadResponseDto;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadApplyResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadParseResult;
+import com.lge.winx.biz.measure.massupload.application.dto.MassUploadValidationResult;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.application.port.MassUploadExecuteUseCase;
 import com.lge.winx.biz.measure.massupload.application.validate.MassUploadValidationService;
@@ -58,63 +60,85 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
         String originalName = file.getOriginalFilename();
         String fileName = massUploadFileNameGenerator.generate(originalName, regDtm);
 
-        // 파싱·검증 및 응답 DTO 생성 (파싱 에러 시 notApplied, 정상 시 검증 결과 기반 응답)
-        MassUploadResponseDto data = parseAndBuildResponse(file, businessId);
-
-        // DB 저장: mass_upload 테이블에 응답 JSON 저장
-        String responseJson = massUploadResponseSerializer.toJson(data);
-        MassUpload entity = MassUpload.of(businessId, fileName, responseJson, regId, regDtm);
-        massUploadCommandPort.save(entity);
-
-        // 시스템 로그: Mass Upload 업로드 액션 기록
+        MassUploadResponseDto data = runParseValidateAndApply(file, businessId);
+        saveResponseToMassUploadTable(businessId, fileName, data, regId, regDtm);
         massUploadSystemLogUseCase.save(businessId, originalName != null ? originalName : MassUploadConstants.DEFAULT_FILE_NAME);
 
         return data;
     }
 
-    /** 요청 컨텍스트에서 등록자 ID 조회. 없으면 상수 기본값 반환. */
-    private String resolveRegId() {
-        String id = ContextInfoUtil.getContextMemberNoToString();
-        return (id != null && !id.isBlank()) ? id : MassUploadConstants.DEFAULT_REG_ID;
+    /** mass_upload 테이블에 응답 JSON만 저장 (파싱한 Measure/Task/Potential 반영은 Apply 단계에서 이미 완료됨). */
+    private void saveResponseToMassUploadTable(Long businessId, String fileName, MassUploadResponseDto data, String regId, LocalDateTime regDtm) {
+        String responseJson = massUploadResponseSerializer.toJson(data);
+        MassUpload entity = MassUpload.of(businessId, fileName, responseJson, regId, regDtm);
+        massUploadCommandPort.save(entity);
     }
 
     /**
-     * 엑셀 스트림 파싱 후 검증·응답 DTO 생성.
-     * 파싱 에러 있으면 notApplied 응답, 없으면 Map 구성 → 검증 → 검증 결과로 응답 생성.
+     * 파싱 → Map 구성 → 검증(전체) → 적용(검증 통과 건만 DB 반영) → 응답 DTO 생성.
+     * 파싱 에러 또는 예외 시 에러 전용 응답 반환.
      */
-    private MassUploadResponseDto parseAndBuildResponse(MultipartFile file, Long businessId) {
+    private MassUploadResponseDto runParseValidateAndApply(MultipartFile file, Long businessId) {
         try {
-            MassUploadParseResult parseResult = massUploadExcelParser.parse(file.getInputStream());
-
+            MassUploadParseResult parseResult = stepParse(file);
             if (parseResult.hasParseErrors()) {
                 return massUploadResponseBuilder.buildWithParseErrors(parseResult.getParseErrors());
             }
 
-            Map<String, MeasureTaskPotentialDto> map = massUploadMapBuilder.buildMap(parseResult);
-            var validationResult = massUploadValidationService.validate(businessId, map, parseResult);
-            // 적용: 검증 통과 건만 DB 반영 (Measure / Task / Potential)
-            MassUploadApplyResult applyResult = massUploadApplyService.apply(businessId, map, validationResult);
-            // 신규 Measure의 mappingCode → trackingId를 applied.items에 반영
-            if (applyResult.getMappingCodeToTrackingId() != null && !applyResult.getMappingCodeToTrackingId().isEmpty()) {
-                validationResult.getAppliedItems().forEach(item -> {
-                    if (MassUploadExcelParser.SHEET_MEASURE_UPLOAD.equals(item.getSheet())
-                            && item.getMappingCode() != null && !item.getMappingCode().isBlank()
-                            && (item.getTrackingId() == null || item.getTrackingId().isBlank())) {
-                        String tid = applyResult.getMappingCodeToTrackingId().get(item.getMappingCode());
-                        if (tid != null) {
-                            item.setTrackingId(tid);
-                        }
-                    }
-                });
-            }
+            Map<String, MeasureTaskPotentialDto> map = stepBuildMap(parseResult);
+            MassUploadValidationResult validationResult = stepValidate(businessId, map, parseResult);
+            MassUploadApplyResult applyResult = stepApply(businessId, map, validationResult);
+
+            enrichAppliedWithNewTrackingIds(validationResult.getAppliedItems(), applyResult.getMappingCodeToTrackingId());
             return massUploadResponseBuilder.buildFromValidationResult(
                     parseResult.getTotalRows(),
                     validationResult.getAppliedItems(),
                     validationResult.getNotAppliedItems());
-
         } catch (Exception e) {
             String message = MassUploadErrorCode.FILE_EMPTY_OR_INVALID.getCode() + ": " + (e.getMessage() != null ? e.getMessage() : "파일 형식 오류");
             return massUploadResponseBuilder.buildWithParseErrors(List.of(message));
         }
+    }
+
+    /** 1단계: 엑셀 스트림 파싱. */
+    private MassUploadParseResult stepParse(MultipartFile file) throws Exception {
+        return massUploadExcelParser.parse(file.getInputStream());
+    }
+
+    /** 2단계: 파싱 결과를 Measure 키 기준 Map으로 구성. */
+    private Map<String, MeasureTaskPotentialDto> stepBuildMap(MassUploadParseResult parseResult) {
+        return massUploadMapBuilder.buildMap(parseResult);
+    }
+
+    /** 3단계: 전체 검증. DB 반영 없이 applied/notApplied 목록만 산출. */
+    private MassUploadValidationResult stepValidate(Long businessId, Map<String, MeasureTaskPotentialDto> map, MassUploadParseResult parseResult) {
+        return massUploadValidationService.validate(businessId, map, parseResult);
+    }
+
+    /** 4단계: 검증 통과 건만 node_measure / measure_task / measure_potential 등에 반영. */
+    private MassUploadApplyResult stepApply(Long businessId, Map<String, MeasureTaskPotentialDto> map, MassUploadValidationResult validationResult) {
+        return massUploadApplyService.apply(businessId, map, validationResult);
+    }
+
+    /** 신규 생성된 Measure의 mappingCode → trackingId를 applied 항목에 채워 넣음. */
+    private void enrichAppliedWithNewTrackingIds(List<MassUploadAppliedItemDto> appliedItems, Map<String, String> mappingCodeToTrackingId) {
+        if (mappingCodeToTrackingId == null || mappingCodeToTrackingId.isEmpty()) {
+            return;
+        }
+        appliedItems.forEach(item -> {
+            if (MassUploadExcelParser.SHEET_MEASURE_UPLOAD.equals(item.getSheet())
+                    && item.getMappingCode() != null && !item.getMappingCode().isBlank()
+                    && (item.getTrackingId() == null || item.getTrackingId().isBlank())) {
+                String tid = mappingCodeToTrackingId.get(item.getMappingCode());
+                if (tid != null) {
+                    item.setTrackingId(tid);
+                }
+            }
+        });
+    }
+
+    private String resolveRegId() {
+        String id = ContextInfoUtil.getContextMemberNoToString();
+        return (id != null && !id.isBlank()) ? id : MassUploadConstants.DEFAULT_REG_ID;
     }
 }

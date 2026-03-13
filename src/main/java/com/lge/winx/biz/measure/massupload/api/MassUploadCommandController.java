@@ -29,7 +29,6 @@ public class MassUploadCommandController {
 
     private final MassUploadExecuteUseCase massUploadExecuteUseCase;
 
-    @Hidden
     @PostMapping(consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE})
     @Operation(summary = "Excel 파일 업로드", description = "3시트(Measure/Task/Potential Upload) 파싱 후 검증·적용. 응답 JSON을 mass_upload.response에 저장하고 동일 JSON 반환. "
             + "multipart/form-data 또는 Swagger 사용 시 application/octet-stream(본문=파일, nodeBusinessId=쿼리) 지원.")

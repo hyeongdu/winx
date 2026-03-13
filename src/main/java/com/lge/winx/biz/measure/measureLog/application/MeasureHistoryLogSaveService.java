@@ -83,4 +83,19 @@ public class MeasureHistoryLogSaveService implements MeasureHistoryLogSaveUseCas
                 ComMeasureLogTypeCode.MEASURE_UPDATE_INFO.getCode(),
                 historyId);
     }
+
+    @Override
+    public void saveSubmissionLog(NodeMeasure measure, Long submissionId, String requesterId) {
+        if (measure == null || submissionId == null) {
+            log.warn("saveSubmissionLog invalid parameters: requesterId={}", requesterId);
+            return;
+        }
+
+        measureLogCommandPort.save(
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                ComMeasureLogTargetCode.SUBMISSION.getCode(),
+                ComMeasureLogTypeCode.SUBMISSION_COMPLETED.getCode(),
+                submissionId);
+    }
 }

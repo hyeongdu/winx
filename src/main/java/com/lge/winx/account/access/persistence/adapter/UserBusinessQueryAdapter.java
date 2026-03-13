@@ -1,5 +1,6 @@
 package com.lge.winx.account.access.persistence.adapter;
 
+import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.access.persistence.query.UserBusinessEligibilityQuerydslRepository;
 import com.lge.winx.account.access.persistence.repository.UserBusinessRepository;
@@ -31,6 +32,19 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
                 continue;
             }
             result.put(row.getNodeBusinessId(), row.getRoleCode());
+        }
+        return result;
+    }
+
+    @Override
+    public Map<Long, UserBusinessRoleDto> findActiveUserBusinessRoleMapByUserId(Long userId) {
+        Map<Long, UserBusinessRoleDto> result = new LinkedHashMap<>();
+        for (UserBusinessRoleCodeProjection row : userBusinessRepository.findActiveRoleCodesByUserId(userId)) {
+            if (row.getNodeBusinessId() == null) {
+                continue;
+            }
+            result.put(row.getNodeBusinessId(),
+                    new UserBusinessRoleDto(row.getNodeBusinessId(), row.getRoleCode()));
         }
         return result;
     }
