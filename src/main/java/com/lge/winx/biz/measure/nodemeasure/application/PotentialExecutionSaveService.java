@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
@@ -60,11 +61,9 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
                 // dirty checking은 Transaction 이 끝날 때 변경 내용이 있는 경우 자동으로 업데이트를 해줌
-                if (request.getCurrency() != null
-                                && !request.getCurrency().equals(measure.getCurrencyCode())) {
-                        measure.setCurrencyCode(request.getCurrency());
-                        measureHistoryLogSaveUseCase.saveMeasureHistory(measure, request.getCurrency(), userId);
-                }
+                measure.setCurrencyCode(request.getCurrency());
+
+                validateMeasureAccountCodes(request.getPotentials());
 
                 Map<Long, MeasurePotential> potentialMap = measurePotentialQueryPort
                                 .findActiveByNodeMeasureId(nodeMeasureId)
@@ -81,6 +80,22 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 }
         }
 
+        private static final java.util.Set<String> FORBIDDEN_ACCOUNT_CODES = java.util.Set.of(
+                MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
+                MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode(),
+                MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode()
+        );
+
+        private void validateMeasureAccountCodes(List<SavePotentialExecutionItemRequest> items) {
+                if (items == null) return;
+                for (SavePotentialExecutionItemRequest item : items) {
+                        if (FORBIDDEN_ACCOUNT_CODES.contains(item.getMeasureAccountCode())) {
+                                throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID,
+                                                "measureAccountCode: " + item.getMeasureAccountCode());
+                        }
+                }
+        }
+
         private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
                         String userId,
                         LocalDateTime now) {
@@ -90,7 +105,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 potential.setMeasureAccountCode(item.getMeasureAccountCode());
                 potential.setMeasureAccountName(item.getMeasureAccountName());
                 potential.setIsActive(true);
-                potential.setTrackingId(1);
+                potential.setTrackingId(1); //TODO: 확인필요
                 potential.setRegId(userId);
                 potential.setRegDtm(now);
                 potential.setUpdId(userId);

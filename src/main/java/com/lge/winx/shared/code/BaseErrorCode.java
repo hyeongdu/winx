@@ -31,6 +31,7 @@ public enum BaseErrorCode {
     MEASURE_STATUS_INVALID(108, "Measure 상태를 확인해주세요.", HttpStatus.BAD_REQUEST),
     SUBMISSION_FREEZING(109, "Freezing 기간에는 제출할 수 없습니다.", HttpStatus.BAD_REQUEST),
     SUBMISSION_DEADLINE_EXCEEDED(110, "제출 마감일이 지났습니다.", HttpStatus.BAD_REQUEST),
+    POTENTIAL_ACCOUNT_CODE_INVALID(111, "사용할 수 없는 Measure Account Code입니다.", HttpStatus.BAD_REQUEST),
 
     // 200 승현 
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
