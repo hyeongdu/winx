@@ -6,15 +6,9 @@ import java.util.Map;
  * Mass Upload 엑셀 셀 조회 유틸.
  * <p>헤더 이름으로 셀 값을 찾을 때 trim + 대소문자 무시로 매칭한다.</p>
  *
- * <h3>코드에서 기대하는 시트별 헤더 (매칭 시 trim·대소문자 무시)</h3>
- * <ul>
- *   <li><b>Measure Upload</b>: "Measure ID", "Mapping Code", "Measure Name", "Start Year", "End Year",
- *       "Measure Type", "Legal Entity", "Cost Center", "Measure Owner", "Currency", "Description"</li>
- *   <li><b>Task Upload</b>: "Measure ID", "Mapping Code", "Task trackingId", "Action", "Remarks",
- *       "Task Status", "Plan Start", "Plan End", "Start", "End", "Description"</li>
- *   <li><b>Potential Upload</b>: "Measure ID", "Mapping Code", "No", "Account2", 그리고 연도 컬럼("2024", "2025" 등)</li>
- * </ul>
- * <p>시트명은 정확히 "Measure Upload", "Task Upload", "Potential Upload" (대소문자·공백 일치).</p>
+ * <p>고정 헤더 키는 {@link com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader}에서
+ * 관리한다. Measure/Task 시트는 해당 상수 사용, Potential 시트는 고정 컬럼(Measure ID, Mapping Code, No, Account2)만
+ * 상수이며 연도/월 컬럼(202601, 202602 등)은 동적이라 문자열로 조회한다.</p>
  */
 public final class MassUploadCellUtil {
 

@@ -21,6 +21,8 @@ public enum MassUploadErrorCode {
     MAPPING_CODE_REQUIRED_FOR_NEW_ROW("MAPPING_CODE_REQUIRED_FOR_NEW_ROW", "신규 행에는 Mapping Code가 필수입니다.", "Mapping Code를 입력하세요."),
     MEASURE_NOT_RESOLVED("MEASURE_NOT_RESOLVED", "Measure ID/Mapping Code에 해당하는 Measure 행이 없습니다.", "Measure Upload 시트에 해당 키의 행을 추가하세요."),
     OH_ACCOUNT_INVALID("OH_ACCOUNT_INVALID", "OH Account 값이 lookup에 없거나 허용 목록이 아닙니다.", "OH Account는 account level 2 중 AC0052를 제외한 값만 사용 가능합니다. lookup 값을 확인하세요."),
+    MODULE_NOT_FOUND("MODULE_NOT_FOUND", "입력한 Module 이름에 해당하는 모듈이 없습니다.", "해당 사업의 Module 이름을 확인하거나, 모듈을 먼저 등록하세요."),
+    MODULE_STAFFING_INCOMPLETE("MODULE_STAFFING_INCOMPLETE", "해당 Module의 staffing이 모두 지정되지 않았습니다.", "Module의 PMO, Module Leader, Module Controller, Board Coach를 모두 지정하세요."),
     FILE_EMPTY_OR_INVALID("FILE_EMPTY_OR_INVALID", "파일이 비어 있거나 형식이 올바르지 않습니다.", "xlsx 파일을 확인하세요."),
     NO_DATA("NO_DATA", "1~3번 시트에 데이터 행이 없습니다.", "각 시트에 1행은 헤더, 2행부터 데이터를 넣으세요. (빈 시트/헤더만 있으면 이 오류 발생)"),
     SHEET_COUNT("SHEET_COUNT", "시트 수 부족.", "최소 3개 시트가 필요합니다. 1번=Measure, 2번=Task, 3번=Potential 순서로 두세요."),
