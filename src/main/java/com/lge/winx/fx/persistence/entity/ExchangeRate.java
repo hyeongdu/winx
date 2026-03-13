@@ -84,7 +84,8 @@ public class ExchangeRate {
     @Column(name = "nov", precision = 18, scale = 4)
     private BigDecimal nov;
 
-    @Column(name = "dec", precision = 18, scale = 4)
+    /** 12월 환율 (dec는 MariaDB 예약어이므로 백틱 이스케이프) */
+    @Column(name = "`dec`", precision = 18, scale = 4)
     private BigDecimal dec;
 
     @Column(name = "reg_id", length = 255, nullable = false)

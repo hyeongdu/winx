@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.massupload.application.parse;
 
+import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadParseResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto;
@@ -65,45 +66,32 @@ public class MassUploadExcelParser {
 
         try (Workbook workbook = new XSSFWorkbook(inputStream)) {
             int numberOfSheets = workbook.getNumberOfSheets();
-            log.info("[MassUpload] workbook opened, numberOfSheets={}", numberOfSheets);
-            for (int i = 0; i < numberOfSheets; i++) {
-                log.info("[MassUpload] sheet[{}] name='{}'", i, workbook.getSheetName(i));
-            }
-
             if (numberOfSheets < REQUIRED_SHEET_COUNT) {
                 parseErrors.add("SHEET_COUNT: Need at least 3 sheets (1st=Measure, 2nd=Task, 3rd=Potential). Found " + numberOfSheets + ".");
-                log.warn("[MassUpload] sheet count insufficient: {} < {}", numberOfSheets, REQUIRED_SHEET_COUNT);
+                log.warn("[MassUpload] sheets={} (need >=3)", numberOfSheets);
             } else {
                 measureRows = readSheet(workbook, SHEET_INDEX_MEASURE, SHEET_MEASURE_UPLOAD, parseErrors,
                         (rowNum, cells) -> MeasureUploadRowDto.builder().rowNumber(rowNum).cells(cells).build());
-                log.info("[MassUpload] 1st sheet (Measure) rows={}", measureRows.size());
-
                 taskRows = readSheet(workbook, SHEET_INDEX_TASK, SHEET_TASK_UPLOAD, parseErrors,
                         (rowNum, cells) -> TaskUploadRowDto.builder().rowNumber(rowNum).cells(cells).build());
-                log.info("[MassUpload] 2nd sheet (Task) rows={}", taskRows.size());
-
                 potentialRows = readSheet(workbook, SHEET_INDEX_POTENTIAL, SHEET_POTENTIAL_UPLOAD, parseErrors,
                         (rowNum, cells) -> PotentialUploadRowDto.builder().rowNumber(rowNum).cells(cells).build());
-                log.info("[MassUpload] 3rd sheet (Potential) rows={}", potentialRows.size());
             }
 
             int totalRows = measureRows.size() + taskRows.size() + potentialRows.size();
-            log.info("[MassUpload] totalRows={} (measure={}, task={}, potential={})", totalRows, measureRows.size(), taskRows.size(), potentialRows.size());
-
             if (parseErrors.isEmpty() && totalRows == 0) {
                 parseErrors.add("NO_DATA: No data rows in first 3 sheets. Each sheet must have header row and at least one data row.");
-                log.warn("[MassUpload] no data rows in any sheet");
+                log.warn("[MassUpload] no data rows");
             }
             if (!parseErrors.isEmpty()) {
                 log.warn("[MassUpload] parseErrors={}", parseErrors);
             }
+            log.info("[MassUpload] parse done | M={} T={} P={} errors={}", measureRows.size(), taskRows.size(), potentialRows.size(), parseErrors.size());
         } catch (Exception e) {
             String msg = "FILE_EMPTY_OR_INVALID: " + (e.getMessage() != null ? e.getMessage() : "파일 형식 오류");
             parseErrors.add(msg);
             log.error("[MassUpload] parse failed", e);
         }
-
-        log.info("[MassUpload] parse end, totalRows={}, parseErrors={}", measureRows.size() + taskRows.size() + potentialRows.size(), parseErrors.size());
         return MassUploadParseResult.builder()
                 .measureRows(measureRows)
                 .taskRows(taskRows)
@@ -117,26 +105,26 @@ public class MassUploadExcelParser {
                                   RowDtoFactory<T> factory) {
         int numberOfSheets = workbook.getNumberOfSheets();
         if (sheetIndex >= numberOfSheets) {
-            log.warn("[MassUpload] sheet index {} out of range (numberOfSheets={})", sheetIndex, numberOfSheets);
+            log.warn("[MassUpload] sheet[{}] out of range (sheets={})", sheetIndex + 1, numberOfSheets);
             return new ArrayList<>();
         }
         Sheet sheet = workbook.getSheetAt(sheetIndex);
         String actualSheetName = workbook.getSheetName(sheetIndex);
         int lastRowNum = sheet.getLastRowNum();
-        log.info("[MassUpload] sheet[{}] name='{}' lastRowNum={} (header=row5, data=row6~, need lastRowNum>={})", sheetIndex + 1, actualSheetName, lastRowNum, FIRST_DATA_ROW_INDEX);
+        log.debug("[MassUpload] sheet[{}] '{}' lastRowNum={}", sheetIndex + 1, actualSheetName, lastRowNum);
 
         if (lastRowNum < HEADER_ROW_INDEX) {
-            log.warn("[MassUpload] sheet[{}] skipped: no header row (lastRowNum={}, need row 5 as header)", sheetIndex + 1, lastRowNum);
+            log.warn("[MassUpload] sheet[{}] no header row", sheetIndex + 1);
             return new ArrayList<>();
         }
         Row headerRow = sheet.getRow(HEADER_ROW_INDEX);
         if (headerRow == null) {
-            log.warn("[MassUpload] sheet[{}] header row (row 5) is null", sheetIndex + 1);
+            log.warn("[MassUpload] sheet[{}] header null", sheetIndex + 1);
             return new ArrayList<>();
         }
         int lastCellNum = headerRow.getLastCellNum();
         if (lastCellNum <= FIRST_COLUMN_INDEX) {
-            log.warn("[MassUpload] sheet[{}] no columns from B (lastCellNum={})", sheetIndex + 1, lastCellNum);
+            log.warn("[MassUpload] sheet[{}] no columns from B", sheetIndex + 1);
             return new ArrayList<>();
         }
         List<String> headers = new ArrayList<>();
@@ -147,7 +135,7 @@ public class MassUploadExcelParser {
         log.debug("[MassUpload] sheet[{}] headers(B~)={}", sheetIndex + 1, headers.stream().limit(15).collect(Collectors.joining(", ")) + (headers.size() > 15 ? "..." : ""));
 
         if (lastRowNum < FIRST_DATA_ROW_INDEX) {
-            log.warn("[MassUpload] sheet[{}] skipped: no data rows (lastRowNum={}, need row 6+)", sheetIndex + 1, lastRowNum);
+            log.warn("[MassUpload] sheet[{}] no data rows", sheetIndex + 1);
             return new ArrayList<>();
         }
         List<T> rows = new ArrayList<>();
@@ -164,6 +152,12 @@ public class MassUploadExcelParser {
                 }
                 Cell cell = row.getCell(c + FIRST_COLUMN_INDEX);
                 cells.put(header.trim(), getCellString(cell));
+            }
+            // Measure ID·Mapping code 둘 다 비어 있으면 해당 행 무시 (빈 줄 스킵)
+            String measureIdVal = MassUploadCellUtil.getCellValueByHeader(cells, MassUploadHeader.MEASURE_ID);
+            String mappingCodeVal = MassUploadCellUtil.getCellValueByHeader(cells, MassUploadHeader.MAPPING_CODE);
+            if ((measureIdVal == null || measureIdVal.isBlank()) && (mappingCodeVal == null || mappingCodeVal.isBlank())) {
+                continue;
             }
             int rowNumber = i + 1;
             T dto = factory.create(rowNumber, cells);
