@@ -1,5 +1,6 @@
 package com.lge.winx.biz.moduletarget.application;
 
+import com.lge.winx.biz.moduletarget.api.dto.TargetUploadCreateRequest;
 import com.lge.winx.biz.moduletarget.api.dto.TargetUploadUpdateRequest;
 import com.lge.winx.biz.moduletarget.application.port.TargetUploadCommandUseCase;
 import com.lge.winx.biz.moduletarget.persistence.entity.ModuleTarget;
@@ -22,8 +23,43 @@ public class TargetUploadCommandService implements TargetUploadCommandUseCase {
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_EDIT')")
+    public Long createTargetUpload(TargetUploadCreateRequest request) {
+        moduleTargetCommandPort.findByModuleIdAndYear(request.moduleId(), request.year())
+                .ifPresent(existing -> {
+                    throw new CustomApiException(
+                            BaseErrorCode.MODULE_TARGET_DUPLICATE,
+                            "module target already exists. moduleId: " + request.moduleId()
+                                    + ", year: " + request.year());
+                });
+
+        ModuleTarget target = ModuleTarget.create(
+                request.moduleId(),
+                request.businessId(),
+                request.year(),
+                request.currency().getCode(),
+                request.annualTarget(),
+                request.jan(),
+                request.feb(),
+                request.mar(),
+                request.apr(),
+                request.may(),
+                request.jun(),
+                request.jul(),
+                request.aug(),
+                request.sep(),
+                request.oct(),
+                request.nov(),
+                request.dec(),
+                ContextInfoUtil.getContextMemberNoToString(),
+                AppClock.nowDateTime());
+
+        return moduleTargetCommandPort.save(target).getId();
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_EDIT')")
     public void updateTargetUpload(Long targetId, TargetUploadUpdateRequest request) {
-        ModuleTarget target = moduleTargetCommandPort.findByIdAndBusinessId(targetId, request.businessId())
+        ModuleTarget target = moduleTargetCommandPort.findById(targetId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MODULE_TARGET_NOT_FOUND, "targetId: " + targetId));
 
         target.updateForTargetUpload(

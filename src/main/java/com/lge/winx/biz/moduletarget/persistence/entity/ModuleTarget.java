@@ -10,12 +10,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
-
 @Entity
 @Table(name = "module_target")
 @Getter
-@Setter
 @NoArgsConstructor
 public class ModuleTarget {
 
@@ -89,6 +86,90 @@ public class ModuleTarget {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private ModuleTarget(
+            Long nodeModuleId,
+            Long nodeBusinessId,
+            Integer year,
+            String currencyCode,
+            BigDecimal totalAmount,
+            BigDecimal amountJan,
+            BigDecimal amountFeb,
+            BigDecimal amountMar,
+            BigDecimal amountApr,
+            BigDecimal amountMay,
+            BigDecimal amountJun,
+            BigDecimal amountJul,
+            BigDecimal amountAug,
+            BigDecimal amountSep,
+            BigDecimal amountOct,
+            BigDecimal amountNov,
+            BigDecimal amountDec,
+            String regId,
+            LocalDateTime regDtm) {
+        this.nodeModuleId = nodeModuleId;
+        this.nodeBusinessId = nodeBusinessId;
+        this.year = year;
+        this.currencyCode = currencyCode;
+        this.totalAmount = totalAmount;
+        this.amountJan = amountJan;
+        this.amountFeb = amountFeb;
+        this.amountMar = amountMar;
+        this.amountApr = amountApr;
+        this.amountMay = amountMay;
+        this.amountJun = amountJun;
+        this.amountJul = amountJul;
+        this.amountAug = amountAug;
+        this.amountSep = amountSep;
+        this.amountOct = amountOct;
+        this.amountNov = amountNov;
+        this.amountDec = amountDec;
+        this.isActive = true;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static ModuleTarget create(
+            Long nodeModuleId,
+            Long nodeBusinessId,
+            Integer year,
+            String currencyCode,
+            BigDecimal totalAmount,
+            BigDecimal amountJan,
+            BigDecimal amountFeb,
+            BigDecimal amountMar,
+            BigDecimal amountApr,
+            BigDecimal amountMay,
+            BigDecimal amountJun,
+            BigDecimal amountJul,
+            BigDecimal amountAug,
+            BigDecimal amountSep,
+            BigDecimal amountOct,
+            BigDecimal amountNov,
+            BigDecimal amountDec,
+            String regId,
+            LocalDateTime regDtm) {
+        return new ModuleTarget(
+                nodeModuleId,
+                nodeBusinessId,
+                year,
+                currencyCode,
+                totalAmount,
+                amountJan,
+                amountFeb,
+                amountMar,
+                amountApr,
+                amountMay,
+                amountJun,
+                amountJul,
+                amountAug,
+                amountSep,
+                amountOct,
+                amountNov,
+                amountDec,
+                regId,
+                regDtm);
+    }
 
     public void updateForTargetUpload(
             String currencyCode,
