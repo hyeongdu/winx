@@ -99,6 +99,8 @@ public enum BaseErrorCode {
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     MODULE_TARGET_NOT_FOUND(402, "MODULE TARGET 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
+    MODULE_TARGET_DUPLICATE(403, "이미 동일한 Module Target이 존재합니다.", HttpStatus.CONFLICT),
+
     ;
 
     private final int code;

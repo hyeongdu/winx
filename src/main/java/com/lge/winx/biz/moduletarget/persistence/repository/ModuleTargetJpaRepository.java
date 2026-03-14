@@ -6,5 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ModuleTargetJpaRepository extends JpaRepository<ModuleTarget, Long> {
 
-    Optional<ModuleTarget> findByIdAndNodeBusinessIdAndIsActiveTrue(Long id, Long nodeBusinessId);
+    Optional<ModuleTarget> findByIdAndIsActiveTrue(Long id);
+
+    Optional<ModuleTarget> findByNodeModuleIdAndYearAndIsActiveTrue(Long nodeModuleId, Integer year);
 }

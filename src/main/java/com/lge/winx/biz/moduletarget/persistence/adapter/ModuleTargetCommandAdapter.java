@@ -14,12 +14,17 @@ public class ModuleTargetCommandAdapter implements ModuleTargetCommandPort {
     private final ModuleTargetJpaRepository moduleTargetJpaRepository;
 
     @Override
-    public Optional<ModuleTarget> findByIdAndBusinessId(Long targetId, Long businessId) {
-        return moduleTargetJpaRepository.findByIdAndNodeBusinessIdAndIsActiveTrue(targetId, businessId);
+    public Optional<ModuleTarget> findById(Long targetId) {
+        return moduleTargetJpaRepository.findByIdAndIsActiveTrue(targetId);
     }
 
     @Override
-    public void save(ModuleTarget moduleTarget) {
-        moduleTargetJpaRepository.save(moduleTarget);
+    public Optional<ModuleTarget> findByModuleIdAndYear(Long moduleId, Integer year) {
+        return moduleTargetJpaRepository.findByNodeModuleIdAndYearAndIsActiveTrue(moduleId, year);
+    }
+
+    @Override
+    public ModuleTarget save(ModuleTarget moduleTarget) {
+        return moduleTargetJpaRepository.save(moduleTarget);
     }
 }
