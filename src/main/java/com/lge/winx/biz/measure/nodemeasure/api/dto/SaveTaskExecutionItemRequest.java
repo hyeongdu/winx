@@ -29,4 +29,7 @@ public class SaveTaskExecutionItemRequest {
 
     @Schema(description = "Act/FC 종료일")
     private LocalDate actFcEndDate;
+
+    @Schema(description = "정렬/추적용 ID")
+    private Integer trackingId;
 }
