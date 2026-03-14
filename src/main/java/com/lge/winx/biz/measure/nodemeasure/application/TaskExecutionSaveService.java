@@ -140,6 +140,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setEndDate(item.getActFcEndDate());
         task.setDiffEndDay(diffEndDay);
         task.setRemarks(item.getRemarks());
+//        task.setTrackingId(item.getTrackingId());  저장된 trackingId 변경 불가
         task.setUpdId(userId);
         task.setUpdDtm(now);
     }
