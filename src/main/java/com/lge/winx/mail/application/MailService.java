@@ -1,4 +1,4 @@
-package com.lge.winx.mail;
+package com.lge.winx.mail.application;
 
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
