@@ -1,16 +1,21 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
+import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -48,6 +53,9 @@ class PotentialExecutionSaveServiceTest {
 
         @Mock
         private PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
+
+        @Mock
+        private MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
 
         @InjectMocks
         private PotentialExecutionSaveService potentialExecutionSaveService;
@@ -139,6 +147,7 @@ class PotentialExecutionSaveServiceTest {
                 itemReq.setId(10L);
                 itemReq.setDetailId(20L); // Detail ID 기준 변경점 체크
                 itemReq.setYear(2024);
+                itemReq.setMeasureAccountCode("A00001");
                 itemReq.setAmountJan(BigDecimal.valueOf(200)); // 100 -> 200 (변경됨)
                 itemReq.setAmountFeb(BigDecimal.valueOf(50)); // 50 -> 50 (변경 안됨)
                 itemReq.setTotalAmount(BigDecimal.valueOf(250)); // 150 -> 250 (변경됨)
@@ -176,5 +185,84 @@ class PotentialExecutionSaveServiceTest {
                                 any(),
                                 any(),
                                 eq(false)); // isNew = false
+        }
+
+        // ── measureAccountCode 검증 테스트 ─────────────────────────────────────────
+
+        private SavePotentialExecutionRequest requestWithAccountCode(String accountCode) {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(1L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure));
+
+                SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
+                item.setMeasureAccountCode(accountCode);
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(1L);
+                request.setPotentials(List.of(item));
+                return request;
+        }
+
+        @Test
+        @DisplayName("NOT_APPLICABLE 코드는 사용할 수 없다")
+        void savePotentials_notApplicableCode_throwsException() {
+                SavePotentialExecutionRequest request = requestWithAccountCode(
+                                MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode());
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+        }
+
+        @Test
+        @DisplayName("NOT_APPLICABLE_CHILD 코드는 사용할 수 없다")
+        void savePotentials_notApplicableChildCode_throwsException() {
+                SavePotentialExecutionRequest request = requestWithAccountCode(
+                                MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode());
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+        }
+
+        @Test
+        @DisplayName("OTHERS_KPIS 코드는 사용할 수 없다")
+        void savePotentials_othersKpisCode_throwsException() {
+                SavePotentialExecutionRequest request = requestWithAccountCode(
+                                MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode());
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+        }
+
+        @Test
+        @DisplayName("OTHERS_KPIS_CHILD 코드는 금지 목록에 없으므로 검증을 통과한다")
+        void savePotentials_othersKpisChildCode_passes() {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(1L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure));
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of());
+
+                SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
+                item.setId(10L);
+                item.setMeasureAccountCode(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode());
+
+                MeasurePotential potential = new MeasurePotential();
+                potential.setId(10L);
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(potential));
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of());
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(1L);
+                request.setPotentials(List.of(item));
+
+                // 예외 없이 정상 실행
+                potentialExecutionSaveService.savePotentials(request);
         }
 }

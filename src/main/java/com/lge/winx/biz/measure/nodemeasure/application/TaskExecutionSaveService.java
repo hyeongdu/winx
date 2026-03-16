@@ -82,15 +82,15 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             LocalDateTime now) {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
 
+        // Task 필드 업데이트 및 저장
+        applyTaskUpdate(task, item, diffEndDay, userId, now);
+        measureTaskCommandPort.save(task);
+
         // Task 이력 및 로그 Usecase 위임 (isChanged 계산을 위해 Task 업데이트 이전에 Usecase로 넘깁니다)
         SaveTaskHistoryRequest historyRequest = SaveTaskHistoryRequest
                 .fromExecutionUpdate(
                         item, task.getPlanStartDate(), task.getPlanEndDate());
         taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, diffEndDay, userId, now);
-
-        // Task 필드 업데이트 및 저장
-        applyTaskUpdate(task, item, diffEndDay, userId, now);
-        measureTaskCommandPort.save(task);
     }
 
     /** 요청 ID에 해당하는 활성 Task 반환. 없으면 예외. */
@@ -112,6 +112,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setTaskStatusCode(item.getTaskStatusCode());
         task.setStartDate(item.getActFcStartDate());
         task.setEndDate(item.getActFcEndDate());
+        task.setTrackingId(item.getTrackingId());
         task.setRemarks(item.getRemarks());
         task.setRegId(userId);
         task.setRegDtm(now);
@@ -139,6 +140,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setEndDate(item.getActFcEndDate());
         task.setDiffEndDay(diffEndDay);
         task.setRemarks(item.getRemarks());
+//        task.setTrackingId(item.getTrackingId());  저장된 trackingId 변경 불가
         task.setUpdId(userId);
         task.setUpdDtm(now);
     }

@@ -34,6 +34,4 @@ public class UpdateNoticeRequest {
     /** 역할 권한 코드 목록 (예: ["ROLE_ADMIN", "ROLE_USER"]) */
     private List<String> roleCodes;
 
-    /** 전체 권한 여부 (true면 roleCodes 저장 안 함) */
-    private boolean isAllRole;
 }

@@ -31,6 +31,4 @@ public class CreateNoticeV2Request {
     /** 공지 대상 사업부 ID */
     private Long businessId;
 
-    /** 전체 권한 여부 (true면 roleCodes 저장 안 함) */
-    private boolean isAllRole;
 }

@@ -1,5 +1,6 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.content.notice.api.dto.CreateNoticeV2Request;
 import com.lge.winx.content.notice.api.dto.UpdateNoticeRequest;
 import com.lge.winx.content.notice.application.dto.NoticeRolePermissionSaveCommand;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,9 +34,11 @@ public class NoticeCommandService implements NoticeCommandUseCase {
     private final NoticeRolePermissionCommandPort noticeRolePermissionCommandPort;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'NOTICE_EDIT')")
     public void create(CreateNoticeV2Request request) {
+        validateRoleCodes(request.getRoleCodes());
         List<String> targetRoles = request.getRoleCodes();
-        boolean isAllRole = request.isAllRole();
+        boolean isAllRole = targetRoles != null && targetRoles.contains("999");
 
         // 유스케이스: 공지사항을 생성하고, 이어서 공지에 대한 역할 권한을 등록한다.
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
@@ -57,13 +61,15 @@ public class NoticeCommandService implements NoticeCommandUseCase {
     }
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'NOTICE_EDIT')")
     public void update(Long noticeId, UpdateNoticeRequest request) {
+        validateRoleCodes(request.getRoleCodes());
         Notice notice = noticeQueryPort.findById(noticeId)
                 .orElseThrow(
                         () -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Notice not found: " + noticeId));
 
         List<String> targetRoles = request.getRoleCodes();
-        boolean isAllRole = request.isAllRole();
+        boolean isAllRole = targetRoles != null && targetRoles.contains("999");
 
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
                 .id(notice.getId())
@@ -99,6 +105,21 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         noticeRolePermissionCommandPort.saveAll(command);
     }
 
+    private void validateRoleCodes(List<String> roleCodes) {
+        if (roleCodes == null || roleCodes.isEmpty()) {
+            return;
+        }
+        List<String> invalid = roleCodes.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(code -> !"999".equals(code) && Role.fromCode(code) == null)
+                .toList();
+        if (!invalid.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                    "유효하지 않은 역할 코드입니다: " + invalid);
+        }
+    }
+
     private List<String> sanitizeRoleCodes(List<String> roleCodes) {
         if (roleCodes == null) {
             return Collections.emptyList();
@@ -107,6 +128,7 @@ public class NoticeCommandService implements NoticeCommandUseCase {
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(code -> !code.isEmpty())
+                .filter(code -> !"999".equals(code)) // 방어코드: ALL(999)은 NoticeRolePermission에 저장하지 않음
                 .distinct()
                 .toList();
     }

@@ -5,7 +5,9 @@ import java.util.Optional;
 
 public interface ModuleTargetCommandPort {
 
-    Optional<ModuleTarget> findByIdAndBusinessId(Long targetId, Long businessId);
+    Optional<ModuleTarget> findById(Long targetId);
 
-    void save(ModuleTarget moduleTarget);
+    Optional<ModuleTarget> findByModuleIdAndYear(Long moduleId, Integer year);
+
+    ModuleTarget save(ModuleTarget moduleTarget);
 }

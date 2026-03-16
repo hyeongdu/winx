@@ -116,7 +116,6 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                     MeasureTaskPlan plan = taskPlans.get(i);
                     String row = String.valueOf(i + 1);
                     validateField(missingFields, "Task Plan Action Plan (row " + row + ")", plan.getAction());
-                    validateField(missingFields, "Task Plan Remark (row " + row + ")", plan.getRemarks());
                     if (plan.getStartDate() == null) {
                         missingFields.add("Task Plan Start (row " + row + ")");
                     }
@@ -143,56 +142,6 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                         missingFields.add("Potential Plan Detail (row " + row + ")");
                         continue;
                     }
-
-                    List<MeasurePotentialPlanDetail> details = measurePotentialPlanDetailQueryPort
-                            .findByMeasurePotentialPlanId(plan.getId());
-                    if (details.isEmpty()) {
-                        missingFields.add("Potential Plan Detail (row " + row + ")");
-                    } else {
-                        for (int j = 0; j < details.size(); j++) {
-                            MeasurePotentialPlanDetail detail = details.get(j);
-                            String detailRow = row + "." + (j + 1);
-                            if (detail.getYear() == null) {
-                                missingFields.add("Potential Plan Year (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJan() == null) {
-                                missingFields.add("Potential Plan Jan (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountFeb() == null) {
-                                missingFields.add("Potential Plan Feb (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountMar() == null) {
-                                missingFields.add("Potential Plan Mar (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountApr() == null) {
-                                missingFields.add("Potential Plan Apr (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountMay() == null) {
-                                missingFields.add("Potential Plan May (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJun() == null) {
-                                missingFields.add("Potential Plan Jun (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJul() == null) {
-                                missingFields.add("Potential Plan Jul (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountAug() == null) {
-                                missingFields.add("Potential Plan Aug (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountSep() == null) {
-                                missingFields.add("Potential Plan Sep (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountOct() == null) {
-                                missingFields.add("Potential Plan Oct (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountNov() == null) {
-                                missingFields.add("Potential Plan Nov (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountDec() == null) {
-                                missingFields.add("Potential Plan Dec (row " + detailRow + ")");
-                            }
-                        }
-                    }
                 }
             }
         } else if (MeasureLevelCode.IL2.getCode().equals(measureLevelCode)) {
@@ -205,7 +154,6 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                     MeasureTask task = tasks.get(i);
                     String row = String.valueOf(i + 1);
                     validateField(missingFields, "Task Action (row " + row + ")", task.getAction());
-                    validateField(missingFields, "Task Remark (row " + row + ")", task.getRemarks());
                     if (task.getStartDate() == null) {
                         missingFields.add("Task Start (row " + row + ")");
                     }
@@ -230,56 +178,6 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
                     if (potential.getId() == null) {
                         missingFields.add("Potential Detail (row " + row + ")");
                         continue;
-                    }
-
-                    List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort
-                            .findByMeasurePotentialId(potential.getId());
-                    if (details.isEmpty()) {
-                        missingFields.add("Potential Detail (row " + row + ")");
-                    } else {
-                        for (int j = 0; j < details.size(); j++) {
-                            MeasurePotentialDetail detail = details.get(j);
-                            String detailRow = row + "." + (j + 1);
-                            if (detail.getYear() == null) {
-                                missingFields.add("Potential Year (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJan() == null) {
-                                missingFields.add("Potential Jan (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountFeb() == null) {
-                                missingFields.add("Potential Feb (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountMar() == null) {
-                                missingFields.add("Potential Mar (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountApr() == null) {
-                                missingFields.add("Potential Apr (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountMay() == null) {
-                                missingFields.add("Potential May (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJun() == null) {
-                                missingFields.add("Potential Jun (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountJul() == null) {
-                                missingFields.add("Potential Jul (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountAug() == null) {
-                                missingFields.add("Potential Aug (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountSep() == null) {
-                                missingFields.add("Potential Sep (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountOct() == null) {
-                                missingFields.add("Potential Oct (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountNov() == null) {
-                                missingFields.add("Potential Nov (row " + detailRow + ")");
-                            }
-                            if (detail.getAmountDec() == null) {
-                                missingFields.add("Potential Dec (row " + detailRow + ")");
-                            }
-                        }
                     }
                 }
             }
