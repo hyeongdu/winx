@@ -43,8 +43,8 @@ class NoticeCommandServiceTest {
 
     @Test
     void create_success_whenAllRole() {
-        // isAllRole=true 이면 역할 권한 저장 없이 공지만 저장
-        CreateNoticeV2Request request = createNoticeRequest(true, List.of("ROLE_ADMIN"));
+        // roleCodes에 "999" 포함 → isAllRole=true → 역할 권한 저장 없이 공지만 저장
+        CreateNoticeV2Request request = createNoticeRequest(List.of("999"));
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
         noticeCommandService.create(request);
@@ -55,8 +55,8 @@ class NoticeCommandServiceTest {
 
     @Test
     void create_success_whenSpecificRoles() {
-        // isAllRole=false 이면 역할 권한도 함께 저장
-        CreateNoticeV2Request request = createNoticeRequest(false, List.of("ROLE_ADMIN", "ROLE_USER"));
+        // 유효한 Role 코드 → isAllRole=false → 역할 권한도 함께 저장
+        CreateNoticeV2Request request = createNoticeRequest(List.of("01", "02"));
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
         noticeCommandService.create(request);
@@ -67,8 +67,8 @@ class NoticeCommandServiceTest {
 
     @Test
     void create_success_whenRoleCodesIsNull() {
-        // isAllRole=false 이지만 roleCodes=null 이면 역할 권한 저장 안 함
-        CreateNoticeV2Request request = createNoticeRequest(false, null);
+        // roleCodes=null 이면 역할 권한 저장 안 함
+        CreateNoticeV2Request request = createNoticeRequest(null);
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
         noticeCommandService.create(request);
@@ -77,12 +77,22 @@ class NoticeCommandServiceTest {
         verify(noticeRolePermissionCommandPort, never()).saveAll(any());
     }
 
+    @Test
+    void create_fail_whenInvalidRoleCode() {
+        // Role enum에 없는 코드 → CustomApiException 발생
+        CreateNoticeV2Request request = createNoticeRequest(List.of("01", "INVALID"));
+
+        assertThrows(CustomApiException.class, () -> noticeCommandService.create(request));
+
+        verify(noticeCommandPort, never()).save(any());
+    }
+
     // ======================== update ========================
 
     @Test
     void update_success() {
         Notice notice = createNotice(10L);
-        UpdateNoticeRequest request = createUpdateRequest(false, List.of("ROLE_ADMIN"));
+        UpdateNoticeRequest request = createUpdateRequest(List.of("01"));
         when(noticeQueryPort.findById(10L)).thenReturn(Optional.of(notice));
         when(noticeCommandPort.save(any())).thenReturn(10L);
 
@@ -95,9 +105,9 @@ class NoticeCommandServiceTest {
 
     @Test
     void update_success_whenAllRole() {
-        // isAllRole=true 이면 기존 권한 삭제 후 새 권한 저장 안 함
+        // roleCodes에 "999" 포함 → isAllRole=true → 기존 권한 삭제 후 새 권한 저장 안 함
         Notice notice = createNotice(10L);
-        UpdateNoticeRequest request = createUpdateRequest(true, List.of("ROLE_ADMIN"));
+        UpdateNoticeRequest request = createUpdateRequest(List.of("999"));
         when(noticeQueryPort.findById(10L)).thenReturn(Optional.of(notice));
         when(noticeCommandPort.save(any())).thenReturn(10L);
 
@@ -109,7 +119,7 @@ class NoticeCommandServiceTest {
 
     @Test
     void update_fail_whenNoticeNotFound() {
-        UpdateNoticeRequest request = createUpdateRequest(false, List.of("ROLE_ADMIN"));
+        UpdateNoticeRequest request = createUpdateRequest(List.of("01"));
         when(noticeQueryPort.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(CustomApiException.class, () -> noticeCommandService.update(99L, request));
@@ -117,9 +127,19 @@ class NoticeCommandServiceTest {
         verify(noticeCommandPort, never()).save(any());
     }
 
+    @Test
+    void update_fail_whenInvalidRoleCode() {
+        // Role enum에 없는 코드 → CustomApiException 발생
+        UpdateNoticeRequest request = createUpdateRequest(List.of("01", "INVALID"));
+
+        assertThrows(CustomApiException.class, () -> noticeCommandService.update(10L, request));
+
+        verify(noticeCommandPort, never()).save(any());
+    }
+
     // ======================== helpers ========================
 
-    private CreateNoticeV2Request createNoticeRequest(boolean isAllRole, List<String> roleCodes) {
+    private CreateNoticeV2Request createNoticeRequest(List<String> roleCodes) {
         CreateNoticeV2Request request = new CreateNoticeV2Request();
         ReflectionTestUtils.setField(request, "title", "테스트 공지");
         ReflectionTestUtils.setField(request, "content", "테스트 내용");
@@ -127,12 +147,11 @@ class NoticeCommandServiceTest {
         ReflectionTestUtils.setField(request, "endDate", LocalDate.now().plusDays(7));
         ReflectionTestUtils.setField(request, "status", true);
         ReflectionTestUtils.setField(request, "businessId", 1L);
-        ReflectionTestUtils.setField(request, "isAllRole", isAllRole);
         ReflectionTestUtils.setField(request, "roleCodes", roleCodes);
         return request;
     }
 
-    private UpdateNoticeRequest createUpdateRequest(boolean isAllRole, List<String> roleCodes) {
+    private UpdateNoticeRequest createUpdateRequest(List<String> roleCodes) {
         UpdateNoticeRequest request = new UpdateNoticeRequest();
         request.setTitle("수정 공지");
         request.setContent("수정 내용");
@@ -140,7 +159,6 @@ class NoticeCommandServiceTest {
         request.setEndDate(LocalDate.now().plusDays(7));
         request.setStatus(true);
         request.setBusinessId(1L);
-        request.setAllRole(isAllRole);
         request.setRoleCodes(roleCodes);
         return request;
     }
