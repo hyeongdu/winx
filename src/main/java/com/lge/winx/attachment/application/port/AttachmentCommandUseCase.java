@@ -1,0 +1,49 @@
+package com.lge.winx.attachment.application.port;
+
+import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
+import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
+import com.lge.winx.attachment.application.dto.GeneratedFileCommand;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * 첨부파일 저장/교체 관련 명령 유스케이스다.
+ */
+public interface AttachmentCommandUseCase {
+
+    /**
+     * 새로운 업로드 파일을 저장한다.
+     *
+     * <p>기존 활성 첨부는 건드리지 않으므로 최초 등록 시나리오에 사용한다.
+     * 예를 들어 사업 생성 시 사업카드 이미지를 처음 저장할 때 적합하다.
+     *
+     * @param command 첨부 유형, 참조 ID, 등록자 ID
+     * @param file 업로드 파일
+     * @return 저장된 첨부 메타데이터
+     */
+    AttachmentMetadataDto saveUpload(AttachmentSaveCommand command, MultipartFile file);
+
+    /**
+     * 현재 활성 첨부를 새로운 업로드 파일로 교체한다.
+     *
+     * <p>새 파일 저장이 완료된 뒤 기존 활성 첨부를 soft delete 처리한다.
+     * 예를 들어 사업카드 배경 이미지를 변경할 때 사용한다.
+     *
+     * @param command 첨부 유형, 참조 ID, 등록자 ID
+     * @param file 업로드 파일
+     * @return 저장된 새 첨부 메타데이터
+     */
+    AttachmentMetadataDto replaceActiveUpload(AttachmentSaveCommand command, MultipartFile file);
+
+    /**
+     * 서버 내부에서 생성한 파일을 첨부로 저장한다.
+     *
+     * <p>사용자 업로드 파일이 아니므로 MultipartFile 업로드 검증은 타지 않고,
+     * 생성 파일 전용 최소 검증만 수행한 뒤 저장한다.
+     *
+     * <p>현재는 ARCHIVING 스냅샷 JSON 생성 후 저장하는 시나리오를 기준으로 사용한다.
+     *
+     * @param command 첨부 유형, 참조 ID, 등록자 ID, 원본 파일명, 생성 파일 바이트
+     * @return 저장된 첨부 메타데이터
+     */
+    AttachmentMetadataDto saveGeneratedFile(GeneratedFileCommand command);
+}

@@ -20,6 +20,16 @@ public enum BaseErrorCode {
     AUTHZ_FUNCTION_ROLE_INVALID(17, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     AUTHZ_FUNCTION_POLICY_MISSING(18, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
     AUTHZ_MEASURE_BUSINESS_INVALID(19, "권한 정책 데이터 오류", HttpStatus.INTERNAL_SERVER_ERROR),
+    ATTACHMENT_FILE_REQUIRED(20, "첨부파일이 필요합니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_UNSUPPORTED_EXTENSION(21, "허용하지 않는 파일 확장자입니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_FILE_SIZE_EXCEEDED(22, "첨부파일 크기 제한을 초과했습니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_UNSUPPORTED_CONTENT_TYPE(23, "허용하지 않는 파일 형식입니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_SIGNATURE_MISMATCH(24, "파일 확장자와 실제 파일 형식이 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_FILE_READ_FAILED(25, "첨부파일을 읽는 중 오류가 발생했습니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_TYPE_CODE_INVALID(26, "유효하지 않은 첨부 타입 코드입니다.", HttpStatus.BAD_REQUEST),
+    ATTACHMENT_INVALID_PATH(27, "유효하지 않은 첨부파일 경로입니다.", HttpStatus.INTERNAL_SERVER_ERROR),
+    ATTACHMENT_FILE_NOT_FOUND(28, "첨부파일을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    ATTACHMENT_INVALID_JSON(29, "생성된 JSON 파일 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
@@ -97,6 +107,8 @@ public enum BaseErrorCode {
     NODE_MOVE_INACTIVE_TARGET(334, "비활성 부모 노드로 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_TMP_NOT_ALLOWED(335, "임시 노드(is_tmp=true)는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_USER_NOT_FOUND(336, "이동 요청 사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+
+    NODE_CREATE_DUPLICATE_NAME(337, "중복된 사업명입니다.", HttpStatus.CONFLICT),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

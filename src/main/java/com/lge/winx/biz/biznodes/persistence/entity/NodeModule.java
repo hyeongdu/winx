@@ -104,6 +104,14 @@ public class NodeModule {
                 regId, regDtm);
     }
 
+    public static NodeModule createTemp(String name, Long nodeBusinessId,
+            String regId, LocalDateTime regDtm) {
+        NodeModule module = new NodeModule(name, nodeBusinessId, null,
+                null, null, null, null, regId, regDtm);
+        module.isTmp = true;
+        return module;
+    }
+
     public void rename(String name, String updId, LocalDateTime updDtm) {
         this.name = name;
         this.updId = updId;

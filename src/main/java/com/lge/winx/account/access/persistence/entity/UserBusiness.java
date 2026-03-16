@@ -46,4 +46,18 @@ public class UserBusiness {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private UserBusiness(Long userId, Long nodeBusinessId, String roleCode, String regId, LocalDateTime regDtm) {
+        this.userId = userId;
+        this.nodeBusinessId = nodeBusinessId;
+        this.roleCode = roleCode;
+        this.isActive = true;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static UserBusiness create(Long userId, Long nodeBusinessId, String roleCode,
+            String regId, LocalDateTime regDtm) {
+        return new UserBusiness(userId, nodeBusinessId, roleCode, regId, regDtm);
+    }
 }

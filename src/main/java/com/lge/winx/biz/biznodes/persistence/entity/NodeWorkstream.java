@@ -104,6 +104,14 @@ public class NodeWorkstream {
                 regId, regDtm);
     }
 
+    public static NodeWorkstream createTemp(String name, Long nodeBusinessId, Long nodeModuleId,
+            String regId, LocalDateTime regDtm) {
+        NodeWorkstream workstream = new NodeWorkstream(name, nodeBusinessId, nodeModuleId,
+                null, null, null, null, regId, regDtm);
+        workstream.isTmp = true;
+        return workstream;
+    }
+
     public void rename(String name, String updId, LocalDateTime updDtm) {
         this.name = name;
         this.updId = updId;

@@ -23,7 +23,7 @@ public class BusinessCardResponse {
     @Schema(description = "설명")
     private String description;
 
-    @Schema(description = "숨김 여부")
+    @Schema(description = "비노출 여부")
     private Boolean isHidden;
 
     @Schema(description = "내 사업 여부")
@@ -35,12 +35,12 @@ public class BusinessCardResponse {
     @Schema(description = "전역 Admin 여부")
     private Boolean isAdmin;
 
-    @Schema(description = "파일 (현재는 null 고정, 추후 변경 예정)")
+    @Schema(description = "사업 카드 이미지 URL")
     private String file;
 
-    @Schema(description = "등록일시")
+    @Schema(description = "등록 일시")
     private LocalDateTime regDtm;
 
-    @Schema(description = "수정일시")
+    @Schema(description = "수정 일시")
     private LocalDateTime updDtm;
 }

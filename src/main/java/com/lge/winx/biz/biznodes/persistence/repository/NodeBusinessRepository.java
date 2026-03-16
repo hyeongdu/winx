@@ -8,6 +8,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 
 public interface NodeBusinessRepository extends JpaRepository<NodeBusiness, Long> {
     Optional<NodeBusiness> findByIdAndIsActiveTrue(Long id);
+    boolean existsByNameAndIsActiveTrue(String name);
 
     List<NodeBusiness> findByIsActiveTrueOrderByNameAsc();
 
