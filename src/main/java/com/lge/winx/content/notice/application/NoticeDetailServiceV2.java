@@ -1,6 +1,7 @@
 package com.lge.winx.content.notice.application;
 
 import com.lge.winx.content.notice.api.dto.NoticeDetailResponse;
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.content.notice.application.port.NoticeDetailUseCase;
 import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
@@ -21,6 +22,7 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
 
     private final NoticeQueryPort noticeQueryPort;
     private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
     public NoticeDetailResponse getNoticeDetail(Long noticeId) {
@@ -36,10 +38,24 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
                     .toList();
         }
 
-        return toResponse(notice, roleCodes);
+        String regName = resolveRegName(notice.getRegId());
+        return toResponse(notice, roleCodes, regName);
     }
 
-    private NoticeDetailResponse toResponse(Notice notice, List<String> roleCodes) {
+    private String resolveRegName(String regId) {
+        if (regId == null) return null;
+        try {
+            Long userId = Long.parseLong(regId);
+            return userExistenceUseCase.findById(userId)
+                    .map(user -> user.getName() != null && !user.getName().isBlank()
+                            ? user.getName() : regId)
+                    .orElse(regId);
+        } catch (NumberFormatException e) {
+            return regId;
+        }
+    }
+
+    private NoticeDetailResponse toResponse(Notice notice, List<String> roleCodes, String regName) {
         NoticeDetailResponse response = new NoticeDetailResponse();
         response.setId(notice.getId());
         response.setBusinessId(notice.getNodeBusinessId());
@@ -50,6 +66,8 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         response.setIsAllRole(notice.getIsAllRole());
         response.setIsActive(notice.getIsActive());
         response.setRoleCodes(roleCodes);
+        response.setRegName(regName);
+        response.setRegDate(notice.getRegDtm());
         return response;
     }
 }

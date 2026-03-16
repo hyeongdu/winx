@@ -3,6 +3,7 @@ package com.lge.winx.content.notice.application;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
 import com.lge.winx.content.notice.application.port.NoticePageUseCase;
 import com.lge.winx.content.notice.application.port.RoleQueryPort;
@@ -14,6 +15,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.Collections;
@@ -36,6 +38,7 @@ public class NoticePageService implements NoticePageUseCase {
     private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
     private final RoleQueryPort roleQueryPort;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
     public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId) {
@@ -90,9 +93,35 @@ public class NoticePageService implements NoticePageUseCase {
                 .collect(Collectors.toSet());
 
         Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
+        Map<String, String> regNameByRegId = resolveRegNames(notices.getContent());
 
-        return notices.map(
-                notice -> toSummaryDto(notice, toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode)));
+        return notices.map(notice -> toSummaryDto(
+                notice,
+                toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode),
+                regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId())));
+    }
+
+    private Map<String, String> resolveRegNames(List<Notice> notices) {
+        List<Long> userIds = notices.stream()
+                .map(Notice::getRegId)
+                .filter(Objects::nonNull)
+                .map(id -> {
+                    try { return Long.parseLong(id); }
+                    catch (NumberFormatException e) { return null; }
+                })
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        if (userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        return userExistenceUseCase.findAllById(userIds).stream()
+                .collect(Collectors.toMap(
+                        user -> String.valueOf(user.getId()),
+                        user -> user.getName() != null && !user.getName().isBlank()
+                                ? user.getName() : String.valueOf(user.getId())));
     }
 
     private Sort parseSort(String sort) {
@@ -110,10 +139,14 @@ public class NoticePageService implements NoticePageUseCase {
     }
 
     private NoticeSummaryDto toSummaryDto(Notice notice) {
-        return toSummaryDto(notice, Collections.emptyList());
+        return toSummaryDto(notice, Collections.emptyList(), notice.getRegId());
     }
 
     private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles) {
+        return toSummaryDto(notice, roles, notice.getRegId());
+    }
+
+    private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles, String regName) {
         NoticeSummaryDto dto = new NoticeSummaryDto();
         dto.setId(notice.getId());
         dto.setTitle(notice.getTitle());
@@ -121,6 +154,8 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
         dto.setRegDtm(notice.getRegDtm());
+        dto.setRegDate(notice.getRegDtm());
+        dto.setRegName(regName);
         dto.setRoles(roles);
         return dto;
     }

@@ -2,6 +2,7 @@ package com.lge.winx.content.notice.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -39,4 +40,10 @@ public class NoticeDetailResponse {
 
     @Schema(description = "역할 코드 목록 (isAllRole=true 이면 빈 리스트)", example = "[\"ROLE_ADMIN\", \"ROLE_USER\"]")
     private List<String> roleCodes;
+
+    @Schema(description = "작성자 이름 (없으면 ID)")
+    private String regName;
+
+    @Schema(description = "등록일")
+    private LocalDateTime regDate;
 }
