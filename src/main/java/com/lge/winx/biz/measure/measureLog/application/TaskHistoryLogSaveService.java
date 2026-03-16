@@ -53,7 +53,7 @@ public class TaskHistoryLogSaveService implements TaskHistoryLogSaveUseCase {
                                 .save(measureTaskHistoryMapper.toEntity(command));
 
                 // 4. 공통 로그 기록
-                String logTypeCode = (version == 1)
+                String logTypeCode = (version == 0)
                                 ? ComMeasureLogTypeCode.TASK_CREATE.getCode()
                                 : ComMeasureLogTypeCode.TASK_UPDATE.getCode();
 
@@ -62,6 +62,34 @@ public class TaskHistoryLogSaveService implements TaskHistoryLogSaveUseCase {
                                 measure.getMeasureLevelCode(),
                                 ComMeasureLogTargetCode.TASK.getCode(),
                                 logTypeCode,
+                                savedHistory.getId());
+        }
+
+        @Override
+        public void saveTaskDeletionHistoryAndLog(MeasureTask task, NodeMeasure measure,
+                        String requesterId, LocalDateTime now) {
+
+                // 1. Version 채번
+                int version = measureTaskHistoryQueryPort
+                                .findMaxVersionByMeasureTaskId(task.getId())
+                                .map(v -> v + 1)
+                                .orElse(0);
+
+                // 2. Command 조립 - task의 마지막 상태 기록, changeTypeCode는 UPDATE
+                SaveTaskHistoryRequest request = SaveTaskHistoryRequest.fromDeletion(task);
+                MeasureTaskHistoryCreateCommand command = MeasureTaskHistoryCreateCommand.of(
+                                task, request, version, null, ComTaskChangeTypeCode.UPDATE.getCode(), requesterId, now);
+
+                // 3. 이력 저장
+                MeasureTaskHistory savedHistory = measureTaskHistoryCommandPort
+                                .save(measureTaskHistoryMapper.toEntity(command));
+
+                // 4. 공통 로그 기록 - TASK_DELETE
+                measureLogCommandPort.save(
+                                measure.getId(),
+                                measure.getMeasureLevelCode(),
+                                ComMeasureLogTargetCode.TASK.getCode(),
+                                ComMeasureLogTypeCode.TASK_DELETE.getCode(),
                                 savedHistory.getId());
         }
 }

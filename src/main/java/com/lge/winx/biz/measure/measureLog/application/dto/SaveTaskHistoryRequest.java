@@ -37,6 +37,20 @@ public class SaveTaskHistoryRequest {
                 .build();
     }
 
+    // 삭제용 팩토리 (task의 마지막 상태를 그대로 기록)
+    public static SaveTaskHistoryRequest fromDeletion(
+            com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask task) {
+        return SaveTaskHistoryRequest.builder()
+                .action(task.getAction())
+                .taskStatusCode(task.getTaskStatusCode())
+                .startDate(task.getStartDate())
+                .endDate(task.getEndDate())
+                .planStartDate(task.getPlanStartDate())
+                .planEndDate(task.getPlanEndDate())
+                .remarks(task.getRemarks())
+                .build();
+    }
+
     // 계획일 업데이트용 팩토리 (단건 - UpdateTaskPlanDateRequest)
     public static SaveTaskHistoryRequest fromPlanDateUpdate(UpdateTaskPlanDateRequest request, String originalAction,
             String originalTaskStatusCode, LocalDate originalStartDate, LocalDate originalEndDate,

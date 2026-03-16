@@ -301,6 +301,152 @@ class TaskExecutionSaveServiceTest {
                 }
         }
 
+        @Test
+        @DisplayName("요청에 포함되지 않은 기존 Task는 isActive=false로 soft-delete된다")
+        void saveTasks_notIncludedTask_isDeactivated() {
+                try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+                        ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+                        // given - 기존 Task 2개, 요청에는 101만 포함
+                        Long nodeMeasureId = 1L;
+
+                        MeasureTask task1 = createTask(101L, 1, "Action A", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                                        LocalDate.of(2025, 3, 31));
+                        MeasureTask task2 = createTask(102L, 2, "Action B", "01",
+                                        LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null, null,
+                                        LocalDate.of(2025, 6, 30));
+
+                        SaveTaskExecutionItemRequest item = createItemRequest(101L, "Action A", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
+
+                        SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+                        given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                        .willReturn(List.of(task1, task2));
+
+                        // when
+                        taskExecutionSaveService.saveTasks(request);
+
+                        // then - save 2번: task1 UPDATE + task2 soft-delete
+                        ArgumentCaptor<MeasureTask> captor = ArgumentCaptor.forClass(MeasureTask.class);
+                        verify(measureTaskCommandPort, times(2)).save(captor.capture());
+
+                        MeasureTask deactivated = captor.getAllValues().stream()
+                                        .filter(t -> t.getId().equals(102L))
+                                        .findFirst()
+                                        .orElseThrow();
+                        assertThat(deactivated.getIsActive()).isFalse();
+                        assertThat(deactivated.getUpdId()).isEqualTo("test-user");
+                        assertThat(deactivated.getUpdDtm()).isNotNull();
+
+                        // then - 삭제된 task2에 대해 삭제 이력 1번 호출
+                        verify(taskHistoryLogSaveUseCase, times(1)).saveTaskDeletionHistoryAndLog(
+                                        eq(task2), eq(measure), eq("test-user"), any(java.time.LocalDateTime.class));
+                        // task1(UPDATE)에 대해서는 삭제 이력 호출 없음
+                        verify(taskHistoryLogSaveUseCase, times(0)).saveTaskDeletionHistoryAndLog(
+                                        eq(task1), any(), any(), any());
+                }
+        }
+
+        @Test
+        @DisplayName("요청이 신규 INSERT만 있을 때 기존 모든 Task는 soft-delete된다")
+        void saveTasks_onlyNewInsert_allExistingTasksDeactivated() {
+                try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+                        ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+                        // given - 기존 Task 1개, 요청은 id=null인 신규만
+                        Long nodeMeasureId = 1L;
+
+                        MeasureTask existingTask = createTask(101L, 1, "Old Action", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null, null);
+
+                        SaveTaskExecutionItemRequest newItem = createItemRequest(null, "New Action", "01",
+                                        LocalDate.of(2025, 5, 1), LocalDate.of(2025, 7, 31), null);
+
+                        SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(newItem));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+                        given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                        .willReturn(List.of(existingTask));
+
+                        // when
+                        taskExecutionSaveService.saveTasks(request);
+
+                        // then - save 2번: 신규 INSERT + 기존 soft-delete
+                        ArgumentCaptor<MeasureTask> captor = ArgumentCaptor.forClass(MeasureTask.class);
+                        verify(measureTaskCommandPort, times(2)).save(captor.capture());
+
+                        MeasureTask deactivated = captor.getAllValues().stream()
+                                        .filter(t -> Long.valueOf(101L).equals(t.getId()))
+                                        .findFirst()
+                                        .orElseThrow();
+                        assertThat(deactivated.getIsActive()).isFalse();
+
+                        // then - 기존 task에 대해 삭제 이력 1번 호출
+                        verify(taskHistoryLogSaveUseCase, times(1)).saveTaskDeletionHistoryAndLog(
+                                        eq(existingTask), eq(measure), eq("test-user"), any(java.time.LocalDateTime.class));
+                }
+        }
+
+        @Test
+        @DisplayName("요청에 모든 기존 Task가 포함되면 soft-delete는 발생하지 않는다")
+        void saveTasks_allTasksIncluded_noDeactivation() {
+                try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+                        ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+                        // given - 기존 Task 2개, 요청에 2개 모두 포함
+                        Long nodeMeasureId = 1L;
+
+                        MeasureTask task1 = createTask(101L, 1, "Action A", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                                        LocalDate.of(2025, 3, 31));
+                        MeasureTask task2 = createTask(102L, 2, "Action B", "01",
+                                        LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null, null,
+                                        LocalDate.of(2025, 6, 30));
+
+                        SaveTaskExecutionItemRequest item1 = createItemRequest(101L, "Action A", "01",
+                                        LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
+                        SaveTaskExecutionItemRequest item2 = createItemRequest(102L, "Action B", "01",
+                                        LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null);
+
+                        SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item1, item2));
+
+                        NodeMeasure measure = new NodeMeasure();
+                        measure.setId(nodeMeasureId);
+                        measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                        measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+                        given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                        .willReturn(List.of(task1, task2));
+
+                        // when
+                        taskExecutionSaveService.saveTasks(request);
+
+                        // then - save는 정확히 2번 (soft-delete 없음)
+                        ArgumentCaptor<MeasureTask> captor = ArgumentCaptor.forClass(MeasureTask.class);
+                        verify(measureTaskCommandPort, times(2)).save(captor.capture());
+
+                        // isActive=false로 저장된 Task 없음
+                        assertThat(captor.getAllValues())
+                                        .extracting(MeasureTask::getIsActive)
+                                        .doesNotContain(false);
+
+                        // 삭제 이력 호출 없음
+                        verify(taskHistoryLogSaveUseCase, times(0)).saveTaskDeletionHistoryAndLog(
+                                        any(), any(), any(), any());
+                }
+        }
+
         // ===================== 픽스처 헬퍼 메서드 =====================
 
         private MeasureTask createTask(Long id, Integer trackingId, String action, String statusCode,

@@ -51,4 +51,21 @@ public interface PotentialHistoryLogSaveUseCase {
             String requesterId,
             LocalDateTime now,
             boolean isNew);
+
+    /**
+     * Potential 삭제 이력(History)과 로그를 저장한다.
+     * parent History 1건 + 각 Detail마다 DetailHistory 1건씩 기록한다.
+     *
+     * @param potential   삭제 대상 MeasurePotential
+     * @param lastDetails 삭제 시점의 MeasurePotentialDetail 목록 (없으면 빈 리스트)
+     * @param measure     NodeMeasure
+     * @param requesterId 요청자 ID
+     * @param now         요청 시각
+     */
+    void savePotentialDeletionHistoryAndLog(
+            MeasurePotential potential,
+            java.util.List<MeasurePotentialDetail> lastDetails,
+            NodeMeasure measure,
+            String requesterId,
+            LocalDateTime now);
 }

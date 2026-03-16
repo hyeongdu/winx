@@ -8,4 +8,7 @@ import java.time.LocalDateTime;
 public interface TaskHistoryLogSaveUseCase {
         void saveTaskHistoryAndLog(MeasureTask task, SaveTaskHistoryRequest request, NodeMeasure measure,
                         Integer diffEndDay, String requesterId, LocalDateTime now);
+
+        void saveTaskDeletionHistoryAndLog(MeasureTask task, NodeMeasure measure,
+                        String requesterId, LocalDateTime now);
 }

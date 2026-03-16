@@ -21,7 +21,5 @@ public class NoticeSummaryDto {
     private Boolean isActive;
     private LocalDateTime regDtm;
     private List<String> roles;
-    @Schema(description = "작성자 이름 (없으면 ID)")
     private String regName;
-    private LocalDateTime regDate;
 }
