@@ -1,6 +1,6 @@
-package com.lge.winx.common.scheduler;
+package com.lge.winx.scheduler;
 
-import com.lge.winx.common.batch.GlobalBatchJob;
+import com.lge.winx.batch.GlobalBatchJob;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
