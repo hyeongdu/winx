@@ -32,7 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NoticePageService implements NoticePageUseCase {
 
-    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm");
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of(
+            "id", "title", "startDate", "endDate", "isActive", "regDtm");
 
     private final NoticeQueryPort noticeQueryPort;
     private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
@@ -153,8 +154,6 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setStartDate(notice.getStartDate());
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
-        dto.setRegDtm(notice.getRegDtm());
-        dto.setRegDate(notice.getRegDtm());
         dto.setRegName(regName);
         dto.setRoles(roles);
         return dto;

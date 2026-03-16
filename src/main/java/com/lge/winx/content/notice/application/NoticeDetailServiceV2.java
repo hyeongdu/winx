@@ -30,8 +30,10 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                         "Notice not found: " + noticeId));
 
-        List<String> roleCodes = Collections.emptyList();
-        if (!Boolean.TRUE.equals(notice.getIsAllRole())) {
+        List<String> roleCodes;
+        if (Boolean.TRUE.equals(notice.getIsAllRole())) {
+            roleCodes = List.of("999");
+        } else {
             roleCodes = noticeRolePermissionQueryPort.findByNoticeIds(List.of(noticeId))
                     .stream()
                     .map(NoticeRolePermission::getRoleCode)
@@ -63,7 +65,6 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         response.setContent(notice.getContent());
         response.setStartDate(notice.getStartDate());
         response.setEndDate(notice.getEndDate());
-        response.setIsAllRole(notice.getIsAllRole());
         response.setIsActive(notice.getIsActive());
         response.setRoleCodes(roleCodes);
         response.setRegName(regName);

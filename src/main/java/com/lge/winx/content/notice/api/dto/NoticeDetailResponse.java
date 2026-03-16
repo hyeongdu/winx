@@ -32,13 +32,10 @@ public class NoticeDetailResponse {
     @Schema(description = "종료일", example = "2026-03-31")
     private LocalDate endDate;
 
-    @Schema(description = "전체 역할 여부 (true면 roleCodes 없음)", example = "false")
-    private Boolean isAllRole;
-
     @Schema(description = "활성 여부", example = "true")
     private Boolean isActive;
 
-    @Schema(description = "역할 코드 목록 (isAllRole=true 이면 빈 리스트)", example = "[\"ROLE_ADMIN\", \"ROLE_USER\"]")
+    @Schema(description = "역할 코드 목록 (전체 역할인 경우 [\"999\"])", example = "[\"ROLE_ADMIN\", \"ROLE_USER\"]")
     private List<String> roleCodes;
 
     @Schema(description = "작성자 이름 (없으면 ID)")
