@@ -1,6 +1,5 @@
 package com.lge.winx.biz.biznodes.api;
 
-import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCreateRequest;
@@ -11,8 +10,6 @@ import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.BusinessCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
-import com.lge.winx.shared.code.BaseErrorCode;
-import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.logging.LogTraceAop;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -75,16 +72,13 @@ public class BusinessController {
     @GetMapping("/{businessId}/image")
     public ResponseEntity<Resource> getBusinessImage(
             @Parameter(description = "사업 ID", example = "1") @PathVariable Long businessId) {
-        AttachmentMetadataDto attachment = attachmentQueryUseCase
-                .findActive(AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(), businessId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_BUSINESS_NOT_FOUND,
-                        "Business card image not found. businessId=" + businessId));
+        Resource resource = attachmentQueryUseCase.loadActiveResource(
+                AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(),
+                businessId);
 
-        return attachmentQueryUseCase.loadActiveResource(attachment)
-                .map(resource -> ResponseEntity.ok()
-                        .contentType(resolveMediaType(attachment.filePath()))
-                        .body(resource))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok()
+                .contentType(resolveMediaType(resource.getFilename()))
+                .body(resource);
     }
 
     private MediaType resolveMediaType(String filePath) {

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -14,7 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 class AttachmentFileValidatorTest {
 
-    private final AttachmentFileValidator validator = new AttachmentFileValidator();
+    private final AttachmentFileValidator validator = new AttachmentFileValidator(
+            List.of(new ImageContentValidator(), new DocumentContentValidator()),
+            new FileHeaderReader());
 
     @Test
     @DisplayName("valid business card png file passes validation")
@@ -26,6 +29,18 @@ class AttachmentFileValidatorTest {
                 validPngBytes(32));
 
         assertDoesNotThrow(() -> validator.validate(file, "png", AttachmentTypeCode.BUSINESS_CARD_IMAGE));
+    }
+
+    @Test
+    @DisplayName("jpeg alias passes validation when extension is jpeg and signature is jpg family")
+    void validate_jpegAlias() {
+        MockMultipartFile file = new MockMultipartFile(
+                "image",
+                "card.jpeg",
+                "image/jpeg",
+                validJpgBytes(32));
+
+        assertDoesNotThrow(() -> validator.validate(file, "jpeg", AttachmentTypeCode.BUSINESS_CARD_IMAGE));
     }
 
     @Test
@@ -47,7 +62,7 @@ class AttachmentFileValidatorTest {
                 "image",
                 "card.gif",
                 "image/gif",
-                validGifBytes(32));
+                new byte[]{'G', 'I', 'F', '8'});
 
         CustomApiException exception = assertThrows(
                 CustomApiException.class,
@@ -73,7 +88,7 @@ class AttachmentFileValidatorTest {
     }
 
     @Test
-    @DisplayName("declared mime type mismatch is rejected")
+    @DisplayName("declared mime type mismatch is rejected for image")
     void validate_invalidMimeType() {
         MockMultipartFile file = new MockMultipartFile(
                 "image",
@@ -122,17 +137,6 @@ class AttachmentFileValidatorTest {
         bytes[0] = (byte) 0xFF;
         bytes[1] = (byte) 0xD8;
         bytes[2] = (byte) 0xFF;
-        return bytes;
-    }
-
-    private byte[] validGifBytes(int size) {
-        byte[] bytes = new byte[Math.max(size, 6)];
-        bytes[0] = 'G';
-        bytes[1] = 'I';
-        bytes[2] = 'F';
-        bytes[3] = '8';
-        bytes[4] = '9';
-        bytes[5] = 'a';
         return bytes;
     }
 }

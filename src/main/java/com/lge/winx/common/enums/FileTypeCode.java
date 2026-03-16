@@ -7,9 +7,9 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 시스템에서 허용하는 실제 파일 형식 목록입니다.
+ * 서비스에서 사용하는 실제 파일 형식 목록입니다.
  *
- * <p>첨부 타입별 정책은 {@link AttachmentTypeCode} 가 들고 있고, 각 정책은 이 enum 조합으로
+ * <p>첨부 타입 정책은 {@link AttachmentTypeCode} 가 가지고 있고, 각 정책은 이 enum 조합으로
  * 어떤 확장자와 MIME 타입을 허용할지 정의합니다.
  */
 @Getter
@@ -19,7 +19,6 @@ public enum FileTypeCode {
     JPG("jpg", "image/jpeg", FileTypeGroup.IMAGE),
     JPEG("jpeg", "image/jpeg", FileTypeGroup.IMAGE),
     WEBP("webp", "image/webp", FileTypeGroup.IMAGE),
-    GIF("gif", "image/gif", FileTypeGroup.IMAGE),
     PDF("pdf", "application/pdf", FileTypeGroup.DOCUMENT),
     PPT("ppt", "application/vnd.ms-powerpoint", FileTypeGroup.DOCUMENT),
     PPTX("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", FileTypeGroup.DOCUMENT),
@@ -27,19 +26,18 @@ public enum FileTypeCode {
     DOCX("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", FileTypeGroup.DOCUMENT),
     XLS("xls", "application/vnd.ms-excel", FileTypeGroup.DOCUMENT),
     XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileTypeGroup.DOCUMENT),
+    JSON("json", "application/json", FileTypeGroup.DATA),
     ;
 
-    /** 소문자 기준 파일 확장자 */
+    /** 파일 확장자 */
     private final String extension;
-    /** 업로드 요청의 Content-Type 과 비교할 표준 MIME 타입 */
+    /** 업로드 요청의 Content-Type 과 비교하는 기준 MIME 타입 */
     private final String mimeType;
     /** 이미지/문서 같은 상위 파일 그룹 */
     private final FileTypeGroup group;
 
     /**
      * 확장자로 파일 타입을 찾습니다.
-     *
-     * <p>확장자는 대소문자를 구분하지 않고 비교합니다. 값이 비어 있으면 빈 Optional 을 반환합니다.
      */
     public static Optional<FileTypeCode> fromExtension(String extension) {
         if (extension == null || extension.isBlank()) {
@@ -51,8 +49,28 @@ public enum FileTypeCode {
                 .findFirst();
     }
 
-    /** 업로드 요청이 선언한 MIME 타입이 현재 파일 형식과 일치하는지 확인합니다. */
+    /**
+     * 요청의 MIME 타입이 현재 파일 형식과 일치하는지 확인합니다.
+     */
     public boolean matchesMimeType(String mimeType) {
         return mimeType != null && this.mimeType.equalsIgnoreCase(mimeType);
+    }
+
+    /**
+     * 실제 파일 시그니처 관점에서 같은 계열인지 확인합니다.
+     * jpg/jpeg 는 같은 JPEG 계열로 취급합니다.
+     */
+    public boolean isSameSignatureFamily(FileTypeCode other) {
+        if (other == null) {
+            return false;
+        }
+        if (this == other) {
+            return true;
+        }
+        return isJpegFamily(this) && isJpegFamily(other);
+    }
+
+    private static boolean isJpegFamily(FileTypeCode typeCode) {
+        return typeCode == JPG || typeCode == JPEG;
     }
 }

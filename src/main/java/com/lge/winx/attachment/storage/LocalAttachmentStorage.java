@@ -1,15 +1,18 @@
 package com.lge.winx.attachment.storage;
 
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
+@Slf4j
 public class LocalAttachmentStorage implements AttachmentStorage {
 
     private final Path storageRoot;
@@ -29,13 +32,21 @@ public class LocalAttachmentStorage implements AttachmentStorage {
     public void deleteQuietly(String relativePath) {
         try {
             Files.deleteIfExists(resolve(relativePath));
-        } catch (IOException ignored) {
-            // Best-effort cleanup after transactional failure.
+        } catch (Exception e) {
+            log.warn("Failed to delete attachment file. relativePath={}", relativePath, e);
         }
     }
 
     @Override
     public Path resolve(String relativePath) {
-        return storageRoot.resolve(relativePath).normalize();
+        if (relativePath == null || relativePath.isBlank()) {
+            throw new CustomApiException(BaseErrorCode.ATTACHMENT_INVALID_PATH);
+        }
+
+        Path resolved = storageRoot.resolve(relativePath).normalize();
+        if (!resolved.startsWith(storageRoot)) {
+            throw new CustomApiException(BaseErrorCode.ATTACHMENT_INVALID_PATH);
+        }
+        return resolved;
     }
 }

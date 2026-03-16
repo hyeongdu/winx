@@ -7,46 +7,60 @@ import java.util.Set;
 import org.springframework.core.io.Resource;
 
 /**
- * 첨부파일 조회용 유스케이스.
- * 메타데이터 조회와 실제 파일 로드를 분리해서 제공한다.
+ * 첨부파일 조회 관련 유스케이스다.
+ *
+ * <p>다른 BE 서비스나 컨트롤러는 `attachTypeCode` 와 `refId` 만 넘기면 되고,
+ * 실제 메타데이터 조회, 파일 경로 해석, 파일 로드, 예외 처리는 구현체 내부에서 캡슐화한다.
  */
 public interface AttachmentQueryUseCase {
 
     /**
-     * 특정 첨부 유형 + 참조 ID 기준으로 현재 활성 첨부 1건을 조회한다.
-     * 중복 데이터가 있으면 서비스 구현체의 정렬 기준에 따라 대표 1건을 반환한다.
+     * 특정 첨부 타입과 참조 ID 기준으로 현재 활성 첨부 메타데이터 1건을 조회한다.
      *
-     * 사용 예:
-     * - 사업 상세/이미지 조회 전 메타데이터 확인
+     * <p>파일 자체가 아니라 attachment 테이블에 저장된 메타데이터가 필요할 때 사용한다.
+     * 예를 들어 파일명, 첨부 ID, 상대 경로 등의 정보가 필요한 경우에 적합하다.
      *
-     * @param attachTypeCode 첨부 유형 코드
+     * @param attachTypeCode 첨부 타입 코드
      * @param refId 업무 데이터의 참조 ID
-     * @return 활성 첨부 메타데이터, 없으면 empty
+     * @return 활성 첨부 메타데이터 1건, 없으면 empty
      */
     Optional<AttachmentMetadataDto> findActive(String attachTypeCode, Long refId);
 
     /**
-     * 여러 refId 중 "현재 활성 첨부가 존재하는 refId" 목록만 한 번에 조회한다.
-     * 목록 화면에서 이미지 존재 여부만 빠르게 판단할 때 사용한다.
+     * 여러 참조 ID 중 현재 활성 첨부가 존재하는 refId 목록만 한 번에 조회한다.
      *
-     * 사용 예:
-     * - 사업 카드 목록에서 이미지 URL 세팅 여부 판단
+     * <p>목록 화면에서 이미지나 첨부 존재 여부만 빠르게 확인할 때 사용한다.
+     * 실제 파일을 읽지 않고 존재 여부만 판단한다.
      *
-     * @param attachTypeCode 첨부 유형 코드
-     * @param refIds 업무 데이터 참조 ID 목록
-     * @return 활성 첨부가 있는 refId 집합
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refIds 업무 데이터의 참조 ID 목록
+     * @return 활성 첨부가 존재하는 refId 집합
      */
     Set<Long> findActiveRefIds(String attachTypeCode, Collection<Long> refIds);
 
     /**
-     * 메타데이터에 해당하는 실제 파일 리소스를 로드한다.
-     * 보통 {@link #findActive(String, Long)} 결과를 넘겨서 다운로드/이미지 응답에 사용한다.
+     * 특정 첨부 타입과 참조 ID 기준으로 현재 활성 첨부의 실제 파일 바이트를 읽어온다.
      *
-     * 사용 예:
-     * - 사업 카드 이미지 API에서 Resource 응답 생성
+     * <p>다른 BE 서비스가 내부 처리용으로 파일 내용을 직접 사용해야 할 때 호출한다.
+     * 예를 들어 ARCHIVING JSON 파일을 읽어 파싱하는 경우에 적합하다.
      *
-     * @param metadata 활성 첨부 메타데이터
-     * @return 실제 파일 리소스, 없으면 empty
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refId 업무 데이터의 참조 ID
+     * @return 실제 파일 바이트
+     * @throws com.lge.winx.shared.exception.CustomApiException 활성 첨부가 없거나 파일을 읽을 수 없으면 예외 발생
      */
-    Optional<Resource> loadActiveResource(AttachmentMetadataDto metadata);
+    byte[] loadActiveBytes(String attachTypeCode, Long refId);
+
+    /**
+     * 특정 첨부 타입과 참조 ID 기준으로 현재 활성 첨부의 Resource 를 로드한다.
+     *
+     * <p>파일 다운로드 응답이나 이미지 응답처럼 Resource 형태가 필요한 경우에 사용한다.
+     * 다른 호출부는 메타데이터를 먼저 조회할 필요 없이 바로 파일 응답용 Resource 를 얻을 수 있다.
+     *
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refId 업무 데이터의 참조 ID
+     * @return 실제 파일 Resource
+     * @throws com.lge.winx.shared.exception.CustomApiException 활성 첨부가 없거나 파일을 읽을 수 없으면 예외 발생
+     */
+    Resource loadActiveResource(String attachTypeCode, Long refId);
 }

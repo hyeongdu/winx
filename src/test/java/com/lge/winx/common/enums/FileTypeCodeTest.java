@@ -24,4 +24,12 @@ class FileTypeCodeTest {
         assertTrue(FileTypeCode.JPG.matchesMimeType("IMAGE/JPEG"));
         assertFalse(FileTypeCode.PNG.matchesMimeType("image/jpeg"));
     }
+
+    @Test
+    @DisplayName("jpg and jpeg are treated as the same signature family")
+    void isSameSignatureFamily_jpegAlias() {
+        assertTrue(FileTypeCode.JPG.isSameSignatureFamily(FileTypeCode.JPEG));
+        assertTrue(FileTypeCode.JPEG.isSameSignatureFamily(FileTypeCode.JPG));
+        assertFalse(FileTypeCode.PNG.isSameSignatureFamily(FileTypeCode.JPG));
+    }
 }

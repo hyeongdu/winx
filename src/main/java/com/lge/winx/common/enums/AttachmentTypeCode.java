@@ -1,5 +1,7 @@
 package com.lge.winx.common.enums;
 
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -28,8 +30,7 @@ public enum AttachmentTypeCode {
     /** 아카이빙 문서 */
     ARCHIVING("03", "Archiving", "Archiving",
             20L * 1024 * 1024,
-            Set.of(FileTypeCode.PDF, FileTypeCode.PPT, FileTypeCode.PPTX, FileTypeCode.DOC, FileTypeCode.DOCX,
-                    FileTypeCode.XLS, FileTypeCode.XLSX)),
+            Set.of(FileTypeCode.JSON)),
     ;
 
     /** com_code.code 에 저장되는 실제 코드 값 */
@@ -46,17 +47,17 @@ public enum AttachmentTypeCode {
     /**
      * DB 혹은 요청에서 받은 첨부 타입 코드값을 enum 으로 변환합니다.
      *
-     * <p>값이 비어 있으면 null 을 반환하고, 알 수 없는 코드면 예외를 던집니다.
+     * <p>값이 비어 있거나 지원하지 않는 코드면 전용 에러코드로 예외를 던집니다.
      */
     public static AttachmentTypeCode fromCode(String code) {
         if (code == null || code.isBlank()) {
-            return null;
+            throw new CustomApiException(BaseErrorCode.ATTACHMENT_TYPE_CODE_INVALID);
         }
         for (AttachmentTypeCode e : values()) {
             if (e.getCode().equals(code)) {
                 return e;
             }
         }
-        throw new IllegalArgumentException("Unknown attachment_type_code: " + code);
+        throw new CustomApiException(BaseErrorCode.ATTACHMENT_TYPE_CODE_INVALID);
     }
 }

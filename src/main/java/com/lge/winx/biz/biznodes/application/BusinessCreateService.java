@@ -72,7 +72,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
 
         String fileUrl = null;
         if (image != null && !image.isEmpty()) {
-            attachmentCommandUseCase.saveNew(new AttachmentSaveCommand(
+            attachmentCommandUseCase.saveUpload(new AttachmentSaveCommand(
                     AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(),
                     savedBusiness.getId(),
                     actorId), image);
