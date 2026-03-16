@@ -1,4 +1,4 @@
-package com.lge.winx.common.batch;
+package com.lge.winx.batch;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
