@@ -4,7 +4,6 @@ import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
-import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
@@ -21,7 +20,10 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,7 +40,6 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
-        private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
 
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -78,9 +79,55 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 processPotentialExecution(potential, measure, item, userId, now);
                         }
                 }
+
+                // 요청에 포함되지 않은 기존 활성 Potential은 soft-delete (isActive = false)
+                Set<Long> requestPotentialIds = request.getPotentials().stream()
+                                .map(SavePotentialExecutionItemRequest::getId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet());
+
+                // 삭제 처리
+                deactivateMissingPotentials(potentialMap, requestPotentialIds, measure, userId, now);
         }
 
-        private static final java.util.Set<String> FORBIDDEN_ACCOUNT_CODES = java.util.Set.of(
+        /** 요청에 없는 기존 활성 Potential을 soft-delete하고 삭제 이력을 기록한다. */
+        private void deactivateMissingPotentials(
+                        Map<Long, MeasurePotential> potentialMap,
+                        Set<Long> requestPotentialIds,
+                        NodeMeasure measure,
+                        String userId,
+                        LocalDateTime now) {
+
+                List<MeasurePotential> deleteTargets = potentialMap.values().stream()
+                                .filter(p -> !requestPotentialIds.contains(p.getId()))
+                                .toList();
+
+                if (deleteTargets.isEmpty()) {
+                        return;
+                }
+
+                // detail 배치 조회 (N+1 방지) - potential : detail = 1:N
+                List<Long> deleteTargetIds = deleteTargets.stream().map(MeasurePotential::getId).toList();
+                Map<Long, List<MeasurePotentialDetail>> detailsByPotentialId =
+                                measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(deleteTargetIds)
+                                                .stream()
+                                                .collect(Collectors.groupingBy(
+                                                                MeasurePotentialDetail::getMeasurePotentialId));
+
+                for (MeasurePotential potential : deleteTargets) {
+                        potential.setIsActive(false);
+                        potential.setUpdId(userId);
+                        potential.setUpdDtm(now);
+                        measurePotentialQueryPort.save(potential);
+
+                        List<MeasurePotentialDetail> lastDetails =
+                                        detailsByPotentialId.getOrDefault(potential.getId(), List.of());
+                        potentialHistoryLogSaveUseCase.savePotentialDeletionHistoryAndLog(
+                                        potential, lastDetails, measure, userId, now);
+                }
+        }
+
+        private static final Set<String> FORBIDDEN_ACCOUNT_CODES = Set.of(
                 MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
                 MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode(),
                 MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode()
