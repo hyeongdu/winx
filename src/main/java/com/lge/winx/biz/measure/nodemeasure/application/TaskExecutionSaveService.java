@@ -20,6 +20,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
@@ -72,6 +74,22 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                     : getValidTask(taskMap, item.getId());
             processTaskExecution(task, measure, item, userId, now);
         }
+
+        // 요청에 포함되지 않은 기존 활성 Task는 soft-delete (isActive = false)
+        Set<Long> requestTaskIds = request.getTasks().stream()
+                .map(SaveTaskExecutionItemRequest::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        taskMap.values().stream()
+                .filter(task -> !requestTaskIds.contains(task.getId()))
+                .forEach(task -> {
+                    task.setIsActive(false);
+                    task.setUpdId(userId);
+                    task.setUpdDtm(now);
+                    measureTaskCommandPort.save(task);
+                    taskHistoryLogSaveUseCase.saveTaskDeletionHistoryAndLog(task, measure, userId, now);
+                });
     }
 
     private void processTaskExecution(
