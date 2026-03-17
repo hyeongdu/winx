@@ -16,7 +16,7 @@ public enum SystemLogMenuTypeCode {
     MONTHLY_SUBMISSION("04", "Monthly Submission", "Monthly Submission"),
     MY_APPROVALS("05", "My Approvals", "My Approvals"),
     AUTHORITY_TRANSFER("06", "권한 이관 신청", "Authority Transfer Request"),
-    MEASURE("07", "Measure", "Measure"),
+    MEASURE("07", "Measure List", "Measure List"),
     USER_INFORMATION("08", "User Information", "User Information"),
     SETTING("09", "Setting", "Setting"),
     LOOKUP_TABLE("10", "Lookup Table", "Lookup Table"),

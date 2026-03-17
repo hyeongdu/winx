@@ -1,14 +1,19 @@
 package com.lge.winx.biz.measure.approval.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.biz.alarm.application.dto.AuthorityTransferRequestAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.AuthorityTransferRequestAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
-import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.syslog.application.enums.shared.ApprovalRequestTypeCode;
+import com.lge.winx.biz.syslog.application.port.ProcessRequestSystemLogUseCase;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -37,6 +42,9 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
+    private final ProcessRequestSystemLogUseCase processRequestSystemLogUseCase;
+    private final AuthorityTransferRequestAlarmNotifyUseCase authorityTransferRequestAlarmNotifyUseCase;
+    private final ApprovalRequestMailSender approvalRequestMailSender;
 
     @Override
     public void execute(CreateMeasureOwnerTransferApprovalRequest request) {
@@ -55,12 +63,33 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
         }
     }
 
-    /** 권한 이관 승인 요청 1건 실행: measure_approval·measure_owner_transfer_approval·measure_approver·히스토리·update_time. */
+    /**
+     * 권한 이관 승인 요청 1건 실행.
+     * measure_approval·measure_owner_transfer_approval·measure_approver 생성, 히스토리·update_time·시스템 로그·알림·메일까지 한 번에 처리.
+     */
     private void executeOwnerTransferApprovalRequest(NodeMeasure measure, Long toOwnerId, String comment, String requesterId) {
+        // 결재자(PMO) 필수 검증
         Long pmoId = measure.getPmoId();
         if (pmoId == null) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_APPROVER_REQUIRED);
         }
+    
+        // measure_approval + owner_transfer_detail 생성
+        Long measureApprovalId = createOwnerTransferApproval(measure, toOwnerId, comment, requesterId);
+        // measure_approver 생성 (결재자 1명, PMO)
+        Long measureApproverId = saveOwnerTransferApprover(measure, measureApprovalId, pmoId);
+        // 히스토리 기록 + 과제 update_time 갱신
+        recordOwnerTransferHistoryAndUpdateTime(measure, measureApprovalId, measureApproverId, comment);
+        // 권한 이관 승인 요청 시스템 로그 저장
+        saveOwnerTransferSystemLog(measure);
+        // PMO에게 권한 이관 요청 알림
+        notifyOwnerTransferRequestAlarm(measure, toOwnerId, comment, pmoId);
+        // 결재자(PMO)에게 승인 요청 메일 발송
+        sendOwnerTransferApprovalMail(measure, requesterId, pmoId);
+    }
+
+    /** measure_approval + owner_transfer_detail 생성 */
+    private Long createOwnerTransferApproval(NodeMeasure measure, Long toOwnerId, String comment, String requesterId) {
         MeasureApprovalSaveCommand command = MeasureApprovalSaveCommand.builder()
                 .nodeMeasureId(measure.getId())
                 .approvalTypeCode(ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode())
@@ -75,10 +104,46 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
         Long measureApprovalId = measureApprovalCommandPort.create(command);
         measureApprovalCommandPort.createOwnerTransferDetail(
                 measureApprovalId, measure.getMeasureOwnerId(), toOwnerId, comment);
-        Long measureApproverId = measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, pmoId, 1);
+        return measureApprovalId;
+    }
+
+    /** 결재자(measure_approver) 저장 */
+    private Long saveOwnerTransferApprover(NodeMeasure measure, Long measureApprovalId, Long pmoId) {
+        return measureApprovalCommandPort.saveApproverForRequest(measureApprovalId, pmoId, 1);
+    }
+
+    /** 히스토리 기록 + 과제 update_time 갱신 */
+    private void recordOwnerTransferHistoryAndUpdateTime(NodeMeasure measure, Long measureApprovalId, Long measureApproverId, String comment) {
         approvalHistoryLogService.recordOwnerTransferRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measure.getId(), measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measure.getId());
+    }
+
+    /** 권한 이관 승인 요청 시스템 로그 저장 */
+    private void saveOwnerTransferSystemLog(NodeMeasure measure) {
+        processRequestSystemLogUseCase.save(
+                MeasureLevelCode.fromCode(measure.getMeasureLevelCode()),
+                ApprovalRequestTypeCode.AUTHORITY_CHANGE,
+                measure.getNodeBusinessId(),
+                measure.getId());
+    }
+
+    /** PMO에게 권한 이관 요청 알림 */
+    private void notifyOwnerTransferRequestAlarm(NodeMeasure measure, Long toOwnerId, String comment, Long pmoId) {
+        authorityTransferRequestAlarmNotifyUseCase.notify(AuthorityTransferRequestAlarmNotifyCommand.builder()
+                .nodeBusinessId(measure.getNodeBusinessId())
+                .nodeMeasureId(measure.getId())
+                .measureTrackingId(measure.getTrackingId())
+                .measureName(measure.getName())
+                .toOwnerId(toOwnerId)
+                .comment(comment)
+                .receiverPmoId(String.valueOf(pmoId))
+                .build());
+    }
+
+    /** 결재자(PMO)에게 권한 이관 승인 요청 메일 발송 */
+    private void sendOwnerTransferApprovalMail(NodeMeasure measure, String requesterId, Long pmoId) {
+        approvalRequestMailSender.send(pmoId, requesterId, measure.getName(), ComApprovalTypeCode.AUTHORITY_TRANSFER);
     }
 
     /** Transfer 전용: IL0/IL4 불가, Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능. */
