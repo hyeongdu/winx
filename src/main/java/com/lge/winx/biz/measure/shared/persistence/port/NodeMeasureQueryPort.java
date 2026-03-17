@@ -22,6 +22,12 @@ public interface NodeMeasureQueryPort {
     List<NodeMeasure> findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
             Long measureOwnerId, Long businessId, String measureStatusCode, String measureLevelCode, String search);
 
+    /**
+     * 사업·레벨(IL2/IL3/IL4)·상태(START) 기준 과제 조회 (마감 7일 전 이메일 대상 등).
+     */
+    List<NodeMeasure> findByNodeBusinessIdAndMeasureLevelCodeInAndMeasureStatusCodeAndIsActiveTrue(
+            Long businessId, List<String> measureLevelCodes, String measureStatusCode);
+
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
     Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request);

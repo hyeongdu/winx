@@ -44,6 +44,14 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
+    public List<NodeMeasure> findByNodeBusinessIdAndMeasureLevelCodeInAndMeasureStatusCodeAndIsActiveTrue(
+            Long businessId, List<String> measureLevelCodes, String measureStatusCode) {
+        return nodeMeasureRepository
+                .findByNodeBusinessIdAndMeasureLevelCodeInAndMeasureStatusCodeAndIsActiveTrue(
+                        businessId, measureLevelCodes, measureStatusCode);
+    }
+
+    @Override
     public boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name) {
         return nodeMeasureRepository.existsByNodeInitiativeIdAndName(initiativeId, name);
     }

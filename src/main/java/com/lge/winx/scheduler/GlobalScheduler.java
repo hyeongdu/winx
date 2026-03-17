@@ -1,6 +1,7 @@
 package com.lge.winx.scheduler;
 
 import com.lge.winx.biz.measure.approval.application.port.ApprovalDailyMailUseCase;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionDeadlineReminderMailUseCase;
 import com.lge.winx.biz.syslog.application.port.SystemLogCleanupUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +20,12 @@ public class GlobalScheduler {
     @Value("${scheduler.global.jobs.approvalDailyMail.enabled:false}")
     private boolean approvalDailyMailEnabled;
 
+    @Value("${scheduler.global.jobs.submissionDeadlineReminder.enabled:false}")
+    private boolean submissionDeadlineReminderEnabled;
+
     private final SystemLogCleanupUseCase systemLogCleanupUseCase;
     private final ApprovalDailyMailUseCase approvalDailyMailUseCase;
+    private final SubmissionDeadlineReminderMailUseCase submissionDeadlineReminderMailUseCase;
 
     @Scheduled(cron = "${scheduler.global.jobs.systemLogCleanup.cron}", zone = "${scheduler.global.zone}")
     public void systemLogCleanup() {
@@ -38,6 +43,15 @@ public class GlobalScheduler {
         }
         log.info("[Scheduler] triggerName=approvalDailyMail");
         approvalDailyMailUseCase.execute();
+    }
+
+    @Scheduled(cron = "${scheduler.global.jobs.submissionDeadlineReminder.cron}", zone = "${scheduler.global.zone}")
+    public void submissionDeadlineReminder() {
+        if (!submissionDeadlineReminderEnabled) {
+            return;
+        }
+        log.info("[Scheduler] triggerName=submissionDeadlineReminder");
+        submissionDeadlineReminderMailUseCase.execute();
     }
 }
 

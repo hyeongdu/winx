@@ -3,6 +3,7 @@ package com.lge.winx.biz.freezing.persistence.adapter;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
 import com.lge.winx.biz.freezing.persistence.repository.DeadlineSettingRepository;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -18,5 +19,10 @@ public class DeadlineSettingQueryAdapter implements DeadlineSettingQueryPort {
         return deadlineSettingRepository.findByIsActiveTrue(businessId)
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public List<DeadlineSetting> findAllActive() {
+        return deadlineSettingRepository.findAllActive();
     }
 }

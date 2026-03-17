@@ -24,9 +24,9 @@ public enum MailTemplate {
     /** 승인 독촉 (일배치 등: 미처리 승인 요청 목록 요약) */
     APPROVAL_REMINDER(
             "mail/approval-reminder",
-            "[WinX] 승인 독촉 안내",
+            "[WinX] 미승인 안내",
             "data",
-            "승인 독촉 메일"),
+            "미승인 메일"),
 
     /** 월별 마감 미제출 알림 */
     SUBMISSION_UNSUBMITTED(
@@ -35,12 +35,12 @@ public enum MailTemplate {
             "data",
             "월별 마감 미제출 알림"),
 
-    /** 월별 마감기간 도래 알림 */
-    SUBMISSION_DEADLINE(
-            "mail/submission-deadline",
-            "[WinX] 월별 마감기간 도래 안내",
+    /** 제출 마감 N일 전 도래 알림 (일배치, N은 설정 파라미터) */
+    SUBMISSION_DEADLINE_REMINDER(
+            "mail/submission-deadline-reminder",
+            "[WinX] 제출 마감 안내",
             "data",
-            "월별 마감기간 도래 알림");
+            "제출 마감 N일 전 도래 메일");
 
     private final String templateName;
     private final String subject;

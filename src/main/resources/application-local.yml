@@ -51,3 +51,7 @@ scheduler:
       approvalDailyMail:
         enabled: false
         cron: "0 28 10 * * *"
+      submissionDeadlineReminder:
+        enabled: false
+        cron: "0 19 15 * * *"
+        daysBefore: 7

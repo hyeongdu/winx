@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface DeadlineSettingRepository extends JpaRepository<DeadlineSetting, Long> {
 
+    @Query("SELECT d FROM DeadlineSetting d WHERE d.isActive = true ORDER BY d.nodeBusinessId")
+    List<DeadlineSetting> findAllActive();
+
     @Query("SELECT d FROM DeadlineSetting d WHERE d.isActive = true AND d.nodeBusinessId = :nodeBusinessId")
     List<DeadlineSetting> findByIsActiveTrue(@Param("nodeBusinessId") Long nodeBusinessId);
 
