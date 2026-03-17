@@ -1,7 +1,7 @@
 package com.lge.winx.biz.archiving.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -15,9 +15,9 @@ import lombok.Setter;
 @Schema(description = "Archive 목록 조회 요청")
 public class ArchivingListRequest {
 
-    @NotBlank(message = "businessId는 필수입니다.")
-    @Schema(description = "Business ID", example = "BIZ-001", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String businessId;
+    @NotNull(message = "nodeBusinessId는 필수입니다.")
+    @Schema(description = "Node Business ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Long nodeBusinessId;
 
     @Schema(description = "Archive 이름 검색 키워드", example = "2024년")
     private String keyword;

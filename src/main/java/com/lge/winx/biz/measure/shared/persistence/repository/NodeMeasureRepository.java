@@ -14,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> {
         List<NodeMeasure> findByMeasureOwnerId(Long measureOwnerId);
 
+        List<NodeMeasure> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
+
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessId(Long measureOwnerId, Long nodeBusinessId);
 
         @Query("select n from NodeMeasure n " +
@@ -21,7 +23,8 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "and n.nodeBusinessId = :businessId " +
                         "and n.measureStatusCode = :measureStatusCode " +
                         "and n.measureLevelCode = :measureLevelCode " +
-                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) "
+                        +
                         "order by n.id")
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCode(
                         @Param("measureOwnerId") Long measureOwnerId,

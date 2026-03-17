@@ -16,4 +16,14 @@ public interface ArchivingListUseCase {
      * @return Archive 목록 페이지
      */
     Page<ArchivingListResponse> getArchivingList(ArchivingListRequest request);
+
+    /**
+     * Archive 단건 상세 정보를 조회한다.
+     *
+     * @param archivingId Archive ID
+     * @return Archive 상세 정보
+     */
+    ArchivingListResponse getArchivingDetail(Long archivingId);
+
+    com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse getArchivingExcelData(Long archivingId);
 }
