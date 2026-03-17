@@ -88,7 +88,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .isSubmitted(isSubmitted)
                                 .submissionId(submissionId)
                                 .comment(comment)
-                                .deadline(deadline.toLocalDate())
+                                .deadline(deadline)
                                 .canSubmit(canSubmit)
                                 .build();
         }
