@@ -15,6 +15,7 @@ import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -75,7 +76,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                 Long submissionId = isSubmitted ? submission.getId() : null;
                 String comment = isSubmitted ? submission.getComment() : null;
 
-                LocalDate deadline = DeadlineDateResolver.resolve(setting);
+                LocalDateTime deadline = DeadlineDateResolver.resolve(setting);
                 boolean canSubmit = MeasureSubmitPolicy.canSubmit(measure, setting);
 
                 return MySubmissionMeasureItemResponse.builder()
@@ -87,7 +88,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .isSubmitted(isSubmitted)
                                 .submissionId(submissionId)
                                 .comment(comment)
-                                .deadline(deadline)
+                                .deadline(deadline.toLocalDate())
                                 .canSubmit(canSubmit)
                                 .build();
         }
