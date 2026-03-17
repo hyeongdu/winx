@@ -9,7 +9,7 @@ import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.Collections;
+
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -68,7 +68,7 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         response.setIsActive(notice.getIsActive());
         response.setRoleCodes(roleCodes);
         response.setRegName(regName);
-        response.setRegDate(notice.getRegDtm());
+        response.setRegDtm(notice.getRegDtm());
         return response;
     }
 }

@@ -42,5 +42,5 @@ public class NoticeDetailResponse {
     private String regName;
 
     @Schema(description = "등록일")
-    private LocalDateTime regDate;
+    private LocalDateTime regDtm;
 }
