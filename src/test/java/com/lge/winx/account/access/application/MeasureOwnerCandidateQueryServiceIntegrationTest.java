@@ -1,12 +1,11 @@
 package com.lge.winx.account.access.application;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
-import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
-import com.lge.winx.shared.exception.CustomApiException;
+import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
+import com.lge.winx.account.access.enums.CandidateType;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,19 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 class MeasureOwnerCandidateQueryServiceIntegrationTest {
 
     @Autowired
-    private MeasureOwnerCandidateQueryUseCase measureOwnerCandidateQueryUseCase;
+    private CandidateQueryUseCase candidateQueryUseCase;
 
     @Test
-    @DisplayName("Local DB lookup: board coach cannot query candidates (businessId=1, userId=40)")
-    void getCandidates_boardCoach_throws() {
-        assertThrows(CustomApiException.class,
-                () -> measureOwnerCandidateQueryUseCase.getCandidates(1L, 40L));
-    }
-
-    @Test
-    @DisplayName("Local DB lookup: pmo user returns candidates (businessId=1, userId=2)")
-    void getCandidates_pmo_returnsCandidates() {
-        List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(1L, 2L);
+    @DisplayName("Local DB lookup: returns measure owner and upper roles in the business")
+    void getCandidates_returnsMeasureOwnerAndUpperRoles() {
+        List<UserBusinessContextDto> candidates =
+                candidateQueryUseCase.getCandidates(1L, CandidateType.MEASURE_OWNER);
         assertNotNull(candidates);
         assertTrue(candidates.stream().noneMatch(dto -> "01".equals(dto.getRoleCode())));
         System.out.println("candidates=" + candidates);

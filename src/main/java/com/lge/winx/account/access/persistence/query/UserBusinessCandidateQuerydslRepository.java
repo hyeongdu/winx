@@ -19,12 +19,12 @@ public class UserBusinessCandidateQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
-    public List<UserBusinessContextDto> findCandidates(Long businessId) {
+    public List<UserBusinessContextDto> findCandidatesByMinimumRoleLevel(Long businessId, int minimumRoleLevel) {
         BooleanBuilder where = new BooleanBuilder()
                 .and(userBusiness.nodeBusinessId.eq(businessId))
                 .and(userBusiness.isActive.isTrue())
                 .and(userBusiness.roleCode.isNotNull())
-                .and(userBusiness.roleCode.ne("01"));
+                .and(role.level.goe(minimumRoleLevel));
 
         return queryFactory
                 .select(Projections.constructor(
