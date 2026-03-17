@@ -17,7 +17,7 @@ public class LocalAttachmentStorage implements AttachmentStorage {
 
     private final Path storageRoot;
 
-    public LocalAttachmentStorage(@Value("${app.file.storage-root:uploads/attachments}") String storageRoot) {
+    public LocalAttachmentStorage(@Value("${app.file.storage-root:/home/ubuntu/winx_be/attachments}") String storageRoot) {
         this.storageRoot = Path.of(storageRoot).toAbsolutePath().normalize();
     }
 

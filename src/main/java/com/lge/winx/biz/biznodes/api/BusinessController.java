@@ -2,7 +2,6 @@ package com.lge.winx.biz.biznodes.api;
 
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
-import com.lge.winx.biz.biznodes.api.dto.BusinessCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCreateResponse;
 import com.lge.winx.biz.biznodes.application.dto.BusinessCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
@@ -10,12 +9,17 @@ import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.BusinessCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
+import com.lge.winx.config.multipart.FileUpload;
 import com.lge.winx.shared.logging.LogTraceAop;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -23,9 +27,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -49,15 +55,15 @@ public class BusinessController {
     }
 
     @Operation(summary = "사업 추가", description = "사업 정보와 선택 이미지로 사업을 생성하고 TEMP 경로를 함께 생성합니다.")
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public BaseResDto<BusinessCreateResponse> createBusiness(
-            @Parameter(description = "사업 생성 요청 DTO")
-            @Valid @RequestPart("request") BusinessCreateRequest request,
+            @RequestParam("businessName") @NotBlank @Size(max = 200) String businessName,
+            @RequestParam("isHidden") @NotNull Boolean isHidden,
             @Parameter(description = "사업 카드 이미지")
-            @RequestPart(value = "image", required = false) MultipartFile image) {
+            @FileUpload(value = "image") MultipartFile image) {
         BusinessCreateCommand command = new BusinessCreateCommand(
-                request.getBusinessName(),
-                request.getIsHidden());
+                businessName,
+                isHidden);
         return BaseResDto.success(businessCreateUseCase.create(command, image));
     }
 
