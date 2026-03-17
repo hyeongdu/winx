@@ -14,35 +14,30 @@ public class CostStructureSearchRequest {
     @Schema(description = "사업 ID (필수)", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long businessId;
 
-    @Schema(description = "레벨", example = "module")
-    private String level;
 
-    @Schema(description = "계정 코드 (MeasurePotential.measureAccountCode 기준)", example = "AC001")
-    private String accountCode;
-
-    @Schema(description = "기간 구분 (MONTHLY: 월별, QUARTERLY: 분기별)", example = "MONTHLY")
-    private PeriodType period;
-
-    @Schema(description = "조회 년도", example = "2025")
+    @NotNull(message = "year는 필수입니다.")
+    @Schema(description = "조회 년도 (필수)", example = "2025", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer year;
+
+    @Schema(description = "모듈 ID", example = "1")
+    private Long moduleId;
+
+    @Schema(description = "워크스트림 ID", example = "1")
+    private Long workstreamId;
+
+    @Schema(description = "프로젝트 ID", example = "1")
+    private Long projectId;
+
+    @Schema(description = "이니셔티브 ID", example = "1")
+    private Long initiativeId;
 
     @Schema(description = "Display 타입 (PLAN / ACTFC / BOTH)", example = "PLAN")
     private DisplayType displayType;
-
-    @Schema(description = "페이지 번호 (0부터 시작)", example = "0")
-    private Integer page;
-
-    @Schema(description = "페이지당 건수", example = "10")
-    private Integer size;
 
     @Schema(description = "언어 (ko: 한글, en: 영문)", example = "ko")
     private String lang = "ko";
 
     public enum DisplayType {
         PLAN, ACTFC, BOTH
-    }
-
-    public enum PeriodType {
-        MONTHLY, QUARTERLY
     }
 }
