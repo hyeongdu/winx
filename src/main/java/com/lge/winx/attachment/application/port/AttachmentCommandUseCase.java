@@ -46,4 +46,17 @@ public interface AttachmentCommandUseCase {
      * @return 저장된 첨부 메타데이터
      */
     AttachmentMetadataDto saveGeneratedFile(GeneratedFileCommand command);
+
+    /**
+     * 현재 활성 첨부를 soft delete 처리한다.
+     *
+     * <p>실제 파일을 즉시 물리 삭제하지 않고 attachment 메타데이터만 비활성화한다.
+     * 예를 들어 사업카드 편집 화면에서 배경 이미지를 제거할 때 사용한다.
+     * 제거할 활성 첨부가 없어도 예외 없이 no-op 으로 종료한다.
+     *
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refId 업무 데이터의 참조 ID
+     * @param updId 수정자 ID
+     */
+    void removeActive(String attachTypeCode, Long refId, String updId);
 }

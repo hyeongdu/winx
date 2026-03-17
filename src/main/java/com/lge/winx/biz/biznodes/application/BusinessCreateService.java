@@ -55,7 +55,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
         if (businessCreatePort.existsActiveBusinessByName(normalizedBusinessName)) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            throw new CustomApiException(BaseErrorCode.BUSINESS_DUPLICATE_NAME);
         }
 
         LocalDateTime now = AppClock.nowDateTime();
