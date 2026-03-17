@@ -5,8 +5,6 @@ import com.lge.winx.shared.res.BaseResDto;
 import com.lge.winx.shared.exception.CustomApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -14,18 +12,13 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 @Slf4j
-@RestControllerAdvice(basePackages = {
-        "com.lge.winx.account",
-        "com.lge.winx.biz",
-        "com.lge.winx.attachment",
-        "com.lge.winx.common",
-        "com.lge.winx.content"
-})
-public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+@RestControllerAdvice
+public class GlobalExceptionHandler {
 
     @ExceptionHandler(CustomApiException.class)
     public ResponseEntity<Object> handleCustomApiException(CustomApiException e, HttpServletRequest req) {
@@ -69,20 +62,39 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 BaseErrorCode.ETC_ERROR.getHttpStatus());
     }
 
-    @Override
-    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e,
-            HttpHeaders headers, HttpStatusCode status,
-            WebRequest request) {
-
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e, HttpServletRequest req) {
         BaseErrorCode errorCode = BaseErrorCode.INVALID_REQUEST;
-        HttpServletRequest servletRequest = (HttpServletRequest) request.resolveReference(WebRequest.REFERENCE_REQUEST);
-        if (servletRequest != null) {
-            logException(servletRequest, errorCode, e);
-        } else {
-            log.error("Validation error - uri=unknown method=unknown code={} message={}",
-                    errorCode.name(), e.getMessage(), e);
-        }
+        logException(req, errorCode, e);
         return new ResponseEntity<>(BaseResDto.error(errorCode), errorCode.getHttpStatus());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e, HttpServletRequest req) {
+        logExceptionWithoutStackTrace(req, BaseErrorCode.ATTACHMENT_FILE_SIZE_EXCEEDED, e);
+        return new ResponseEntity<>(BaseResDto.error(BaseErrorCode.ATTACHMENT_FILE_SIZE_EXCEEDED),
+                BaseErrorCode.ATTACHMENT_FILE_SIZE_EXCEEDED.getHttpStatus());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Object> handleHttpMessageNotReadableException(HttpMessageNotReadableException e, HttpServletRequest req) {
+        BaseErrorCode errorCode = BaseErrorCode.INVALID_REQUEST;
+        logExceptionWithoutStackTrace(req, errorCode, e);
+        return new ResponseEntity<>(BaseResDto.error(errorCode, e.getMessage()), errorCode.getHttpStatus());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Object> handleHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException e, HttpServletRequest req) {
+        BaseErrorCode errorCode = BaseErrorCode.METHOD_NOT_ALLOWED;
+        logExceptionWithoutStackTrace(req, errorCode, e);
+        return new ResponseEntity<>(BaseResDto.error(errorCode, e.getMessage()), errorCode.getHttpStatus());
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Object> handleHttpMediaTypeNotSupportedException(org.springframework.web.HttpMediaTypeNotSupportedException e, HttpServletRequest req) {
+        BaseErrorCode errorCode = BaseErrorCode.UNSUPPORTED_MEDIA_TYPE;
+        logExceptionWithoutStackTrace(req, errorCode, e);
+        return new ResponseEntity<>(BaseResDto.error(errorCode, e.getMessage()), errorCode.getHttpStatus());
     }
 
     private void logException(HttpServletRequest request, BaseErrorCode errorCode, Exception e) {

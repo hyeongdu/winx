@@ -42,7 +42,7 @@ cors:
 
 app:
   file:
-    storage-root: ${FILE_STORAGE_ROOT:/var/lib/winx/attachments}
+    storage-root: ${FILE_STORAGE_ROOT:/home/ubuntu/winx_be/attachments}
 
 # ============================================================
 # Mail (SMTP)

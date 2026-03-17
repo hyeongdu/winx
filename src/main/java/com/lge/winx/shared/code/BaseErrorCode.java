@@ -30,6 +30,8 @@ public enum BaseErrorCode {
     ATTACHMENT_INVALID_PATH(27, "유효하지 않은 첨부파일 경로입니다.", HttpStatus.INTERNAL_SERVER_ERROR),
     ATTACHMENT_FILE_NOT_FOUND(28, "첨부파일을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     ATTACHMENT_INVALID_JSON(29, "생성된 JSON 파일 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    METHOD_NOT_ALLOWED(30, "지원하지 않는 HTTP 메서드입니다.", HttpStatus.METHOD_NOT_ALLOWED),
+    UNSUPPORTED_MEDIA_TYPE(31, "지원하지 않는 미디어 타입입니다.", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),
