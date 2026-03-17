@@ -27,6 +27,8 @@ import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class AttachmentService implements AttachmentCommandUseCase, AttachmentQueryUseCase {
 
@@ -171,6 +174,7 @@ public class AttachmentService implements AttachmentCommandUseCase, AttachmentQu
             attachmentStorage.save(inputStream, relativePath);
             registerRollbackCleanup(relativePath);
         } catch (IOException e) {
+            log.error("Failed to store attachment file. relativePath={}", relativePath, e);
             throw new CustomApiException(BaseErrorCode.ETC_ERROR, "Failed to store attachment file");
         }
 

@@ -6,9 +6,10 @@ import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
 import com.lge.winx.account.access.application.dto.AccessibleMenuTreeDto;
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.account.access.application.port.AccessibleMenuQueryUseCase;
-import com.lge.winx.account.access.application.port.MeasureOwnerCandidateQueryUseCase;
+import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -24,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "V2 Account Access", description = "사용자-사업 권한 조회 API")
+@Tag(name = "V2 Account Access", description = "사용자 사업 권한 조회 API")
 @RestController
 @RequestMapping("/v2/account/access")
 @RequiredArgsConstructor
@@ -33,7 +34,7 @@ public class UserBusinessQueryController {
     private final AccessibleMenuQueryUseCase accessibleMenuQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
-    private final MeasureOwnerCandidateQueryUseCase measureOwnerCandidateQueryUseCase;
+    private final CandidateQueryUseCase candidateQueryUseCase;
 
     @Operation(summary = "roleCode 조회", description = "userId와 businessId로 roleCode를 조회합니다.")
     @GetMapping("/role-code")
@@ -44,7 +45,7 @@ public class UserBusinessQueryController {
         return BaseResDto.success(new UserBusinessRoleResponse(roleCode.orElse(null)));
     }
 
-    @Operation(summary = "사용자-사업 권한 컨텍스트 조회", description = "userId와 businessId로 사용자/사업/권한 정보를 조회합니다.")
+    @Operation(summary = "사용자 사업 권한 컨텍스트 조회", description = "userId와 businessId로 사용자 사업/권한 정보를 조회합니다.")
     @GetMapping("/context")
     public BaseResDto<UserBusinessContextResponse> getContext(
             @Parameter(description = "사용자 ID", example = "1") @RequestParam Long userId,
@@ -57,11 +58,17 @@ public class UserBusinessQueryController {
     @GetMapping("/measure-owner-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
-        Long userId = ContextInfoUtil.getContextMemberNoToLong();
-        if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
-        }
-        List<UserBusinessContextDto> candidates = measureOwnerCandidateQueryUseCase.getCandidates(businessId, userId);
+        List<UserBusinessContextDto> candidates =
+                candidateQueryUseCase.getCandidates(businessId, CandidateType.MEASURE_OWNER);
+        return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
+    }
+
+    @Operation(summary = "승인자 후보 조회", description = "businessId로 승인자 후보 목록을 조회합니다.")
+    @GetMapping("/approver-candidates")
+    public BaseResDto<List<UserBusinessContextResponse>> getApproverCandidates(
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        List<UserBusinessContextDto> candidates =
+                candidateQueryUseCase.getCandidates(businessId, CandidateType.APPROVER);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
