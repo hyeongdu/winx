@@ -29,7 +29,7 @@ public class MeasureSubmitPolicy {
         if (!isIl2OrAbove(measure)) {
             return false;
         }
-        LocalDateTime deadlineDateTime = DeadlineDateResolver.resolve(setting).atTime(setting.getTime());
+        LocalDateTime deadlineDateTime = DeadlineDateResolver.resolve(setting);
         return AppClock.nowDateTime().isBefore(deadlineDateTime);
     }
 

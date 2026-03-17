@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.approval.application;
 
+import com.lge.winx.biz.measure.approval.application.component.ApprovalListItemEnricher;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalListQueryFilterResolver;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRawItem;

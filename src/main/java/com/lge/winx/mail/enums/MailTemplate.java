@@ -21,6 +21,13 @@ public enum MailTemplate {
             "data",
             "승인 대기 문서 알림"),
 
+    /** 승인 독촉 (일배치 등: 미처리 승인 요청 목록 요약) */
+    APPROVAL_REMINDER(
+            "mail/approval-reminder",
+            "[WinX] 승인 독촉 안내",
+            "data",
+            "승인 독촉 메일"),
+
     /** 월별 마감 미제출 알림 */
     SUBMISSION_UNSUBMITTED(
             "mail/submission-unsubmitted",

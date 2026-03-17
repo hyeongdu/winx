@@ -1,7 +1,8 @@
 package com.lge.winx.biz.measure.submission.api.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -32,7 +33,7 @@ public class MySubmissionMeasureItemResponse {
     private String comment;
 
     @Schema(description = "마감일", example = "2026-02-27")
-    private LocalDate deadline;
+    private LocalDateTime deadline;
 
     @Schema(description = "제출 가능 여부", example = "true")
     private Boolean canSubmit;

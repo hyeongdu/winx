@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.approval.application;
+package com.lge.winx.biz.measure.approval.application.component;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;

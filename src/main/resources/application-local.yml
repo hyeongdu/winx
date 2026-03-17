@@ -45,40 +45,9 @@ scheduler:
   global:
     zone: Asia/Seoul
     jobs:
-      everyFiveSecondsAfterDone:
+      systemLogCleanup:
         enabled: false
-        fixedDelay: 5000
-      everyTenSecondsFixed:
+        cron: "0 23 10 * * *"
+      approvalDailyMail:
         enabled: false
-        fixedRate: 10000
-      startAfterDelay:
-        enabled: false
-        initialDelay: 30000
-        fixedRate: 60000
-      everySecond:
-        enabled: false
-        cron: "* * * * * *"
-      everyMinute:
-        enabled: false
-        cron: "0 * * * * *"
-      everyFiveMinutes:
-        enabled: false
-        cron: "0 0/5 * * * *"
-      everyHour:
-        enabled: false
-        cron: "0 0 * * * *"
-      everyDayAt9am:
-        enabled: false
-        cron: "0 0 9 * * *"
-      weekdayAt9am:
-        enabled: false
-        cron: "0 0 9 * * MON-FRI"
-      everyMondayAt8am:
-        enabled: false
-        cron: "0 0 8 * * MON"
-      firstDayOfMonth:
-        enabled: false
-        cron: "0 0 0 1 * *"
-      firstDayOfYear:
-        enabled: false
-        cron: "0 0 0 1 1 *"
+        cron: "0 28 10 * * *"

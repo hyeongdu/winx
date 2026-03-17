@@ -31,7 +31,6 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -92,8 +91,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
                 .findActiveByBusinessId(businessId)
                 .orElse(null);
 
-        LocalDate deadlineDate = DeadlineDateResolver.resolve(deadlineSetting);
-        LocalDateTime deadlineDateTime = deadlineDate.atTime(deadlineSetting.getTime());
+        LocalDateTime deadlineDateTime = DeadlineDateResolver.resolve(deadlineSetting);
         if (AppClock.nowDateTime().isAfter(deadlineDateTime)) {
             throw new CustomApiException(BaseErrorCode.SUBMISSION_DEADLINE_EXCEEDED);
         }

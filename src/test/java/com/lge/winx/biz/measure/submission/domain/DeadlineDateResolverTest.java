@@ -24,7 +24,7 @@ class DeadlineDateResolverTest {
             appClockMock.when(AppClock::today).thenReturn(fakeToday);
 
             // when
-            LocalDate result = DeadlineDateResolver.resolve(null);
+            LocalDate result = LocalDate.from(DeadlineDateResolver.resolve(null));
 
             // then
             assertThat(result).isEqualTo(LocalDate.of(2026, 3, 31));
@@ -45,7 +45,7 @@ class DeadlineDateResolverTest {
             appClockMock.when(AppClock::today).thenReturn(fakeToday);
 
             // when
-            LocalDate result = DeadlineDateResolver.resolve(setting);
+            LocalDate result = LocalDate.from(DeadlineDateResolver.resolve(setting));
 
             // then
             assertThat(result).isEqualTo(LocalDate.of(2026, 2, 28));
@@ -69,7 +69,7 @@ class DeadlineDateResolverTest {
             appClockMock.when(AppClock::today).thenReturn(fakeToday);
 
             // when
-            LocalDate result = DeadlineDateResolver.resolve(setting);
+            LocalDate result = LocalDate.from(DeadlineDateResolver.resolve(setting));
 
             // then - year/month는 현재(2026/3), day는 setting값(25)
             assertThat(result).isEqualTo(LocalDate.of(2026, 3, 25));
@@ -87,7 +87,7 @@ class DeadlineDateResolverTest {
         setting.setIsMonthlyRepeat(false);
 
         // when
-        LocalDate result = DeadlineDateResolver.resolve(setting);
+        LocalDate result = LocalDate.from(DeadlineDateResolver.resolve(setting));
 
         // then
         assertThat(result).isEqualTo(LocalDate.of(2026, 5, 15));
