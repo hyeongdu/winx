@@ -57,9 +57,6 @@ public class NoticeCommandAdapter implements NoticeCommandPort {
 
     @Override
     public void deactivate(Long noticeId) {
-        noticeRepository.findById(noticeId).ifPresent(notice -> {
-            notice.setIsActive(false);
-            noticeRepository.save(notice);
-        });
+        noticeRepository.deleteById(noticeId);
     }
 }

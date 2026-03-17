@@ -155,6 +155,7 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
         dto.setRegName(regName);
+        dto.setRegDtm(notice.getRegDtm());
         dto.setRoles(roles);
         return dto;
     }
