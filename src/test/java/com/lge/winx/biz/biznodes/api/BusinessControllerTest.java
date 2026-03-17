@@ -12,12 +12,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCreateResponse;
+import com.lge.winx.biz.biznodes.api.dto.BusinessUpdateResponse;
 import com.lge.winx.biz.biznodes.application.dto.BusinessCreateCommand;
+import com.lge.winx.biz.biznodes.application.dto.BusinessUpdateCommand;
 import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.BusinessCreateUseCase;
+import com.lge.winx.biz.biznodes.application.port.BusinessUpdateUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +47,9 @@ class BusinessControllerTest {
     private BusinessCreateUseCase businessCreateUseCase;
 
     @MockitoBean
+    private BusinessUpdateUseCase businessUpdateUseCase;
+
+    @MockitoBean
     private TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
 
     @MockitoBean
@@ -52,11 +57,6 @@ class BusinessControllerTest {
 
     @Test
     void createBusiness_withMultipartRequest_returnsCreatedBusiness() throws Exception {
-        MockMultipartFile request = new MockMultipartFile(
-                "request",
-                "",
-                MediaType.APPLICATION_JSON_VALUE,
-                "{\"businessName\":\"New Business\",\"isHidden\":false}".getBytes(StandardCharsets.UTF_8));
         MockMultipartFile image = new MockMultipartFile(
                 "image",
                 "card.png",
@@ -72,14 +72,50 @@ class BusinessControllerTest {
                         LocalDateTime.of(2026, 3, 16, 10, 0)));
 
         mockMvc.perform(multipart("/v2/businesses")
-                        .file(request)
-                        .file(image))
+                        .file(image)
+                        .param("businessName", "New Business")
+                        .param("isHidden", "false"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.businessId").value(10L))
                 .andExpect(jsonPath("$.data.businessName").value("New Business"))
                 .andExpect(jsonPath("$.data.file").value("/api/be/v2/businesses/10/image"));
 
         verify(businessCreateUseCase).create(eq(new BusinessCreateCommand("New Business", false)), any(MultipartFile.class));
+    }
+
+    @Test
+    void updateBusiness_withMultipartRequest_returnsUpdatedBusiness() throws Exception {
+        MockMultipartFile image = new MockMultipartFile(
+                "image",
+                "card.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{1, 2, 3});
+
+        when(businessUpdateUseCase.update(eq(new BusinessUpdateCommand(10L, "Updated Business", true, false)),
+                any(MultipartFile.class)))
+                .thenReturn(new BusinessUpdateResponse(
+                        10L,
+                        "Updated Business",
+                        true,
+                        "/api/be/v2/businesses/10/image",
+                        LocalDateTime.of(2026, 3, 17, 9, 0)));
+
+        mockMvc.perform(multipart("/v2/businesses/{businessId}", 10L)
+                        .file(image)
+                        .param("businessName", "Updated Business")
+                        .param("isHidden", "true")
+                        .param("removeImage", "false")
+                        .with(request -> {
+                            request.setMethod("PUT");
+                            return request;
+                        }))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.businessId").value(10L))
+                .andExpect(jsonPath("$.data.businessName").value("Updated Business"))
+                .andExpect(jsonPath("$.data.imageUrl").value("/api/be/v2/businesses/10/image"));
+
+        verify(businessUpdateUseCase).update(eq(new BusinessUpdateCommand(10L, "Updated Business", true, false)),
+                any(MultipartFile.class));
     }
 
     @Test

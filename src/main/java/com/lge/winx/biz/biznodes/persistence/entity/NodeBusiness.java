@@ -61,4 +61,11 @@ public class NodeBusiness {
     public static NodeBusiness create(String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
         return new NodeBusiness(name, isHidden, regId, regDtm);
     }
+
+    public void updateBusinessCard(String name, Boolean isHidden, String updId, LocalDateTime updDtm) {
+        this.name = name;
+        this.isHidden = isHidden;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

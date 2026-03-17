@@ -110,7 +110,7 @@ public enum BaseErrorCode {
     NODE_MOVE_TMP_NOT_ALLOWED(335, "임시 노드(is_tmp=true)는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_USER_NOT_FOUND(336, "이동 요청 사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
 
-    NODE_CREATE_DUPLICATE_NAME(337, "중복된 사업명입니다.", HttpStatus.CONFLICT),
+    BUSINESS_DUPLICATE_NAME(337, "중복된 사업명입니다.", HttpStatus.CONFLICT),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
