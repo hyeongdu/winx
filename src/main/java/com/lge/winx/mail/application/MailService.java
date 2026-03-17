@@ -14,7 +14,11 @@ import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
 import com.lge.winx.mail.enums.MailTemplate;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 메일 발송 서비스 (SMTP)
@@ -34,6 +38,8 @@ import java.util.Locale;
 public class MailService implements SendTemplateMailUseCase {
 
     private static final String CONTEXT_VARIABLE_DATA = "data";
+
+    private static final String SUBJECT = "subject";
 
     /** DB 불명확 시 임시: 실제 수신자 대신 이 주소로 발송. 나중에 주석 처리 후 요청자(to) 사용 */
     private static final String TEMP_OVERRIDE_TO = "ifos.dev@gmail.com";
@@ -57,31 +63,116 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public void send(String to, MailTemplate template, Object data) {
-        String subject = template.getSubject();
+        send(to, template.getSubject(), template, data);
+    }
+
+    @Override
+    public void send(String to, String subject, MailTemplate template, Object data) {
+        String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
         String templateName = template.getTemplateName();
 
         // TODO: DB 확정 후 제거. 그때는 아래 한 줄 주석 처리하고 actualTo = to 사용
         String actualTo = TEMP_OVERRIDE_TO;
 
-        log.info("[Mail] 템플릿 메일 발송 → to={} (actualTo={}), template={}, subject={}", to, actualTo, templateName, subject);
+        log.info("[Mail] 템플릿 메일 발송 → to={} (actualTo={}), template={}, subject={}", to, actualTo, templateName, resolvedSubject);
 
         try {
-            Context context = new Context(Locale.KOREAN);
-            context.setVariable("subject", subject);
-            context.setVariable(CONTEXT_VARIABLE_DATA, data);
+            String htmlBody = processTemplate(template, data, resolvedSubject);
+            sendMessage(List.of(actualTo), null, resolvedSubject, htmlBody);
+            log.info("[Mail] 발송 완료 → to={}", actualTo);
+        } catch (Exception e) {
+            log.error("[Mail] 메일 발송 실패. to={}, actualTo={}, template={}, subject={}", to, actualTo, templateName, resolvedSubject, e);
+        }
+    }
 
-            String htmlBody = templateEngine.process(templateName, context);
+    @Override
+    public void send(List<String> toList, List<String> ccList, MailTemplate template, Object data) {
+        send(toList, ccList, template.getSubject(), template, data);
+    }
 
+    @Override
+    public void send(List<String> toList, List<String> ccList, String subject, MailTemplate template, Object data) {
+        String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
+        String htmlBody = processTemplate(template, data, resolvedSubject);
+        List<String> validTo = filterValidEmails(toList);
+        if (validTo.isEmpty()) {
+            log.warn("[Mail] 유효한 수신자 없음. toList={}, template={}", toList, template.getTemplateName());
+            return;
+        }
+        List<String> validCc = ccList != null ? filterValidEmails(ccList) : null;
+        log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={}, template={}, subject={}", validTo, validCc, template.getTemplateName(), resolvedSubject);
+        sendMessage(validTo, validCc != null && !validCc.isEmpty() ? validCc : null, resolvedSubject, htmlBody);
+    }
+
+    @Override
+    public void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, MailTemplate template, Object data) {
+        sendToUserIds(toUserIdList, ccUserIdList, template.getSubject(), template, data);
+    }
+
+    @Override
+    public void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, String subject, MailTemplate template, Object data) {
+        List<Long> allIds = Stream.concat(
+                        (toUserIdList != null ? toUserIdList.stream() : Stream.empty()),
+                        (ccUserIdList != null ? ccUserIdList.stream() : Stream.empty()))
+                .distinct()
+                .toList();
+        Map<Long, String> userIdToEmail = resolveUserIdToEmailMap(allIds);
+        List<String> toEmails = mapUserIdsToEmails(toUserIdList, userIdToEmail);
+        List<String> ccEmails = ccUserIdList != null ? mapUserIdsToEmails(ccUserIdList, userIdToEmail) : null;
+        send(toEmails, ccEmails, subject, template, data);
+    }
+
+    /** 사용자 ID 목록 1회 조회 → userId → 이메일 맵 (이메일 없는 사용자 제외) */
+    private Map<Long, String> resolveUserIdToEmailMap(List<Long> userIdList) {
+        if (userIdList == null || userIdList.isEmpty()) {
+            return Map.of();
+        }
+        return userQueryPort.findAllById(userIdList).stream()
+                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank())
+                .collect(Collectors.toMap(User::getId, User::getEmail, (a, b) -> a));
+    }
+
+    /** userId 목록 순서대로 맵에서 이메일 추출 */
+    private List<String> mapUserIdsToEmails(List<Long> userIdList, Map<Long, String> userIdToEmail) {
+        if (userIdList == null || userIdList.isEmpty()) {
+            return List.of();
+        }
+        return userIdList.stream()
+                .map(userIdToEmail::get)
+                .filter(email -> email != null && !email.isBlank())
+                .toList();
+    }
+
+    private String processTemplate(MailTemplate template, Object data, String subject) {
+        Context context = new Context(Locale.KOREAN);
+        context.setVariable(SUBJECT, subject);
+        context.setVariable(CONTEXT_VARIABLE_DATA, data);
+        return templateEngine.process(template.getTemplateName(), context);
+    }
+
+    private List<String> filterValidEmails(List<String> emails) {
+        if (emails == null) {
+            return List.of();
+        }
+        return emails.stream()
+                .filter(e -> e != null && !e.isBlank())
+                .toList();
+    }
+
+    private void sendMessage(List<String> toList, List<String> ccList, String subject, String htmlBody) {
+        try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setTo(actualTo);
+            helper.setTo(toList.toArray(new String[0]));
+            if (ccList != null && !ccList.isEmpty()) {
+                helper.setCc(ccList.toArray(new String[0]));
+            }
             helper.setSubject(subject);
             helper.setText(htmlBody, true);
             mailSender.send(message);
-
-            log.info("[Mail] 발송 완료 → to={}", actualTo);
+            log.info("[Mail] 발송 완료 → to={}, cc={}", toList, ccList);
         } catch (Exception e) {
-            log.error("[Mail] 메일 발송 실패. to={}, actualTo={}, template={}, subject={}", to, actualTo, templateName, subject, e);
+            log.error("[Mail] 메일 발송 실패. to={}, cc={}, subject={}", toList, ccList, subject, e);
         }
     }
 }

@@ -30,6 +30,13 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("measureLevelCode") String measureLevelCode,
                         @Param("search") String search);
 
+        @Query("SELECT n FROM NodeMeasure n WHERE n.nodeBusinessId = :businessId " +
+                        "AND n.measureLevelCode IN :measureLevelCodes AND n.measureStatusCode = :measureStatusCode AND n.isActive = true")
+        List<NodeMeasure> findByNodeBusinessIdAndMeasureLevelCodeInAndMeasureStatusCodeAndIsActiveTrue(
+                        @Param("businessId") Long nodeBusinessId,
+                        @Param("measureLevelCodes") List<String> measureLevelCodes,
+                        @Param("measureStatusCode") String measureStatusCode);
+
         boolean existsByTrackingId(String trackingId);
 
         Optional<NodeMeasure> findByTrackingId(String trackingId);
