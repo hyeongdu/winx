@@ -1,11 +1,9 @@
 package com.lge.winx.biz.biznodes.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -19,13 +17,21 @@ import lombok.ToString;
 public class NodeTreeNodeDto {
     @Schema(description = "노드 ID", example = "1")
     private Long id;
+
     @Schema(description = "노드 유형", example = "business")
     private String nodeType;
+
     @Schema(description = "노드명", example = "DX Transformation")
     private String name;
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(description = "Measure 레벨 숫자(Measure 노드에서만 제공)", example = "1")
     private Integer measureLevel;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Measure trackingId(Measure 노드에서만 제공)", example = "M-0001")
+    private String trackingId;
+
     @Schema(description = "하위 노드")
     private List<NodeTreeNodeDto> children = new ArrayList<>();
 
@@ -36,10 +42,16 @@ public class NodeTreeNodeDto {
         dto.setName(name);
         return dto;
     }
-    
-    public static NodeTreeNodeDto ofMeasure(Long id, String nodeType, String name, Integer measureLevel) {
+
+    public static NodeTreeNodeDto ofMeasure(
+            Long id,
+            String nodeType,
+            String name,
+            Integer measureLevel,
+            String trackingId) {
         NodeTreeNodeDto dto = of(id, nodeType, name);
         dto.setMeasureLevel(measureLevel);
+        dto.setTrackingId(trackingId);
         return dto;
     }
 }
