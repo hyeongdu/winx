@@ -16,6 +16,9 @@ import com.lge.winx.mail.enums.MailTemplate;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 메일 발송 서비스 (SMTP)
@@ -35,6 +38,8 @@ import java.util.Locale;
 public class MailService implements SendTemplateMailUseCase {
 
     private static final String CONTEXT_VARIABLE_DATA = "data";
+
+    private static final String SUBJECT = "subject";
 
     /** DB 불명확 시 임시: 실제 수신자 대신 이 주소로 발송. 나중에 주석 처리 후 요청자(to) 사용 */
     private static final String TEMP_OVERRIDE_TO = "ifos.dev@gmail.com";
@@ -58,7 +63,7 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public void send(String to, MailTemplate template, Object data) {
-        send(to, null, template, data);
+        send(to, template.getSubject(), template, data);
     }
 
     @Override
@@ -82,7 +87,7 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public void send(List<String> toList, List<String> ccList, MailTemplate template, Object data) {
-        send(toList, ccList, null, template, data);
+        send(toList, ccList, template.getSubject(), template, data);
     }
 
     @Override
@@ -101,30 +106,46 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, MailTemplate template, Object data) {
-        sendToUserIds(toUserIdList, ccUserIdList, null, template, data);
+        sendToUserIds(toUserIdList, ccUserIdList, template.getSubject(), template, data);
     }
 
     @Override
     public void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, String subject, MailTemplate template, Object data) {
-        List<String> toEmails = resolveEmailsByUserIds(toUserIdList);
-        List<String> ccEmails = ccUserIdList != null ? resolveEmailsByUserIds(ccUserIdList) : null;
+        List<Long> allIds = Stream.concat(
+                        (toUserIdList != null ? toUserIdList.stream() : Stream.empty()),
+                        (ccUserIdList != null ? ccUserIdList.stream() : Stream.empty()))
+                .distinct()
+                .toList();
+        Map<Long, String> userIdToEmail = resolveUserIdToEmailMap(allIds);
+        List<String> toEmails = mapUserIdsToEmails(toUserIdList, userIdToEmail);
+        List<String> ccEmails = ccUserIdList != null ? mapUserIdsToEmails(ccUserIdList, userIdToEmail) : null;
         send(toEmails, ccEmails, subject, template, data);
     }
 
-    /** 사용자 ID 목록 → 이메일 목록 (이메일 없는 사용자 제외) */
-    private List<String> resolveEmailsByUserIds(List<Long> userIdList) {
+    /** 사용자 ID 목록 1회 조회 → userId → 이메일 맵 (이메일 없는 사용자 제외) */
+    private Map<Long, String> resolveUserIdToEmailMap(List<Long> userIdList) {
+        if (userIdList == null || userIdList.isEmpty()) {
+            return Map.of();
+        }
+        return userQueryPort.findAllById(userIdList).stream()
+                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank())
+                .collect(Collectors.toMap(User::getId, User::getEmail, (a, b) -> a));
+    }
+
+    /** userId 목록 순서대로 맵에서 이메일 추출 */
+    private List<String> mapUserIdsToEmails(List<Long> userIdList, Map<Long, String> userIdToEmail) {
         if (userIdList == null || userIdList.isEmpty()) {
             return List.of();
         }
-        return userQueryPort.findAllById(userIdList).stream()
-                .map(User::getEmail)
+        return userIdList.stream()
+                .map(userIdToEmail::get)
                 .filter(email -> email != null && !email.isBlank())
                 .toList();
     }
 
     private String processTemplate(MailTemplate template, Object data, String subject) {
         Context context = new Context(Locale.KOREAN);
-        context.setVariable("subject", subject);
+        context.setVariable(SUBJECT, subject);
         context.setVariable(CONTEXT_VARIABLE_DATA, data);
         return templateEngine.process(template.getTemplateName(), context);
     }
