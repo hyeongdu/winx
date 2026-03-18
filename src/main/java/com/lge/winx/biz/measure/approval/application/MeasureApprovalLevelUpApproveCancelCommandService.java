@@ -1,9 +1,12 @@
 package com.lge.winx.biz.measure.approval.application;
 
+import com.lge.winx.biz.alarm.application.dto.ApprovalCanceledAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.ApprovalCanceledAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -17,6 +20,7 @@ import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.common.enums.MeasureLogTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -47,6 +51,10 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
+    /** 승인 취소 알림(기존 UseCase·메시지 그대로) */
+    private final ApprovalCanceledAlarmNotifyUseCase approvalCanceledAlarmNotifyUseCase;
+    /** 승인 취소 메일 */
+    private final ApprovalRequestMailSender approvalRequestMailSender;
 
     @Override
     public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
@@ -175,6 +183,53 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
         if (nodeMeasureId != null) {
             nodeMeasureUpdateTimePort.updateTime(nodeMeasureId);
         }
+
+        notifyOwnerApprovalCanceled(approvalId, comment);
+    }
+
+    /** 승인 취소 시 Owner 알림 + 승인 취소 메일. */
+    private void notifyOwnerApprovalCanceled(Long approvalId, String comment) {
+        MeasureLevelApproval levelApproval = levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId)
+                .orElse(null);
+        if (levelApproval == null || levelApproval.getToMeasureLevelCode() == null
+                || levelApproval.getToMeasureLevelCode().isBlank()) {
+            log.warn("승인 취소 알림 생략: measure_level_approval 없음 approvalId={}", approvalId);
+            return;
+        }
+        MeasureLevelCode levelCode;
+        try {
+            levelCode = MeasureLevelCode.fromCode(levelApproval.getToMeasureLevelCode());
+        } catch (IllegalArgumentException e) {
+            log.warn("승인 취소 알림 생략: toMeasureLevelCode={} approvalId={}",
+                    levelApproval.getToMeasureLevelCode(), approvalId);
+            return;
+        }
+        MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId).orElse(null);
+        if (approval == null || approval.getNodeMeasureId() == null) {
+            return;
+        }
+        var measureOpt = nodeMeasureQueryPort.findById(approval.getNodeMeasureId());
+        if (measureOpt.isEmpty()) {
+            log.warn("승인 취소 알림 생략: Measure 없음 nodeMeasureId={}", approval.getNodeMeasureId());
+            return;
+        }
+        var measure = measureOpt.get();
+        Long ownerId = measure.getMeasureOwnerId();
+        if (ownerId != null) {
+            approvalCanceledAlarmNotifyUseCase.notify(ApprovalCanceledAlarmNotifyCommand.builder()
+                    .nodeBusinessId(measure.getNodeBusinessId())
+                    .nodeMeasureId(measure.getId())
+                    .measureTrackingId(measure.getTrackingId())
+                    .measureName(measure.getName())
+                    .measureLevelCode(levelCode)
+                    .receiverMeasureOwnerId(String.valueOf(ownerId))
+                    .build());
+        } else {
+            log.warn("승인 취소 알림 생략: Measure Owner 없음 measureId={}", measure.getId());
+        }
+
+        approvalRequestMailSender.sendLevelUpApprovalCanceledNotify(
+                measure, levelApproval.getToMeasureLevelCode(), comment);
     }
 
     /**

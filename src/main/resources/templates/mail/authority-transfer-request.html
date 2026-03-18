@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title th:text="${subject}"></title>
+</head>
+
+<body
+    style="margin:0;padding:0;background-color:#f0f2f5;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif;">
+
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0f2f5;padding:40px 0;">
+        <tr>
+            <td align="center">
+                <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+                    <tr>
+                        <td
+                            style="background:linear-gradient(135deg,#276749 0%,#1c4532 100%);border-radius:16px 16px 0 0;padding:28px 40px 32px 40px;">
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;">
+                                <tr>
+                                    <td>
+                                        <span style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">LG</span><span
+                                            style="font-size:22px;font-weight:400;color:rgba(255,255,255,0.65);"> WinX</span>
+                                        &nbsp;
+                                        <span
+                                            style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.18);padding:4px 10px;border-radius:20px;letter-spacing:0.5px;">TRANSFER</span>
+                                    </td>
+                                </tr>
+                            </table>
+                            <p style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;margin:0 0 4px 0;">권한 이관 요청</p>
+                            <p style="font-size:13px;color:rgba(255,255,255,0.7);margin:0;">Measure Owner 권한 이관 승인이 요청되었습니다.</p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td
+                            style="background:#ffffff;padding:40px;border-left:1px solid #e8e8e8;border-right:1px solid #e8e8e8;">
+
+                            <p style="font-size:15px;color:#333;line-height:1.8;margin:0 0 20px 0;">
+                                <strong th:text="${data.measureName != null ? data.measureName : '-'}"
+                                    style="color:#1c4532;font-weight:700;"></strong>
+                                <span> 권한 이관 요청이 있습니다.</span>
+                            </p>
+
+                            <p style="font-size:11px;font-weight:700;color:#276749;letter-spacing:1px;text-transform:uppercase;margin:0 0 8px 0;">이관 대상</p>
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                                style="border:1px solid #ebebeb;border-radius:10px;overflow:hidden;margin-bottom:20px;background:#f0fff4;">
+                                <tr>
+                                    <td style="padding:14px 18px;font-size:14px;color:#1a202c;font-weight:600;"
+                                        th:text="${data.transferTargetName != null and !data.transferTargetName.isEmpty() ? data.transferTargetName : '-'}"></td>
+                                </tr>
+                            </table>
+
+                            <p style="font-size:11px;font-weight:700;color:#276749;letter-spacing:1px;text-transform:uppercase;margin:0 0 8px 0;">사유 (이관 사유)</p>
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                                style="border:1px solid #ebebeb;border-radius:10px;overflow:hidden;margin-bottom:28px;background:#f7fafc;">
+                                <tr>
+                                    <td style="padding:16px 18px;font-size:14px;color:#333;line-height:1.7;white-space:pre-wrap;"
+                                        th:text="${data.transferReasonComment != null and !data.transferReasonComment.isEmpty() ? data.transferReasonComment : '-'}"></td>
+                                </tr>
+                            </table>
+
+                            <p style="font-size:11px;font-weight:700;color:#276749;letter-spacing:1px;text-transform:uppercase;margin:0 0 12px 0;">승인 처리</p>
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">
+                                <tr>
+                                    <td align="center">
+                                        <a th:href="${data.myApprovalsLink}"
+                                            th:if="${data.myApprovalsLink != null and !data.myApprovalsLink.isEmpty()}"
+                                            style="display:inline-block;background:#276749;color:#ffffff !important;font-size:14px;font-weight:600;padding:14px 32px;border-radius:8px;text-decoration:none;">My Approvals</a>
+                                        <span th:if="${data.myApprovalsLink == null or data.myApprovalsLink.isEmpty()}"
+                                            style="font-size:13px;color:#888;">My Approvals 화면에서 처리해 주세요. (링크 미설정)</span>
+                                    </td>
+                                </tr>
+                            </table>
+
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td
+                            style="background:#fafafa;border:1px solid #e8e8e8;border-top:none;border-radius:0 0 16px 16px;padding:20px 40px;text-align:center;">
+                            <p style="font-size:13px;font-weight:600;color:#999;margin:0 0 6px 0;">LG WinX</p>
+                            <p style="font-size:12px;color:#bbb;line-height:1.8;margin:0;">본 메일은 LG WinX 시스템에서 자동 발송된 메일입니다.</p>
+                            <p style="font-size:12px;color:#ccc;margin:8px 0 0 0;">© 2026 LG Electronics. All rights reserved.</p>
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
+
+</body>
+
+</html>

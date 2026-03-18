@@ -100,8 +100,11 @@ public class MailService implements SendTemplateMailUseCase {
             return;
         }
         List<String> validCc = ccList != null ? filterValidEmails(ccList) : null;
-        log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={}, template={}, subject={}", validTo, validCc, template.getTemplateName(), resolvedSubject);
-        sendMessage(validTo, validCc != null && !validCc.isEmpty() ? validCc : null, resolvedSubject, htmlBody);
+        // TODO: DB 확정 후 제거. 단건 send(String)과 동일하게 임시 수신자 1곳으로만 발송(일배치·To+CC 메일 포함)
+        String actualTo = TEMP_OVERRIDE_TO;
+        log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={} (actualTo={} 단일발송), template={}, subject={}",
+                validTo, validCc, actualTo, template.getTemplateName(), resolvedSubject);
+        sendMessage(List.of(actualTo), null, resolvedSubject, htmlBody);
     }
 
     @Override

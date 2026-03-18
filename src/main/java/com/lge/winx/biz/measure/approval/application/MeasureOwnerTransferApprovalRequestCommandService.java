@@ -22,6 +22,7 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.LinkedHashSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -85,8 +86,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
         saveOwnerTransferSystemLog(measure);
         // PMO에게 권한 이관 요청 알림
         notifyOwnerTransferRequestAlarm(measure, toOwnerId, comment, pmoId);
-        // 결재자(PMO)에게 승인 요청 메일 발송
-        sendOwnerTransferApprovalMail(measure, requesterId, pmoId);
+        approvalRequestMailSender.sendAuthorityTransferRequestNotify(measure, toOwnerId, comment);
     }
 
     /** measure_approval + owner_transfer_detail 생성 */
@@ -140,11 +140,6 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
                 .comment(comment)
                 .receiverPmoId(String.valueOf(pmoId))
                 .build());
-    }
-
-    /** 결재자(PMO)에게 권한 이관 승인 요청 메일 발송 */
-    private void sendOwnerTransferApprovalMail(NodeMeasure measure, String requesterId, Long pmoId) {
-        approvalRequestMailSender.send(pmoId, requesterId, measure.getName(), ComApprovalTypeCode.AUTHORITY_TRANSFER);
     }
 
     /** Transfer 전용: IL0/IL4 불가, Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능. */

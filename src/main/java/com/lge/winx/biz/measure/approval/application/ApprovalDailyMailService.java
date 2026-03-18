@@ -59,25 +59,21 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
     /** 건당 1통 메일 (일배치는 레벨상향만 대상, 초기 요청과 동일 To/CC/제목) */
     private void sendMailPerItem(List<PendingApprovalItem> pendingApprovals) {
         for (PendingApprovalItem item : pendingApprovals) {
-            try {
-                if (item.getToMeasureLevelCode() == null || item.getToMeasureLevelCode().isBlank()) {
-                    log.warn("[ApprovalDailyMail] toMeasureLevelCode missing, skip mail. measureApprovalId={}", item.getMeasureApprovalId());
-                    continue;
-                }
-                LevelApprovalProcess process = LevelApprovalProcess.fromLevelCode(item.getToMeasureLevelCode());
-                if (process == null) {
-                    log.warn("[ApprovalDailyMail] LevelApprovalProcess not found for code={}, skip mail. measureApprovalId={}", item.getToMeasureLevelCode(), item.getMeasureApprovalId());
-                    continue;
-                }
-                NodeMeasure measure = nodeMeasureQueryPort.findById(item.getNodeMeasureId()).orElse(null);
-                if (measure == null) {
-                    log.warn("[ApprovalDailyMail] NodeMeasure not found, skip mail. nodeMeasureId={}", item.getNodeMeasureId());
-                    continue;
-                }
-                approvalRequestMailSender.sendLevelUpApprovalRequest(measure, item.getRequesterId(), process);
-            } catch (Exception e) {
-                log.error("[ApprovalDailyMail] Failed to send mail for approvalId={}", item.getMeasureApprovalId(), e);
+            if (item.getToMeasureLevelCode() == null || item.getToMeasureLevelCode().isBlank()) {
+                log.warn("[ApprovalDailyMail] toMeasureLevelCode missing, skip mail. measureApprovalId={}", item.getMeasureApprovalId());
+                continue;
             }
+            LevelApprovalProcess process = LevelApprovalProcess.fromLevelCode(item.getToMeasureLevelCode());
+            if (process == null) {
+                log.warn("[ApprovalDailyMail] LevelApprovalProcess not found for code={}, skip mail. measureApprovalId={}", item.getToMeasureLevelCode(), item.getMeasureApprovalId());
+                continue;
+            }
+            NodeMeasure measure = nodeMeasureQueryPort.findById(item.getNodeMeasureId()).orElse(null);
+            if (measure == null) {
+                log.warn("[ApprovalDailyMail] NodeMeasure not found, skip mail. nodeMeasureId={}", item.getNodeMeasureId());
+                continue;
+            }
+            approvalRequestMailSender.sendLevelUpApprovalRequest(measure, item.getRequesterId(), process);
         }
     }
 
@@ -106,11 +102,7 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
                         .receiverId(String.valueOf(approverId))
                         .regId(SYSTEM_ID)
                         .build();
-                try {
-                    approvalReminderAlarmNotifyUseCase.notify(command);
-                } catch (Exception e) {
-                    log.error("[ApprovalDailyMail] Failed to send reminder alarm to approverId={}, nodeBusinessId={}", approverId, nodeBusinessId, e);
-                }
+                approvalReminderAlarmNotifyUseCase.notify(command);
             });
         });
     }

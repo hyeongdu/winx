@@ -54,7 +54,42 @@ public enum MailTemplate {
             "mail/level-up-approval-complete",
             "[LG WinX] 레벨 상향 승인 완료",
             "data",
-            "레벨 상향 승인 완료 메일");
+            "레벨 상향 승인 완료 메일"),
+
+    /** 레벨 상향 재검토 요청 (2.3: 반려 시, To=Owner, CC=Controller·ML·PMO) */
+    LEVEL_UP_RE_REVIEW_REQUEST(
+            "mail/level-up-re-review-request",
+            "[LG WinX] 재검토 요청",
+            "data",
+            "레벨 상향 재검토 요청 메일"),
+
+    /** 레벨 상향 승인 취소 (IL2 순차: 선행 승인 철회, To=Owner, CC=Controller·ML·PMO) */
+    LEVEL_UP_APPROVAL_CANCELED(
+            "mail/level-up-approval-canceled",
+            "[LG WinX] 승인 취소",
+            "data",
+            "레벨 상향 승인 취소 메일"),
+
+    /** Drop 승인 요청 (3.1: To=Controller·ML·PMO, 참조 없음) */
+    DROP_REQUEST(
+            "mail/drop-request",
+            "[LG WinX] Drop 요청",
+            "data",
+            "Drop 승인 요청 메일"),
+
+    /** 권한 이관 승인 요청 (4.1: To=PMO, CC=Controller·Module Leader) */
+    AUTHORITY_TRANSFER_REQUEST(
+            "mail/authority-transfer-request",
+            "[LG WinX] 권한 이관 요청",
+            "data",
+            "권한 이관 승인 요청 메일"),
+
+    /** 권한 이관 승인 완료 (4.2: To=기존 Owner·신규 Owner, CC=Controller·ML·PMO) */
+    AUTHORITY_TRANSFER_APPROVAL_COMPLETE(
+            "mail/authority-transfer-approval-complete",
+            "[LG WinX] 권한 이관 승인 완료",
+            "data",
+            "권한 이관 승인 완료 메일");
 
     private final String templateName;
     private final String subject;

@@ -74,8 +74,7 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
         saveDropSystemLog(measure);
         // PMO에게 Drop 요청 알림 (앱 내 알림)
         notifyDropRequestAlarm(measure, dropReason, pmoId);
-        // 결재자(PMO)에게 DROP 승인 요청 메일 발송
-        sendDropApprovalMail(measure, requesterId, pmoId);
+        approvalRequestMailSender.sendDropRequestNotify(measure, dropReason);
 
         // 승인 요청 처리 결과 반환
         return NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
@@ -130,11 +129,6 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
                 .comment(dropReason)
                 .receiverPmoId(String.valueOf(pmoId))
                 .build());
-    }
-
-    /** 결재자(PMO)에게 DROP 승인 요청 메일 발송 (공통 컴포넌트) */
-    private void sendDropApprovalMail(NodeMeasure measure, String requesterId, Long pmoId) {
-        approvalRequestMailSender.send(pmoId, requesterId, measure.getName(), ComApprovalTypeCode.DROP);
     }
 
     /** Drop 전용: IL0/IL4 불가, Measure Owner 또는 해당 사업 PMO·Admin만 요청 가능. */

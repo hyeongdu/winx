@@ -1,8 +1,11 @@
 package com.lge.winx.biz.measure.approval.application;
 
+import com.lge.winx.biz.alarm.application.dto.RecheckRequestAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.RecheckRequestAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
@@ -10,11 +13,13 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUp
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.common.enums.MeasureLogTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -39,6 +44,10 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
+    /** 반려 = 재검토: Owner에게 재검토 요청 알림만 ({@link RecheckRequestAlarmNotifyUseCase}) */
+    private final RecheckRequestAlarmNotifyUseCase recheckRequestAlarmNotifyUseCase;
+    /** 2.3 재검토 요청 메일 */
+    private final ApprovalRequestMailSender approvalRequestMailSender;
 
     /**
      * 레벨상향 반려 일괄 처리.
@@ -137,6 +146,58 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
                 ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.LEVEL_UP_RE_REVIEW.getCode(),
                 comment);
+
+        notifyOwnerReReviewAndSendMail(approvalId, approval, comment);
+    }
+
+    /**
+     * 2.3 재검토: Owner 알림 + 메일(To=Owner, CC=Controller·ML·PMO).
+     * {@code measure_level_approval.to_measure_level_code} 기준으로 ILn 표기.
+     */
+    private void notifyOwnerReReviewAndSendMail(Long approvalId, MeasureApproval approval, String comment) {
+        Long nodeMeasureId = approval.getNodeMeasureId();
+        if (nodeMeasureId == null) {
+            log.warn("레벨상향 반려 알림/메일 생략: nodeMeasureId 없음 approvalId={}", approvalId);
+            return;
+        }
+        String toMeasureLevelCode = levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId)
+                .map(MeasureLevelApproval::getToMeasureLevelCode)
+                .filter(c -> c != null && !c.isBlank())
+                .orElse(null);
+        if (toMeasureLevelCode == null) {
+            log.warn("레벨상향 반려 알림/메일 생략: measure_level_approval 또는 to_measure_level_code 없음 approvalId={}", approvalId);
+            return;
+        }
+        MeasureLevelCode levelCode;
+        try {
+            levelCode = MeasureLevelCode.fromCode(toMeasureLevelCode);
+        } catch (IllegalArgumentException e) {
+            log.warn("레벨상향 반려 알림/메일 생략: 알 수 없는 toMeasureLevelCode={} approvalId={}", toMeasureLevelCode, approvalId);
+            return;
+        }
+
+        var measureOpt = nodeMeasureQueryPort.findById(nodeMeasureId);
+        if (measureOpt.isEmpty()) {
+            log.warn("레벨상향 반려 알림/메일 생략: Measure 없음 nodeMeasureId={}", nodeMeasureId);
+            return;
+        }
+        var measure = measureOpt.get();
+        Long ownerId = measure.getMeasureOwnerId();
+        if (ownerId != null) {
+            recheckRequestAlarmNotifyUseCase.notify(RecheckRequestAlarmNotifyCommand.builder()
+                    .nodeBusinessId(measure.getNodeBusinessId())
+                    .nodeMeasureId(measure.getId())
+                    .measureTrackingId(measure.getTrackingId())
+                    .measureName(measure.getName())
+                    .measureLevelCode(levelCode)
+                    .receiverMeasureOwnerId(String.valueOf(ownerId))
+                    .comment(comment != null ? comment : "")
+                    .build());
+        } else {
+            log.warn("레벨상향 반려 알림 생략: Measure Owner 없음 measureId={}", measure.getId());
+        }
+
+        approvalRequestMailSender.sendLevelUpReReviewRequest(measure, toMeasureLevelCode, comment);
     }
 
     private ApproverCommandValidationErrorResponse toValidationErrorResponse(Long approvalId) {

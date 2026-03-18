@@ -381,26 +381,18 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         MeasureLevelCode levelCode = MeasureLevelCode.fromCode(toMeasureLevelCode);
         Long ownerId = measure.getMeasureOwnerId();
         if (ownerId != null) {
-            try {
-                approvalCompleteAlarmNotifyUseCase.notify(ApprovalCompleteAlarmNotifyCommand.builder()
-                        .nodeBusinessId(measure.getNodeBusinessId())
-                        .nodeMeasureId(measure.getId())
-                        .measureTrackingId(measure.getTrackingId())
-                        .measureName(measure.getName())
-                        .measureLevelCode(levelCode)
-                        .receiverMeasureOwnerId(String.valueOf(ownerId))
-                        .build());
-            } catch (Exception e) {
-                log.error("레벨상향 승인 완료 알림 적재 실패 approvalId={} measureId={}", approvalId, measure.getId(), e);
-            }
+            approvalCompleteAlarmNotifyUseCase.notify(ApprovalCompleteAlarmNotifyCommand.builder()
+                    .nodeBusinessId(measure.getNodeBusinessId())
+                    .nodeMeasureId(measure.getId())
+                    .measureTrackingId(measure.getTrackingId())
+                    .measureName(measure.getName())
+                    .measureLevelCode(levelCode)
+                    .receiverMeasureOwnerId(String.valueOf(ownerId))
+                    .build());
         } else {
             log.warn("레벨상향 승인 완료 알림 생략: Measure Owner 없음 measureId={}", measure.getId());
         }
 
-        try {
-            approvalRequestMailSender.sendLevelUpApprovalComplete(measure, toMeasureLevelCode);
-        } catch (Exception e) {
-            log.error("레벨상향 승인 완료 메일 발송 실패 approvalId={} measureId={}", approvalId, measure.getId(), e);
-        }
+        approvalRequestMailSender.sendLevelUpApprovalComplete(measure, toMeasureLevelCode);
     }
 }

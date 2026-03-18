@@ -66,4 +66,3 @@ public class AuthorityTransferRequestAlarmNotifyService implements AuthorityTran
                 .build());
     }
 }
-
