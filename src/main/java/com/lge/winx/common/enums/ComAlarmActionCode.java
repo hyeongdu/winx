@@ -14,7 +14,6 @@ public enum ComAlarmActionCode {
     APPROVAL_REQUEST("01", "승인 요청", "Approval Request"),
     APPROVAL_COMPLETE("02", "승인 완료", "Approval Complete"),
     RECHECK_REQUEST("03", "재검토 요청", "Recheck Request"),
-    APPROVAL_REJECTED("04", "승인 반려", "Approval Rejected"),
     APPROVAL_CANCELED("05", "승인 취소", "Approval Canceled"),
     DROP_REQUEST("06", "Drop 요청", "Drop Request"),
     DROP_APPROVAL("07", "Drop 승인", "Drop Approval"),
