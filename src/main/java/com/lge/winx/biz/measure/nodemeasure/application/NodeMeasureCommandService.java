@@ -1,6 +1,8 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
+import com.lge.winx.biz.biznodes.application.dto.InitiativeOwnerContextDto;
+import com.lge.winx.biz.biznodes.application.port.shared.InitiativeOwnerContextQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
@@ -46,6 +48,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     private final MeasureLogCommandPort measureLogCommandPort;
     private final TrackingIdGenerator trackingIdGenerator;
     private final TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
+    private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
@@ -57,9 +60,17 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
         // Initiative 하위에서는 Measure Name 중복이 안됨
         validateDuplicateMeasureName(request);
 
+        // 클라이언트가 initiativeId를 보낸 경우(TMP 보정 아님)에만 Initiative staffing을 Measure로 이관
+        boolean initiativeIdFromClient = request.getInitiativeId() != null;
+
         // Initiative ID가 없으면 TMP 이동
         // 있으면 해당  트리 구조 검증
         resolveInitiativeContext(request);
+
+        // 있다면, 권한 상속
+        if (initiativeIdFromClient) {
+            applyInitiativeStaffingToRequest(request);
+        }
 
         String trackingId = trackingIdGenerator.generate();
 
@@ -160,5 +171,15 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
             log.info("Validation failed: expected={}, actual={}", expected, actual);
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
+    }
+
+    /** Initiative에 배정된 PMO/리더/컨트롤러/코치를 Measure 생성 요청에 반영 (measureOwnerId는 요청값 유지) */
+    private void applyInitiativeStaffingToRequest(CreateNodeMeasureRequest request) {
+        InitiativeOwnerContextDto ownerContext = initiativeOwnerContextQueryUseCase.getOwnerContext(
+                request.getInitiativeId());
+        request.setPmoId(ownerContext.getPmoId());
+        request.setModuleLeaderId(ownerContext.getModuleLeaderId());
+        request.setModuleControllerId(ownerContext.getModuleControllerId());
+        request.setBoardCoachId(ownerContext.getBoardCoachId());
     }
 }

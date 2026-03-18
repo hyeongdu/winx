@@ -118,33 +118,31 @@ public class ApprovalRequestMailSender {
     }
 
     /**
-     * 레벨 상향 승인 요청 메일 발송 (2.1 승인 요청 규격).
-     * IL1: To=PMO, CC=Controller·Module Leader / IL2~IL4: To=Controller, CC=Module Leader·PMO.
-     * 제목: [LG WinX] [TRACKING_ID] ILn 승인 요청.
+     * 레벨 상향 승인 요청 메일 (2.1).
+     * To=해당 단계 실제 승인자 1인만, 참조 없음.
      */
-    public void sendLevelUpApprovalRequest(NodeMeasure measure, String requesterId, LevelApprovalProcess process) {
-        List<Long> toUserIds = resolveLevelUpToUserIds(measure, process);
-        List<Long> ccUserIds = resolveLevelUpCcUserIds(measure, process);
-        if (toUserIds.isEmpty()) {
-            log.warn("[Mail] 레벨상향 승인 요청 메일 발송 생략: To 수신자 없음. measureId={}, process={}", measure.getId(), process.getLevelName());
+    public void sendLevelUpApprovalRequest(NodeMeasure measure, String requesterId, LevelApprovalProcess process,
+                                           Long currentApproverUserId) {
+        if (currentApproverUserId == null) {
+            log.warn("[Mail] 레벨상향 승인 요청 메일 생략: 승인자 없음 measureId={}, process={}", measure.getId(), process.getLevelName());
             return;
         }
+        List<Long> toUserIds = List.of(currentApproverUserId);
         String subject = LEVEL_UP_MAIL_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + LEVEL_UP_MAIL_SUBJECT_SUFFIX;
         String levelStageDescription = process.getStageDescription();
         String myApprovalsLink = (appBaseUrl != null && !appBaseUrl.isBlank()) ? appBaseUrl.trim() : null;
 
         Set<Long> userIdsForNames = new HashSet<>(toUserIds);
-        userIdsForNames.addAll(ccUserIds);
         Long requesterIdLong = UserIdParseUtil.parseLongOrNull(requesterId);
         if (requesterIdLong != null) {
             userIdsForNames.add(requesterIdLong);
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIdsForNames).stream()
                 .collect(Collectors.toMap(User::getId, u -> u));
-        User firstToUser = toUserIds.isEmpty() ? null : userMap.get(toUserIds.get(0));
+        User approverUser = userMap.get(currentApproverUserId);
         User requester = requesterIdLong != null ? userMap.get(requesterIdLong) : null;
-        String recipientName = firstToUser != null && firstToUser.getName() != null && !firstToUser.getName().isBlank()
-                ? firstToUser.getName() : LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME;
+        String recipientName = approverUser != null && approverUser.getName() != null && !approverUser.getName().isBlank()
+                ? approverUser.getName() : LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME;
         String requesterName = requester != null && requester.getName() != null && !requester.getName().isBlank()
                 ? requester.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
@@ -157,7 +155,7 @@ public class ApprovalRequestMailSender {
                 .myApprovalsLink(myApprovalsLink)
                 .trackingId(measure.getTrackingId())
                 .build();
-        sendTemplateMailUseCase.sendToUserIds(toUserIds, ccUserIds.isEmpty() ? null : ccUserIds, subject, MailTemplate.LEVEL_UP_APPROVAL_REQUEST, dto);
+        sendTemplateMailUseCase.sendToUserIds(toUserIds, null, subject, MailTemplate.LEVEL_UP_APPROVAL_REQUEST, dto);
     }
 
     /**
@@ -329,25 +327,12 @@ public class ApprovalRequestMailSender {
 
     /**
      * Drop 승인 요청 메일 (3.1).
-     * To=Controller·Module Leader·PMO(이메일 있는 사용자만, 중복 제거), 참조 없음.
-     * 제목: {@code [LG WinX] [TRACKING_ID] Drop 요청}.
+     * To=결재자(PMO) 1인만, 참조 없음.
      */
     public void sendDropRequestNotify(NodeMeasure measure, String dropReason) {
-        LinkedHashSet<Long> toIds = new LinkedHashSet<>();
-        Long ctrl = MeasureApproverRole.CONTROLLER.getApproverId(measure);
-        Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
-        Long pmo = MeasureApproverRole.PMO.getApproverId(measure);
-        if (ctrl != null) {
-            toIds.add(ctrl);
-        }
-        if (ml != null) {
-            toIds.add(ml);
-        }
-        if (pmo != null) {
-            toIds.add(pmo);
-        }
-        if (toIds.isEmpty()) {
-            log.warn("[Mail] Drop 요청 메일 생략: Controller·ML·PMO 수신자 없음 measureId={}", measure.getId());
+        Long pmoId = MeasureApproverRole.PMO.getApproverId(measure);
+        if (pmoId == null) {
+            log.warn("[Mail] Drop 요청 메일 생략: PMO 없음 measureId={}", measure.getId());
             return;
         }
         String trackingId = measure.getTrackingId() != null && !measure.getTrackingId().isBlank()
@@ -362,28 +347,18 @@ public class ApprovalRequestMailSender {
                 .dropReasonComment(reason)
                 .myApprovalsLink(myApprovalsLink)
                 .build();
-        sendTemplateMailUseCase.sendToUserIds(new ArrayList<>(toIds), null, subject, MailTemplate.DROP_REQUEST, dto);
+        sendTemplateMailUseCase.sendToUserIds(List.of(pmoId), null, subject, MailTemplate.DROP_REQUEST, dto);
     }
 
     /**
      * 권한 이관 승인 요청 메일 (4.1).
-     * To=PMO, CC=Controller·Module Leader(PMO와 동일인 제외).
-     * 제목: {@code [LG WinX] [TRACKING_ID] 권한 이관 요청}.
+     * To=결재자(PMO) 1인만, 참조 없음.
      */
     public void sendAuthorityTransferRequestNotify(NodeMeasure measure, Long toOwnerUserId, String comment) {
         Long pmoId = MeasureApproverRole.PMO.getApproverId(measure);
         if (pmoId == null) {
             log.warn("[Mail] 권한 이관 요청 메일 생략: PMO 없음 measureId={}", measure.getId());
             return;
-        }
-        List<Long> ccIds = new ArrayList<>();
-        Long ctrl = MeasureApproverRole.CONTROLLER.getApproverId(measure);
-        Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
-        if (ctrl != null && !ctrl.equals(pmoId)) {
-            ccIds.add(ctrl);
-        }
-        if (ml != null && !ml.equals(pmoId) && !ccIds.contains(ml)) {
-            ccIds.add(ml);
         }
         String trackingId = measure.getTrackingId() != null && !measure.getTrackingId().isBlank()
                 ? measure.getTrackingId()
@@ -407,8 +382,7 @@ public class ApprovalRequestMailSender {
                 .transferReasonComment(reason)
                 .myApprovalsLink(myApprovalsLink)
                 .build();
-        List<Long> ccList = ccIds.isEmpty() ? null : ccIds;
-        sendTemplateMailUseCase.sendToUserIds(List.of(pmoId), ccList, subject, MailTemplate.AUTHORITY_TRANSFER_REQUEST, dto);
+        sendTemplateMailUseCase.sendToUserIds(List.of(pmoId), null, subject, MailTemplate.AUTHORITY_TRANSFER_REQUEST, dto);
     }
 
     /**
@@ -473,30 +447,6 @@ public class ApprovalRequestMailSender {
             base = base.substring(0, base.length() - 1);
         }
         return base + "/measure/" + nodeMeasureId + "/process";
-    }
-
-    /** IL1: To=PMO / IL2~IL4: To=Controller */
-    private static List<Long> resolveLevelUpToUserIds(NodeMeasure measure, LevelApprovalProcess process) {
-        Long id = process.getSequence().get(0).getApproverId(measure);
-        return id != null ? List.of(id) : List.of();
-    }
-
-    /** IL1: CC=Controller, Module Leader / IL2~IL4: CC=Module Leader, PMO (null 제외) */
-    private static List<Long> resolveLevelUpCcUserIds(NodeMeasure measure, LevelApprovalProcess process) {
-        if (process == LevelApprovalProcess.IL1) {
-            List<Long> cc = new ArrayList<>();
-            Long c = MeasureApproverRole.CONTROLLER.getApproverId(measure);
-            Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
-            if (c != null) cc.add(c);
-            if (ml != null) cc.add(ml);
-            return cc;
-        }
-        List<Long> cc = new ArrayList<>();
-        Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
-        Long pmo = MeasureApproverRole.PMO.getApproverId(measure);
-        if (ml != null) cc.add(ml);
-        if (pmo != null) cc.add(pmo);
-        return cc;
     }
 
     /**
