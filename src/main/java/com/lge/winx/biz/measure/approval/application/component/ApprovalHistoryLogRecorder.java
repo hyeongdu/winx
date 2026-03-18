@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.approval.application;
+package com.lge.winx.biz.measure.approval.application.component;
 
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
@@ -7,15 +7,15 @@ import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.MeasureLogTypeCode;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 /**
  * 승인 관련 행위(요청/승인/반려/취소 등) 발생 시 measure_approval_history + measure_log 기록.
- * API와 직접 연동되지 않고 approval 내부에서만 사용.
+ * API와 직접 연동되지 않고 approval application 내부에서만 사용하는 공통 컴포넌트.
  */
-@Service
+@Component
 @RequiredArgsConstructor
-public class MeasureApprovalHistoryLogCommandService {
+public class ApprovalHistoryLogRecorder {
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureLogCommandPort measureLogCommandPort;

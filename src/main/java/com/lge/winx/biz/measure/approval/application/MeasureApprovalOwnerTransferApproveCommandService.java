@@ -1,8 +1,12 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.biz.alarm.application.dto.AuthorityTransferApprovalAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.AuthorityTransferApprovalAlarmNotifyUseCase;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferApproveUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -40,12 +44,14 @@ public class MeasureApprovalOwnerTransferApproveCommandService implements Measur
 
     private final MeasureApprovalApproverCommandService approverCommandService;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalOwnerTransferQueryPort ownerTransferQueryPort;
     private final MeasureOwnerChangeUseCase measureOwnerChangeUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
+    private final AuthorityTransferApprovalAlarmNotifyUseCase authorityTransferApprovalAlarmNotifyUseCase;
+    private final ApprovalRequestMailSender approvalRequestMailSender;
 
     @Override
     public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
@@ -88,14 +94,30 @@ public class MeasureApprovalOwnerTransferApproveCommandService implements Measur
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
         String measureLevelCodeAtLog = approval.getMeasureLevelCode();
 
+        var measure = nodeMeasureQueryPort.findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
+        Long fromOwnerId = measure.getMeasureOwnerId();
+
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         measureApprovalCommandPort.updateApprovalAsApproved(approvalId);
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId, currentApprover.getId(), nodeMeasureId,
                 ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), ComApprovalLogTypeCode.APPROVED.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.TRANSFER_APPROVED.getCode(), null);
         measureOwnerChangeUseCase.changeMeasureOwner(nodeMeasureId, toOwnerId);
+
+        if (fromOwnerId != null) {
+            authorityTransferApprovalAlarmNotifyUseCase.notify(AuthorityTransferApprovalAlarmNotifyCommand.builder()
+                    .nodeBusinessId(measure.getNodeBusinessId())
+                    .nodeMeasureId(measure.getId())
+                    .measureTrackingId(measure.getTrackingId())
+                    .measureName(measure.getName())
+                    .toOwnerId(toOwnerId)
+                    .receiverFromOwnerId(String.valueOf(fromOwnerId))
+                    .build());
+        }
+        approvalRequestMailSender.sendAuthorityTransferApprovalComplete(measure, fromOwnerId, toOwnerId);
     }
 
     /**

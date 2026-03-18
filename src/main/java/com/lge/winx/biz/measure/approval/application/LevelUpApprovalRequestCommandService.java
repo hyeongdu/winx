@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.alarm.application.dto.ApprovalRequestAlarmNotifyCommand;
 import com.lge.winx.biz.alarm.application.port.ApprovalRequestAlarmNotifyUseCase;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.dto.LevelUpApprovalRequestCommand;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
@@ -42,7 +43,7 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final NodeMeasureValidationUseCase measureValidationUseCase;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final ProcessRequestSystemLogUseCase processRequestSystemLogUseCase;
     private final ApprovalRequestAlarmNotifyUseCase approvalRequestAlarmNotifyUseCase;
@@ -84,8 +85,8 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
         saveLevelUpSystemLog(measure, fromLevel);
         // 승인자에게 레벨상향 요청 알림
         notifyLevelUpRequestAlarm(measure, toCode, firstApproverId);
-        // 승인자에게 레벨상향 승인 요청 메일 발송
-        sendLevelUpApprovalMail(measure, userId, firstApproverId);
+        // 승인자에게 레벨상향 승인 요청 메일 발송 (To/CC/제목 규격: IL1=PMO+CC, IL2~IL4=Controller+CC)
+        sendLevelUpApprovalMail(measure, userId, process);
 
         // 승인 요청 처리 결과 반환
         return NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
@@ -126,7 +127,7 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
 
     /** 히스토리 기록 + 과제 update_time 갱신 */
     private void recordLevelUpHistoryAndUpdateTime(NodeMeasure measure, Long measureApprovalId, Long measureApproverId, String comment) {
-        approvalHistoryLogService.recordLevelUpRequestHistoryAndLog(
+        approvalHistoryLogRecorder.recordLevelUpRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measure.getId(), measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measure.getId());
     }
@@ -152,9 +153,9 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
                 .build());
     }
 
-    /** 결재자에게 레벨상향 승인 요청 메일 발송 */
-    private void sendLevelUpApprovalMail(NodeMeasure measure, String requesterId, Long firstApproverId) {
-        approvalRequestMailSender.send(firstApproverId, requesterId, measure.getName(), ComApprovalTypeCode.LEVEL_UP);
+    /** 결재자에게 레벨상향 승인 요청 메일 발송 (2.1 규격: To/CC/제목·본문) */
+    private void sendLevelUpApprovalMail(NodeMeasure measure, String requesterId, LevelApprovalProcess process) {
+        approvalRequestMailSender.sendLevelUpApprovalRequest(measure, requesterId, process);
     }
 
     /** 외부에서 받은 레벨 코드(00~03)를 enum으로 변환. IL4(04)는 from으로 불가. */

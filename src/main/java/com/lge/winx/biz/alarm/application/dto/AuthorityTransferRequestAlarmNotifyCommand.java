@@ -11,11 +11,10 @@ import lombok.Getter;
 public class AuthorityTransferRequestAlarmNotifyCommand {
 
     private final Long nodeBusinessId;
-    private final Long nodeMeasureId;    // Measure PK (id)
-    private final String measureTrackingId;     // Measure Tracking ID (예: M00001)
+    private final Long nodeMeasureId;
+    private final String measureTrackingId;
     private final String measureName;
-    private final Long toOwnerId;         // 이관 대상자 ID
-    private final String comment;         // 이관 사유
-    private final String receiverPmoId;   // 수신자 (PMO) ID
+    private final Long toOwnerId;
+    private final String comment;
+    private final String receiverPmoId;
 }
-
