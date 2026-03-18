@@ -8,6 +8,7 @@ import com.lge.winx.common.enums.ComAlarmActionCode;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Task 완료 시 Controller, Measure Owner에게 알림 전송 Service.
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 @Transactional
 public class TaskCompleteAlarmNotifyService implements TaskCompleteAlarmNotifyUseCase {
@@ -23,24 +25,29 @@ public class TaskCompleteAlarmNotifyService implements TaskCompleteAlarmNotifyUs
 
     @Override
     public void notify(TaskCompleteAlarmNotifyCommand command) {
-        String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getName());
-        String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getNameEn());
+        try {
+            String title = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getName());
+            String titleEn = String.format("%s %s", command.getMeasureTrackingId(), ComAlarmActionCode.TASK_COMPLETE.getNameEn());
 
-        List<String> taskNames = command.getTaskNames();
-        if (taskNames == null || taskNames.isEmpty()) {
-            throw new IllegalArgumentException("taskNames is required and must not be empty");
+            List<String> taskNames = command.getTaskNames();
+            if (taskNames == null || taskNames.isEmpty()) {
+                throw new IllegalArgumentException("taskNames is required and must not be empty");
+            }
+            String joinedTaskNames = String.join("\", \"", taskNames);
+
+            String message = String.format("%s Task \"%s\"이(가) 완료되었습니다.",
+                    command.getMeasureName(), joinedTaskNames);
+            String messageEn = String.format("Task \"%s\" for %s has been completed.",
+                    joinedTaskNames, command.getMeasureName());
+
+            List<String> receiverIds = buildReceiverIds(command);
+
+            createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
+                    ComAlarmActionCode.TASK_COMPLETE, title, message, titleEn, messageEn, receiverIds);
+        } catch (Exception e) {
+            log.error("TaskComplete alarm validation/notify failed but suppressed. command={}", command, e);
+            return;
         }
-        String joinedTaskNames = String.join("\", \"", taskNames);
-
-        String message = String.format("%s Task \"%s\"이(가) 완료되었습니다.",
-                command.getMeasureName(), joinedTaskNames);
-        String messageEn = String.format("Task \"%s\" for %s has been completed.",
-                joinedTaskNames, command.getMeasureName());
-
-        List<String> receiverIds = buildReceiverIds(command);
-
-        createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
-                ComAlarmActionCode.TASK_COMPLETE, title, message, titleEn, messageEn, receiverIds);
     }
 
     private List<String> buildReceiverIds(TaskCompleteAlarmNotifyCommand command) {
@@ -68,4 +75,3 @@ public class TaskCompleteAlarmNotifyService implements TaskCompleteAlarmNotifyUs
                 .build());
     }
 }
-
