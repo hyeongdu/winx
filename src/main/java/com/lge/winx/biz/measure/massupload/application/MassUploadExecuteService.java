@@ -49,21 +49,31 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
     private final MassUploadSystemLogUseCase massUploadSystemLogUseCase;
 
     /**
-     * 엑셀 업로드 1건 실행.
+     * 엑셀 대량 업로드 1건을 끝까지 처리한다.
+     * <p><b>처리 순서</b></p>
+     * <ol>
+     *   <li>파싱 → 검증 → 적용(검증 통과 행만 DB 반영) 후 API 응답용 {@link MassUploadResponseDto} 생성</li>
+     *   <li>동일 응답을 JSON으로 직렬화하여 {@code mass_upload} 행 저장(파일명·등록자·등록시각 포함)</li>
+     *   <li>시스템 로그에 원본 파일명 기록</li>
+     * </ol>
+     * <p>반환값은 2번에서 {@code response} 컬럼에 넣은 내용과 동일하다(스펙 6.1: summary, applied, notApplied).</p>
      *
      * @param file       업로드 엑셀 파일
-     * @param businessId node_business_id (사업 식별자)
-     * @return 스펙 6.1 응답 (summary, applied, notApplied). mass_upload.response에 저장한 값과 동일
+     * @param businessId 사업 식별자 ({@code node_business_id})
+     * @return 스펙 6.1 형식 응답. DB 적용 결과·파싱/검증 오류가 모두 이 DTO에 반영됨
      */
     @Override
     public MassUploadResponseDto execute(MultipartFile file, Long businessId) {
+        // mass_upload 메타: 등록자·시각(AppClock), 저장용 파일명(원본명+시각 기반 생성)
         String regId = resolveRegId();
         LocalDateTime regDtm = AppClock.nowDateTime();
         String originalName = file.getOriginalFilename();
         String fileName = massUploadFileNameGenerator.generate(originalName, regDtm);
 
+        // 파싱/검증/적용까지 완료된 응답(실패 시에도 오류 요약 형태의 DTO)
         MassUploadResponseDto data = runParseValidateAndApply(file, businessId);
         saveResponseToMassUploadTable(businessId, fileName, data, regId, regDtm);
+        // 업로드 이력 추적용(응답 본문과 무관)
         massUploadSystemLogUseCase.save(businessId, originalName != null ? originalName : MassUploadConstants.DEFAULT_FILE_NAME);
 
         return data;
