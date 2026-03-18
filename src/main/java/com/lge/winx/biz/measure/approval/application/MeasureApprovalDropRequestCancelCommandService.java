@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.RequestCancelRequest;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropRequestCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -36,7 +37,7 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final ProcessRequestCancelSystemLogUseCase processRequestCancelSystemLogUseCase;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
@@ -63,7 +64,7 @@ public class MeasureApprovalDropRequestCancelCommandService implements MeasureAp
 
         Long nodeMeasureId = approval.getNodeMeasureId();
         String measureLevelCode = approval.getMeasureLevelCode() != null ? approval.getMeasureLevelCode() : "00";
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId,
                 firstApprover.getId(),
                 nodeMeasureId,

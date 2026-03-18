@@ -4,8 +4,11 @@ import com.lge.winx.biz.alarm.application.dto.ApprovalReminderAlarmNotifyCommand
 import com.lge.winx.biz.alarm.application.port.ApprovalReminderAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.dto.PendingApprovalItem;
+import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.port.ApprovalDailyMailUseCase;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDailyQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -17,11 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
 
 /**
- * 승인 요청 상태 일배치 메일/알림 발송 Service.
+ * 레벨상향 승인 요청 일배치 메일/알림 발송 Service.
  * <p>
- * 스케줄러에서 매일 1회 호출되며, 요청(REQUEST) 상태인 승인 건에 대해
- * 현재 승인자에게 메일 발송 및 승인 독촉 알림을 쌓는다.
- * 레벨상향(IL1→IL2 등) 순차 승인은 현재 차례 승인자만 대상으로 한다.
+ * 스케줄러에서 매일 1회 호출되며, 요청(REQUEST) 상태인 레벨상향(LEVEL_UP) 승인 건에 대해서만
+ * 건당 1통 메일(초기 요청과 동일 To/CC/제목) 및 승인자·사업별 독촉 알림 발송.
  * </p>
  */
 @Slf4j
@@ -29,16 +31,11 @@ import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
 @RequiredArgsConstructor
 public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
 
-    /** 승인 요청 메일 발송 공통 컴포넌트 (배치 시 User 1회 조회) */
     private final ApprovalRequestMailSender approvalRequestMailSender;
-    /** 요청 상태 승인 건·현재 승인자 조회 Port */
     private final MeasureApprovalDailyQueryPort measureApprovalDailyQueryPort;
-    /** 승인 독촉 알림 발송 UseCase */
     private final ApprovalReminderAlarmNotifyUseCase approvalReminderAlarmNotifyUseCase;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
-    /**
-     * 요청 상태 승인 건 조회 후 메일·알림 발송.
-     */
     @Override
     @Transactional(readOnly = true)
     public void execute() {
@@ -51,29 +48,51 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
             return;
         }
 
-        // 1) 승인자·사업별 독촉 알림 + 독촉 이메일 발송 (알람과 동일하게 (approver, business)당 1건)
-        sendReminderAlarmsAndMailsGroupedByApprover(pendingApprovals);
+        // 1) 건당 메일 발송 (레벨상향은 초기 요청과 동일 To/CC/제목 포맷)
+        sendMailPerItem(pendingApprovals);
+        // 2) 승인자·사업별 독촉 알림 (기존처럼 (approver, business)당 1건)
+        sendReminderAlarmsGroupedByApprover(pendingApprovals);
 
         log.info("[ApprovalDailyMail] Daily approval mail job finished");
     }
 
-    /**
-     * 승인자·사업별로 pending 건을 그룹핑하여, 각 (승인자, 사업) 조합마다 미처리 Measure 목록으로 독촉 알림 + 독촉 이메일 전송.
-     */
-    private void sendReminderAlarmsAndMailsGroupedByApprover(List<PendingApprovalItem> pendingApprovals) {
-        // 승인자(approverId)별로 pending 건 그룹핑
+    /** 건당 1통 메일 (일배치는 레벨상향만 대상, 초기 요청과 동일 To/CC/제목) */
+    private void sendMailPerItem(List<PendingApprovalItem> pendingApprovals) {
+        for (PendingApprovalItem item : pendingApprovals) {
+            try {
+                if (item.getToMeasureLevelCode() == null || item.getToMeasureLevelCode().isBlank()) {
+                    log.warn("[ApprovalDailyMail] toMeasureLevelCode missing, skip mail. measureApprovalId={}", item.getMeasureApprovalId());
+                    continue;
+                }
+                LevelApprovalProcess process = LevelApprovalProcess.fromLevelCode(item.getToMeasureLevelCode());
+                if (process == null) {
+                    log.warn("[ApprovalDailyMail] LevelApprovalProcess not found for code={}, skip mail. measureApprovalId={}", item.getToMeasureLevelCode(), item.getMeasureApprovalId());
+                    continue;
+                }
+                NodeMeasure measure = nodeMeasureQueryPort.findById(item.getNodeMeasureId()).orElse(null);
+                if (measure == null) {
+                    log.warn("[ApprovalDailyMail] NodeMeasure not found, skip mail. nodeMeasureId={}", item.getNodeMeasureId());
+                    continue;
+                }
+                approvalRequestMailSender.sendLevelUpApprovalRequest(measure, item.getRequesterId(), process);
+            } catch (Exception e) {
+                log.error("[ApprovalDailyMail] Failed to send mail for approvalId={}", item.getMeasureApprovalId(), e);
+            }
+        }
+    }
+
+    /** 승인자·사업별로 그룹핑하여 독촉 알림만 발송 (메일은 건당으로 위에서 처리) */
+    private void sendReminderAlarmsGroupedByApprover(List<PendingApprovalItem> pendingApprovals) {
         Map<Long, List<PendingApprovalItem>> itemsByApprover = pendingApprovals.stream()
                 .filter(item -> item.getCurrentApproverUserId() != null)
                 .collect(Collectors.groupingBy(PendingApprovalItem::getCurrentApproverUserId));
 
         itemsByApprover.forEach((approverId, items) -> {
-            // 해당 승인자 건들을 사업(nodeBusinessId)별로 다시 그룹핑 (알림/메일 1건당 사업 1개)
             Map<Long, List<PendingApprovalItem>> itemsByBusiness = items.stream()
                     .filter(item -> item.getNodeBusinessId() != null)
                     .collect(Collectors.groupingBy(PendingApprovalItem::getNodeBusinessId));
 
             itemsByBusiness.forEach((nodeBusinessId, businessItems) -> {
-                // 해당 사업 내 미처리 Measure의 trackingId 목록 (중복 제거)
                 List<String> trackingIds = businessItems.stream()
                         .map(PendingApprovalItem::getMeasureTrackingId)
                         .distinct()
@@ -81,7 +100,6 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
                 if (trackingIds.isEmpty()) {
                     return;
                 }
-                // (승인자, 사업) 조합별 독촉 알림 전송
                 ApprovalReminderAlarmNotifyCommand command = ApprovalReminderAlarmNotifyCommand.builder()
                         .nodeBusinessId(nodeBusinessId)
                         .measureTrackingIds(trackingIds)
@@ -92,12 +110,6 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
                     approvalReminderAlarmNotifyUseCase.notify(command);
                 } catch (Exception e) {
                     log.error("[ApprovalDailyMail] Failed to send reminder alarm to approverId={}, nodeBusinessId={}", approverId, nodeBusinessId, e);
-                }
-                // (승인자, 사업) 조합별 승인 독촉 이메일 전송
-                try {
-                    approvalRequestMailSender.sendReminderMail(approverId, trackingIds);
-                } catch (Exception e) {
-                    log.error("[ApprovalDailyMail] Failed to send reminder mail to approverId={}, nodeBusinessId={}", approverId, nodeBusinessId, e);
                 }
             });
         });

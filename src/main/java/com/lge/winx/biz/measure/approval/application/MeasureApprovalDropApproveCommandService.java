@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -40,7 +41,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
 
     private final MeasureApprovalApproverCommandService approverCommandService;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureStatusChangeUseCase measureStatusChangeUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
@@ -91,7 +92,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
         // 2. measure_approval 상태 변경 (approval_status_code=APPROVED, approved_date)
         measureApprovalCommandPort.updateApprovalAsApproved(approvalId);
         // 3. measure_approval_history INSERT + measure_log (DROP 승인)
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId, currentApprover.getId(), nodeMeasureId,
                 ComApprovalTypeCode.DROP.getCode(), ComApprovalLogTypeCode.APPROVED.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),

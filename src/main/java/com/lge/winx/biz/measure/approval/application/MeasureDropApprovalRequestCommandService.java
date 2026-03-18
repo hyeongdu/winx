@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureDropApprovalReques
 import com.lge.winx.biz.measure.approval.api.dto.NodeMeasureResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureDropApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
@@ -37,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureDropApprovalRequestCommandService implements MeasureDropApprovalRequestUseCase {
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
@@ -105,7 +106,7 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
 
     /** 히스토리 기록 + 과제 update_time 갱신 */
     private void recordDropHistoryAndUpdateTime(NodeMeasure measure, Long measureApprovalId, Long measureApproverId, String dropReason) {
-        approvalHistoryLogService.recordDropRequestHistoryAndLog(
+        approvalHistoryLogRecorder.recordDropRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measure.getId(), measure.getMeasureLevelCode(), dropReason);
         measureUpdateTimePort.updateTime(measure.getId());
     }

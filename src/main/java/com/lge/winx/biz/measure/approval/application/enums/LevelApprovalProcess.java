@@ -18,15 +18,22 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum LevelApprovalProcess {
 
-    IL1("01", "IL1", Collections.singletonList(MeasureApproverRole.PMO)),
-    IL2("02", "IL2", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER, MeasureApproverRole.PMO)),
-    IL3("03", "IL3", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
-    IL4("04", "IL4", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
+    IL1("01", "IL1", "Identification", Collections.singletonList(MeasureApproverRole.PMO)),
+    IL2("02", "IL2", "Detailing", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER, MeasureApproverRole.PMO)),
+    IL3("03", "IL3", "Implementation", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
+    IL4("04", "IL4", "Realization", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
     ;
 
     private final String levelCode;
     private final String levelName;
+    /** 메일 본문 등에 사용하는 단계명 (예: Identification, Detailing) */
+    private final String stageName;
     private final List<MeasureApproverRole> sequence;
+
+    /** 메일용 단계 설명 (예: "IL1 Identification 단계") */
+    public String getStageDescription() {
+        return levelName + " " + stageName + " 단계";
+    }
 
     /**
      * 목표 레벨(toMeasureLevelCode) measure_level.code(01~04)로 프로세스 조회

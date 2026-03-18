@@ -6,6 +6,7 @@ import com.lge.winx.biz.alarm.application.port.AuthorityTransferRequestAlarmNoti
 import com.lge.winx.biz.measure.approval.api.dto.CreateMeasureOwnerTransferApprovalRequest;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureApprovalSaveCommand;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -38,7 +39,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
 
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final MeasureApprovalLevelUpQueryPort measureApprovalLevelUpQueryPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort measureQueryPort;
     private final NodeMeasureUpdateTimePort measureUpdateTimePort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
@@ -114,7 +115,7 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
 
     /** 히스토리 기록 + 과제 update_time 갱신 */
     private void recordOwnerTransferHistoryAndUpdateTime(NodeMeasure measure, Long measureApprovalId, Long measureApproverId, String comment) {
-        approvalHistoryLogService.recordOwnerTransferRequestHistoryAndLog(
+        approvalHistoryLogRecorder.recordOwnerTransferRequestHistoryAndLog(
                 measureApprovalId, measureApproverId, measure.getId(), measure.getMeasureLevelCode(), comment);
         measureUpdateTimePort.updateTime(measure.getId());
     }

@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
@@ -35,7 +36,7 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
 
@@ -126,7 +127,7 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
         measureApprovalCommandPort.updateApproverAsRejected(currentApprover.getId(), actualApproverIdLong);
         measureApprovalCommandPort.updateApprovalAsRejected(approval.getId());
 
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approval.getId(),
                 currentApprover.getId(),
                 approval.getNodeMeasureId(),

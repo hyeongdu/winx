@@ -4,20 +4,29 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.account.util.UserIdParseUtil;
 import com.lge.winx.biz.measure.approval.application.dto.PendingApprovalItem;
+import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
+import com.lge.winx.biz.measure.approval.application.enums.MeasureApproverRole;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
 import com.lge.winx.mail.dto.ApprovalMailDto;
 import com.lge.winx.mail.dto.ApprovalReminderMailDto;
+import com.lge.winx.mail.dto.LevelUpApprovalCompleteMailDto;
+import com.lge.winx.mail.dto.LevelUpApprovalMailDto;
 import com.lge.winx.mail.enums.MailTemplate;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,6 +39,17 @@ import org.springframework.stereotype.Component;
 public class ApprovalRequestMailSender {
 
     private static final DateTimeFormatter REQUEST_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    // --- 레벨 상향 승인 요청 메일 (2.1 규격) - 수정 시 여기만 변경 ---
+    private static final String LEVEL_UP_MAIL_SUBJECT_PREFIX = "[LG WinX] [";
+    private static final String LEVEL_UP_MAIL_SUBJECT_SUFFIX = " 승인 요청";
+    /** 2.2 승인 완료 제목: [LG WinX] [TRACKING_ID] ILn 승인 완료 */
+    private static final String LEVEL_UP_COMPLETE_SUBJECT_PREFIX = "[LG WinX] [";
+    private static final String LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME = "결재 담당자";
+    private static final String LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME = "요청자";
+
+    @Value("${app.base-url:}")
+    private String appBaseUrl;
 
     private final UserQueryPort userQueryPort;
     private final SendTemplateMailUseCase sendTemplateMailUseCase;
@@ -94,6 +114,147 @@ public class ApprovalRequestMailSender {
                 log.error("[Mail] 승인 요청 메일 발송 실패: approvalId={}", item.getMeasureApprovalId(), e);
             }
         }
+    }
+
+    /**
+     * 레벨 상향 승인 요청 메일 발송 (2.1 승인 요청 규격).
+     * IL1: To=PMO, CC=Controller·Module Leader / IL2~IL4: To=Controller, CC=Module Leader·PMO.
+     * 제목: [LG WinX] [TRACKING_ID] ILn 승인 요청.
+     */
+    public void sendLevelUpApprovalRequest(NodeMeasure measure, String requesterId, LevelApprovalProcess process) {
+        List<Long> toUserIds = resolveLevelUpToUserIds(measure, process);
+        List<Long> ccUserIds = resolveLevelUpCcUserIds(measure, process);
+        if (toUserIds.isEmpty()) {
+            log.warn("[Mail] 레벨상향 승인 요청 메일 발송 생략: To 수신자 없음. measureId={}, process={}", measure.getId(), process.getLevelName());
+            return;
+        }
+        String subject = LEVEL_UP_MAIL_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + LEVEL_UP_MAIL_SUBJECT_SUFFIX;
+        String levelStageDescription = process.getStageDescription();
+        String myApprovalsLink = (appBaseUrl != null && !appBaseUrl.isBlank()) ? appBaseUrl.trim() : null;
+
+        Set<Long> userIdsForNames = new HashSet<>(toUserIds);
+        userIdsForNames.addAll(ccUserIds);
+        Long requesterIdLong = UserIdParseUtil.parseLongOrNull(requesterId);
+        if (requesterIdLong != null) {
+            userIdsForNames.add(requesterIdLong);
+        }
+        Map<Long, User> userMap = userQueryPort.findAllById(userIdsForNames).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+        User firstToUser = toUserIds.isEmpty() ? null : userMap.get(toUserIds.get(0));
+        User requester = requesterIdLong != null ? userMap.get(requesterIdLong) : null;
+        String recipientName = firstToUser != null && firstToUser.getName() != null && !firstToUser.getName().isBlank()
+                ? firstToUser.getName() : LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME;
+        String requesterName = requester != null && requester.getName() != null && !requester.getName().isBlank()
+                ? requester.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+
+        LevelUpApprovalMailDto dto = LevelUpApprovalMailDto.builder()
+                .recipientName(recipientName)
+                .requesterName(requesterName)
+                .measureTitle(measure.getName())
+                .requestDate(AppClock.nowDateTime().format(REQUEST_DATE_FORMAT))
+                .levelStageDescription(levelStageDescription)
+                .myApprovalsLink(myApprovalsLink)
+                .trackingId(measure.getTrackingId())
+                .build();
+        sendTemplateMailUseCase.sendToUserIds(toUserIds, ccUserIds.isEmpty() ? null : ccUserIds, subject, MailTemplate.LEVEL_UP_APPROVAL_REQUEST, dto);
+    }
+
+    /**
+     * 레벨 상향 <b>최종</b> 승인 완료 메일 (2.2 규격).
+     * To=Measure Owner, CC=Controller·Module Leader·PMO(Owner와 동일 userId는 CC 제외).
+     * 제목: {@code [LG WinX] [TRACKING_ID] ILn 승인 완료}.
+     */
+    public void sendLevelUpApprovalComplete(NodeMeasure measure, String toMeasureLevelCode) {
+        Long ownerId = measure.getMeasureOwnerId();
+        if (ownerId == null) {
+            log.warn("[Mail] 레벨상향 승인 완료 메일 생략: Measure Owner 없음. measureId={}", measure.getId());
+            return;
+        }
+        LevelApprovalProcess process = LevelApprovalProcess.fromLevelCode(toMeasureLevelCode);
+        if (process == null) {
+            log.warn("[Mail] 레벨상향 승인 완료 메일 생략: 알 수 없는 toMeasureLevelCode={}", toMeasureLevelCode);
+            return;
+        }
+        MeasureLevelCode approvedLevel;
+        try {
+            approvedLevel = MeasureLevelCode.fromCode(toMeasureLevelCode);
+        } catch (IllegalArgumentException e) {
+            log.warn("[Mail] 레벨상향 승인 완료 메일 생략: code={}", toMeasureLevelCode);
+            return;
+        }
+
+        LinkedHashSet<Long> ccIds = new LinkedHashSet<>();
+        Long ctrl = MeasureApproverRole.CONTROLLER.getApproverId(measure);
+        Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
+        Long pmo = MeasureApproverRole.PMO.getApproverId(measure);
+        if (ctrl != null && !ctrl.equals(ownerId)) {
+            ccIds.add(ctrl);
+        }
+        if (ml != null && !ml.equals(ownerId)) {
+            ccIds.add(ml);
+        }
+        if (pmo != null && !pmo.equals(ownerId)) {
+            ccIds.add(pmo);
+        }
+
+        User owner = userQueryPort.findById(ownerId).orElse(null);
+        String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
+                ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+
+        String completedSummary = process.getLevelName() + " 승인 완료";
+        String nextStageSummary = switch (approvedLevel) {
+            case IL1 -> "IL2 단계가 활성화되었습니다.";
+            case IL2 -> "IL3 단계가 활성화되었습니다.";
+            case IL3 -> "IL4 단계가 활성화되었습니다.";
+            default -> null;
+        };
+
+        String processLink = null;
+        if (appBaseUrl != null && !appBaseUrl.isBlank()) {
+            String base = appBaseUrl.trim();
+            if (base.endsWith("/")) {
+                base = base.substring(0, base.length() - 1);
+            }
+            processLink = base + "/measure/" + measure.getId() + "/process";
+        }
+
+        String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + " 승인 완료";
+
+        LevelUpApprovalCompleteMailDto dto = LevelUpApprovalCompleteMailDto.builder()
+                .recipientName(recipientName)
+                .measureTitle(measure.getName())
+                .trackingId(measure.getTrackingId())
+                .completedSummary(completedSummary)
+                .nextStageSummary(nextStageSummary)
+                .processScreenLink(processLink)
+                .build();
+
+        List<Long> ccList = ccIds.isEmpty() ? null : new ArrayList<>(ccIds);
+        sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), ccList, subject, MailTemplate.LEVEL_UP_APPROVAL_COMPLETE, dto);
+    }
+
+    /** IL1: To=PMO / IL2~IL4: To=Controller */
+    private static List<Long> resolveLevelUpToUserIds(NodeMeasure measure, LevelApprovalProcess process) {
+        Long id = process.getSequence().get(0).getApproverId(measure);
+        return id != null ? List.of(id) : List.of();
+    }
+
+    /** IL1: CC=Controller, Module Leader / IL2~IL4: CC=Module Leader, PMO (null 제외) */
+    private static List<Long> resolveLevelUpCcUserIds(NodeMeasure measure, LevelApprovalProcess process) {
+        if (process == LevelApprovalProcess.IL1) {
+            List<Long> cc = new ArrayList<>();
+            Long c = MeasureApproverRole.CONTROLLER.getApproverId(measure);
+            Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
+            if (c != null) cc.add(c);
+            if (ml != null) cc.add(ml);
+            return cc;
+        }
+        List<Long> cc = new ArrayList<>();
+        Long ml = MeasureApproverRole.MODULE_LEADER.getApproverId(measure);
+        Long pmo = MeasureApproverRole.PMO.getApproverId(measure);
+        if (ml != null) cc.add(ml);
+        if (pmo != null) cc.add(pmo);
+        return cc;
     }
 
     /**

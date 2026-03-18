@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -43,7 +44,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
 
@@ -158,7 +159,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
         measureApprovalCommandPort.updateApproversToSkippedByApprovalCancel(nextApproverIdsToUpdate);
 
         // 승인 취소 이력(measure_approval_history) 및 measure 로그(measure_log) 기록
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId,
                 myApprovedApprover.getId(),
                 nodeMeasureId,

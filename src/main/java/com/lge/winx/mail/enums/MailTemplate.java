@@ -40,7 +40,21 @@ public enum MailTemplate {
             "mail/submission-deadline-reminder",
             "[WinX] 제출 마감 안내",
             "data",
-            "제출 마감 N일 전 도래 메일");
+            "제출 마감 N일 전 도래 메일"),
+
+    /** 레벨 상향 승인 요청 (IL1~IL4, To/CC/제목 규격 적용) */
+    LEVEL_UP_APPROVAL_REQUEST(
+            "mail/level-up-approval-request",
+            "[LG WinX] 레벨 상향 승인 요청",
+            "data",
+            "레벨 상향 승인 요청 메일"),
+
+    /** 레벨 상향 최종 승인 완료 (2.2: To=Owner, CC=Controller·ML·PMO) */
+    LEVEL_UP_APPROVAL_COMPLETE(
+            "mail/level-up-approval-complete",
+            "[LG WinX] 레벨 상향 승인 완료",
+            "data",
+            "레벨 상향 승인 완료 메일");
 
     private final String templateName;
     private final String subject;

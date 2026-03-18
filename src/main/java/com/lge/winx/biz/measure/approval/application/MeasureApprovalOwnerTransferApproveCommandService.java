@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.application;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferApproveUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -40,7 +41,7 @@ public class MeasureApprovalOwnerTransferApproveCommandService implements Measur
 
     private final MeasureApprovalApproverCommandService approverCommandService;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalOwnerTransferQueryPort ownerTransferQueryPort;
     private final MeasureOwnerChangeUseCase measureOwnerChangeUseCase;
@@ -90,7 +91,7 @@ public class MeasureApprovalOwnerTransferApproveCommandService implements Measur
 
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         measureApprovalCommandPort.updateApprovalAsApproved(approvalId);
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId, currentApprover.getId(), nodeMeasureId,
                 ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), ComApprovalLogTypeCode.APPROVED.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),

@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.RequestCancelRequest;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRequestCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -36,7 +37,7 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
-    private final MeasureApprovalHistoryLogCommandService approvalHistoryLogService;
+    private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final ProcessRequestCancelSystemLogUseCase processRequestCancelSystemLogUseCase;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
@@ -74,7 +75,7 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
         // measure_approval_history + measure_log 기록 (요청 취소 이력, 레벨상향 요청 취소 로그)
-        approvalHistoryLogService.recordHistoryAndLog(
+        approvalHistoryLogRecorder.recordHistoryAndLog(
                 approvalId,
                 firstApprover.getId(),
                 nodeMeasureId,
