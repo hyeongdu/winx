@@ -1,78 +1,109 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="ko">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title th:text="${subject}"></title>
-</head>
+    <title th:text="${data.subject}">[LG WinX] 월간 제출 독촉</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 20px;
+        font-family:
+          "Noto Sans KR",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        background: #f5f0eb;
+      }
+      .mail-container {
+        max-width: 600px;
+        margin: 0 auto;
+        background: #ffffff;
+        padding: 24px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .mail-header {
+        border-bottom: 1px dotted #9ca3af;
+        padding-bottom: 12px;
+        margin-bottom: 20px;
+      }
+      .mail-logo {
+        font-size: 18px;
+        font-weight: 700;
+        color: #374151;
+        margin: 0;
+      }
+      .mail-system {
+        font-size: 12px;
+        color: #6b7280;
+        margin: 4px 0 0 0;
+      }
+      .mail-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #111827;
+        text-align: center;
+        margin: 0 0 20px 0;
+      }
+      .mail-body {
+        font-size: 14px;
+        line-height: 1.6;
+        color: #374151;
+      }
+      .mail-body p {
+        margin: 0 0 12px 0;
+      }
+      .mail-body a {
+        color: #2563eb;
+        text-decoration: underline;
+      }
+      .mail-footer {
+        border-top: 1px solid #e5e7eb;
+        margin-top: 24px;
+        padding-top: 16px;
+        font-size: 11px;
+        color: #6b7280;
+        text-align: center;
+      }
+      .mail-footer p {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mail-container">
+      <div class="mail-header">
+        <p class="mail-logo">LG WinX</p>
+        <p class="mail-system">LG WIN X 전사 과제 관리 시스템</p>
+      </div>
 
-<body
-    style="margin:0;padding:0;background-color:#f0f2f5;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif;">
+      <!-- 제목: PMO 입력값 -->
+      <h2 class="mail-title" th:text="${data.subject}">
+        [LG WinX] 월간 제출 독촉
+      </h2>
 
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0f2f5;padding:40px 0;">
-        <tr>
-            <td align="center">
-                <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+      <div class="mail-body">
+        <!-- 본문: PMO 입력값 (줄바꿈 유지 위해 utext 사용 가능) -->
+        <p th:utext="${data.content}">본문 내용</p>
 
-                    <tr>
-                        <td
-                            style="background:linear-gradient(135deg,#c0001a 0%,#8b0014 100%);border-radius:16px 16px 0 0;padding:28px 40px;">
-                            <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                                <tr>
-                                    <td>
-                                        <span style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">WIN</span><span
-                                            style="font-size:22px;font-weight:400;color:rgba(255,255,255,0.65);">X</span>
-                                        &nbsp;
-                                        <span
-                                            style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.18);padding:4px 10px;border-radius:20px;letter-spacing:0.5px;">SUBMISSION</span>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
+        <!-- 링크 -->
+        <p>
+          <strong>Submission Monitoring:</strong>
+          <a th:href="${data.link}">Submission Monitoring</a>
+        </p>
+      </div>
 
-                    <tr>
-                        <td
-                            style="background:#ffffff;padding:40px;border-left:1px solid #e8e8e8;border-right:1px solid #e8e8e8;">
-
-                            <p style="font-size:15px;color:#444;line-height:1.7;margin:0 0 28px 0;">
-                                안녕하세요, <strong th:text="${data.recipientName ?: '담당자'}"
-                                    style="color:#222;font-weight:600;"></strong>님.<br />
-                                <span th:text="|${data.year}년 ${data.month}월 마감 기준 미제출 안내가 도착했습니다.|"></span>
-                            </p>
-
-                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
-                                <tr>
-                                    <td
-                                        style="background:#fff8f8;border:1px solid #ffd6d6;border-left:4px solid #c0001a;border-radius:0 10px 10px 0;padding:20px 24px;">
-                                        <p style="font-size:15px;font-weight:700;color:#c0001a;margin:0 0 8px 0;">
-                                            📢 월별 마감 미제출 안내
-                                        </p>
-                                        <p style="font-size:14px;color:#555;line-height:1.7;margin:0;">
-                                            미제출 과제: <strong th:text="${data.measureTitle}"></strong>. 마감일 전 제출 부탁드립니다.
-                                        </p>
-                                    </td>
-                                </tr>
-                            </table>
-
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td
-                            style="background:#fafafa;border:1px solid #e8e8e8;border-top:none;border-radius:0 0 16px 16px;padding:20px 40px;text-align:center;">
-                            <p style="font-size:13px;font-weight:600;color:#999;margin:0 0 6px 0;">LG WinX</p>
-                            <p style="font-size:12px;color:#bbb;line-height:1.8;margin:0;">본 메일은 LG WinX 시스템에서 자동 발송된 메일입니다.<br/>문의사항은 시스템 관리자에게 연락해 주세요.</p>
-                            <p style="font-size:12px;color:#ccc;margin:8px 0 0 0;">© 2026 LG Electronics. All rights reserved.</p>
-                        </td>
-                    </tr>
-
-                </table>
-            </td>
-        </tr>
-    </table>
-
-</body>
-
+      <div class="mail-footer">
+        <p>
+          본 메일은 PMO가 발송한 제출 독촉 메일이며, 발신 전용으로 회신되지
+          않습니다.
+        </p>
+        <p>
+          © 2026 LG WinX (LG WIN X 전사 과제 관리 시스템). All rights reserved.
+        </p>
+      </div>
+    </div>
+  </body>
 </html>
