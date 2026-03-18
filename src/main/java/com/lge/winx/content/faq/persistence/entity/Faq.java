@@ -10,12 +10,10 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "faq")
 @Getter
-@Setter
 @NoArgsConstructor
 public class Faq {
 
@@ -24,26 +22,20 @@ public class Faq {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "question", length = 500)
+    @Column(name = "question", length = 500, nullable = false)
     private String question;
 
     @Lob
-    @Column(name = "answer")
+    @Column(name = "answer", nullable = false)
     private String answer;
 
-    @Column(name = "faq_category_code", length = 50)
+    @Column(name = "faq_category_code", length = 50, nullable = false)
     private String faqCategoryCode;
 
-    @Column(name = "inquirer_id", length = 255)
-    private String inquirerId;
-
-    @Column(name = "responder_id", length = 255)
-    private String responderId;
-
-    @Column(name = "reg_id", length = 255)
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
-    @Column(name = "reg_dtm")
+    @Column(name = "reg_dtm", nullable = false)
     private LocalDateTime regDtm;
 
     @Column(name = "upd_id", length = 255)
@@ -51,4 +43,24 @@ public class Faq {
 
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
+
+    private Faq(String faqCategoryCode, String question, String answer, String regId, LocalDateTime regDtm) {
+        this.faqCategoryCode = faqCategoryCode;
+        this.question = question;
+        this.answer = answer;
+        this.regId = regId;
+        this.regDtm = regDtm;
+    }
+
+    public static Faq create(String faqCategoryCode, String question, String answer, String regId, LocalDateTime regDtm) {
+        return new Faq(faqCategoryCode, question, answer, regId, regDtm);
+    }
+
+    public void update(String faqCategoryCode, String question, String answer, String updId, LocalDateTime updDtm) {
+        this.faqCategoryCode = faqCategoryCode;
+        this.question = question;
+        this.answer = answer;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

@@ -111,6 +111,11 @@ public enum BaseErrorCode {
     NODE_MOVE_USER_NOT_FOUND(336, "이동 요청 사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
 
     BUSINESS_DUPLICATE_NAME(337, "중복된 사업명입니다.", HttpStatus.CONFLICT),
+    FAQ_CATEGORY_DUPLICATE_NAME(338, "중복된 FAQ 카테고리명입니다.", HttpStatus.CONFLICT),
+    FAQ_CATEGORY_NOT_FOUND(339, "FAQ 카테고리 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    FAQ_NOT_FOUND(340, "FAQ 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    FAQ_CATEGORY_CODE_GENERATION_FAILED(341, "FAQ 카테고리 코드 생성에 실패했습니다.", HttpStatus.CONFLICT),
+    FAQ_ADMIN_USER_NOT_FOUND(342, "FAQ 관리자 사용자 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
