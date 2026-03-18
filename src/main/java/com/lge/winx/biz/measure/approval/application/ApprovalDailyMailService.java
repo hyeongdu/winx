@@ -73,7 +73,12 @@ public class ApprovalDailyMailService implements ApprovalDailyMailUseCase {
                 log.warn("[ApprovalDailyMail] NodeMeasure not found, skip mail. nodeMeasureId={}", item.getNodeMeasureId());
                 continue;
             }
-            approvalRequestMailSender.sendLevelUpApprovalRequest(measure, item.getRequesterId(), process);
+            if (item.getCurrentApproverUserId() == null) {
+                log.warn("[ApprovalDailyMail] currentApproverUserId missing, skip mail. measureApprovalId={}", item.getMeasureApprovalId());
+                continue;
+            }
+            approvalRequestMailSender.sendLevelUpApprovalRequest(measure, item.getRequesterId(), process,
+                    item.getCurrentApproverUserId());
         }
     }
 
