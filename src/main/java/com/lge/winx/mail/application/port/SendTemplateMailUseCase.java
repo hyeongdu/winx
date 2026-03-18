@@ -21,7 +21,7 @@ public interface SendTemplateMailUseCase {
      * @param template 메일 템플릿
      * @param data     템플릿에 전달할 데이터 (템플릿에서 {@code data.xxx} 로 참조)
      */
-    void send(String to, MailTemplate template, Object data);
+    boolean send(String to, MailTemplate template, Object data);
 
     /**
      * 템플릿 기반 메일 발송 — 제목 직접 지정 (null이면 템플릿 기본 제목 사용)
@@ -31,7 +31,7 @@ public interface SendTemplateMailUseCase {
      * @param template 메일 템플릿
      * @param data     템플릿에 전달할 데이터
      */
-    void send(String to, String subject, MailTemplate template, Object data);
+    boolean send(String to, String subject, MailTemplate template, Object data);
 
     /**
      * 수신자 userId로 템플릿 메일 발송 (userId → 이메일 조회 후 발송)
@@ -40,7 +40,7 @@ public interface SendTemplateMailUseCase {
      * @param template 메일 템플릿
      * @param data     템플릿에 전달할 데이터
      */
-    void send(Long userId, MailTemplate template, Object data);
+    boolean send(Long userId, MailTemplate template, Object data);
 
     /**
      * 템플릿 기반 메일 발송 — 수신자·참조 목록 (제목은 템플릿 기본값 사용).
@@ -51,7 +51,7 @@ public interface SendTemplateMailUseCase {
      * @param template 메일 템플릿
      * @param data     템플릿에 전달할 데이터
      */
-    void send(List<String> toList, List<String> ccList, MailTemplate template, Object data);
+    boolean send(List<String> toList, List<String> ccList, MailTemplate template, Object data);
 
     /**
      * 템플릿 기반 메일 발송 — 수신자·참조 목록, 제목 지정.
@@ -63,7 +63,7 @@ public interface SendTemplateMailUseCase {
      * @param template 메일 템플릿
      * @param data     템플릿에 전달할 데이터
      */
-    void send(List<String> toList, List<String> ccList, String subject, MailTemplate template, Object data);
+    boolean send(List<String> toList, List<String> ccList, String subject, MailTemplate template, Object data);
 
     /**
      * 템플릿 기반 메일 발송 — 수신자·참조 사용자 ID 목록 (제목은 템플릿 기본값 사용).
@@ -74,7 +74,7 @@ public interface SendTemplateMailUseCase {
      * @param template     메일 템플릿
      * @param data         템플릿에 전달할 데이터
      */
-    void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, MailTemplate template, Object data);
+    boolean sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, MailTemplate template, Object data);
 
     /**
      * 템플릿 기반 메일 발송 — 수신자·참조 사용자 ID 목록, 제목 지정.
@@ -86,5 +86,5 @@ public interface SendTemplateMailUseCase {
      * @param template     메일 템플릿
      * @param data         템플릿에 전달할 데이터
      */
-    void sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, String subject, MailTemplate template, Object data);
+    boolean sendToUserIds(List<Long> toUserIdList, List<Long> ccUserIdList, String subject, MailTemplate template, Object data);
 }
