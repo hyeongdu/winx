@@ -13,10 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 @Transactional
 public class AlarmCreateService implements AlarmCreateUseCase {
@@ -27,35 +29,40 @@ public class AlarmCreateService implements AlarmCreateUseCase {
 
     @Override
     public void createAlarms(AlarmCreateCommand command) {
-        validate(command);
+        try {
+            validate(command);
 
-        LocalDateTime now = AppClock.nowDateTime();
-        String regId = resolveRegId(command.getRegId());
-        List<String> receiverIds = normalizeReceiverIds(command.getReceiverIds());
+            LocalDateTime now = AppClock.nowDateTime();
+            String regId = resolveRegId(command.getRegId());
+            List<String> receiverIds = normalizeReceiverIds(command.getReceiverIds());
 
-        if (receiverIds.isEmpty()) {
+            if (receiverIds.isEmpty()) {
+                return;
+            }
+
+            List<AlarmSaveRowCommand> saveCommands = new ArrayList<>(receiverIds.size());
+            for (String receiverId : receiverIds) {
+                saveCommands.add(AlarmSaveRowCommand.builder()
+                        .nodeBusinessId(command.getNodeBusinessId())
+                        .nodeMeasureId(command.getNodeMeasureId())
+                        .alarmActionCode(command.getAlarmActionCode().getCode())
+                        .receiverId(receiverId)
+                        .title(command.getTitle())
+                        .titleEn(command.getTitleEn())
+                        .message(command.getMessage())
+                        .messageEn(command.getMessageEn())
+                        .isRead(Boolean.FALSE)
+                        .readDtm(null)
+                        .regDtm(now)
+                        .regId(regId)
+                        .build());
+            }
+
+            alarmCreatePort.saveAll(saveCommands);
+        } catch (Exception e) {
+            log.error("Alarm create failed but suppressed. command={}", command, e);
             return;
         }
-
-        List<AlarmSaveRowCommand> saveCommands = new ArrayList<>(receiverIds.size());
-        for (String receiverId : receiverIds) {
-            saveCommands.add(AlarmSaveRowCommand.builder()
-                    .nodeBusinessId(command.getNodeBusinessId())
-                    .nodeMeasureId(command.getNodeMeasureId())
-                    .alarmActionCode(command.getAlarmActionCode().getCode())
-                    .receiverId(receiverId)
-                    .title(command.getTitle())
-                    .titleEn(command.getTitleEn())
-                    .message(command.getMessage())
-                    .messageEn(command.getMessageEn())
-                    .isRead(Boolean.FALSE)
-                    .readDtm(null)
-                    .regDtm(now)
-                    .regId(regId)
-                    .build());
-        }
-
-        alarmCreatePort.saveAll(saveCommands);
     }
 
     private void validate(AlarmCreateCommand command) {

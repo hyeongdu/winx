@@ -8,6 +8,7 @@ import com.lge.winx.common.enums.ComAlarmActionCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * IL 승인 완료 시 Measure Owner에게 알림 전송 Service.
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 @Transactional
 public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarmNotifyUseCase {
@@ -28,19 +30,24 @@ public class ApprovalCompleteAlarmNotifyService implements ApprovalCompleteAlarm
 
     @Override
     public void notify(ApprovalCompleteAlarmNotifyCommand command) {
-        MeasureLevelCode levelCode = command.getMeasureLevelCode();
-        if (levelCode == null) {
-            throw new IllegalArgumentException("measureLevelCode is required for approval complete alarm");
+        try {
+            MeasureLevelCode levelCode = command.getMeasureLevelCode();
+            if (levelCode == null) {
+                throw new IllegalArgumentException("measureLevelCode is required for approval complete alarm");
+            }
+
+            String levelName = levelCode.getGateLevelName();
+            String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getName());
+            String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getNameEn());
+            String message = buildApprovalCompleteMessage(command);
+            String messageEn = buildApprovalCompleteMessageEn(command);
+
+            createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
+                    ComAlarmActionCode.APPROVAL_COMPLETE, title, message, titleEn, messageEn, command.getReceiverMeasureOwnerId());
+        } catch (Exception e) {
+            log.error("ApprovalComplete alarm validation/notify failed but suppressed. command={}", command, e);
+            return;
         }
-
-        String levelName = levelCode.getGateLevelName();
-        String title = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getName());
-        String titleEn = String.format("%s %s %s", command.getMeasureTrackingId(), levelName, ComAlarmActionCode.APPROVAL_COMPLETE.getNameEn());
-        String message = buildApprovalCompleteMessage(command);
-        String messageEn = buildApprovalCompleteMessageEn(command);
-
-        createAlarm(command.getNodeBusinessId(), command.getNodeMeasureId(),
-                ComAlarmActionCode.APPROVAL_COMPLETE, title, message, titleEn, messageEn, command.getReceiverMeasureOwnerId());
     }
 
     private String buildApprovalCompleteMessage(ApprovalCompleteAlarmNotifyCommand command) {
