@@ -112,17 +112,15 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
             String link = buildSubmissionMonitoringLink(request.getBusinessId());
             SubmissionMonitoringMailTemplateData templateData =
                     new SubmissionMonitoringMailTemplateData(subject, content, link);
-            try {
-                sendTemplateMailUseCase.send(
-                        List.of(ownerEmail),
-                        ccList.isEmpty() ? null : ccList,
-                        subject,
-                        MailTemplate.SUBMISSION_UNSUBMITTED,
-                        templateData);
+            boolean sent = sendTemplateMailUseCase.send(
+                    List.of(ownerEmail),
+                    ccList.isEmpty() ? null : ccList,
+                    subject,
+                    MailTemplate.SUBMISSION_UNSUBMITTED,
+                    templateData);
+            if (sent) {
                 sentMailCount++;
-            } catch (Exception e) {
-                log.warn("Submission monitoring mail send failed. nodeMeasureId={}, trackingId={}",
-                        row.getNodeMeasureId(), row.getTrackingId(), e);
+            } else {
                 excludedMeasures.add(toExcludedMeasure(row.getNodeMeasureId(), row.getTrackingId(), MAIL_SEND_FAILED));
             }
         }
