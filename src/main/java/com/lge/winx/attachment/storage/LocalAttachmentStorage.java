@@ -24,6 +24,8 @@ public class LocalAttachmentStorage implements AttachmentStorage {
     @Override
     public void save(InputStream inputStream, String relativePath) throws IOException {
         Path target = resolve(relativePath);
+        log.info("Saving attachment file. storageRoot={}, relativePath={}, target={}",
+                storageRoot, relativePath, target);
         Files.createDirectories(target.getParent());
         Files.copy(inputStream, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
