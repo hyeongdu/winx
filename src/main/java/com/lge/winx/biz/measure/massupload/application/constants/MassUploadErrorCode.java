@@ -38,6 +38,16 @@ public enum MassUploadErrorCode {
     MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하거나 비워두세요."),
     /** Measure Upload 시트에 Cost Center와 Department 컬럼을 동시에 사용 불가 */
     COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT("COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT", "Cost Center와 Department 컬럼을 동시에 사용할 수 없습니다.", "Cost Center 또는 Department 중 하나의 컬럼만 사용하세요."),
+    /** Measure Upload: Cost Center/Department 값이 DB 목록에 없음 */
+    COST_CENTER_INVALID("COST_CENTER_INVALID", "Cost Center/Department 값이 유효하지 않습니다.", "Cost Center(또는 Department)에 등록된 값을 입력하세요."),
+    /** Measure Upload: Measure Type 값이 lookup에 없음 */
+    MEASURE_TYPE_INVALID("MEASURE_TYPE_INVALID", "Measure Type 값이 유효하지 않습니다.", "Measure Type에 등록된 값을 입력하세요."),
+    /** Measure Upload: Legal Entity 값이 DB 목록에 없음 */
+    LEGAL_ENTITY_INVALID("LEGAL_ENTITY_INVALID", "Legal Entity 값이 유효하지 않습니다.", "Legal Entity에 등록된 값을 입력하세요."),
+    /** Measure Upload: Frequency 값이 lookup에 없음 */
+    FREQUENCY_INVALID("FREQUENCY_INVALID", "Frequency 값이 유효하지 않습니다.", "Frequency에 등록된 값을 입력하세요."),
+    /** Measure Upload: Customized 값이 lookup에 없음 */
+    CUSTOMIZED_INVALID("CUSTOMIZED_INVALID", "Customized 값이 유효하지 않습니다.", "Customized에 등록된 값을 입력하세요."),
     /** Measure / Potential 시트 간 통화(Currency) 불일치 */
     MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS("MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS", "Measure Upload와 Potential Upload의 통화(Currency)가 일치하지 않습니다.", "Measure Upload 시트의 Currency와 Potential Upload 시트의 Currency를 동일하게 맞춰주세요."),
     /** Measure Upload에는 없고 Potential Upload에만 있는 Measure ID의 통화가 DB와 불일치 */

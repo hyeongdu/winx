@@ -94,27 +94,37 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
         MassUploadValidationResult validationResult = null;
         MassUploadParseResult parseResult = null;
         try {
+            // 1) 파일을 파싱해 "행 단위 원천 데이터 + 파싱 오류"를 확보한다.
+            //    파싱 오류는 DB 반영/검증을 진행해도 의미가 없으므로 즉시 종료한다(응답은 parseErrors 형태).
             parseResult = stepParse(file);
             if (parseResult.hasParseErrors()) {
                 log.warn("[MassUpload] parse errors | businessId={} errors={}", businessId, parseResult.getParseErrors());
                 return massUploadResponseBuilder.buildWithParseErrors(parseResult.getParseErrors());
             }
 
+            // 2) 이후 단계(검증/적용)에서 빠르게 조회·매핑할 수 있도록, 파싱 결과를 Measure 키 기준 Map으로 구성한다.
             Map<String, MeasureTaskPotentialDto> map = stepBuildMap(parseResult);
+
+            // 3) 검증 단계는 "적용 가능(applied) / 불가(notApplied)"를 구분만 하고 실제 DB 반영은 하지 않는다.
+            //    적용은 별도 단계에서(새 트랜잭션) 수행한다.
             validationResult = stepValidate(businessId, map, parseResult);
             int appliedCount = validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : 0;
             int notAppliedCount = validationResult.getNotAppliedItems() != null ? validationResult.getNotAppliedItems().size() : 0;
             log.info("[MassUpload] validate done | businessId={} applied={} notApplied={} totalRows={}",
                     businessId, appliedCount, notAppliedCount, parseResult.getTotalRows());
 
+            // 4) 검증 통과 건만 DB에 반영한다. (구현상 새 트랜잭션에서 실행)
             MassUploadApplyResult applyResult = stepApply(businessId, map, validationResult);
 
+            // 5) 신규 생성된 Measure의 trackingId 등 "적용 후에야 확정되는 값"을 응답 applied 항목에 보강한다.
             enrichAppliedWithNewTrackingIds(validationResult.getAppliedItems(), applyResult.getMappingCodeToTrackingId());
             return massUploadResponseBuilder.buildFromValidationResult(
                     parseResult.getTotalRows(),
                     validationResult.getAppliedItems(),
                     validationResult.getNotAppliedItems());
         } catch (Exception e) {
+            // 예외는 "업로드 실패"로 취급하되, API 응답 스펙(6.1)을 유지하기 위해 parseErrors 형태로 내려준다.
+            // 또한 장애 분석을 위해 현재까지의 진행 상황(총 행 수/적용·미적용 건수)을 함께 로그로 남긴다.
             log.error("[MassUpload] apply or earlier step failed | businessId={} appliedCount={} notAppliedCount={} totalRows={}",
                     businessId,
                     validationResult != null && validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : null,
