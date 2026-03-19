@@ -61,7 +61,7 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
         // 2. 고유 currencyCode 추출 (KRW 제외하여 환율 조회 대상 식별)
         Set<String> foreignCurrencies = measureDataList.stream()
                 .map(CostStructureMeasureData::getCurrencyCode)
-                .filter(c -> c != null && !"KRW".equalsIgnoreCase(c))
+                .filter(c -> c != null && !CurrencyCode.KRW.getCode().equalsIgnoreCase(c))
                 .collect(Collectors.toSet());
 
         // 3. currency별 환율 조회 → Map<currencyCode, ExchangeRateByMonth> 구성
@@ -90,31 +90,9 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
         }
 
         // 4. 각 CostStructureMeasureData에 환율 적용
-        // KRW는 rate=null이므로 MonthlyAmounts.applyRate(null) → 원본 그대로 반환됨
+        // KRW는 맵에 없으므로 rate=null → MonthlyAmounts.applyRate(null) → 원본 그대로 반환됨
         List<CostStructureMeasureData> convertedList = measureDataList.stream()
-                .map(data -> {
-                    ExchangeRateByMonth rate = exchangeRateMap.get(
-                            data.getCurrencyCode() != null
-                                    ? data.getCurrencyCode().toUpperCase()
-                                    : "KRW");
-
-                    MonthlyAmounts convertedPlan = data.getPlanAmounts()
-                            .applyRate(rate)
-                            .withRecalculatedTotal();
-                    MonthlyAmounts convertedActfc = data.getActfcAmounts()
-                            .applyRate(rate)
-                            .withRecalculatedTotal();
-
-                    return CostStructureMeasureData.builder()
-                            .measureId(data.getMeasureId())
-                            .measureName(data.getMeasureName())
-                            .accountCode(data.getAccountCode())
-                            .accountName(data.getAccountName())
-                            .currencyCode(data.getCurrencyCode())
-                            .planAmounts(convertedPlan)
-                            .actfcAmounts(convertedActfc)
-                            .build();
-                })
+                .map(data -> data.applyExchangeRate(exchangeRateMap))
                 .toList();
 
         // 5. accountCode 기준으로 그룹핑 + 집계 → CostStructureAccountRowResponse 조립
