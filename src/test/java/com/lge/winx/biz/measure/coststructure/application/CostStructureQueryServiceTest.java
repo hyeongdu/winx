@@ -2,17 +2,26 @@ package com.lge.winx.biz.measure.coststructure.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureSearchRequest;
 import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureSearchRequest.DisplayType;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAccountRowResponse;
-import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureItemResponse;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureResponse;
+import com.lge.winx.biz.measure.coststructure.domain.CostStructureMeasureData;
+import com.lge.winx.biz.measure.coststructure.domain.MonthlyAmounts;
 import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructureQuerydslRepository;
+import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
+import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
+import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
 import java.math.BigDecimal;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -21,115 +30,28 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+@Slf4j
 @ExtendWith(MockitoExtension.class)
 @DisplayName("CostStructureQueryService 테스트")
 class CostStructureQueryServiceTest {
 
     @Mock
-    private CostStructureQuerydslRepository repository;
+    private CostStructureQuerydslRepository costStructureQuerydslRepository;
 
     @Mock
     private InitiativeContextQueryPort initiativeContextQueryPort;
+
+    @Mock
+    private ExchangeRateQueryUseCase exchangeRateQueryService;
 
     @InjectMocks
     private CostStructureQueryService service;
 
     // ── Fixture ──────────────────────────────────────────────────────────────
 
-    private CostStructureItemResponse itemOf(String measureId,
-            BigDecimal jan, BigDecimal feb, BigDecimal mar,
-            BigDecimal apr, BigDecimal may, BigDecimal jun,
-            BigDecimal jul, BigDecimal aug, BigDecimal sep,
-            BigDecimal oct, BigDecimal nov, BigDecimal dec) {
-        BigDecimal total = sum(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
-        return CostStructureItemResponse.builder()
-                .no(1).measureId(measureId).currency("KRW").unit("백만원")
-                .totalAmount(total)
-                .amountJan(jan).amountFeb(feb).amountMar(mar)
-                .amountApr(apr).amountMay(may).amountJun(jun)
-                .amountJul(jul).amountAug(aug).amountSep(sep)
-                .amountOct(oct).amountNov(nov).amountDec(dec)
-                .build();
-    }
-
-    private CostStructureAccountRowResponse accountRowOf(String accountCode, String accountName,
-            List<CostStructureItemResponse> items) {
-        BigDecimal jan = sumField(items, CostStructureItemResponse::getAmountJan);
-        BigDecimal feb = sumField(items, CostStructureItemResponse::getAmountFeb);
-        BigDecimal mar = sumField(items, CostStructureItemResponse::getAmountMar);
-        BigDecimal apr = sumField(items, CostStructureItemResponse::getAmountApr);
-        BigDecimal may = sumField(items, CostStructureItemResponse::getAmountMay);
-        BigDecimal jun = sumField(items, CostStructureItemResponse::getAmountJun);
-        BigDecimal jul = sumField(items, CostStructureItemResponse::getAmountJul);
-        BigDecimal aug = sumField(items, CostStructureItemResponse::getAmountAug);
-        BigDecimal sep = sumField(items, CostStructureItemResponse::getAmountSep);
-        BigDecimal oct = sumField(items, CostStructureItemResponse::getAmountOct);
-        BigDecimal nov = sumField(items, CostStructureItemResponse::getAmountNov);
-        BigDecimal dec = sumField(items, CostStructureItemResponse::getAmountDec);
-        return CostStructureAccountRowResponse.builder()
-                .accountCode(accountCode).accountName(accountName)
-                .totalAmount(sum(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec))
-                .amountJan(jan).amountFeb(feb).amountMar(mar)
-                .amountApr(apr).amountMay(may).amountJun(jun)
-                .amountJul(jul).amountAug(aug).amountSep(sep)
-                .amountOct(oct).amountNov(nov).amountDec(dec)
-                .items(items)
-                .build();
-    }
-
-    /** BOTH용 item fixture: Plan 값과 ActFc 값을 각각 지정 */
-    private CostStructureItemResponse bothItemOf(String measureId,
-            BigDecimal planMonthly, BigDecimal actfcMonthly) {
-        BigDecimal planTotal = planMonthly.multiply(BigDecimal.valueOf(12));
-        BigDecimal actfcTotal = actfcMonthly.multiply(BigDecimal.valueOf(12));
-        return CostStructureItemResponse.builder()
-                .no(1).measureId(measureId)
-                .totalAmountPlan(planTotal).totalAmountActfc(actfcTotal)
-                .amountJanPlan(planMonthly).amountJanActfc(actfcMonthly)
-                .amountFebPlan(planMonthly).amountFebActfc(actfcMonthly)
-                .amountMarPlan(planMonthly).amountMarActfc(actfcMonthly)
-                .amountAprPlan(planMonthly).amountAprActfc(actfcMonthly)
-                .amountMayPlan(planMonthly).amountMayActfc(actfcMonthly)
-                .amountJunPlan(planMonthly).amountJunActfc(actfcMonthly)
-                .amountJulPlan(planMonthly).amountJulActfc(actfcMonthly)
-                .amountAugPlan(planMonthly).amountAugActfc(actfcMonthly)
-                .amountSepPlan(planMonthly).amountSepActfc(actfcMonthly)
-                .amountOctPlan(planMonthly).amountOctActfc(actfcMonthly)
-                .amountNovPlan(planMonthly).amountNovActfc(actfcMonthly)
-                .amountDecPlan(planMonthly).amountDecActfc(actfcMonthly)
-                .build();
-    }
-
-    /** BOTH용 accountRow fixture */
-    private CostStructureAccountRowResponse bothAccountRowOf(String accountCode, String accountName,
-            List<CostStructureItemResponse> items) {
-        BigDecimal planTotal = sumField(items, CostStructureItemResponse::getTotalAmountPlan);
-        BigDecimal actfcTotal = sumField(items, CostStructureItemResponse::getTotalAmountActfc);
-        return CostStructureAccountRowResponse.builder()
-                .accountCode(accountCode).accountName(accountName)
-                .totalAmountPlan(planTotal).totalAmountActfc(actfcTotal)
-                .amountJanPlan(sumField(items, CostStructureItemResponse::getAmountJanPlan))
-                .amountJanActfc(sumField(items, CostStructureItemResponse::getAmountJanActfc))
-                .items(items)
-                .build();
-    }
-
-    private BigDecimal bd(double v) {
-        return BigDecimal.valueOf(v);
-    }
-
-    private BigDecimal sum(BigDecimal... values) {
-        BigDecimal result = BigDecimal.ZERO;
-        for (BigDecimal v : values)
-            if (v != null) result = result.add(v);
-        return result;
-    }
-
-    private BigDecimal sumField(List<CostStructureItemResponse> items,
-            java.util.function.Function<CostStructureItemResponse, BigDecimal> fn) {
-        return items.stream().map(fn).filter(v -> v != null).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
+    /**
+     * 기본 CostStructureSearchRequest 생성
+     */
     private CostStructureSearchRequest requestOf(DisplayType displayType) {
         CostStructureSearchRequest req = new CostStructureSearchRequest();
         req.setBusinessId(1L);
@@ -138,174 +60,374 @@ class CostStructureQueryServiceTest {
         return req;
     }
 
-    // ── DisplayType 분기 테스트 ──────────────────────────────────────────────
-
-    @Nested
-    @DisplayName("DisplayType 분기")
-    class DisplayTypeTest {
-
-        @Test
-        @DisplayName("PLAN → findPlanRows 호출")
-        void plan_callsFindPlanRows() {
-            CostStructureAccountRowResponse row = accountRowOf("AC001", "지급수수료",
-                    List.of(itemOf("M-001",
-                            bd(10), bd(10), bd(10), bd(10), bd(10), bd(10),
-                            bd(10), bd(10), bd(10), bd(10), bd(10), bd(10))));
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of(row));
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
-
-            assertThat(result.getRows()).hasSize(1);
-            assertThat(result.getRows().get(0).getAccountCode()).isEqualTo("AC001");
-        }
-
-        @Test
-        @DisplayName("ACTFC → findActFcRows 호출")
-        void actfc_callsFindActFcRows() {
-            CostStructureAccountRowResponse row = accountRowOf("AC002", "Manufacturing",
-                    List.of(itemOf("M-002",
-                            bd(20), bd(20), bd(20), bd(20), bd(20), bd(20),
-                            bd(20), bd(20), bd(20), bd(20), bd(20), bd(20))));
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findActFcRows(any(), any())).thenReturn(List.of(row));
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.ACTFC));
-
-            assertThat(result.getRows()).hasSize(1);
-            assertThat(result.getRows().get(0).getAccountCode()).isEqualTo("AC002");
-        }
-
-        @Test
-        @DisplayName("BOTH → findBothRows 호출, Plan/Actfc 필드로 응답")
-        void both_callsFindBothRows() {
-            CostStructureAccountRowResponse row1 = bothAccountRowOf("AC001", "지급수수료",
-                    List.of(bothItemOf("M-001", bd(10), bd(20))));
-            CostStructureAccountRowResponse row2 = bothAccountRowOf("AC002", "Manufacturing",
-                    List.of(bothItemOf("M-002", bd(30), bd(40))));
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findBothRows(any(), any())).thenReturn(List.of(row1, row2));
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.BOTH));
-
-            assertThat(result.getRows()).hasSize(2);
-            assertThat(result.getRows().get(0).getAccountCode()).isEqualTo("AC001");
-            // BOTH 응답은 Plan/Actfc 필드 사용, 단일 필드는 null
-            assertThat(result.getRows().get(0).getTotalAmountPlan()).isNotNull();
-            assertThat(result.getRows().get(0).getTotalAmount()).isNull();
-            assertThat(result.getRows().get(0).getTotalAmountPlan()).isNotNull();
-            assertThat(result.getRows().get(0).getTotalAmountActfc()).isNotNull();
-        }
-
-        @Test
-        @DisplayName("displayType null → 기본값 PLAN 처리")
-        void nullDisplayType_defaultsToPlan() {
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of());
-
-            CostStructureResponse result = service.getCostStructure(requestOf(null));
-
-            assertThat(result.getRows()).isEmpty();
-        }
+    /**
+     * KRW 통화 CostStructureMeasureData 생성.
+     * 12개월 모두 동일 금액(planMonthly, actfcMonthly)으로 구성하고 total = monthly * 12 로 설정.
+     */
+    private CostStructureMeasureData krwMeasureOf(String measureId, String accountCode,
+            BigDecimal planMonthly, BigDecimal actfcMonthly) {
+        return CostStructureMeasureData.builder()
+                .measureId(measureId)
+                .measureName("테스트 Measure " + measureId)
+                .accountCode(accountCode)
+                .accountName("테스트 계정 " + accountCode)
+                .currencyCode("KRW")
+                .planAmounts(uniformMonthly(planMonthly))
+                .actfcAmounts(uniformMonthly(actfcMonthly))
+                .build();
     }
 
-    // ── 전체 합계(total) 테스트 ──────────────────────────────────────────────
-
-    @Nested
-    @DisplayName("전체 합계")
-    class TotalTest {
-
-        @Test
-        @DisplayName("월별 항목 합산이 total에 반영")
-        void total_sumOfAllItems() {
-            CostStructureItemResponse item = itemOf("M-001",
-                    bd(10), bd(10), bd(10), bd(10), bd(10), bd(10),
-                    bd(10), bd(10), bd(10), bd(10), bd(10), bd(10));
-            CostStructureAccountRowResponse row = accountRowOf("AC001", "지급수수료", List.of(item));
-
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of(row));
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
-
-            assertThat(result.getTotal().getTotalAmount()).isEqualByComparingTo(bd(120));
-            assertThat(result.getTotal().getAmountJan()).isEqualByComparingTo(bd(10));
-        }
-
-        @Test
-        @DisplayName("rows가 비어있으면 total은 모두 0")
-        void total_emptyRows_allZero() {
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of());
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
-
-            assertThat(result.getTotal().getTotalAmount()).isEqualByComparingTo(BigDecimal.ZERO);
-        }
-
-        @Test
-        @DisplayName("BOTH → totalAmountPlan, totalAmountActfc 각각 합산, 단일 필드는 null")
-        void both_total_sumsPlanAndActfcSeparately() {
-            // plan=10/월, actfc=20/월 → total: plan=120, actfc=240
-            CostStructureAccountRowResponse row = bothAccountRowOf("AC001", "지급수수료",
-                    List.of(bothItemOf("M-001", bd(10), bd(20))));
-
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findBothRows(any(), any())).thenReturn(List.of(row));
-
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.BOTH));
-
-            assertThat(result.getTotal().getTotalAmountPlan()).isEqualByComparingTo(bd(120));
-            assertThat(result.getTotal().getTotalAmountActfc()).isEqualByComparingTo(bd(240));
-            assertThat(result.getTotal().getAmountJanPlan()).isEqualByComparingTo(bd(10));
-            assertThat(result.getTotal().getAmountJanActfc()).isEqualByComparingTo(bd(20));
-            assertThat(result.getTotal().getTotalAmount()).isNull();
-            assertThat(result.getTotal().getAmountJan()).isNull();
-        }
+    /**
+     * 외화 CostStructureMeasureData 생성.
+     * 12개월 모두 동일 금액으로 구성.
+     */
+    private CostStructureMeasureData foreignMeasureOf(String measureId, String accountCode,
+            String currencyCode, BigDecimal planMonthly, BigDecimal actfcMonthly) {
+        return CostStructureMeasureData.builder()
+                .measureId(measureId)
+                .measureName("외화 Measure " + measureId)
+                .accountCode(accountCode)
+                .accountName("외화 계정 " + accountCode)
+                .currencyCode(currencyCode)
+                .planAmounts(uniformMonthly(planMonthly))
+                .actfcAmounts(uniformMonthly(actfcMonthly))
+                .build();
     }
 
-    // ── Initiative 필터 테스트 ────────────────────────────────────────────────
+    /**
+     * 12개월 모두 동일 금액으로 구성된 MonthlyAmounts 생성 (total = monthly * 12)
+     */
+    private MonthlyAmounts uniformMonthly(BigDecimal monthly) {
+        BigDecimal total = monthly.multiply(BigDecimal.valueOf(12));
+        return new MonthlyAmounts(total,
+                monthly, monthly, monthly, monthly, monthly, monthly,
+                monthly, monthly, monthly, monthly, monthly, monthly);
+    }
+
+    /**
+     * 단일 환율(rate)로 12개월 모두 동일하게 구성된 ExchangeRateQueryResponse 생성
+     */
+    private ExchangeRateQueryResponse uniformRateResponseOf(int year, BigDecimal rate) {
+        ExchangeRateByYearResponse byYear = ExchangeRateByYearResponse.builder()
+                .year(year)
+                .jan(rate).feb(rate).mar(rate).apr(rate).may(rate).jun(rate)
+                .jul(rate).aug(rate).sep(rate).oct(rate).nov(rate).dec(rate)
+                .build();
+        return ExchangeRateQueryResponse.builder()
+                .byYear(List.of(byYear))
+                .build();
+    }
+
+    private BigDecimal bd(double v) {
+        return BigDecimal.valueOf(v);
+    }
+
+    // ── 1. Initiative 필터 테스트 ─────────────────────────────────────────────
 
     @Nested
     @DisplayName("Initiative 필터")
     class InitiativeFilterTest {
 
         @Test
-        @DisplayName("initiativeIds null 반환 → 전체 조회 (필터 없음)")
-        void nullInitiativeIds_noFilter() {
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any())).thenReturn(null);
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of());
+        @DisplayName("initiativeIds null 반환 → repository 호출 시 null 전달 (전체 조회)")
+        void nullInitiativeIds_passesNullToRepository() {
+            // given
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), eq(null)))
+                    .thenReturn(List.of());
 
+            // when
             CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
 
+            // then
+            verify(costStructureQuerydslRepository).findPlanRows(any(), eq(null));
             assertThat(result.getRows()).isEmpty();
         }
 
         @Test
-        @DisplayName("initiativeIds 빈 리스트 반환 → 매칭 없음, 빈 응답")
-        void emptyInitiativeIds_returnsEmptyResponse() {
+        @DisplayName("initiativeIds 빈 리스트 반환 → repository 호출 없이 빈 응답 반환")
+        void emptyInitiativeIds_returnsEmptyWithoutCallingRepository() {
+            // given
             when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
                     .thenReturn(List.of());
 
+            // when
             CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
 
+            // then
+            verify(costStructureQuerydslRepository, never()).findPlanRows(any(), any());
+            verify(costStructureQuerydslRepository, never()).findActFcRows(any(), any());
+            verify(costStructureQuerydslRepository, never()).findBothRows(any(), any());
             assertThat(result.getRows()).isEmpty();
+            assertThat(result.getTotal()).isNull();
+        }
+    }
+
+    // ── 2. KRW 단일 통화 (환율 조회 없음) ────────────────────────────────────
+
+    @Nested
+    @DisplayName("KRW 단일 통화 - 환율 조회 없음")
+    class KrwOnlyTest {
+
+        @Test
+        @DisplayName("PLAN - KRW measure 1건 → getExchangeRates 미호출, 금액 그대로 반환")
+        void plan_krwMeasure_noExchangeRateCall_amountPreserved() {
+            // given
+            CostStructureMeasureData measure = krwMeasureOf("M-001", "AC001", bd(100), BigDecimal.ZERO);
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(measure));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then - 환율 API 미호출 검증
+            verify(exchangeRateQueryService, never()).getExchangeRates(any());
+
+            assertThat(result.getRows()).hasSize(1);
+            CostStructureAccountRowResponse row = result.getRows().get(0);
+            assertThat(row.getAccountCode()).isEqualTo("AC001");
+            // PLAN 단일 모드: 소계 totalAmount = 100 * 12 = 1200
+            assertThat(row.getTotalAmount()).isEqualByComparingTo(bd(1200));
+            // 1월 소계 = 100
+            assertThat(row.getAmountJan()).isEqualByComparingTo(bd(100));
         }
 
         @Test
-        @DisplayName("initiativeIds 존재 → 해당 initiative 데이터 조회")
-        void withInitiativeIds_filtersData() {
-            CostStructureAccountRowResponse row = accountRowOf("AC001", "지급수수료",
-                    List.of(itemOf("M-001",
-                            bd(10), bd(10), bd(10), bd(10), bd(10), bd(10),
-                            bd(10), bd(10), bd(10), bd(10), bd(10), bd(10))));
-            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
-                    .thenReturn(List.of(1L, 2L));
-            when(repository.findPlanRows(any(), any())).thenReturn(List.of(row));
+        @DisplayName("ACTFC - KRW measure 1건 → getExchangeRates 미호출, 금액 그대로 반환")
+        void actfc_krwMeasure_noExchangeRateCall_amountPreserved() {
+            // given
+            CostStructureMeasureData measure = krwMeasureOf("M-002", "AC001", BigDecimal.ZERO, bd(200));
 
-            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findActFcRows(any(), any()))
+                    .thenReturn(List.of(measure));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.ACTFC));
+
+            // then - 환율 API 미호출 검증
+            verify(exchangeRateQueryService, never()).getExchangeRates(any());
 
             assertThat(result.getRows()).hasSize(1);
+            CostStructureAccountRowResponse row = result.getRows().get(0);
+            // ACTFC 단일 모드: 소계 totalAmount = 200 * 12 = 2400
+            assertThat(row.getTotalAmount()).isEqualByComparingTo(bd(2400));
+            assertThat(row.getAmountJan()).isEqualByComparingTo(bd(200));
+        }
+
+        @Test
+        @DisplayName("BOTH - KRW measure 1건 → getExchangeRates 미호출, plan/actfc 금액 그대로 반환")
+        void both_krwMeasure_noExchangeRateCall_planAndActfcPreserved() {
+            // given
+            CostStructureMeasureData measure = krwMeasureOf("M-003", "AC001", bd(100), bd(150));
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findBothRows(any(), any()))
+                    .thenReturn(List.of(measure));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.BOTH));
+
+            // then - 환율 API 미호출 검증
+            verify(exchangeRateQueryService, never()).getExchangeRates(any());
+
+            assertThat(result.getRows()).hasSize(1);
+            CostStructureAccountRowResponse row = result.getRows().get(0);
+            // BOTH 모드: plan 소계 = 100 * 12 = 1200, actfc 소계 = 150 * 12 = 1800
+            assertThat(row.getTotalAmountPlan()).isEqualByComparingTo(bd(1200));
+            assertThat(row.getTotalAmountActfc()).isEqualByComparingTo(bd(1800));
+            // BOTH 모드에서 단일 totalAmount는 null
+            assertThat(row.getTotalAmount()).isNull();
+        }
+    }
+
+    // ── 3. 외화 환율 변환 ────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("외화 환율 변환")
+    class ForeignCurrencyConversionTest {
+
+        @Test
+        @DisplayName("USD measure 1건 (PLAN) → getExchangeRates 1회 호출, 월별 금액 × 환율 적용 검증")
+        void plan_usdMeasure_exchangeRateApplied() {
+            // given
+            // USD planMonthly = 100, rate = 1300 → 변환 후 월별 = 130,000, total = 1,560,000
+            CostStructureMeasureData measure =
+                    foreignMeasureOf("M-USD-001", "AC001", "USD", bd(100), BigDecimal.ZERO);
+            ExchangeRateQueryResponse rateResponse = uniformRateResponseOf(2025, bd(1300));
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(measure));
+            when(exchangeRateQueryService.getExchangeRates(any()))
+                    .thenReturn(rateResponse);
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then - 환율 API 1회 호출 검증
+            verify(exchangeRateQueryService, times(1)).getExchangeRates(any());
+
+            assertThat(result.getRows()).hasSize(1);
+            CostStructureAccountRowResponse row = result.getRows().get(0);
+
+            // 월별 소계: 100 * 1300 = 130,000
+            assertThat(row.getAmountJan()).isEqualByComparingTo(bd(130_000));
+            assertThat(row.getAmountDec()).isEqualByComparingTo(bd(130_000));
+            // 연 소계: 130,000 * 12 = 1,560,000
+            assertThat(row.getTotalAmount()).isEqualByComparingTo(bd(1_560_000));
+        }
+
+        @Test
+        @DisplayName("USD + EUR 혼재 (PLAN) → currency 종류별로 getExchangeRates 각 1회씩 호출")
+        void plan_usdAndEurMixed_exchangeRateCalledPerCurrency() {
+            // given
+            CostStructureMeasureData usdMeasure =
+                    foreignMeasureOf("M-USD-002", "AC001", "USD", bd(100), BigDecimal.ZERO);
+            CostStructureMeasureData eurMeasure =
+                    foreignMeasureOf("M-EUR-001", "AC002", "EUR", bd(200), BigDecimal.ZERO);
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(usdMeasure, eurMeasure));
+            // USD, EUR 각각에 대해 환율 응답 반환 (순서대로)
+            when(exchangeRateQueryService.getExchangeRates(any()))
+                    .thenReturn(uniformRateResponseOf(2025, bd(1300)))
+                    .thenReturn(uniformRateResponseOf(2025, bd(1400)));
+
+            // when
+            service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then - 외화 2종류(USD, EUR) 이므로 총 2회 호출
+            verify(exchangeRateQueryService, times(2)).getExchangeRates(any());
+        }
+    }
+
+    // ── 4. 집계 (accountCode 그룹핑) ─────────────────────────────────────────
+
+    @Nested
+    @DisplayName("집계 - accountCode 그룹핑")
+    class AccountGroupingTest {
+
+        @Test
+        @DisplayName("같은 accountCode의 measure 2건 → rows 1개, items 2개, 소계 정확히 합산")
+        void sameAccountCode_twoMeasures_oneRowWithTwoItems_subtotalSummed() {
+            // given
+            // M-A: planMonthly=100, M-B: planMonthly=200 → 소계 월별=300, 연간=3600
+            CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", bd(100), BigDecimal.ZERO);
+            CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC001", bd(200), BigDecimal.ZERO);
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(measureA, measureB));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then
+            assertThat(result.getRows()).hasSize(1);
+            CostStructureAccountRowResponse row = result.getRows().get(0);
+            assertThat(row.getAccountCode()).isEqualTo("AC001");
+            assertThat(row.getItems()).hasSize(2);
+
+            // 소계 월별 = 100 + 200 = 300
+            assertThat(row.getAmountJan()).isEqualByComparingTo(bd(300));
+            assertThat(row.getAmountDec()).isEqualByComparingTo(bd(300));
+            // 소계 연간 = 300 * 12 = 3600
+            assertThat(row.getTotalAmount()).isEqualByComparingTo(bd(3600));
+        }
+
+        @Test
+        @DisplayName("다른 accountCode의 measure 2건 → rows 2개")
+        void differentAccountCodes_twoMeasures_twoRows() {
+            // given
+            CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", bd(100), BigDecimal.ZERO);
+            CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC002", bd(200), BigDecimal.ZERO);
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(measureA, measureB));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then
+            assertThat(result.getRows()).hasSize(2);
+            assertThat(result.getRows().get(0).getAccountCode()).isEqualTo("AC001");
+            assertThat(result.getRows().get(1).getAccountCode()).isEqualTo("AC002");
+        }
+    }
+
+    // ── 5. total 계산 ─────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("total 계산")
+    class TotalCalculationTest {
+
+        @Test
+        @DisplayName("PLAN - totalAmount 및 월별 합계 검증")
+        void plan_totalAmountAndMonthlyTotalVerified() {
+            // given
+            // AC001: 100/월 (2건) → 200/월, AC002: 300/월 (1건) → 전체 월별 합계 = 500, 연간 = 6000
+            CostStructureMeasureData measureA1 = krwMeasureOf("M-A1", "AC001", bd(100), BigDecimal.ZERO);
+            CostStructureMeasureData measureA2 = krwMeasureOf("M-A2", "AC001", bd(100), BigDecimal.ZERO);
+            CostStructureMeasureData measureB1 = krwMeasureOf("M-B1", "AC002", bd(300), BigDecimal.ZERO);
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findPlanRows(any(), any()))
+                    .thenReturn(List.of(measureA1, measureA2, measureB1));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
+
+            // then
+            assertThat(result.getTotal()).isNotNull();
+            // 전체 월별 합계: 100 + 100 + 300 = 500
+            assertThat(result.getTotal().getAmountJan()).isEqualByComparingTo(bd(500));
+            assertThat(result.getTotal().getAmountDec()).isEqualByComparingTo(bd(500));
+            // 전체 연간 합계: 500 * 12 = 6000
+            assertThat(result.getTotal().getTotalAmount()).isEqualByComparingTo(bd(6000));
+            // PLAN 모드에서 BOTH 전용 필드는 null
+            assertThat(result.getTotal().getTotalAmountPlan()).isNull();
+            assertThat(result.getTotal().getTotalAmountActfc()).isNull();
+        }
+
+        @Test
+        @DisplayName("BOTH - totalAmountPlan 및 totalAmountActfc 검증")
+        void both_totalAmountPlanAndActfcVerified() {
+            // given
+            // plan=100/월, actfc=150/월 → plan 연간=1200, actfc 연간=1800
+            CostStructureMeasureData measure = krwMeasureOf("M-BOTH-001", "AC001", bd(100), bd(150));
+
+            when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
+                    .thenReturn(null);
+            when(costStructureQuerydslRepository.findBothRows(any(), any()))
+                    .thenReturn(List.of(measure));
+
+            // when
+            CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.BOTH));
+
+            // then
+            assertThat(result.getTotal()).isNotNull();
+            // BOTH 모드: plan/actfc 각각
+            assertThat(result.getTotal().getTotalAmountPlan()).isEqualByComparingTo(bd(1200));
+            assertThat(result.getTotal().getTotalAmountActfc()).isEqualByComparingTo(bd(1800));
+            // BOTH 모드에서 단일 totalAmount는 null
+            assertThat(result.getTotal().getTotalAmount()).isNull();
+            // 월별 plan/actfc
+            assertThat(result.getTotal().getAmountJanPlan()).isEqualByComparingTo(bd(100));
+            assertThat(result.getTotal().getAmountJanActfc()).isEqualByComparingTo(bd(150));
         }
     }
 }
