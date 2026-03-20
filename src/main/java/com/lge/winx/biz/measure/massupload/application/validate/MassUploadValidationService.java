@@ -10,6 +10,9 @@ import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
@@ -22,6 +25,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -70,6 +74,7 @@ public class MassUploadValidationService {
     private final NodeTreeQueryPort nodeTreeQueryPort;
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
+    private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
     /**
      * 파싱·Map 구성 결과를 검증하여 적용 가능/불가 목록을 반환한다.
@@ -82,234 +87,77 @@ public class MassUploadValidationService {
     public MassUploadValidationResult validate(Long nodeBusinessId,
                                                 Map<String, MeasureTaskPotentialDto> map,
                                                 MassUploadParseResult parseResult) {
-        List<MassUploadAppliedItemDto> appliedItems = new ArrayList<>();
-        List<MassUploadNotAppliedItemDto> notAppliedItems = new ArrayList<>();
+        MassUploadValidationCollector out = new MassUploadValidationCollector();
 
+        // 입력 Map이 비어 있으면 검증할 대상이 없으므로 빈 결과를 반환한다.
         if (map == null || map.isEmpty()) {
             return MassUploadValidationResult.builder()
-                    .appliedItems(appliedItems)
-                    .notAppliedItems(notAppliedItems)
+                    .appliedItems(out.getAppliedItems())
+                    .notAppliedItems(out.getNotAppliedItems())
                     .build();
         }
 
-        // OH Account 검증용: account level 2 중 AC0052 제외한 코드 Set + nameEn→code Map
-        Set<String> ohAccountValidCodes = buildOhAccountValidCodes(nodeBusinessId);
-        Map<String, String> ohAccountNameEnToCode = buildOhAccountNameEnToCodeMap(nodeBusinessId);
+        // ----- Phase A) 공통 lookup 캐시(성능/일관성 목적) -----
+        // 검증 중 동일 lookup을 반복 호출하지 않도록, 사업 기준으로 필요한 참조 데이터를 먼저 준비한다.
+        // MeasureAccount(lookup)는 OH Account 검증(코드/영문명)과 Potential Account2 검증(name_en→계정)에서
+        // 공통으로 사용되므로 1회 조회 후 재사용한다.
+        List<MeasureAccount> activeMeasureAccounts = loadActiveMeasureAccounts(nodeBusinessId);
+        Set<String> ohAccountValidCodes = buildOhAccountValidCodes(activeMeasureAccounts);
+        Map<String, String> ohAccountNameEnToCode = buildOhAccountNameEnToCodeMap(activeMeasureAccounts);
+        Map<String, MeasureAccount> accountByNameEn = buildAccountByNameEnMap(activeMeasureAccounts);
+        Map<String, String> costCenterNameToCode = massUploadInputCodeResolver.getCostCenterNameToCodeMap();
+        Map<String, String> legalEntityNameToCode = massUploadInputCodeResolver.getLegalEntityNameToCodeMap();
+        Map<String, String> measureTypeNameToCode = massUploadInputCodeResolver.getMeasureTypeNameToCodeMap(nodeBusinessId);
+        Map<String, String> frequencyNameToCode = massUploadInputCodeResolver.getFrequencyNameToCodeMap(nodeBusinessId);
+        Map<String, String> customizedNameToCode = massUploadInputCodeResolver.getCustomizedNameToCodeMap(nodeBusinessId);
 
         // Module 검증용: 사업별 활성·비tmp 모듈 목록 → 이름(trim 소문자) → NodeModule
         Map<String, NodeModule> moduleByName = buildModuleByNameMap(nodeBusinessId);
-        // Potential Account2 검증용: Measure Account lookup 맵(name_en → MeasureAccount)
-        Map<String, MeasureAccount> accountByNameEn = buildAccountByNameEnMap(nodeBusinessId);
 
-        // ----- 1) Measure 시트: Measure ID·Mapping Code 중복 수집 (스펙 1-1, 1-2) -----
-        List<MeasureUploadRowDto> measureRows = parseResult.getMeasureRows() != null ? parseResult.getMeasureRows() : List.of();
+        // ----- Phase B) 시트 내부 검증 + 사전 수집(통화/기간) -----
+        // 엑셀(parseResult/map) 위주로 중복·헤더 충돌·Potential 연도 범위 등을 먼저 판정한다.
+        // 위반 행은 여기서 out(notApplied)에 바로 적재. 기존 Measure 기간 조회는 trackingId 있을 때 Port로만 제한 사용.
+        MassUploadSheetOnlyValidator sheetOnlyValidator = new MassUploadSheetOnlyValidator(massUploadMeasureQueryPort);
+        MassUploadSheetOnlyValidator.SheetOnlyOutput sheetOut = sheetOnlyValidator.validate(nodeBusinessId, map, parseResult, out);
+        // sheetOut: 이후 교차 검증(Phase 2)용 — 키별 통화, Potential 통화 집합, Measure 기간, 중복 행 키 등
 
-        Map<String, List<Integer>> measureIdToRows = new LinkedHashMap<>();
-        Map<String, List<Integer>> mappingCodeToRows = new LinkedHashMap<>();
-        // 키(Measure ID 또는 Mapping Code) → Measure Upload 시트 Currency
-        Map<String, String> keyToMeasureCurrency = new LinkedHashMap<>();
-        for (MeasureUploadRowDto row : measureRows) {
-            String mid = cell(row, MassUploadHeader.MEASURE_ID);
-            String mcode = cell(row, MassUploadHeader.MAPPING_CODE);
-            String cur = cell(row, MassUploadHeader.CURRENCY);
-            if (mid != null && !mid.isBlank()) {
-                String key = mid.trim();
-                measureIdToRows.computeIfAbsent(key, k -> new ArrayList<>()).add(row.getRowNumber());
-                if (cur != null && !cur.isBlank()) {
-                    keyToMeasureCurrency.put(key, cur.trim());
-                }
-            }
-            if (mcode != null && !mcode.isBlank()) {
-                String key = mcode.trim();
-                mappingCodeToRows.computeIfAbsent(key, k -> new ArrayList<>()).add(row.getRowNumber());
-                if (cur != null && !cur.isBlank()) {
-                    keyToMeasureCurrency.put(key, cur.trim());
-                }
-            }
-        }
+        MassUploadValidationContext ctx = MassUploadValidationContext.builder()
+                .ohAccountValidCodes(ohAccountValidCodes)
+                .ohAccountNameEnToCode(ohAccountNameEnToCode)
+                .moduleByName(moduleByName)
+                .accountByNameEn(accountByNameEn)
+                .costCenterNameToCode(costCenterNameToCode)
+                .legalEntityNameToCode(legalEntityNameToCode)
+                .measureTypeNameToCode(measureTypeNameToCode)
+                .frequencyNameToCode(frequencyNameToCode)
+                .customizedNameToCode(customizedNameToCode)
+                .duplicateMeasureIds(sheetOut.duplicateMeasureIds())
+                .taskDuplicateKeyRows(sheetOut.taskDuplicateKeyRows())
+                .potentialAccount2DuplicateKeyRows(sheetOut.potentialAccount2DuplicateKeyRows())
+                .potentialYearOutKeyRows(sheetOut.potentialYearOutKeyRows())
+                .keyToMeasureCurrency(sheetOut.keyToMeasureCurrency())
+                .keyToPotentialCurrencies(sheetOut.keyToPotentialCurrencies())
+                .keyToYearRange(sheetOut.keyToYearRange())
+                .build();
 
-        // 동일 Measure ID 2행 이상 → 해당 행 전부 notApplied (스펙 1-1). 해당 ID는 applied 대상에서 제외.
-        Set<String> duplicateMeasureIds = new HashSet<>();
-        for (Map.Entry<String, List<Integer>> e : measureIdToRows.entrySet()) {
-            if (e.getValue().size() > 1) {
-                duplicateMeasureIds.add(e.getKey());
-                MassUploadErrorCode err = MassUploadErrorCode.MEASURE_ID_DUPLICATE_IN_SHEET;
-                for (Integer rowNum : e.getValue()) {
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, err, e.getKey()));
-                }
-            }
-        }
-
-        // 동일 mappingCode 2행 이상 → 두 번째 이후 행만 notApplied (스펙 1-2, 첫 번째 행은 applied 가능)
-        for (Map.Entry<String, List<Integer>> e : mappingCodeToRows.entrySet()) {
-            if (e.getValue().size() > 1) {
-                MassUploadErrorCode err = MassUploadErrorCode.MAPPING_CODE_DUPLICATE_IN_SHEET;
-                for (int i = 1; i < e.getValue().size(); i++) {
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, e.getValue().get(i), MassUploadHeader.MAPPING_CODE, err, e.getKey()));
-                }
-            }
-        }
-
-        // Measure Upload 시트: Cost Center와 Department 헤더가 둘 다 있으면 에러 (둘 중 하나만 사용 가능)
-        if (!measureRows.isEmpty()) {
-            Map<String, String> firstCells = measureRows.get(0).getCells();
-            if (firstCells != null
-                    && MassUploadCellUtil.hasHeader(firstCells, MassUploadHeader.COST_CENTER)
-                    && MassUploadCellUtil.hasHeader(firstCells, MassUploadHeader.DEPARTMENT)) {
-                for (MeasureUploadRowDto row : measureRows) {
-                    String tid = cell(row, MassUploadHeader.MEASURE_ID);
-                    String mcode = cell(row, MassUploadHeader.MAPPING_CODE);
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, row.getRowNumber(),
-                            MassUploadHeader.COST_CENTER, MassUploadErrorCode.COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT, null,
-                            tid != null && !tid.isBlank() ? tid.trim() : null,
-                            mcode != null && !mcode.isBlank() ? mcode.trim() : null));
-                }
-            }
-        }
-
-        // ----- 1b) Task 시트: 동일 Measure + 동일 Task trackingId 중복 수집 (스펙 2-4) -----
-        Map<String, List<Integer>> taskKeyIdToRows = new LinkedHashMap<>();
-        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
-            String key = entry.getKey();
-            for (TaskUploadRowDto row : entry.getValue().getTaskRows()) {
-                String taskId = cellTask(row, MassUploadHeader.TASK_TRACKING_ID);
-                if (taskId == null || taskId.isBlank()) {
-                    continue;
-                }
-                String composite = key + "|" + taskId.trim();
-                taskKeyIdToRows.computeIfAbsent(composite, k -> new ArrayList<>()).add(row.getRowNumber());
-            }
-        }
-        Set<String> taskDuplicateKeyRows = new HashSet<>();
-        for (Map.Entry<String, List<Integer>> e : taskKeyIdToRows.entrySet()) {
-            if (e.getValue().size() > 1) {
-                String keyPart = e.getKey().substring(0, e.getKey().indexOf('|'));
-                String taskIdPart = e.getKey().substring(e.getKey().indexOf('|') + 1);
-                for (Integer rowNum : e.getValue()) {
-                    taskDuplicateKeyRows.add(keyPart + "|" + rowNum);
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, rowNum, MassUploadHeader.TASK_TRACKING_ID, MassUploadErrorCode.TASK_TRACKING_ID_DUPLICATE_IN_SHEET, taskIdPart));
-                }
-            }
-        }
-
-        // 1c) Potential: 같은 Measure + 같은 Account2 텍스트 2행 이상 → 해당 행 전부 notApplied. 연도 기간 밖 (3-5a).
-        // 같은 Measure + 같은 Account2 텍스트 중복 수집용
-        Map<String, Map<String, List<Integer>>> keyToAccount2TextRows = new LinkedHashMap<>();
-        // 키별 Potential 시트 Currency 수집 (통화 불일치 검사용)
-        Map<String, Set<String>> keyToPotentialCurrencies = new LinkedHashMap<>();
-        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
-            String key = entry.getKey();
-            for (PotentialUploadRowDto row : entry.getValue().getPotentialRows()) {
-                String account2 = cellPotential(row, MassUploadHeader.ACCOUNT2);
-                if (account2 != null && !account2.isBlank()) {
-                    String normalized = account2.trim().toLowerCase();
-                    keyToAccount2TextRows
-                            .computeIfAbsent(key, k -> new LinkedHashMap<>())
-                            .computeIfAbsent(normalized, k -> new ArrayList<>())
-                            .add(row.getRowNumber());
-                }
-                String potentialCurrency = cellPotential(row, MassUploadHeader.CURRENCY);
-                if (potentialCurrency != null && !potentialCurrency.isBlank()) {
-                    keyToPotentialCurrencies
-                            .computeIfAbsent(key, k -> new HashSet<>())
-                            .add(potentialCurrency.trim());
-                }
-            }
-        }
-        // 같은 Measure + 같은 Account2 텍스트 2행 이상 → 해당 행 전부 notApplied
-        Set<String> potentialAccount2DuplicateKeyRows = new HashSet<>();
-        for (Map.Entry<String, Map<String, List<Integer>>> e : keyToAccount2TextRows.entrySet()) {
-            String key = e.getKey();
-            for (Map.Entry<String, List<Integer>> valueEntry : e.getValue().entrySet()) {
-                List<Integer> rowsForAccount2 = valueEntry.getValue();
-                if (rowsForAccount2.size() > 1) {
-                    for (Integer rowNum : rowsForAccount2) {
-                        potentialAccount2DuplicateKeyRows.add(key + "|" + rowNum);
-                        notAppliedItems.add(notApplied(
-                                MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
-                                rowNum,
-                                MassUploadHeader.ACCOUNT2,
-                                MassUploadErrorCode.POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET,
-                                valueEntry.getKey()
-                        ));
-                    }
-                }
-            }
-        }
-
-        // ----- Potential 연도 검사용: 키별 Measure 기간(Start Year ~ End Year) 수집 -----
-        // 기존 Measure는 DB 기준, 신규는 Measure 시트 셀(Start Year, End Year) 기준 (스펙 3-5a)
-        Map<String, int[]> keyToYearRange = new LinkedHashMap<>();
-        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
-            String key = entry.getKey();
-            MeasureUploadRowDto measureRow = entry.getValue().getMeasureRow();
-            if (measureRow == null) {
-                continue;
-            }
-            String measureId = cell(measureRow, MassUploadHeader.MEASURE_ID);
-            if (measureId != null && !measureId.isBlank()) {
-                Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingId(measureId.trim());
-                if (measureOpt.isPresent() && nodeBusinessId.equals(measureOpt.get().getNodeBusinessId())) {
-                    NodeMeasure m = measureOpt.get();
-                    if (m.getStartYear() != null && m.getEndYear() != null) {
-                        keyToYearRange.put(key, new int[]{m.getStartYear(), m.getEndYear()});
-                    }
-                }
-            } else {
-                Integer startY = parseYear(cell(measureRow, MassUploadHeader.START_YEAR));
-                Integer endY = parseYear(cell(measureRow, MassUploadHeader.END_YEAR));
-                if (startY != null && endY != null) {
-                    keyToYearRange.put(key, new int[]{startY, endY});
-                }
-            }
-        }
-        Set<String> potentialYearOutKeyRows = new HashSet<>();
-        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
-            String key = entry.getKey();
-            int[] range = keyToYearRange.get(key);
-            if (range == null) {
-                continue;
-            }
-            int startYear = range[0];
-            int endYear = range[1];
-            for (PotentialUploadRowDto row : entry.getValue().getPotentialRows()) {
-                if (row.getCells() == null) {
-                    continue;
-                }
-                for (String colName : row.getCells().keySet()) {
-                    Integer year = parseYear(colName);
-                    if (year == null) {
-                        continue;
-                    }
-                    if (year < startYear || year > endYear) {
-                        String val = row.getCells().get(colName);
-                        if (val != null && !val.isBlank() && !val.trim().equals("0")) {
-                            potentialYearOutKeyRows.add(key + "|" + row.getRowNumber());
-                            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber(), colName, MassUploadErrorCode.POTENTIAL_YEAR_OUT_OF_MEASURE_PERIOD, val));
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
+        // ======================================================================
+        // 2) "키(Measure 기준)" 교차 시트/DB 정합성 검증
+        // - Measure ↔ Potential 통화, Measure 존재/소속, 레벨 제약, 모듈/계정 등
+        // ======================================================================
         // ----- 2a) 키별 통화(Currency) 불일치 검증 -----
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
-            String measureCurrency = keyToMeasureCurrency.get(key);
-            Set<String> potentialCurrencies = keyToPotentialCurrencies.getOrDefault(key, Set.of());
+            String measureCurrency = ctx.keyToMeasureCurrency.get(key);
+            Set<String> potentialCurrencies = ctx.keyToPotentialCurrencies.getOrDefault(key, Set.of());
             if (measureCurrency != null && !measureCurrency.isBlank()
                     && !potentialCurrencies.isEmpty()
                     && potentialCurrencies.stream().anyMatch(c -> !measureCurrency.equals(c))) {
                 for (PotentialUploadRowDto row : entry.getValue().getPotentialRows()) {
-                    boolean already = notAppliedItems.stream().anyMatch(n ->
-                            MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD.equals(n.getSheet())
-                                    && n.getRow() != null
-                                    && n.getRow().equals(row.getRowNumber()));
-                    if (already) {
+                    // 한 행에 대해 이미 notApplied가 결정된 경우 중복 추가를 피한다.
+                    if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
                         continue;
                     }
-                    notAppliedItems.add(notApplied(
+                    out.addNotApplied(notApplied(
                             MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
                             row.getRowNumber(),
                             MassUploadHeader.CURRENCY,
@@ -330,8 +178,10 @@ public class MassUploadValidationService {
 
             if (measureRow == null) {
                 // Measure Upload 시트에 없는 키 (Task/Potential 시트에만 있음)
-                // → DB Measure 통화와 Potential 통화 불일치 여부 먼저 확인 후, 기본 MEASURE_NOT_RESOLVED 처리
-                Set<String> potentialCurrencies = keyToPotentialCurrencies.getOrDefault(key, Set.of());
+                // → 이 케이스는 "어떤 Measure을 대상으로 하는지"를 시트만으로 확정할 수 없다.
+                //    다만 key가 DB Measure trackingId일 수 있으므로 통화 불일치만 선 검증 후,
+                //    나머지는 MEASURE_NOT_RESOLVED로 일괄 처리한다.
+                Set<String> potentialCurrencies = ctx.keyToPotentialCurrencies.getOrDefault(key, Set.of());
                 if (!potentialCurrencies.isEmpty()) {
                     Optional<NodeMeasure> measureOptForCurrency = massUploadMeasureQueryPort.findByTrackingId(key);
                     if (measureOptForCurrency.isPresent()) {
@@ -339,14 +189,10 @@ public class MassUploadValidationService {
                         if (dbCurrency != null && !dbCurrency.isBlank()
                                 && potentialCurrencies.stream().anyMatch(c -> !dbCurrency.equals(c))) {
                             for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-                                boolean already = notAppliedItems.stream().anyMatch(n ->
-                                        MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD.equals(n.getSheet())
-                                                && n.getRow() != null
-                                                && n.getRow().equals(row.getRowNumber()));
-                                if (already) {
+                                if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
                                     continue;
                                 }
-                                notAppliedItems.add(notApplied(
+                                out.addNotApplied(notApplied(
                                         MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
                                         row.getRowNumber(),
                                         MassUploadHeader.CURRENCY,
@@ -360,7 +206,7 @@ public class MassUploadValidationService {
                     }
                 }
                 // 통화 문제 없으면 기존대로 MEASURE_NOT_RESOLVED 처리
-                addNotAppliedForTaskPotentialRows(dto, notAppliedItems);
+                addNotAppliedForTaskPotentialRows(dto, out);
                 continue;
             }
 
@@ -373,39 +219,56 @@ public class MassUploadValidationService {
             String rowMappingCode = hasMappingCode ? mappingCode.trim() : null;
 
             // 동일 Measure ID가 2행 이상이면 전부 notApplied 처리했으므로 해당 키는 applied 제외
-            if (hasMeasureId && duplicateMeasureIds.contains(measureId.trim())) {
+            if (hasMeasureId && ctx.duplicateMeasureIds.contains(measureId.trim())) {
                 continue;
             }
-            if (notAppliedItems.stream().anyMatch(n -> MassUploadExcelParser.SHEET_MEASURE_UPLOAD.equals(n.getSheet()) && rowNum == n.getRow())) {
+            if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum)) {
                 continue;
             }
-            if (isIl3OrIl4Requested(measureRow, rowNum, notAppliedItems, rowTrackingId, rowMappingCode)) {
+            if (isIl3OrIl4Requested(measureRow, rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            if (!isCostCenterOrDepartmentValid(measureRow, rowNum, ctx.costCenterNameToCode, out, rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            if (!isMeasureTypeValid(measureRow, rowNum, ctx.measureTypeNameToCode, out, rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            if (!isLegalEntityValid(measureRow, rowNum, ctx.legalEntityNameToCode, out, rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            if (!isFrequencyValid(measureRow, rowNum, ctx.frequencyNameToCode, out, rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            if (!isCustomizedValid(measureRow, rowNum, ctx.customizedNameToCode, out, rowTrackingId, rowMappingCode)) {
                 continue;
             }
 
             if (hasMeasureId) {
+                // ----- 기존 Measure 수정 흐름(Measure ID 있음) -----
+                // DB 존재/소속/수정 가능 레벨/레벨 변경 룰 등을 모두 통과해야 applied로 인정한다.
                 Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingId(measureId.trim());
                 if (measureOpt.isEmpty()) {
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_ID_NOT_FOUND, measureId, rowTrackingId, rowMappingCode));
+                    out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_ID_NOT_FOUND, measureId, rowTrackingId, rowMappingCode));
                     continue;
                 }
                 if (!nodeBusinessId.equals(measureOpt.get().getNodeBusinessId())) {
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_ID_BUSINESS_MISMATCH, measureId, rowTrackingId, rowMappingCode));
+                    out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_ID_BUSINESS_MISMATCH, measureId, rowTrackingId, rowMappingCode));
                     continue;
                 }
-                if (isDbMeasureIl3OrIl4(measureOpt.get(), rowNum, notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (isDbMeasureIl3OrIl4(measureOpt.get(), rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isMeasureLevelDownAllowed(measureRow, rowNum, measureOpt.get(), notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (!isMeasureLevelDownAllowed(measureRow, rowNum, measureOpt.get(), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isMeasureLevelUpAllowed(measureRow, rowNum, measureOpt.get(), dto, notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (!isMeasureLevelUpAllowed(measureRow, rowNum, measureOpt.get(), dto, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isOhAccountValid(measureRow, ohAccountValidCodes, ohAccountNameEnToCode, notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (!isOhAccountValid(measureRow, ctx.ohAccountValidCodes, ctx.ohAccountNameEnToCode, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isModuleValid(measureRow, rowNum, moduleByName, notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
                 // 최종 레벨(요청 레벨이 있으면 그 값을 우선, 없으면 DB 레벨 기준)로 IL1 Act/FC 허용 여부 판단
@@ -422,10 +285,10 @@ public class MassUploadValidationService {
                 }
                 String effectiveLevelCode = requestedLevel != null ? requestedLevel.getCode()
                         : (currentLevel != null ? currentLevel.getCode() : null);
-                if (isIl1AndHasActFcData(effectiveLevelCode, dto, MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (isIl1AndHasActFcData(effectiveLevelCode, dto, MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode()), notAppliedItems, rowTrackingId, rowMappingCode)) {
+                if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
                 // 기존 Measure의 DB Potential과 시트 Potential 간 Account2 의미 중복 검사
@@ -433,67 +296,72 @@ public class MassUploadValidationService {
                         key,
                         dto,
                         measureOpt.get(),
-                        accountByNameEn,
-                        potentialYearOutKeyRows,
-                        potentialAccount2DuplicateKeyRows,
+                        ctx.accountByNameEn,
+                        ctx.potentialYearOutKeyRows,
+                        ctx.potentialAccount2DuplicateKeyRows,
                         potentialAccount2DuplicateWithDbKeyRows,
-                        notAppliedItems
+                        out
                 );
-                appliedItems.add(MassUploadAppliedItemDto.builder()
+                // Measure 자체가 applied이면, 하위 Task/Potential도 "개별 제외 사유"가 없는 행에 한해 applied로 포함한다.
+                out.addApplied(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
                         .row(rowNum)
                         .mappingCode(hasMappingCode ? mappingCode.trim() : null)
                         .trackingId(measureId.trim())
                         .build());
-                addAppliedForTaskPotentialRows(dto, key, measureId.trim(), appliedItems,
-                        taskDuplicateKeyRows,
-                        potentialYearOutKeyRows,
-                        potentialAccount2DuplicateKeyRows, potentialAccount2DuplicateWithDbKeyRows);
+                addAppliedForTaskPotentialRows(dto, key, measureId.trim(), out,
+                        ctx.taskDuplicateKeyRows,
+                        ctx.potentialYearOutKeyRows,
+                        ctx.potentialAccount2DuplicateKeyRows,
+                        potentialAccount2DuplicateWithDbKeyRows);
             } else {
+                // ----- 신규 Measure 생성 흐름(Measure ID 없음) -----
+                // 신규는 DB 기준 검증이 불가하므로 "시트 자체 완결성(필수값/레벨 필수조건)"으로만 판단한다.
                 // 신규 행: mappingCode 필수 (스펙 1-3). 레벨은 엑셀 시트로만 판단(DB 없음).
                 if (!hasMappingCode) {
-                    notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MAPPING_CODE, MassUploadErrorCode.MAPPING_CODE_REQUIRED_FOR_NEW_ROW, null, null, null));
+                    out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MAPPING_CODE, MassUploadErrorCode.MAPPING_CODE_REQUIRED_FOR_NEW_ROW, null, null, null));
                     continue;
                 }
-                if (!isOhAccountValid(measureRow, ohAccountValidCodes, ohAccountNameEnToCode, notAppliedItems, null, rowMappingCode)) {
+                if (!isOhAccountValid(measureRow, ctx.ohAccountValidCodes, ctx.ohAccountNameEnToCode, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (!isModuleValid(measureRow, rowNum, moduleByName, notAppliedItems, null, rowMappingCode)) {
+                if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (!isNewRowLevelRequirementMet(measureRow, rowNum, dto, notAppliedItems, null, rowMappingCode)) {
+                if (!isNewRowLevelRequirementMet(measureRow, rowNum, dto, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (isIl1AndHasActFcDataForNewRow(measureRow, dto, rowNum, notAppliedItems, null, rowMappingCode)) {
+                if (isIl1AndHasActFcDataForNewRow(measureRow, dto, rowNum, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
                 MeasureLevelCode newRowLevel = parseMeasureLevelCode(cell(measureRow, MassUploadHeader.MEASURE_LEVEL));
-                if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.equals(newRowLevel), notAppliedItems, null, rowMappingCode)) {
+                if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                appliedItems.add(MassUploadAppliedItemDto.builder()
+                out.addApplied(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
                         .row(rowNum)
                         .mappingCode(mappingCode.trim())
                         .trackingId(null)
                         .build());
-                addAppliedForTaskPotentialRows(dto, key, null, appliedItems,
-                        taskDuplicateKeyRows,
-                        potentialYearOutKeyRows,
-                        potentialAccount2DuplicateKeyRows, potentialAccount2DuplicateWithDbKeyRows);
+                addAppliedForTaskPotentialRows(dto, key, null, out,
+                        ctx.taskDuplicateKeyRows,
+                        ctx.potentialYearOutKeyRows,
+                        ctx.potentialAccount2DuplicateKeyRows,
+                        potentialAccount2DuplicateWithDbKeyRows);
             }
         }
 
         // Task/Potential 전용: Measure 시트에 없고 시트에만 있는 키에 대한 notApplied는 위에서 addNotAppliedForTaskPotentialRows 로 처리됨.
         return MassUploadValidationResult.builder()
-                .appliedItems(appliedItems)
-                .notAppliedItems(notAppliedItems)
+                .appliedItems(out.getAppliedItems())
+                .notAppliedItems(out.getNotAppliedItems())
                 .build();
     }
 
     /** Measure 검증 통과 시 해당 키의 Task/Potential 행 중 중복·연도기간 실패·Account2 중복 제외하고 applied에 추가 (스펙 2-4, 3-4, 3-5a) */
     private void addAppliedForTaskPotentialRows(MeasureTaskPotentialDto dto, String key, String trackingId,
-                                                List<MassUploadAppliedItemDto> appliedItems,
+                                                MassUploadValidationCollector out,
                                                 Set<String> taskDuplicateKeyRows,
                                                 Set<String> potentialYearOutKeyRows,
                                                 Set<String> potentialAccount2DuplicateKeyRows, Set<String> potentialAccount2DuplicateWithDbKeyRows) {
@@ -502,7 +370,8 @@ public class MassUploadValidationService {
             if (taskDuplicateKeyRows.contains(key + "|" + row.getRowNumber())) {
                 continue;
             }
-            appliedItems.add(MassUploadAppliedItemDto.builder()
+            // Task는 Measure가 applied일 때만 포함되며, 시트 내 중복(trackingId)만 제외한다.
+            out.addApplied(MassUploadAppliedItemDto.builder()
                     .sheet(MassUploadExcelParser.SHEET_TASK_UPLOAD)
                     .row(row.getRowNumber())
                     .mappingCode(null)
@@ -516,7 +385,8 @@ public class MassUploadValidationService {
                     || potentialAccount2DuplicateWithDbKeyRows.contains(keyRow)) {
                 continue;
             }
-            appliedItems.add(MassUploadAppliedItemDto.builder()
+            // Potential은 기간 밖/시트 내 Account2 중복/DB와 의미 중복을 모두 제외한 행만 포함한다.
+            out.addApplied(MassUploadAppliedItemDto.builder()
                     .sheet(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD)
                     .row(row.getRowNumber())
                     .mappingCode(null)
@@ -526,13 +396,14 @@ public class MassUploadValidationService {
     }
 
     /** Measure 시트에 해당 키가 없을 때, 그 키에 묶인 Task/Potential 행 전부 MEASURE_NOT_RESOLVED 로 notApplied 추가. */
-    private void addNotAppliedForTaskPotentialRows(MeasureTaskPotentialDto dto, List<MassUploadNotAppliedItemDto> notAppliedItems) {
+    private void addNotAppliedForTaskPotentialRows(MeasureTaskPotentialDto dto, MassUploadValidationCollector out) {
         MassUploadErrorCode err = MassUploadErrorCode.MEASURE_NOT_RESOLVED;
         for (var row : dto.getTaskRows()) {
-            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), MassUploadHeader.MEASURE_ID, err, null));
+            // Measure 기준 키를 확정할 수 없으므로(Measure 시트 행 없음), Task/Potential은 일괄적으로 notApplied 처리한다.
+            out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), MassUploadHeader.MEASURE_ID, err, null));
         }
         for (var row : dto.getPotentialRows()) {
-            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber(), MassUploadHeader.MEASURE_ID, err, null));
+            out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber(), MassUploadHeader.MEASURE_ID, err, null));
         }
     }
 
@@ -541,9 +412,10 @@ public class MassUploadValidationService {
      * account level 2 이면서 AC0052(Others KPIS Child)는 제외한 코드만 포함.
      */
     private Set<String> buildOhAccountValidCodes(Long nodeBusinessId) {
-        List<MeasureAccount> list = nodeBusinessId != null
-                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
-                : lookUpCodeQueryPort.getActiveMeasureAccount();
+        return buildOhAccountValidCodes(loadActiveMeasureAccounts(nodeBusinessId));
+    }
+
+    private Set<String> buildOhAccountValidCodes(List<MeasureAccount> list) {
         String excludeCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
         return list.stream()
                 .filter(a -> a.getLevel() != null && a.getLevel() == 2)
@@ -557,9 +429,10 @@ public class MassUploadValidationService {
      * level 2, AC0052 제외, nameEn이 있는 계정만. 엑셀 영문명으로 코드 조회 시 사용.
      */
     private Map<String, String> buildOhAccountNameEnToCodeMap(Long nodeBusinessId) {
-        List<MeasureAccount> list = nodeBusinessId != null
-                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
-                : lookUpCodeQueryPort.getActiveMeasureAccount();
+        return buildOhAccountNameEnToCodeMap(loadActiveMeasureAccounts(nodeBusinessId));
+    }
+
+    private Map<String, String> buildOhAccountNameEnToCodeMap(List<MeasureAccount> list) {
         String excludeCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
         Map<String, String> map = new LinkedHashMap<>();
         for (MeasureAccount a : list) {
@@ -575,9 +448,10 @@ public class MassUploadValidationService {
      * Potential Account2 검증용 Measure Account lookup 맵(name_en → MeasureAccount).
      */
     private Map<String, MeasureAccount> buildAccountByNameEnMap(Long nodeBusinessId) {
-        List<MeasureAccount> list = nodeBusinessId != null
-                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
-                : lookUpCodeQueryPort.getActiveMeasureAccount();
+        return buildAccountByNameEnMap(loadActiveMeasureAccounts(nodeBusinessId));
+    }
+
+    private Map<String, MeasureAccount> buildAccountByNameEnMap(List<MeasureAccount> list) {
         Map<String, MeasureAccount> map = new LinkedHashMap<>();
         for (MeasureAccount a : list) {
             if (a.getNameEn() != null && !a.getNameEn().isBlank()) {
@@ -585,6 +459,112 @@ public class MassUploadValidationService {
             }
         }
         return map;
+    }
+
+    private List<MeasureAccount> loadActiveMeasureAccounts(Long nodeBusinessId) {
+        return nodeBusinessId != null
+                ? lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId)
+                : lookUpCodeQueryPort.getActiveMeasureAccount();
+    }
+
+    private boolean isCostCenterOrDepartmentValid(MeasureUploadRowDto measureRow,
+                                                 int rowNum,
+                                                 Map<String, String> costCenterNameToCode,
+                                                 MassUploadValidationCollector out,
+                                                 String rowTrackingId,
+                                                 String rowMappingCode) {
+        String raw = cellCostCenterOrDepartment(measureRow);
+        if (raw == null || raw.isBlank()) {
+            // 필수 여부는 레벨 검증에서 판단하고, 여기서는 "값이 있으면 유효한가"만 본다.
+            return true;
+        }
+        if (costCenterNameToCode == null || costCenterNameToCode.isEmpty()) {
+            // lookup이 비어 있으면 검증 불가 → 기존 동작에 영향을 주지 않기 위해 통과 처리
+            return true;
+        }
+        String normalized = raw.trim().toLowerCase();
+        if (costCenterNameToCode.containsKey(normalized)) {
+            return true;
+        }
+        // 어떤 헤더를 사용했는지에 따라 field를 맞춰준다.
+        String field = (measureRow.getCells() != null && MassUploadCellUtil.hasHeader(measureRow.getCells(), MassUploadHeader.DEPARTMENT))
+                ? MassUploadHeader.DEPARTMENT
+                : MassUploadHeader.COST_CENTER;
+        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, field,
+                MassUploadErrorCode.COST_CENTER_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private boolean isMeasureTypeValid(MeasureUploadRowDto measureRow,
+                                       int rowNum,
+                                       Map<String, String> measureTypeNameToCode,
+                                       MassUploadValidationCollector out,
+                                       String rowTrackingId,
+                                       String rowMappingCode) {
+        String raw = cell(measureRow, MassUploadHeader.MEASURE_TYPE);
+        if (raw == null || raw.isBlank() || measureTypeNameToCode == null || measureTypeNameToCode.isEmpty()) {
+            return true;
+        }
+        if (measureTypeNameToCode.containsKey(raw.trim().toLowerCase())) {
+            return true;
+        }
+        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_TYPE,
+                MassUploadErrorCode.MEASURE_TYPE_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private boolean isLegalEntityValid(MeasureUploadRowDto measureRow,
+                                       int rowNum,
+                                       Map<String, String> legalEntityNameToCode,
+                                       MassUploadValidationCollector out,
+                                       String rowTrackingId,
+                                       String rowMappingCode) {
+        String raw = cell(measureRow, MassUploadHeader.LEGAL_ENTITY);
+        if (raw == null || raw.isBlank() || legalEntityNameToCode == null || legalEntityNameToCode.isEmpty()) {
+            return true;
+        }
+        if (legalEntityNameToCode.containsKey(raw.trim().toLowerCase())) {
+            return true;
+        }
+        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.LEGAL_ENTITY,
+                MassUploadErrorCode.LEGAL_ENTITY_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private boolean isFrequencyValid(MeasureUploadRowDto measureRow,
+                                     int rowNum,
+                                     Map<String, String> frequencyNameToCode,
+                                     MassUploadValidationCollector out,
+                                     String rowTrackingId,
+                                     String rowMappingCode) {
+        String raw = cell(measureRow, MassUploadHeader.FREQUENCY);
+        if (raw == null || raw.isBlank() || frequencyNameToCode == null || frequencyNameToCode.isEmpty()) {
+            return true;
+        }
+        if (frequencyNameToCode.containsKey(raw.trim().toLowerCase())) {
+            return true;
+        }
+        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.FREQUENCY,
+                MassUploadErrorCode.FREQUENCY_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private boolean isCustomizedValid(MeasureUploadRowDto measureRow,
+                                      int rowNum,
+                                      Map<String, String> customizedNameToCode,
+                                      MassUploadValidationCollector out,
+                                      String rowTrackingId,
+                                      String rowMappingCode) {
+        String raw = cell(measureRow, MassUploadHeader.CUSTOMIZED);
+        if (raw == null || raw.isBlank() || customizedNameToCode == null || customizedNameToCode.isEmpty()) {
+            return true;
+        }
+        if (customizedNameToCode.containsKey(raw.trim().toLowerCase())) {
+            return true;
+        }
+        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.CUSTOMIZED,
+                MassUploadErrorCode.CUSTOMIZED_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
+        return false;
     }
 
     /**
@@ -629,7 +609,7 @@ public class MassUploadValidationService {
                                                                   Set<String> potentialYearOutKeyRows,
                                                                   Set<String> potentialAccount2DuplicateKeyRows,
                                                                   Set<String> potentialAccount2DuplicateWithDbKeyRows,
-                                                                  List<MassUploadNotAppliedItemDto> notAppliedItems) {
+                                                                  MassUploadValidationCollector out) {
         if (dto == null || dto.getPotentialRows() == null || dto.getPotentialRows().isEmpty()) {
             return;
         }
@@ -650,8 +630,9 @@ public class MassUploadValidationService {
                 continue;
             }
             if (existingSemanticKeys.contains(semanticKey)) {
+                // 시트의 Account2 "표현"이 달라도 DB에서 같은 의미(코드 또는 OTHERS명)라면 중복으로 간주한다.
                 potentialAccount2DuplicateWithDbKeyRows.add(keyRow);
-                notAppliedItems.add(notApplied(
+                out.addNotApplied(notApplied(
                         MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
                         row.getRowNumber(),
                         MassUploadHeader.ACCOUNT2,
@@ -696,6 +677,7 @@ public class MassUploadValidationService {
             if (accountName == null || accountName.isBlank()) {
                 return null;
             }
+            // OTHERS 계열은 코드만으로는 의미가 분해되지 않으므로, name(자유 텍스트)을 의미 키에 포함한다.
             return "OTHERS:" + accountName.trim().toLowerCase();
         }
         return "NORMAL:" + accountCode.trim();
@@ -715,6 +697,7 @@ public class MassUploadValidationService {
         }
         String code = account.getCode().trim();
         if (isOthersKpisCode(code)) {
+            // 시트에서는 OTHERS 계열을 "영문명 텍스트"로 입력받으므로, 텍스트 자체를 의미 키로 사용한다.
             return "OTHERS:" + normalizedText;
         }
         return "NORMAL:" + code;
