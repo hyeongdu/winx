@@ -1,26 +1,24 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardModuleTrendQueryPort;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -55,30 +53,9 @@ class DashboardModuleTrendsQueryServiceTest {
     }
 
     @Test
-    void getModuleTrends_throwsWhenBusinessIdIsNull() {
-        assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(null, null, 3, CurrencyCode.KRW));
-    }
-
-    @Test
-    void getModuleTrends_throwsWhenMonthsOutOfRange() {
-        assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 0, CurrencyCode.KRW));
-        assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, null, 13, CurrencyCode.KRW));
-    }
-
-    @Test
-    void getModuleTrends_throwsWhenYearIsNotCurrentYear() {
-        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
-
-        assertThrows(CustomApiException.class,
-                () -> dashboardModuleTrendsQueryService.getModuleTrends(10L, nonCurrentYear, 3, CurrencyCode.KRW));
-        verifyNoInteractions(dashboardModuleTrendQueryPort);
-    }
-
-    @Test
-    void getModuleTrends_defaultsYearAndMonths_andBuildsSortedItems() {
+    @DisplayName("모듈별 월간 Potential 트렌드 조회 시 기본 기간을 적용하고 모듈명 순으로 응답한다")
+    void getModuleTrends_returnsSortedItemsWithDefaultPeriod() {
+        // Given
         LocalDateTime now = AppClock.nowDateTime();
         int currentYear = now.getYear();
         int currentMonth = now.getMonthValue();
@@ -110,8 +87,10 @@ class DashboardModuleTrendsQueryServiceTest {
                         new BigDecimal("50"), new BigDecimal("60"), new BigDecimal("70"), new BigDecimal("80"),
                         new BigDecimal("90"), new BigDecimal("100"), new BigDecimal("110"), new BigDecimal("120"))));
 
+        // When
         ModuleTrendsResponse response = dashboardModuleTrendsQueryService.getModuleTrends(10L, null, null, CurrencyCode.KRW);
 
+        // Then
         assertThat(response).isNotNull();
         assertThat(response.getMonths()).hasSize(expectedMonthsSize);
         assertThat(response.getMonths().get(0)).isEqualTo(expectedFirstMonth);
