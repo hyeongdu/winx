@@ -15,6 +15,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCreatePort;
+import com.lge.winx.biz.syslog.application.port.BusinessCardCreateSystemLogUseCase;
 import com.lge.winx.biz.biznodes.support.BusinessImageUrls;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.AppClock;
@@ -38,6 +39,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
     private final UserBusinessCommandUseCase userBusinessCommandUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
+    private final BusinessCardCreateSystemLogUseCase businessCardCreateSystemLogUseCase;
 
     @Override
     public BusinessCreateResponse create(BusinessCreateCommand command, MultipartFile image) {
@@ -78,6 +80,8 @@ public class BusinessCreateService implements BusinessCreateUseCase {
                     actorId), image);
             fileUrl = buildBusinessImageUrl(savedBusiness.getId());
         }
+
+        businessCardCreateSystemLogUseCase.save(savedBusiness.getId(), savedBusiness.getName());
 
         return new BusinessCreateResponse(
                 savedBusiness.getId(),

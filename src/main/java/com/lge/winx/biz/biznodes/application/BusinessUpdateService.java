@@ -8,13 +8,17 @@ import com.lge.winx.biz.biznodes.application.dto.BusinessUpdateCommand;
 import com.lge.winx.biz.biznodes.application.port.BusinessUpdateUseCase;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessUpdatePort;
+import com.lge.winx.biz.syslog.application.enums.businesscard.SysLogBusinessCardDetailCode;
+import com.lge.winx.biz.syslog.application.port.BusinessCardUpdateSystemLogUseCase;
 import com.lge.winx.biz.biznodes.support.BusinessImageUrls;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -29,6 +33,7 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
     private final BusinessUpdatePort businessUpdatePort;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
+    private final BusinessCardUpdateSystemLogUseCase businessCardUpdateSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId(), 'BUSINESS_CARD_EDIT')")
@@ -38,6 +43,8 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
 
         NodeBusiness business = getBusiness(command.businessId());
         validateDuplicateBusinessName(normalizedBusinessName, command.businessId());
+        List<SysLogBusinessCardDetailCode> changedDetails =
+                resolveChangedDetails(command, image, business, normalizedBusinessName);
 
         String actorId = getActorId();
         business.updateBusinessCard(
@@ -48,6 +55,7 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
 
         // 이미지 제거, 교체, 유지 3가지 경우를 여기서만 분기한다.
         updateBusinessImage(command, image, business.getId(), actorId);
+        saveBusinessCardUpdateLog(changedDetails, business);
 
         return toResponse(business);
     }
@@ -87,6 +95,24 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
         return String.valueOf(userId);
     }
 
+    private List<SysLogBusinessCardDetailCode> resolveChangedDetails(
+            BusinessUpdateCommand command,
+            MultipartFile image,
+            NodeBusiness business,
+            String normalizedBusinessName) {
+        List<SysLogBusinessCardDetailCode> details = new ArrayList<>();
+        if (!Objects.equals(business.getName(), normalizedBusinessName)) {
+            details.add(SysLogBusinessCardDetailCode.NAME);
+        }
+        if (!Objects.equals(business.getIsHidden(), command.isHidden())) {
+            details.add(SysLogBusinessCardDetailCode.DISPLAY_STATUS);
+        }
+        if (Boolean.TRUE.equals(command.removeImage()) || (image != null && !image.isEmpty())) {
+            details.add(SysLogBusinessCardDetailCode.BG_IMAGE);
+        }
+        return details;
+    }
+
     private void updateBusinessImage(BusinessUpdateCommand command, MultipartFile image, Long businessId, String actorId) {
         if (Boolean.TRUE.equals(command.removeImage())) {
             attachmentCommandUseCase.removeActive(
@@ -106,6 +132,13 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
                         businessId,
                         actorId),
                 image);
+    }
+
+    private void saveBusinessCardUpdateLog(List<SysLogBusinessCardDetailCode> changedDetails, NodeBusiness business) {
+        if (changedDetails.isEmpty()) {
+            return;
+        }
+        businessCardUpdateSystemLogUseCase.save(changedDetails, business.getId(), business.getName());
     }
 
     private BusinessUpdateResponse toResponse(NodeBusiness business) {
