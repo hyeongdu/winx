@@ -25,7 +25,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
-import com.lge.winx.biz.measure.domain.code.MeasureInputCodeResolver;
+import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -74,7 +74,7 @@ public class MassUploadValidationService {
     private final NodeTreeQueryPort nodeTreeQueryPort;
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
-    private final MeasureInputCodeResolver measureInputCodeResolver;
+    private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
     /**
      * 파싱·Map 구성 결과를 검증하여 적용 가능/불가 목록을 반환한다.
@@ -105,18 +105,21 @@ public class MassUploadValidationService {
         Set<String> ohAccountValidCodes = buildOhAccountValidCodes(activeMeasureAccounts);
         Map<String, String> ohAccountNameEnToCode = buildOhAccountNameEnToCodeMap(activeMeasureAccounts);
         Map<String, MeasureAccount> accountByNameEn = buildAccountByNameEnMap(activeMeasureAccounts);
-        Map<String, String> costCenterNameToCode = measureInputCodeResolver.getCostCenterNameToCodeMap();
-        Map<String, String> legalEntityNameToCode = measureInputCodeResolver.getLegalEntityNameToCodeMap();
-        Map<String, String> measureTypeNameToCode = measureInputCodeResolver.getMeasureTypeNameToCodeMap(nodeBusinessId);
-        Map<String, String> frequencyNameToCode = measureInputCodeResolver.getFrequencyNameToCodeMap(nodeBusinessId);
-        Map<String, String> customizedNameToCode = measureInputCodeResolver.getCustomizedNameToCodeMap(nodeBusinessId);
+        Map<String, String> costCenterNameToCode = massUploadInputCodeResolver.getCostCenterNameToCodeMap();
+        Map<String, String> legalEntityNameToCode = massUploadInputCodeResolver.getLegalEntityNameToCodeMap();
+        Map<String, String> measureTypeNameToCode = massUploadInputCodeResolver.getMeasureTypeNameToCodeMap(nodeBusinessId);
+        Map<String, String> frequencyNameToCode = massUploadInputCodeResolver.getFrequencyNameToCodeMap(nodeBusinessId);
+        Map<String, String> customizedNameToCode = massUploadInputCodeResolver.getCustomizedNameToCodeMap(nodeBusinessId);
 
         // Module 검증용: 사업별 활성·비tmp 모듈 목록 → 이름(trim 소문자) → NodeModule
         Map<String, NodeModule> moduleByName = buildModuleByNameMap(nodeBusinessId);
 
         // ----- Phase B) 시트 내부 검증 + 사전 수집(통화/기간) -----
+        // 엑셀(parseResult/map) 위주로 중복·헤더 충돌·Potential 연도 범위 등을 먼저 판정한다.
+        // 위반 행은 여기서 out(notApplied)에 바로 적재. 기존 Measure 기간 조회는 trackingId 있을 때 Port로만 제한 사용.
         MassUploadSheetOnlyValidator sheetOnlyValidator = new MassUploadSheetOnlyValidator(massUploadMeasureQueryPort);
         MassUploadSheetOnlyValidator.SheetOnlyOutput sheetOut = sheetOnlyValidator.validate(nodeBusinessId, map, parseResult, out);
+        // sheetOut: 이후 교차 검증(Phase 2)용 — 키별 통화, Potential 통화 집합, Measure 기간, 중복 행 키 등
 
         MassUploadValidationContext ctx = MassUploadValidationContext.builder()
                 .ohAccountValidCodes(ohAccountValidCodes)

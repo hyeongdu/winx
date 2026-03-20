@@ -20,7 +20,8 @@ import java.util.List;
  * <ul>
  *   <li>입력이 이미 코드 형태일 때(예: {@code MT01}, {@code F001}, {@code LEGAL01} 등)
  *       해당 코드가 현재 도메인 기준으로 유효한지(존재 여부 중심)를 검증한다.</li>
- *   <li>이름(name/name_en) → code 변환은 {@link MeasureInputCodeResolver}가 담당하고,
+ *   <li>Mass Upload에서 이름(name/name_en) → code 변환은
+ *       {@link com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver}가 담당하고,
  *       이 클래스는 <b>변환 이후의 코드값</b>에 대한 검증만 담당한다.</li>
  *   <li>Mass Upload 외에도 Form/API/배치 등에서 공통으로 사용할 수 있는 도메인 레벨 Validator.</li>
  * </ul>

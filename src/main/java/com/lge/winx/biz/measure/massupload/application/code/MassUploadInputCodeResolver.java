@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.domain.code;
+package com.lge.winx.biz.measure.massupload.application.code;
 
 import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
@@ -16,16 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Measure 입력값(주로 엑셀/폼의 name/name_en 텍스트)을 measure 관련 코드로 해석하는 Resolver.
- * <p>
- * - name/name_en → code 맵을 구성해주며,
- * - Mass Upload 뿐 아니라 Measure 도메인의 다른 입력 경로에서도 재사용 가능하다.
- * </p>
+ * Mass Upload 엑셀의 표시명(name/name_en 등)을 measure 관련 DB 코드로 해석한다.
+ * <p>검증 단계에서 이름 → code lookup 맵으로 사용한다.</p>
  */
 @Component
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class MeasureInputCodeResolver {
+public class MassUploadInputCodeResolver {
 
     private final ComCodeQueryPort comCodeQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
@@ -95,4 +92,3 @@ public class MeasureInputCodeResolver {
         map.put(rawName.trim().toLowerCase(), code);
     }
 }
-

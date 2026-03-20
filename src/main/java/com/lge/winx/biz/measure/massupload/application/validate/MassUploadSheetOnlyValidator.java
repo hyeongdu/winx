@@ -39,15 +39,31 @@ final class MassUploadSheetOnlyValidator {
                              Map<String, MeasureTaskPotentialDto> map,
                              MassUploadParseResult parseResult,
                              MassUploadValidationCollector out) {
+        // 시트별 검증·수집(각 단계에서 out에 notApplied 누적 가능)
+        MeasureSheetPhaseResult measure = validateMeasureSheet(parseResult, out); // Measure: 중복·헤더·통화
+        Set<String> taskDuplicateKeyRows = validateTaskSheet(map, out); // Task: trackingId 중복
+        PotentialAccount2PhaseResult potentialAcct = validatePotentialAccount2AndCurrency(map, out); // Potential: Account2 중복·통화 집합
+        PotentialYearPhaseResult year = validatePotentialYearBounds(nodeBusinessId, map, out); // Potential: 연도 vs Measure 기간
+        // MassUploadValidationContext 및 이후 교차 검증(통화·applied 제외 키 등)에 넘길 스냅샷
+        return new SheetOnlyOutput(
+                measure.duplicateMeasureIds(),
+                taskDuplicateKeyRows,
+                potentialAcct.potentialAccount2DuplicateKeyRows(),
+                year.potentialYearOutKeyRows(),
+                measure.keyToMeasureCurrency(),
+                potentialAcct.keyToPotentialCurrencies(),
+                year.keyToYearRange()
+        );
+    }
 
-        // ----- 1) Measure 시트: Measure ID·Mapping Code 중복 수집 -----
+    /** Measure 시트: ID·Mapping code 중복, Cost Center+Department 동시 컬럼, 키별 통화 수집. */
+    private MeasureSheetPhaseResult validateMeasureSheet(MassUploadParseResult parseResult, MassUploadValidationCollector out) {
         List<MeasureUploadRowDto> measureRows = parseResult.getMeasureRows() != null ? parseResult.getMeasureRows() : List.of();
 
         Map<String, List<Integer>> measureIdToRows = new LinkedHashMap<>();
         Map<String, List<Integer>> mappingCodeToRows = new LinkedHashMap<>();
-
-        // 키(Measure ID 또는 Mapping Code) → Measure Upload 시트 Currency
         Map<String, String> keyToMeasureCurrency = new LinkedHashMap<>();
+
         for (MeasureUploadRowDto row : measureRows) {
             String mid = cell(row, MassUploadHeader.MEASURE_ID);
             String mcode = cell(row, MassUploadHeader.MAPPING_CODE);
@@ -68,7 +84,6 @@ final class MassUploadSheetOnlyValidator {
             }
         }
 
-        // 동일 Measure ID 2행 이상 → 해당 행 전부 notApplied. 해당 ID는 applied 대상에서 제외.
         Set<String> duplicateMeasureIds = new HashSet<>();
         for (Map.Entry<String, List<Integer>> e : measureIdToRows.entrySet()) {
             if (e.getValue().size() > 1) {
@@ -80,7 +95,6 @@ final class MassUploadSheetOnlyValidator {
             }
         }
 
-        // 동일 mappingCode 2행 이상 → 두 번째 이후 행만 notApplied (첫 번째 행은 applied 가능)
         for (Map.Entry<String, List<Integer>> e : mappingCodeToRows.entrySet()) {
             if (e.getValue().size() > 1) {
                 MassUploadErrorCode err = MassUploadErrorCode.MAPPING_CODE_DUPLICATE_IN_SHEET;
@@ -90,7 +104,6 @@ final class MassUploadSheetOnlyValidator {
             }
         }
 
-        // Measure Upload 시트: Cost Center와 Department 헤더가 둘 다 있으면 에러
         if (!measureRows.isEmpty()) {
             Map<String, String> firstCells = measureRows.get(0).getCells();
             if (firstCells != null
@@ -107,7 +120,11 @@ final class MassUploadSheetOnlyValidator {
             }
         }
 
-        // ----- 1b) Task 시트: 동일 Measure + 동일 Task trackingId 중복 수집 -----
+        return new MeasureSheetPhaseResult(duplicateMeasureIds, keyToMeasureCurrency);
+    }
+
+    /** Task 시트: 동일 Map 키 + 동일 Task trackingId 중복. */
+    private static Set<String> validateTaskSheet(Map<String, MeasureTaskPotentialDto> map, MassUploadValidationCollector out) {
         Map<String, List<Integer>> taskKeyIdToRows = new LinkedHashMap<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
@@ -132,8 +149,13 @@ final class MassUploadSheetOnlyValidator {
                 }
             }
         }
+        return taskDuplicateKeyRows;
+    }
 
-        // ----- 1c) Potential: 같은 Measure + 같은 Account2 텍스트 중복, 통화 수집 -----
+    /** Potential 시트: Account2 텍스트 중복(키+정규화값 기준), 키별 Potential 통화 집합 수집. */
+    private static PotentialAccount2PhaseResult validatePotentialAccount2AndCurrency(
+            Map<String, MeasureTaskPotentialDto> map,
+            MassUploadValidationCollector out) {
         Map<String, Map<String, List<Integer>>> keyToAccount2TextRows = new LinkedHashMap<>();
         Map<String, Set<String>> keyToPotentialCurrencies = new LinkedHashMap<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
@@ -174,8 +196,17 @@ final class MassUploadSheetOnlyValidator {
                 }
             }
         }
+        return new PotentialAccount2PhaseResult(potentialAccount2DuplicateKeyRows, keyToPotentialCurrencies);
+    }
 
-        // ----- Potential 연도 검사용: 키별 Measure 기간(Start Year ~ End Year) 수집 -----
+    /**
+     * Potential 연도: 키별 Measure 기간(DB 또는 신규 행 Start/End) 수집 후,
+     * 기간 밖 연도 컬럼에 값이 있으면 notApplied.
+     */
+    private PotentialYearPhaseResult validatePotentialYearBounds(
+            Long nodeBusinessId,
+            Map<String, MeasureTaskPotentialDto> map,
+            MassUploadValidationCollector out) {
         Map<String, int[]> keyToYearRange = new LinkedHashMap<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
@@ -230,16 +261,7 @@ final class MassUploadSheetOnlyValidator {
                 }
             }
         }
-
-        return new SheetOnlyOutput(
-                duplicateMeasureIds,
-                taskDuplicateKeyRows,
-                potentialAccount2DuplicateKeyRows,
-                potentialYearOutKeyRows,
-                keyToMeasureCurrency,
-                keyToPotentialCurrencies,
-                keyToYearRange
-        );
+        return new PotentialYearPhaseResult(potentialYearOutKeyRows, keyToYearRange);
     }
 
     record SheetOnlyOutput(
@@ -251,6 +273,18 @@ final class MassUploadSheetOnlyValidator {
             Map<String, Set<String>> keyToPotentialCurrencies,
             Map<String, int[]> keyToYearRange
     ) {
+    }
+
+    private record MeasureSheetPhaseResult(Set<String> duplicateMeasureIds, Map<String, String> keyToMeasureCurrency) {
+    }
+
+    private record PotentialAccount2PhaseResult(
+            Set<String> potentialAccount2DuplicateKeyRows,
+            Map<String, Set<String>> keyToPotentialCurrencies
+    ) {
+    }
+
+    private record PotentialYearPhaseResult(Set<String> potentialYearOutKeyRows, Map<String, int[]> keyToYearRange) {
     }
 
     private static String cell(MeasureUploadRowDto row, String col) {

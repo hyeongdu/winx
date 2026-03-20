@@ -24,6 +24,9 @@ public class NodeBusiness {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "code", length = 20, nullable = false)
+    private String code;
+
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
