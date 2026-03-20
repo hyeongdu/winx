@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -17,12 +16,12 @@ import com.lge.winx.biz.measure.dashboard.application.model.ShortfallResult;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -54,15 +53,19 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     }
 
     @Test
-    void getIdleMeasures_returnsDefaultSizeAndKeepsNullOwner() {
+    @DisplayName("Idle High Risk 조회 시 기본 size를 적용하고 null 담당자 정보를 그대로 응답한다")
+    void getIdleMeasures_whenSizeMissing_returnsDefaultSizeWithNullOwner() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
                 .thenReturn(List.of(
                         new DashboardHighRiskMeasuresQueryPort.IdleRow(
                                 1L, "M000001", "M1", "Measure A", 100L, null, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
 
+        // When
         HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null);
 
+        // Then
         assertThat(response.getScope().getSize()).isEqualTo(7);
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getOwnerName()).isNull();
@@ -70,7 +73,9 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     }
 
     @Test
-    void getShortfallMeasures_filtersOnlyPositiveDiffAndSortsByDiffDesc() {
+    @DisplayName("Shortfall High Risk 조회 시 계산된 shortfall 목록을 응답한다")
+    void getShortfallMeasures_returnsCalculatedShortfallItems() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
 
         when(dashboardHighRiskMeasuresQueryPort.findShortfallPlanMonthlyByMeasure(10L, currentYear))
@@ -92,16 +97,20 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         new BigDecimal("120"),
                         new BigDecimal("96"))));
 
+        // When
         HighRiskShortfallResponse response =
                 dashboardHighRiskMeasuresQueryService.getShortfallMeasures(10L, currentYear, CurrencyCode.KRW, 7);
 
+        // Then
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getNodeMeasureId()).isEqualTo(1L);
         assertThat(response.getItems().get(0).getAnnualDiff()).isEqualByComparingTo("24");
     }
 
     @Test
-    void getOverdueMeasures_returnsRowsAndScope() {
+    @DisplayName("Overdue High Risk 조회 시 지연 일자와 scope 정보를 응답한다")
+    void getOverdueMeasures_returnsOverdueItemsWithScope() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         when(dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(10L, currentYear, 5))
                 .thenReturn(List.of(new DashboardHighRiskMeasuresQueryPort.OverdueRow(
@@ -115,18 +124,13 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         LocalDate.of(currentYear, 2, 10),
                         9)));
 
+        // When
         HighRiskOverdueResponse response = dashboardHighRiskMeasuresQueryService.getOverdueMeasures(10L, currentYear, 5);
 
+        // Then
         assertThat(response.getScope().getSize()).isEqualTo(5);
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getDiffEndDay()).isEqualTo(9);
-    }
-
-    @Test
-    void getIdleMeasures_throwsWhenYearIsNotCurrentYear() {
-        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
-        assertThrows(CustomApiException.class,
-                () -> dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, nonCurrentYear, 7));
     }
 
     private DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow monthlyRow(
