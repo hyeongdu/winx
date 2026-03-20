@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +46,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
     public DashboardMeasuresResponse getCommonMeasures(Long businessId, Integer year, CurrencyCode currency) {
         validateBusinessId(businessId);
 

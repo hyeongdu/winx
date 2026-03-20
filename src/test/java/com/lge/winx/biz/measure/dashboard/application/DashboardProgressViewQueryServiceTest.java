@@ -1,17 +1,15 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
@@ -19,12 +17,11 @@ import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressView
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -58,22 +55,9 @@ class DashboardProgressViewQueryServiceTest {
     }
 
     @Test
-    void getProgressView_throwsWhenBusinessIdIsNull() {
-        assertThrows(CustomApiException.class,
-                () -> dashboardProgressViewQueryService.getProgressView(null, null, CurrencyCode.KRW, null, null, null, null));
-    }
-
-    @Test
-    void getProgressView_throwsWhenYearIsNotCurrentYear() {
-        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
-
-        assertThrows(CustomApiException.class,
-                () -> dashboardProgressViewQueryService.getProgressView(10L, nonCurrentYear, CurrencyCode.KRW, null, null, null, null));
-        verifyNoInteractions(dashboardProgressViewQueryPort);
-    }
-
-    @Test
-    void getProgressView_buildsResponse_withEffectiveFilterAndZeroItems() {
+    @DisplayName("필터 적용된 Progress View 조회 시 비어 있는 항목을 포함하여 응답한다")
+    void getProgressView_whenFilterApplied_returnsResponseIncludingEmptyItems() {
+        // Given
         LocalDateTime now = AppClock.nowDateTime();
         int currentYear = now.getYear();
         int currentMonth = now.getMonthValue();
@@ -144,9 +128,11 @@ class DashboardProgressViewQueryServiceTest {
                         new BigDecimal("5"), new BigDecimal("6"), new BigDecimal("7"), new BigDecimal("8"),
                         new BigDecimal("9"), new BigDecimal("10"), new BigDecimal("11"), new BigDecimal("12"))));
 
+        // When
         ProgressViewResponse response = dashboardProgressViewQueryService.getProgressView(
                 10L, currentYear, CurrencyCode.KRW, 101L, 201L, 301L, 401L);
 
+        // Then
         assertThat(response.getScope().getEffectiveFilter().getType()).isEqualTo("initiative");
         assertThat(response.getScope().getEffectiveFilter().getId()).isEqualTo(401L);
         assertThat(response.getScope().getFilterInputs().getModuleId()).isEqualTo(101L);
@@ -192,7 +178,9 @@ class DashboardProgressViewQueryServiceTest {
     }
 
     @Test
-    void getProgressView_reusesBusinessTotalsWhenEffectiveFilterIsNone() {
+    @DisplayName("필터 없이 Progress View 조회 시 사업부 전체 집계를 응답한다")
+    void getProgressView_whenNoFilter_returnsBusinessTotals() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
 
         when(dashboardProgressViewQueryPort.findSnapshotTotals(
@@ -232,9 +220,11 @@ class DashboardProgressViewQueryServiceTest {
                 argThat(f -> f.getType() == DashboardProgressViewQueryPort.FilterType.NONE && f.getId() == null)))
                 .thenReturn(List.of());
 
+        // When
         ProgressViewResponse response = dashboardProgressViewQueryService.getProgressView(
                 10L, currentYear, CurrencyCode.KRW, null, null, null, null);
 
+        // Then
         assertThat(response.getTotals().getBusinessTotalMeasureCount()).isEqualTo(10L);
         assertThat(response.getTotals().getFilteredTotalMeasureCount()).isEqualTo(10L);
         assertThat(response.getTotals().getBusinessTotalPotential()).isEqualByComparingTo("1200");

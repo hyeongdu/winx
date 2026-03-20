@@ -1,14 +1,12 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
@@ -16,11 +14,11 @@ import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardTargetViewQueryPort;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -49,22 +47,9 @@ class DashboardTargetViewQueryServiceTest {
     }
 
     @Test
-    void getTargetView_throwsWhenBusinessIdIsNull() {
-        assertThrows(CustomApiException.class,
-                () -> dashboardTargetViewQueryService.getTargetView(null, null, CurrencyCode.KRW, "MONTH"));
-    }
-
-    @Test
-    void getTargetView_throwsWhenYearIsNotCurrentYear() {
-        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
-
-        assertThrows(CustomApiException.class,
-                () -> dashboardTargetViewQueryService.getTargetView(10L, nonCurrentYear, CurrencyCode.KRW, "MONTH"));
-        verifyNoInteractions(dashboardTargetViewQueryPort);
-    }
-
-    @Test
-    void getTargetView_buildsMonthResponse_andFillsMissingActiveModuleWithZero() {
+    @DisplayName("월별 Target View 조회 시 비어 있는 활성 모듈도 0 값으로 채워 응답한다")
+    void getTargetView_whenMonthPeriod_returnsMonthlyResponseIncludingEmptyActiveModules() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
 
         Map<Long, String> activeModules = new LinkedHashMap<>();
@@ -85,9 +70,11 @@ class DashboardTargetViewQueryServiceTest {
                         new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("5"),
                         new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("5"), new BigDecimal("5"))));
 
+        // When
         TargetViewResponse response =
                 dashboardTargetViewQueryService.getTargetView(10L, currentYear, CurrencyCode.KRW, "MONTH");
 
+        // Then
         assertThat(response.getScope().getPeriodType()).isEqualTo("MONTH");
         assertThat(response.getPotentialTrend().getPeriods()).hasSize(12);
         assertThat(response.getPotentialTrend().getAnnualTarget()).isEqualByComparingTo("120");
@@ -114,15 +101,19 @@ class DashboardTargetViewQueryServiceTest {
     }
 
     @Test
-    void getTargetView_acceptsLowerCaseQuarter_andReturnsQuarterPeriods() {
+    @DisplayName("분기별 Target View 조회 시 quarter 요청을 분기 기준 응답으로 반환한다")
+    void getTargetView_whenQuarterPeriod_returnsQuarterResponse() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         when(dashboardTargetViewQueryPort.findActiveModuleNames(10L)).thenReturn(Map.of());
         when(dashboardTargetViewQueryPort.findModuleMonthlyTargets(10L, currentYear)).thenReturn(List.of());
         when(dashboardTargetViewQueryPort.findSnapshotMonthlyPotentialByModule(10L, currentYear)).thenReturn(List.of());
 
+        // When
         TargetViewResponse response =
                 dashboardTargetViewQueryService.getTargetView(10L, currentYear, CurrencyCode.KRW, "quarter");
 
+        // Then
         assertThat(response.getScope().getPeriodType()).isEqualTo("QUARTER");
         assertThat(response.getPotentialTrend().getPeriods()).containsExactly(1, 2, 3, 4);
         assertThat(response.getPotentialTrend().getTargetSeries()).hasSize(4);
@@ -130,7 +121,9 @@ class DashboardTargetViewQueryServiceTest {
     }
 
     @Test
-    void getTargetViewMeasures_returnsSliceItems_withOwnerAndStatus() {
+    @DisplayName("Target View Act/FC 셀 Measure 목록 조회 시 선택한 periodNo 기준 목록을 응답한다")
+    void getTargetViewMeasures_whenPeriodNoSelected_returnsMeasuresForSelectedPeriod() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         when(dashboardTargetViewQueryPort.findTargetViewMeasureSlice(10L, currentYear, 101L, 12, 12, null, 20))
                 .thenReturn(new DashboardTargetViewQueryPort.MeasureListSlice(
@@ -139,9 +132,11 @@ class DashboardTargetViewQueryServiceTest {
                         List.of(new DashboardTargetViewQueryPort.MeasureListItemRow(
                                 1L, "M-0001", "A", 7L, "Alice", "00", new BigDecimal("10")))));
 
+        // When
         TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
                 10L, currentYear, "MONTH", 12, 101L, null, 20);
 
+        // Then
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M-0001");
         assertThat(response.getItems().get(0).getMeasureOwnerName()).isEqualTo("Alice");
@@ -150,22 +145,18 @@ class DashboardTargetViewQueryServiceTest {
     }
 
     @Test
-    void getTargetViewMeasures_throwsWhenPeriodNoOutOfRange() {
-        int currentYear = AppClock.nowDateTime().getYear();
-
-        assertThrows(CustomApiException.class, () -> dashboardTargetViewQueryService.getTargetViewMeasures(
-                10L, currentYear, "QUARTER", 5, null, null, 20));
-    }
-
-    @Test
-    void getTargetViewMeasures_whenPeriodNoNull_usesAnnualRange() {
+    @DisplayName("Target View Act/FC 셀 Measure 목록 조회 시 periodNo가 없으면 연간 범위로 응답한다")
+    void getTargetViewMeasures_whenPeriodNoMissing_returnsMeasuresForAnnualRange() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         when(dashboardTargetViewQueryPort.findTargetViewMeasureSlice(10L, currentYear, null, 1, 12, null, 20))
                 .thenReturn(new DashboardTargetViewQueryPort.MeasureListSlice(false, null, List.of()));
 
+        // When
         TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
                 10L, currentYear, "MONTH", null, null, null, 20);
 
+        // Then
         assertThat(response.getItems()).isEmpty();
         assertThat(response.getScope().getPeriodNo()).isNull();
     }

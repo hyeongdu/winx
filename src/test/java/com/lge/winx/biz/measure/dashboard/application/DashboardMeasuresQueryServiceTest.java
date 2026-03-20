@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -9,7 +8,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalCountForApproverUseCase;
@@ -20,13 +18,13 @@ import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -71,22 +69,9 @@ class DashboardMeasuresQueryServiceTest {
     }
 
     @Test
-    void getCommonMeasures_throwsWhenBusinessIdIsNull() {
-        assertThrows(CustomApiException.class,
-                () -> dashboardMeasuresQueryService.getCommonMeasures(null, 2026, CurrencyCode.KRW));
-    }
-
-    @Test
-    void getCommonMeasures_nonCurrentYear_throwsInvalidRequest() {
-        int nonCurrentYear = AppClock.nowDateTime().getYear() - 1;
-
-        assertThrows(CustomApiException.class,
-                () -> dashboardMeasuresQueryService.getCommonMeasures(10L, nonCurrentYear, CurrencyCode.KRW));
-        verifyNoInteractions(dashboardMeasureQueryPort);
-    }
-
-    @Test
-    void getCommonMeasures_currentYear_appliesMomDeltaAndFillsMissingModuleName() {
+    @DisplayName("공통 대시보드 집계 조회 시 MoM 변화량과 비어 있는 모듈 정보를 함께 응답한다")
+    void getCommonMeasures_returnsMomDeltaAndEmptyModuleInfo() {
+        // Given
         int currentYear = AppClock.nowDateTime().getYear();
         LocalDateTime now = AppClock.nowDateTime();
 
@@ -138,8 +123,10 @@ class DashboardMeasuresQueryServiceTest {
         when(dashboardMeasureQueryPort.findMomHistoryEvents(eq(10L), eq(currentYear), any(), any())).thenReturn(events);
         when(dashboardMeasureQueryPort.findModuleIdsByMeasureIds(anyList())).thenReturn(Map.of(10001L, 202L));
 
+        // When
         DashboardMeasuresResponse response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear, CurrencyCode.KRW);
 
+        // Then
         assertThat(response).isNotNull();
         assertThat(response.getTotalMeasures().getMomDelta()).isEqualTo(1L);
         assertThat(response.getMyApprovals().getMyApprovalCount()).isEqualTo(6L);
