@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmission
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
+import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringExcelDownloadSystemLogUseCase;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -51,6 +52,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             "isApprovalInProgress");
 
     private final SubmissionMonitoringQueryPort submissionMonitoringQueryPort;
+    private final SubmissionMonitoringExcelDownloadSystemLogUseCase submissionMonitoringExcelDownloadSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'SUBMISSION_MONITORING_VIEW')")
@@ -198,6 +200,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
                 context.normalizedKeyword());
+
+        submissionMonitoringExcelDownloadSystemLogUseCase.save(context.businessId());
 
         return SubmissionMonitoringSubmissionExcelResponse.of(
                 context.now().toOffsetDateTime(),

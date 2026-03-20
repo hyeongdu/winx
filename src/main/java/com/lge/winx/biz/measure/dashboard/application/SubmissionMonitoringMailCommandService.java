@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailRemind
 import com.lge.winx.biz.measure.dashboard.application.dto.SubmissionMonitoringMailTemplateData;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringMailCommandUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringMailTargetQueryPort;
+import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringUpdateSystemLogUseCase;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
 import com.lge.winx.mail.enums.MailTemplate;
 import com.lge.winx.shared.AppClock;
@@ -47,6 +48,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
 
     private final SubmissionMonitoringMailTargetQueryPort submissionMonitoringMailTargetQueryPort;
     private final SendTemplateMailUseCase sendTemplateMailUseCase;
+    private final SubmissionMonitoringUpdateSystemLogUseCase submissionMonitoringUpdateSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'SUBMISSION_MONITORING_SEND_MAIL')")
@@ -124,6 +126,8 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                 excludedMeasures.add(toExcludedMeasure(row.getNodeMeasureId(), row.getTrackingId(), MAIL_SEND_FAILED));
             }
         }
+
+        submissionMonitoringUpdateSystemLogUseCase.save(request.getBusinessId(), sentMailCount);
 
         return SubmissionMonitoringMailReminderResponse.of(
                 uniqueNodeMeasureIds.size(),
