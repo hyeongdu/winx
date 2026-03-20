@@ -309,7 +309,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND);
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         return userId;
     }

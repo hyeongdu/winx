@@ -78,7 +78,7 @@ public class UserBusinessQueryController {
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         List<AccessibleMenuTreeDto> menuTree = accessibleMenuQueryUseCase.getAccessibleMenuTree(userId, businessId);
         return BaseResDto.success(menuTree.stream().map(this::toResponse).toList());

@@ -36,7 +36,7 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
     public List<BusinessCardResponse> getBusinessCards() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User id not found");
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
 
         User user = userExistenceUseCase.findById(userId)

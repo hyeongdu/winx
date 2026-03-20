@@ -119,7 +119,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found in context.");
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         return userId;
     }
