@@ -454,7 +454,7 @@ public class NodeMoveService implements NodeMoveUseCase {
     private Long resolveUserId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_MOVE_USER_NOT_FOUND);
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         return userId;
     }
