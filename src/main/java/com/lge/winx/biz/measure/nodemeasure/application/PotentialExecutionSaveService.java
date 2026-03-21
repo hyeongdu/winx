@@ -56,7 +56,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND,
                                                 "id: " + nodeMeasureId));
 
-                if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
+                MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
+                if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
                 }
 
