@@ -76,6 +76,9 @@ public class NodeMeasure {
     @Column(name = "measure_cost_center_code", length = 50)
     private String measureCostCenterCode;
 
+    @Column(name = "department_code", length = 50)
+    private String departmentCode;
+
     @Column(name = "measure_account_code", length = 50)
     private String measureAccountCode;
 

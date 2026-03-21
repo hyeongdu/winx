@@ -24,7 +24,6 @@ import com.lge.winx.biz.measure.massupload.application.constants.MassUploadError
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
@@ -57,13 +56,13 @@ import java.util.stream.Collectors;
  * </ul>
  * <p><b>레벨 규칙:</b></p>
  * <ol>
- *   <li>레벨 하향 불가 (시트에서 현재보다 낮은 레벨 입력 시 notApplied).</li>
- *   <li>레벨 상승은 가능하나, 해당 레벨 필수값(Measure 행·Task 1개·Potential 1개 등)이 없으면 notApplied.</li>
+ *   <li><b>기존 Measure(Measure ID 있음):</b> Implementation Level 셀을 비우면(변경 없음) 통과. 값이 있으면 DB의 measure_level_code와 동일해야 함. 다르면 notApplied(상·하향 모두 불가).</li>
+ *   <li><b>신규 Measure(Measure ID 없음):</b> 시트에 지정한 레벨에 대해 필수 필드·Task·Potential 조건은 기존과 같이 검증.</li>
  *   <li>IL1 단계에서는 Task·Potential 시트에 Act/FC 데이터 입력 불가 (Plan만 허용). Act/FC 입력 시 notApplied.</li>
  *   <li>IL3, IL4는 Mass Upload에서 입력·수정 불가. 시트에 IL3/IL4 입력 시 notApplied. DB가 이미 IL3/IL4인 Measure도 수정 불가(notApplied).</li>
  *   <li>IL0 단계에서는 시트의 Status가 Not Started만 허용. 다른 값(Started, Completed 등) 입력 시 notApplied.</li>
  * </ol>
- * <p><b>레벨 필수 조건 판단:</b> 신규 등록은 시트로만 판단. Measure ID 있는 행은 시트 또는 DB 중 하나만 충족해도 허용.</p>
+ * <p><b>레벨 필수 조건 판단:</b> 신규 등록은 시트로만 판단. 기존 Measure는 레벨 변경이 없으므로 “상향 시 필수값” 교차 검증은 하지 않는다.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -72,7 +71,6 @@ public class MassUploadValidationService {
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
-    private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
@@ -82,7 +80,7 @@ public class MassUploadValidationService {
      * @param nodeBusinessId 사업 ID (Measure 소속·Module·OH Account 조회에 사용)
      * @param map            MapBuilder 결과. 키=Measure ID 또는 Mapping code, 값=해당 Measure 행 + Task/Potential 행 목록
      * @param parseResult    파싱 결과 (중복 검사는 시트 원본 행 번호 기준)
-     * @return appliedItems(적용 대상), notAppliedItems(오류·제외 대상). 스펙 6.1 응답 생성에 사용
+     * @return appliedItems(적용 대상), notAppliedItems(오류·제외 대상).
      */
     public MassUploadValidationResult validate(Long nodeBusinessId,
                                                 Map<String, MeasureTaskPotentialDto> map,
@@ -246,7 +244,7 @@ public class MassUploadValidationService {
 
             if (hasMeasureId) {
                 // ----- 기존 Measure 수정 흐름(Measure ID 있음) -----
-                // DB 존재/소속/수정 가능 레벨/레벨 변경 룰 등을 모두 통과해야 applied로 인정한다.
+                // DB 존재/소속/IL3·IL4 제한/시트 레벨=DB(또는 레벨 셀 비움) 등을 모두 통과해야 applied로 인정한다.
                 Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingId(measureId.trim());
                 if (measureOpt.isEmpty()) {
                     out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_ID_NOT_FOUND, measureId, rowTrackingId, rowMappingCode));
@@ -259,10 +257,7 @@ public class MassUploadValidationService {
                 if (isDbMeasureIl3OrIl4(measureOpt.get(), rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isMeasureLevelDownAllowed(measureRow, rowNum, measureOpt.get(), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
-                    continue;
-                }
-                if (!isMeasureLevelUpAllowed(measureRow, rowNum, measureOpt.get(), dto, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                if (!isMeasureLevelUnchangedForExistingMeasure(measureRow, rowNum, measureOpt.get(), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
                 if (!isOhAccountValid(measureRow, ctx.ohAccountValidCodes, ctx.ohAccountNameEnToCode, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
@@ -744,11 +739,11 @@ public class MassUploadValidationService {
     }
 
     /**
-     * 기존 Measure(Measure ID 있음)에 대해 시트의 Measure Level이 현재 DB 레벨보다 낮으면 notApplied.
-     * Measure Level 셀이 비어 있으면 검사하지 않음.
+     * 기존 Measure(Measure ID 있음): Implementation Level 셀이 비어 있으면 변경 없음으로 통과.
+     * 값이 있으면 DB measure_level_code와 동일한 레벨이어야 한다. 상향·하향 모두 다르면 notApplied.
      */
-    private boolean isMeasureLevelDownAllowed(MeasureUploadRowDto measureRow, int rowNum, NodeMeasure measure,
-                                              List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
+    private boolean isMeasureLevelUnchangedForExistingMeasure(MeasureUploadRowDto measureRow, int rowNum, NodeMeasure measure,
+                                                              List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
         String levelCell = cell(measureRow, MassUploadHeader.MEASURE_LEVEL);
         if (levelCell == null || levelCell.isBlank()) {
             return true;
@@ -761,15 +756,16 @@ public class MassUploadValidationService {
         if (currentCode == null || currentCode.isBlank()) {
             return true;
         }
+        MeasureLevelCode current;
         try {
-            MeasureLevelCode current = MeasureLevelCode.fromCode(currentCode);
-            if (requested.ordinal() < current.ordinal()) {
-                notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                        MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_DOWN_NOT_ALLOWED, levelCell, rowTrackingId, rowMappingCode));
-                return false;
-            }
+            current = MeasureLevelCode.fromCode(currentCode);
         } catch (Exception e) {
             return true;
+        }
+        if (!requested.equals(current)) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_CHANGE_NOT_ALLOWED, levelCell, rowTrackingId, rowMappingCode));
+            return false;
         }
         return true;
     }
@@ -789,52 +785,6 @@ public class MassUploadValidationService {
                 return null;
             }
         }
-    }
-
-    /**
-     * 기존 Measure에 대해 시트의 Implementation Level이 DB 레벨보다 높으면(레벨 상승 요청),
-     * 해당 레벨 필수값이 행·Task·Potential에 있는지 검사. 없으면 notApplied.
-     * <p>IL1 = Measure 행: Name, Type, Legal Entity, Cost Center, Start/End Year, Measure Owner.</p>
-     * <p>IL2 = IL1 + Measure Description + (Task 1개 이상 + Potential 1개 이상). Task/Potential은 엑셀 시트 또는 DB 중 하나만 있어도 충족.</p>
-     */
-    private boolean isMeasureLevelUpAllowed(MeasureUploadRowDto measureRow, int rowNum, NodeMeasure measure,
-                                            MeasureTaskPotentialDto dto, List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
-        String levelCell = cell(measureRow, MassUploadHeader.MEASURE_LEVEL);
-        if (levelCell == null || levelCell.isBlank()) {
-            return true;
-        }
-        MeasureLevelCode requested = parseMeasureLevelCode(levelCell);
-        if (requested == null) {
-            return true;
-        }
-        String currentCode = measure.getMeasureLevelCode();
-        if (currentCode == null || currentCode.isBlank()) {
-            return true;
-        }
-        MeasureLevelCode current;
-        try {
-            current = MeasureLevelCode.fromCode(currentCode);
-        } catch (Exception e) {
-            return true;
-        }
-        if (requested.ordinal() <= current.ordinal()) {
-            return true;
-        }
-        if (!hasRequiredMeasureRowFieldsForLevel(measureRow, requested)) {
-            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING, levelCell, rowTrackingId, rowMappingCode));
-            return false;
-        }
-        if (requested.ordinal() >= MeasureLevelCode.IL2.ordinal()) {
-            boolean hasTask = hasTaskInSheetOrDb(dto, measure.getId());
-            boolean hasPotential = hasPotentialInSheetOrDb(dto, measure.getId());
-            if (!hasTask || !hasPotential) {
-                notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                        MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING, levelCell, rowTrackingId, rowMappingCode));
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -993,28 +943,6 @@ public class MassUploadValidationService {
                     return true;
                 }
             }
-        }
-        return false;
-    }
-
-    /** 엑셀 시트에 Task 행이 1개 이상 있거나, DB에 해당 Measure의 활성 Task가 1개 이상 있으면 true. */
-    private boolean hasTaskInSheetOrDb(MeasureTaskPotentialDto dto, Long nodeMeasureId) {
-        if (dto != null && dto.getTaskRows() != null && !dto.getTaskRows().isEmpty()) {
-            return true;
-        }
-        if (nodeMeasureId != null && measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId) != null) {
-            return !measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId).isEmpty();
-        }
-        return false;
-    }
-
-    /** 엑셀 시트에 Potential 행이 1개 이상 있거나, DB에 해당 Measure의 활성 Potential이 1개 이상 있으면 true. */
-    private boolean hasPotentialInSheetOrDb(MeasureTaskPotentialDto dto, Long nodeMeasureId) {
-        if (dto != null && dto.getPotentialRows() != null && !dto.getPotentialRows().isEmpty()) {
-            return true;
-        }
-        if (nodeMeasureId != null && measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId) != null) {
-            return !measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId).isEmpty();
         }
         return false;
     }

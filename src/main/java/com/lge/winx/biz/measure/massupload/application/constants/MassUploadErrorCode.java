@@ -26,9 +26,11 @@ public enum MassUploadErrorCode {
     FILE_EMPTY_OR_INVALID("FILE_EMPTY_OR_INVALID", "파일이 비어 있거나 형식이 올바르지 않습니다.", "xlsx 파일을 확인하세요."),
     NO_DATA("NO_DATA", "1~3번 시트에 데이터 행이 없습니다.", "각 시트에 1행은 헤더, 2행부터 데이터를 넣으세요. (빈 시트/헤더만 있으면 이 오류 발생)"),
     SHEET_COUNT("SHEET_COUNT", "시트 수 부족.", "최소 3개 시트가 필요합니다. 1번=Measure, 2번=Task, 3번=Potential 순서로 두세요."),
-    /** Measure ID 있는 행: DB 레벨보다 낮은 레벨로 변경 불가 */
+    /** Measure ID 있는 행: DB 레벨보다 낮은 레벨로 변경 불가 (레거시; 신규 검증은 MEASURE_LEVEL_CHANGE_NOT_ALLOWED 사용) */
     MEASURE_LEVEL_DOWN_NOT_ALLOWED("MEASURE_LEVEL_DOWN_NOT_ALLOWED", "Measure 레벨을 하향할 수 없습니다.", "현재 레벨보다 낮은 레벨로 변경할 수 없습니다."),
-    /** Measure ID 있는 행: 시트에서 요청한 레벨 상승 시 해당 레벨 필수값 미충족 */
+    /** Measure ID 있는 행: 시트 Implementation Level이 DB와 다름 (상하향 모두 불가) */
+    MEASURE_LEVEL_CHANGE_NOT_ALLOWED("MEASURE_LEVEL_CHANGE_NOT_ALLOWED", "Mass Upload에서는 Measure 레벨을 변경할 수 없습니다.", "Implementation Level을 비우거나, DB와 동일한 레벨만 입력하세요. 레벨 변경은 승인 플로우를 이용하세요."),
+    /** 신규 행 또는 IL2+ 필수 필드: 해당 레벨 필수값 미충족 */
     MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING("MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING", "요청한 레벨에 필요한 필수 데이터가 없습니다.", "해당 레벨(IL1/IL2 등)에 필요한 필드를 모두 입력하세요."),
     /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
     MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Task·Potential에 Act/FC 데이터를 입력할 수 없습니다.", "Plan 데이터만 입력하세요. Act/FC는 IL2 이상에서 입력 가능합니다."),
