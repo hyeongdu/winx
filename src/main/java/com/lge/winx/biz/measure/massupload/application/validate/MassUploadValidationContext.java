@@ -2,9 +2,11 @@ package com.lge.winx.biz.measure.massupload.application.validate;
 
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -21,8 +23,8 @@ final class MassUploadValidationContext {
     final Map<String, String> ohAccountNameEnToCode;
     final Map<String, NodeModule> moduleByName;
     final Map<String, MeasureAccount> accountByNameEn;
-    /** Cost Center/Department 입력값(name/name_en) → cost_center.code */
-    final Map<String, String> costCenterNameToCode;
+    /** Department 입력값(name/name_en) → department.code */
+    final Map<String, String> departmentNameToCode;
     /** Legal Entity 입력값(name/name_en) → legal_entity.code */
     final Map<String, String> legalEntityNameToCode;
     /** Measure Type 입력값(name/name_en) → measure_type.code */
@@ -31,6 +33,9 @@ final class MassUploadValidationContext {
     final Map<String, String> frequencyNameToCode;
     /** Customized 입력값(name) → measure_customized.code */
     final Map<String, String> customizedNameToCode;
+
+    /** 동일 사업 내 tracking_id → Measure (검증 전 1회 배치 로드, N+1 방지) */
+    final Map<String, NodeMeasure> measuresByTrackingId;
 
     // ----- Sheet-only validation outputs -----
     final Set<String> duplicateMeasureIds;
@@ -50,11 +55,12 @@ final class MassUploadValidationContext {
         this.ohAccountNameEnToCode = b.ohAccountNameEnToCode;
         this.moduleByName = b.moduleByName;
         this.accountByNameEn = b.accountByNameEn;
-        this.costCenterNameToCode = b.costCenterNameToCode;
+        this.departmentNameToCode = b.departmentNameToCode;
         this.legalEntityNameToCode = b.legalEntityNameToCode;
         this.measureTypeNameToCode = b.measureTypeNameToCode;
         this.frequencyNameToCode = b.frequencyNameToCode;
         this.customizedNameToCode = b.customizedNameToCode;
+        this.measuresByTrackingId = b.measuresByTrackingId;
 
         this.duplicateMeasureIds = b.duplicateMeasureIds;
         this.taskDuplicateKeyRows = b.taskDuplicateKeyRows;
@@ -66,6 +72,14 @@ final class MassUploadValidationContext {
         this.keyToYearRange = b.keyToYearRange;
     }
 
+    /** tracking_id(트림) 기준으로 배치 맵에서 Measure 조회 */
+    Optional<NodeMeasure> findMeasureByTrackingId(String trackingId) {
+        if (trackingId == null || trackingId.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(measuresByTrackingId.get(trackingId.trim()));
+    }
+
     static Builder builder() {
         return new Builder();
     }
@@ -75,11 +89,12 @@ final class MassUploadValidationContext {
         Map<String, String> ohAccountNameEnToCode = Map.of();
         Map<String, NodeModule> moduleByName = Map.of();
         Map<String, MeasureAccount> accountByNameEn = Map.of();
-        Map<String, String> costCenterNameToCode = Map.of();
+        Map<String, String> departmentNameToCode = Map.of();
         Map<String, String> legalEntityNameToCode = Map.of();
         Map<String, String> measureTypeNameToCode = Map.of();
         Map<String, String> frequencyNameToCode = Map.of();
         Map<String, String> customizedNameToCode = Map.of();
+        Map<String, NodeMeasure> measuresByTrackingId = Map.of();
 
         Set<String> duplicateMeasureIds = Set.of();
         Set<String> taskDuplicateKeyRows = Set.of();
@@ -110,8 +125,8 @@ final class MassUploadValidationContext {
             return this;
         }
 
-        Builder costCenterNameToCode(Map<String, String> v) {
-            this.costCenterNameToCode = v != null ? v : Map.of();
+        Builder departmentNameToCode(Map<String, String> v) {
+            this.departmentNameToCode = v != null ? v : Map.of();
             return this;
         }
 
@@ -132,6 +147,11 @@ final class MassUploadValidationContext {
 
         Builder customizedNameToCode(Map<String, String> v) {
             this.customizedNameToCode = v != null ? v : Map.of();
+            return this;
+        }
+
+        Builder measuresByTrackingId(Map<String, NodeMeasure> v) {
+            this.measuresByTrackingId = v != null ? v : Map.of();
             return this;
         }
 

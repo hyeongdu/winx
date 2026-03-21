@@ -2,7 +2,9 @@ package com.lge.winx.biz.measure.massupload.persistence.port;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Mass Upload 검증·적용 시 Measure 조회 Port.
@@ -21,4 +23,11 @@ public interface MassUploadMeasureQueryPort {
      * trackingId + nodeBusinessId로 조회. 소속 일치할 때만 반환.
      */
     Optional<NodeMeasure> findByTrackingIdAndNodeBusinessId(String trackingId, Long nodeBusinessId);
+
+    /**
+     * 동일 사업 내 tracking_id 여러 건을 한 번에 조회. Mass Upload 검증에서 N+1 완화용.
+     *
+     * @return tracking_id → Measure (동일 id 중복 시 첫 번째)
+     */
+    Map<String, NodeMeasure> findByTrackingIdsInBusiness(Set<String> trackingIds, Long nodeBusinessId);
 }

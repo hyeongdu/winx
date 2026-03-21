@@ -29,6 +29,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 command.getName(),
                 command.getLegalEntityCode(),
                 command.getCostCenterCode(),
+                command.getDepartmentCode(),
                 command.getMeasureOwnerId(),
                 command.getPmoId(),
                 command.getModuleLeaderId(),

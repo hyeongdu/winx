@@ -22,4 +22,10 @@ public final class MassUploadConstants {
 
     /** 응답 JSON 직렬화 실패 시 fallback */
     public static final String FALLBACK_JSON = "{}";
+
+    /**
+     * DB 반영(Apply) 단계에서 노드 Measure 관련 예외가 났을 때,
+     * {@code notApplied.items[].message}에 출처를 알리기 위해 붙이는 접두어.
+     */
+    public static final String NODE_MEASURE_APPLY_MESSAGE_PREFIX = "노드 Measure 적용: ";
 }

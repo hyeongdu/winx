@@ -23,6 +23,7 @@ public class NodeMeasureMapper {
         nodeMeasure.setModuleControllerId(command.getModuleControllerId());
         nodeMeasure.setBoardCoachId(command.getBoardCoachId());
         nodeMeasure.setMeasureStatusCode(command.getMeasureStatusCode());
+        nodeMeasure.setIsActive(Boolean.TRUE);
         nodeMeasure.setRegId(regId);
         nodeMeasure.setRegDtm(AppClock.nowDateTime());
         return nodeMeasure;

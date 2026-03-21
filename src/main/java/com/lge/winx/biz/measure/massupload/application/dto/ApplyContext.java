@@ -22,7 +22,8 @@ public class ApplyContext {
     // ---------- Lookup (name_en → code 등) ----------
     private Map<String, String> measureTypeNameEnToCode;
     private Map<String, String> legalEntityNameEnToCode;
-    private Map<String, String> costCenterNameEnToCode;
+    /** Department name/name_en → code (Mass UploadInputCodeResolver와 동일 규칙) */
+    private Map<String, String> departmentNameEnToCode;
     private Map<String, String> taskStatusNameEnToCode;
     private Map<String, MeasureAccount> accountByNameEn;
     private Map<String, String> frequencyNameEnToCode;

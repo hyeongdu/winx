@@ -29,6 +29,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDeta
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
+import com.lge.winx.biz.measure.task.domain.TaskValidator;
 import com.lge.winx.biz.measure.task.application.dto.TaskPlanSaveCommand;
 import com.lge.winx.biz.measure.task.application.port.MeasureTaskPlanCommandPort;
 import com.lge.winx.biz.syslog.application.enums.process.ProcessTemporarySaveDetailCode;
@@ -400,6 +401,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
      * 공통 임시저장 처리: IL1 measure 컬럼 update → task plan 삭제/수정/추가 → potential plan(및 detail) 삭제/수정/추가.
      */
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
+        validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
         // 통화 코드: 미입력 시 KRW
         String currencyCode = resolveCurrencyCode(request.getCurrency());
         // IL1 스키마 기준 임시저장 컬럼 update
@@ -428,6 +430,26 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             savePotentialPlans(measureId, potentialCommands, regId);
         } else {
             measurePotentialPlanCommandPort.insertAll(measureId, potentialCommands, regId);
+        }
+    }
+
+    /**
+     * 한 Measure에 속한 Task plan 간 trackingId 중복 불가({@link TaskValidator}).
+     * {@code null} trackingId 행은 중복 판정에서 제외한다.
+     */
+    private void validateTaskPlanListTrackingIdsNoDuplicate(List<TaskPlanItemRequest> taskPlanList) {
+        if (taskPlanList == null || taskPlanList.isEmpty()) {
+            return;
+        }
+        List<TaskPlanItemRequest> items = taskPlanList.stream().filter(Objects::nonNull).toList();
+        if (items.isEmpty()) {
+            return;
+        }
+        Map<String, List<Integer>> dups = TaskValidator.findDuplicateTrackingIds(
+                items,
+                item -> item.getTrackingId() == null ? null : String.valueOf(item.getTrackingId()));
+        if (!dups.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
     }
 

@@ -21,11 +21,13 @@ public class MeasureLevelUpAdapter implements MeasureLevelUpPort {
 
     @Override
     public void updateMeasureLevelCode(Long nodeMeasureId, String toMeasureLevelCode) {
-        nodeMeasureJpaRepository.findById(nodeMeasureId).ifPresent(measure -> {
-            measure.setMeasureLevelCode(toMeasureLevelCode);
-            measure.setUpdId(ContextInfoUtil.getContextUser().id());
-            measure.setUpdDtm(AppClock.nowDateTime());
-            nodeMeasureJpaRepository.save(measure);
-        });
+        int updated = nodeMeasureJpaRepository.updateMeasureLevelCodeById(
+                nodeMeasureId,
+                toMeasureLevelCode,
+                ContextInfoUtil.getContextUser().id(),
+                AppClock.nowDateTime());
+        if (updated == 0) {
+            log.warn("updateMeasureLevelCode: no row | nodeMeasureId={} toCode={}", nodeMeasureId, toMeasureLevelCode);
+        }
     }
 }

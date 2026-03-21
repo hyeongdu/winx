@@ -217,6 +217,9 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         if (command.getCurrencyCode() == null && measure.getCurrencyCode() != null) {
             command.setCurrencyCode(measure.getCurrencyCode());
         }
+        if (command.getDepartmentCode() == null) {
+            command.setDepartmentCode(measure.getDepartmentCode());
+        }
         if (periodPolicy == PeriodPolicy.IL2_EXTEND_ONLY) {
             command.setStartYear(measure.getStartYear());
             command.setEndYear(request.getEndYear());
