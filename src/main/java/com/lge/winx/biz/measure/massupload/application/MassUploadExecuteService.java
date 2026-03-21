@@ -7,7 +7,7 @@ import com.lge.winx.biz.measure.massupload.application.dto.MassUploadParseResult
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadValidationResult;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.application.port.MassUploadExecuteUseCase;
-import com.lge.winx.biz.measure.massupload.application.validate.MassUploadValidationService;
+import com.lge.winx.biz.measure.massupload.api.dto.MassUploadGroupViewDto;
 import com.lge.winx.biz.measure.massupload.application.port.MassUploadResponseSerializer;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadMapBuilder;
@@ -17,6 +17,8 @@ import com.lge.winx.biz.measure.massupload.application.constants.MassUploadConst
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.syslog.application.port.MassUploadSystemLogUseCase;
 import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +42,7 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
 
     private final MassUploadExcelParser massUploadExcelParser;
     private final MassUploadMapBuilder massUploadMapBuilder;
-    private final MassUploadValidationService massUploadValidationService;
+    private final MassUploadValidationOrchestrator massUploadValidationOrchestrator;
     private final MassUploadApplyExecutor massUploadApplyExecutor;
     private final MassUploadResponseBuilder massUploadResponseBuilder;
     private final MassUploadFileNameGenerator massUploadFileNameGenerator;
@@ -60,7 +62,6 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
      *
      * @param file       업로드 엑셀 파일
      * @param businessId 사업 식별자 ({@code node_business_id})
-     * @return 스펙 6.1 형식 응답. DB 적용 결과·파싱/검증 오류가 모두 이 DTO에 반영됨
      */
     @Override
     public MassUploadResponseDto execute(MultipartFile file, Long businessId) {
@@ -107,25 +108,36 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
 
             // 3) 검증 단계는 "적용 가능(applied) / 불가(notApplied)"를 구분만 하고 실제 DB 반영은 하지 않는다.
             //    적용은 별도 단계에서(새 트랜잭션) 수행한다.
-            validationResult = stepValidate(businessId, map, parseResult);
+            validationResult = massUploadValidationOrchestrator.validate(businessId, map, parseResult);
             int appliedCount = validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : 0;
             int notAppliedCount = validationResult.getNotAppliedItems() != null ? validationResult.getNotAppliedItems().size() : 0;
             log.info("[MassUpload] validate done | businessId={} applied={} notApplied={} totalRows={}",
                     businessId, appliedCount, notAppliedCount, parseResult.getTotalRows());
 
             // 4) 검증 통과 건만 DB에 반영한다. (구현상 새 트랜잭션에서 실행)
-            MassUploadApplyResult applyResult = stepApply(businessId, map, validationResult);
+            //    Apply만 별도 try로 감싸 노드(DB 반영) 단계 실패를 구분해 message에 접두어를 붙인다.
+            MassUploadApplyResult applyResult;
+            try {
+                applyResult = stepApply(businessId, map, validationResult);
+            } catch (Exception applyEx) {
+                log.error("[MassUpload] apply (node) failed | businessId={} totalRows={}",
+                        businessId, parseResult.getTotalRows(), applyEx);
+                return buildProcessingFailureResponse(parseResult.getTotalRows(), applyEx, true);
+            }
 
             // 5) 신규 생성된 Measure의 trackingId 등 "적용 후에야 확정되는 값"을 응답 applied 항목에 보강한다.
             enrichAppliedWithNewTrackingIds(validationResult.getAppliedItems(), applyResult.getMappingCodeToTrackingId());
+            MassUploadGroupViewDto groupView = massUploadValidationOrchestrator.buildGroupView(
+                    map, validationResult.getAppliedItems(), validationResult.getNotAppliedItems(),
+                    applyResult.getGroupKeyToNodeMeasureId());
             return massUploadResponseBuilder.buildFromValidationResult(
                     parseResult.getTotalRows(),
                     validationResult.getAppliedItems(),
-                    validationResult.getNotAppliedItems());
+                    validationResult.getNotAppliedItems(),
+                    groupView);
         } catch (Exception e) {
-            // 예외는 "업로드 실패"로 취급하되, API 응답 스펙(6.1)을 유지하기 위해 parseErrors 형태로 내려준다.
-            // 또한 장애 분석을 위해 현재까지의 진행 상황(총 행 수/적용·미적용 건수)을 함께 로그로 남긴다.
-            log.error("[MassUpload] apply or earlier step failed | businessId={} appliedCount={} notAppliedCount={} totalRows={}",
+            int totalRows = parseResult != null ? parseResult.getTotalRows() : 0;
+            log.error("[MassUpload] parse/validate or post-apply step failed | businessId={} appliedCount={} notAppliedCount={} totalRows={}",
                     businessId,
                     validationResult != null && validationResult.getAppliedItems() != null ? validationResult.getAppliedItems().size() : null,
                     validationResult != null && validationResult.getNotAppliedItems() != null ? validationResult.getNotAppliedItems().size() : null,
@@ -134,9 +146,62 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
             if (e.getCause() != null) {
                 log.error("[MassUpload] cause type={} message={}", e.getCause().getClass().getName(), e.getCause().getMessage(), e.getCause());
             }
-            String message = MassUploadErrorCode.FILE_EMPTY_OR_INVALID.getCode() + ": " + (e.getMessage() != null ? e.getMessage() : "파일 형식 오류");
-            return massUploadResponseBuilder.buildWithParseErrors(List.of(message));
+            return buildProcessingFailureResponse(totalRows, e, false);
         }
+    }
+
+    /**
+     * 파싱 이후 단계에서 예외 시 6.1 형식 응답.
+     *
+     * @param nodeApplyPhase true면 Apply(노드 Measure DB 반영)에서 발생한 것으로 보고 message 앞에 접두어를 붙인다.
+     */
+    private MassUploadResponseDto buildProcessingFailureResponse(int totalRows, Throwable e, boolean nodeApplyPhase) {
+        CustomApiException ce = findCustomApiException(e);
+        if (ce != null && ce.getErrorCode() != null) {
+            BaseErrorCode bec = ce.getErrorCode();
+            String detail = formatCustomApiExceptionDetail(ce);
+            String message = nodeApplyPhase ? MassUploadConstants.NODE_MEASURE_APPLY_MESSAGE_PREFIX + detail : detail;
+            String hint = nodeApplyPhase
+                    ? "노드 Measure 적용 조건을 확인한 뒤 다시 업로드하세요."
+                    : "요청 내용을 확인한 뒤 다시 업로드하세요.";
+            return massUploadResponseBuilder.buildWithProcessingFailure(totalRows, bec.name(), message, hint);
+        }
+        String raw = e.getMessage() != null && !e.getMessage().isBlank()
+                ? e.getMessage()
+                : MassUploadErrorCode.APPLY_UNEXPECTED.getDefaultMessage();
+        String detail = nodeApplyPhase ? MassUploadConstants.NODE_MEASURE_APPLY_MESSAGE_PREFIX + raw : raw;
+        return massUploadResponseBuilder.buildWithProcessingFailure(
+                totalRows,
+                MassUploadErrorCode.APPLY_UNEXPECTED.getCode(),
+                detail,
+                MassUploadErrorCode.APPLY_UNEXPECTED.getActionHint());
+    }
+
+    /** 트랜잭션 래핑 등으로 상위 예외에 감싸진 CustomApiException을 cause 체인에서 찾는다. */
+    private static CustomApiException findCustomApiException(Throwable e) {
+        Throwable t = e;
+        while (t != null) {
+            if (t instanceof CustomApiException ce) {
+                return ce;
+            }
+            t = t.getCause();
+        }
+        return null;
+    }
+
+    private static String formatCustomApiExceptionDetail(CustomApiException ce) {
+        BaseErrorCode bec = ce.getErrorCode();
+        if (bec == null) {
+            return ce.getMessage() != null && !ce.getMessage().isBlank() ? ce.getMessage().trim() : "";
+        }
+        String detail = bec.getValue() != null ? bec.getValue().trim() : "";
+        if (ce.getMessage() != null && !ce.getMessage().isBlank()) {
+            detail = detail.isEmpty() ? ce.getMessage().trim() : detail + " " + ce.getMessage().trim();
+        }
+        if (detail.isEmpty()) {
+            detail = bec.name();
+        }
+        return detail;
     }
 
     /** 1단계: 엑셀 스트림 파싱. */
@@ -147,11 +212,6 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
     /** 2단계: 파싱 결과를 Measure 키 기준 Map으로 구성. */
     private Map<String, MeasureTaskPotentialDto> stepBuildMap(MassUploadParseResult parseResult) {
         return massUploadMapBuilder.buildMap(parseResult);
-    }
-
-    /** 3단계: 전체 검증. DB 반영 없이 applied/notApplied 목록만 산출. */
-    private MassUploadValidationResult stepValidate(Long businessId, Map<String, MeasureTaskPotentialDto> map, MassUploadParseResult parseResult) {
-        return massUploadValidationService.validate(businessId, map, parseResult);
     }
 
     /** 4단계: 검증 통과 건만 별도 트랜잭션으로 반영. Apply 예외 시 바깥 트랜잭션은 커밋 가능. */

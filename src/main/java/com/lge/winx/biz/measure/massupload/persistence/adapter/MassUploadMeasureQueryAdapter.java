@@ -6,7 +6,11 @@ import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureReposit
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * {@link MassUploadMeasureQueryPort} 구현. Measure ID(trackingId) + 사업 소속 조회.
@@ -32,5 +36,20 @@ public class MassUploadMeasureQueryAdapter implements MassUploadMeasureQueryPort
         }
         return nodeMeasureRepository.findByTrackingId(trackingId)
                 .filter(m -> nodeBusinessId.equals(m.getNodeBusinessId()));
+    }
+
+    @Override
+    public Map<String, NodeMeasure> findByTrackingIdsInBusiness(Set<String> trackingIds, Long nodeBusinessId) {
+        if (trackingIds == null || trackingIds.isEmpty() || nodeBusinessId == null) {
+            return Map.of();
+        }
+        List<NodeMeasure> list = nodeMeasureRepository.findByTrackingIdInAndNodeBusinessId(trackingIds, nodeBusinessId);
+        Map<String, NodeMeasure> out = new LinkedHashMap<>();
+        for (NodeMeasure m : list) {
+            if (m.getTrackingId() != null && !m.getTrackingId().isBlank()) {
+                out.putIfAbsent(m.getTrackingId().trim(), m);
+            }
+        }
+        return out;
     }
 }

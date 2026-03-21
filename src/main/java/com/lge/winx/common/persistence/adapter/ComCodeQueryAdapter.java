@@ -3,11 +3,13 @@ package com.lge.winx.common.persistence.adapter;
 import com.lge.winx.common.persistence.entity.ComCode;
 import com.lge.winx.common.persistence.entity.ComGroupCode;
 import com.lge.winx.common.persistence.entity.CostCenter;
+import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import com.lge.winx.common.persistence.repository.ComCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.ComGroupCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.CostCenterJpaRepository;
+import com.lge.winx.common.persistence.repository.DepartmentJpaRepository;
 import com.lge.winx.common.persistence.repository.LegalEntityJpaRepository;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,7 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     private final ComGroupCodeJpaRepository comGroupCodeJpaRepository;
     private final LegalEntityJpaRepository legalEntityJpaRepository;
     private final CostCenterJpaRepository costCenterJpaRepository;
+    private final DepartmentJpaRepository departmentJpaRepository;
 
     @Override
     public List<ComCode> findActiveCodesByGroupCode(String groupCode) {
@@ -57,6 +60,11 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     @Override
     public List<CostCenter> findActiveCostCenters() {
         return costCenterJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+
+    @Override
+    public List<Department> findActiveDepartments() {
+        return departmentJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
     }
 
     @Override

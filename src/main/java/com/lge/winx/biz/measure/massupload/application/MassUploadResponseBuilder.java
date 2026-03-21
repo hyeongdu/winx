@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.massupload.application;
 
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedItemDto;
+import com.lge.winx.biz.measure.massupload.api.dto.MassUploadGroupViewDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadNotAppliedDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadNotAppliedItemDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadResponseDto;
@@ -56,6 +57,42 @@ public class MassUploadResponseBuilder {
                         .count(items.size())
                         .items(items)
                         .build())
+                .groupView(null)
+                .build();
+    }
+
+    /**
+     * 파싱·검증 이후 적용 단계 등에서 예외가 났을 때 1건으로 요약한다.
+     * <p>{@code errorCode}는 가능하면 도메인 식별용 문자열(예: {@code MEASURE_EXIST})을 넣는다.</p>
+     */
+    public MassUploadResponseDto buildWithProcessingFailure(int totalRows,
+                                                            String errorCode,
+                                                            String message,
+                                                            String actionHint) {
+        String code = errorCode != null && !errorCode.isBlank() ? errorCode : MassUploadErrorCode.APPLY_UNEXPECTED.getCode();
+        String msg = message != null && !message.isBlank() ? message : MassUploadErrorCode.APPLY_UNEXPECTED.getDefaultMessage();
+        String hint = actionHint != null && !actionHint.isBlank() ? actionHint : MassUploadErrorCode.APPLY_UNEXPECTED.getActionHint();
+        MassUploadNotAppliedItemDto item = MassUploadNotAppliedItemDto.builder()
+                .sheet("")
+                .row(null)
+                .field(null)
+                .errorCode(code)
+                .message(msg)
+                .value(null)
+                .actionHint(hint)
+                .build();
+        return MassUploadResponseDto.builder()
+                .summary(MassUploadSummaryDto.builder()
+                        .totalRows(Math.max(0, totalRows))
+                        .appliedCount(0)
+                        .notAppliedCount(1)
+                        .build())
+                .applied(emptyApplied())
+                .notApplied(MassUploadNotAppliedDto.builder()
+                        .count(1)
+                        .items(List.of(item))
+                        .build())
+                .groupView(null)
                 .build();
     }
 
@@ -77,6 +114,7 @@ public class MassUploadResponseBuilder {
                         .count(totalRows)
                         .items(new ArrayList<>())
                         .build())
+                .groupView(null)
                 .build();
     }
 
@@ -88,9 +126,15 @@ public class MassUploadResponseBuilder {
      * @param notAppliedItems 검증 실패 건
      * @return summary + applied + notApplied
      */
+    /**
+     * 검증·적용 결과로 스펙 6.1 응답 + 선택적 그룹 뷰(group-v1)를 생성한다.
+     *
+     * @param groupView 그룹 단위 응답; null이면 행 단위만 채움
+     */
     public MassUploadResponseDto buildFromValidationResult(int totalRows,
                                                            List<MassUploadAppliedItemDto> appliedItems,
-                                                           List<MassUploadNotAppliedItemDto> notAppliedItems) {
+                                                           List<MassUploadNotAppliedItemDto> notAppliedItems,
+                                                           MassUploadGroupViewDto groupView) {
         int appliedCount = appliedItems != null ? appliedItems.size() : 0;
         int notAppliedCount = notAppliedItems != null ? notAppliedItems.size() : 0;
         return MassUploadResponseDto.builder()
@@ -107,6 +151,7 @@ public class MassUploadResponseBuilder {
                         .count(notAppliedCount)
                         .items(notAppliedItems != null ? notAppliedItems : new ArrayList<>())
                         .build())
+                .groupView(groupView)
                 .build();
     }
 
@@ -116,6 +161,7 @@ public class MassUploadResponseBuilder {
                 .summary(MassUploadSummaryDto.builder().totalRows(0).appliedCount(0).notAppliedCount(0).build())
                 .applied(emptyApplied())
                 .notApplied(MassUploadNotAppliedDto.builder().count(0).items(Collections.emptyList()).build())
+                .groupView(null)
                 .build();
     }
 

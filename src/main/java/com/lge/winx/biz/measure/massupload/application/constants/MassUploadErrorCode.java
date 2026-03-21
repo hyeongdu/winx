@@ -11,8 +11,12 @@ import lombok.RequiredArgsConstructor;
 public enum MassUploadErrorCode {
 
     MEASURE_ID_DUPLICATE_IN_SHEET("MEASURE_ID_DUPLICATE_IN_SHEET", "Measure ID가 시트 내 중복됩니다.", "Measure ID를 고유하게 입력하거나 한 건만 남기세요."),
-    MAPPING_CODE_DUPLICATE_IN_SHEET("MAPPING_CODE_DUPLICATE_IN_SHEET", "Mapping Code가 시트 내 중복됩니다.", "동일 Mapping Code는 첫 번째 행만 적용됩니다. 중복 행을 제거하거나 코드를 수정하세요."),
+    MAPPING_CODE_DUPLICATE_IN_SHEET("MAPPING_CODE_DUPLICATE_IN_SHEET", "Mapping Code가 시트 내 중복됩니다.", "Mapping Code를 고유하게 입력하거나 한 건만 남기세요."),
     TASK_TRACKING_ID_DUPLICATE_IN_SHEET("TASK_TRACKING_ID_DUPLICATE_IN_SHEET", "동일 Measure 내 Task trackingId가 중복됩니다.", "Task trackingId를 고유하게 입력하세요."),
+    /** Task 시트 오류로 동일 키의 Measure 행도 적용 제외 */
+    MEASURE_ROW_NOT_APPLIED_DUE_TO_TASK_SHEET("MEASURE_ROW_NOT_APPLIED_DUE_TO_TASK_SHEET", "Task 시트 검증 오류로 해당 Measure 행은 적용되지 않습니다.", "동일 Measure의 Task 시트 오류(예: trackingId 중복)를 수정한 뒤 다시 업로드하세요."),
+    /** Potential 시트 오류로 동일 키의 Measure 행도 적용 제외 */
+    MEASURE_ROW_NOT_APPLIED_DUE_TO_POTENTIAL_SHEET("MEASURE_ROW_NOT_APPLIED_DUE_TO_POTENTIAL_SHEET", "Potential 시트 검증 오류로 해당 Measure 행은 적용되지 않습니다.", "동일 Measure의 Potential 시트 오류(예: Account2 중복, 연도 범위)를 수정한 뒤 다시 업로드하세요."),
     POTENTIAL_NO_REQUIRED("POTENTIAL_NO_REQUIRED", "Potential No가 비어 있습니다.", "No 값을 입력하세요."),
     POTENTIAL_NO_DUPLICATE_IN_SHEET("POTENTIAL_NO_DUPLICATE_IN_SHEET", "동일 Measure 내 Potential No가 중복됩니다.", "No를 고유하게 입력하세요."),
     POTENTIAL_YEAR_OUT_OF_MEASURE_PERIOD("POTENTIAL_YEAR_OUT_OF_MEASURE_PERIOD", "Potential 연도가 Measure 기간 밖입니다.", "Measure Start Year ~ End Year 범위 내 연도만 입력하세요."),
@@ -28,8 +32,12 @@ public enum MassUploadErrorCode {
     SHEET_COUNT("SHEET_COUNT", "시트 수 부족.", "최소 3개 시트가 필요합니다. 1번=Measure, 2번=Task, 3번=Potential 순서로 두세요."),
     /** Measure ID 있는 행: DB 레벨보다 낮은 레벨로 변경 불가 (레거시; 신규 검증은 MEASURE_LEVEL_CHANGE_NOT_ALLOWED 사용) */
     MEASURE_LEVEL_DOWN_NOT_ALLOWED("MEASURE_LEVEL_DOWN_NOT_ALLOWED", "Measure 레벨을 하향할 수 없습니다.", "현재 레벨보다 낮은 레벨로 변경할 수 없습니다."),
+    /** Measure Upload 시트: Implementation Level 셀 미입력 */
+    MEASURE_LEVEL_REQUIRED("MEASURE_LEVEL_REQUIRED", "Implementation Level은 필수입니다.", "Measure Upload 시트에 IL0, IL1, IL2(또는 00, 01, 02)를 입력하세요."),
+    /** Measure Upload 시트: Implementation Level 문자열을 레벨로 인식할 수 없음 */
+    MEASURE_LEVEL_INVALID("MEASURE_LEVEL_INVALID", "Implementation Level 값을 인식할 수 없습니다.", "IL0, IL1, IL2 또는 00, 01, 02 형식으로 입력하세요."),
     /** Measure ID 있는 행: 시트 Implementation Level이 DB와 다름 (상하향 모두 불가) */
-    MEASURE_LEVEL_CHANGE_NOT_ALLOWED("MEASURE_LEVEL_CHANGE_NOT_ALLOWED", "Mass Upload에서는 Measure 레벨을 변경할 수 없습니다.", "Implementation Level을 비우거나, DB와 동일한 레벨만 입력하세요. 레벨 변경은 승인 플로우를 이용하세요."),
+    MEASURE_LEVEL_CHANGE_NOT_ALLOWED("MEASURE_LEVEL_CHANGE_NOT_ALLOWED", "Mass Upload에서는 Measure 레벨을 변경할 수 없습니다.", "DB와 동일한 Implementation Level만 입력하세요. 레벨 변경은 승인 플로우를 이용하세요."),
     /** 신규 행 또는 IL2+ 필수 필드: 해당 레벨 필수값 미충족 */
     MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING("MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING", "요청한 레벨에 필요한 필수 데이터가 없습니다.", "해당 레벨(IL1/IL2 등)에 필요한 필드를 모두 입력하세요."),
     /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
@@ -38,10 +46,10 @@ public enum MassUploadErrorCode {
     MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED("MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED", "IL3, IL4는 Mass Upload에서 입력·수정할 수 없습니다.", "Implementation Level은 IL0, IL1, IL2만 입력 가능합니다. DB가 이미 IL3/IL4인 Measure는 수정할 수 없습니다."),
     /** IL0 단계에서는 시트의 Status가 Not Started만 허용 */
     MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하거나 비워두세요."),
-    /** Measure Upload 시트에 Cost Center와 Department 컬럼을 동시에 사용 불가 */
-    COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT("COST_CENTER_AND_DEPARTMENT_BOTH_PRESENT", "Cost Center와 Department 컬럼을 동시에 사용할 수 없습니다.", "Cost Center 또는 Department 중 하나의 컬럼만 사용하세요."),
-    /** Measure Upload: Cost Center/Department 값이 DB 목록에 없음 */
-    COST_CENTER_INVALID("COST_CENTER_INVALID", "Cost Center/Department 값이 유효하지 않습니다.", "Cost Center(또는 Department)에 등록된 값을 입력하세요."),
+    /** IL0 단계에서는 Measure Name이 필수 */
+    MEASURE_NAME_REQUIRED_IL0("MEASURE_NAME_REQUIRED_IL0", "IL0 단계에서는 Measure Name이 필수입니다.", "Measure Name을 입력하세요."),
+    /** Measure Upload: Department 값이 department 테이블에 없음 */
+    DEPARTMENT_INVALID("DEPARTMENT_INVALID", "Department 값이 유효하지 않습니다.", "등록된 Department 이름 또는 영문명을 입력하세요."),
     /** Measure Upload: Measure Type 값이 lookup에 없음 */
     MEASURE_TYPE_INVALID("MEASURE_TYPE_INVALID", "Measure Type 값이 유효하지 않습니다.", "Measure Type에 등록된 값을 입력하세요."),
     /** Measure Upload: Legal Entity 값이 DB 목록에 없음 */
@@ -58,6 +66,8 @@ public enum MassUploadErrorCode {
     POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET("POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET", "같은 Measure 내 Account2 텍스트가 중복됩니다.", "같은 Measure 내에서는 Account2 텍스트를 고유하게 입력하거나, 중복 행을 제거하세요."),
     /** Potential: 기존 DB Potential과 같은 Account2 의미 중복 */
     POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB("POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB", "해당 Measure에 같은 Account2 의미의 Potential이 이미 존재합니다.", "기존 Potential을 수정/삭제하거나, Account2를 변경한 뒤 다시 업로드하세요."),
+    /** 검증 이후 적용(DB 반영) 단계에서 예기치 않은 오류 (메시지는 응답에 별도 기재) */
+    APPLY_UNEXPECTED("APPLY_UNEXPECTED", "적용 단계에서 오류가 발생했습니다.", "로그를 확인하거나 담당자에게 문의하세요."),
     ;
 
     private final String code;

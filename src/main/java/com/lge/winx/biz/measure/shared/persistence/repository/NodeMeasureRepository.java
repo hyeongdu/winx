@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureYearRangeDto;
 import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -43,6 +44,9 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
         boolean existsByTrackingId(String trackingId);
 
         Optional<NodeMeasure> findByTrackingId(String trackingId);
+
+        /** 동일 사업 내 여러 tracking_id 일괄 조회 (Mass Upload 검증용) */
+        List<NodeMeasure> findByTrackingIdInAndNodeBusinessId(Collection<String> trackingIds, Long nodeBusinessId);
 
         @Query("select n from NodeMeasure n " +
                         "where n.nodeBusinessId = :businessId " +
@@ -102,6 +106,8 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
         @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
                         "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, "
                         +
+                        "n.departmentCode = :departmentCode, "
+                        +
                         "n.measureOwnerId = :measureOwnerId, n.pmoId = :pmoId, n.moduleLeaderId = :moduleLeaderId, " +
                         "n.moduleControllerId = :moduleControllerId, n.boardCoachId = :boardCoachId, " +
                         "n.startYear = :startYear, n.endYear = :endYear, n.measureTypeCode = :measureTypeCode, " +
@@ -111,6 +117,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("name") String name,
                         @Param("measureLegalEntityCode") String measureLegalEntityCode,
                         @Param("measureCostCenterCode") String measureCostCenterCode,
+                        @Param("departmentCode") String departmentCode,
                         @Param("measureOwnerId") Long measureOwnerId,
                         @Param("pmoId") Long pmoId,
                         @Param("moduleLeaderId") Long moduleLeaderId,

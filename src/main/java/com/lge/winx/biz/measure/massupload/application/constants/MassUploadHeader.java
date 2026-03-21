@@ -27,9 +27,7 @@ public final class MassUploadHeader {
     public static final String MEASURE_TYPE = "Measure Type";
     /** Legal Entity */
     public static final String LEGAL_ENTITY = "Legal Entity";
-    /** Cost Center (또는 동일 용도로 Department 단일 사용 가능. 둘 다 있으면 에러) */
-    public static final String COST_CENTER = "Cost Center";
-    /** Department (Cost Center 대체 헤더. Cost Center와 동시에 있으면 에러) */
+    /** Department (Measure Upload 시트 고정 헤더) */
     public static final String DEPARTMENT = "Department";
     /** Measure Owner */
     public static final String MEASURE_OWNER = "Measure Owner";

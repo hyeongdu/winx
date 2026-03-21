@@ -21,11 +21,13 @@ public class MeasureStatusAdapter implements MeasureStatusPort {
 
     @Override
     public void updateMeasureStatusCode(Long nodeMeasureId, String measureStatusCode) {
-        nodeMeasureJpaRepository.findById(nodeMeasureId).ifPresent(measure -> {
-            measure.setMeasureStatusCode(measureStatusCode);
-            measure.setUpdId(ContextInfoUtil.getContextUser().id());
-            measure.setUpdDtm(AppClock.nowDateTime());
-            nodeMeasureJpaRepository.save(measure);
-        });
+        int updated = nodeMeasureJpaRepository.updateMeasureStatusCodeById(
+                nodeMeasureId,
+                measureStatusCode,
+                ContextInfoUtil.getContextUser().id(),
+                AppClock.nowDateTime());
+        if (updated == 0) {
+            log.warn("updateMeasureStatusCode: no row | nodeMeasureId={} status={}", nodeMeasureId, measureStatusCode);
+        }
     }
 }

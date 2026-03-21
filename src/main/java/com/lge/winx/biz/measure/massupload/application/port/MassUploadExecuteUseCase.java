@@ -14,7 +14,6 @@ public interface MassUploadExecuteUseCase {
      *
      * @param file       업로드 파일 (Excel)
      * @param businessId node_business_id
-     * @return 스펙 6.1 응답 (mass_upload.response에 저장한 것과 동일)
      */
     MassUploadResponseDto execute(MultipartFile file, Long businessId);
 }

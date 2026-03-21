@@ -16,6 +16,7 @@ public class NodeMeasureTemporarySaveCommand {
     private String name;
     private String legalEntityCode;
     private String costCenterCode;
+    private String departmentCode;
     private Long measureOwnerId;
     private Long pmoId;
     private Long moduleLeaderId;

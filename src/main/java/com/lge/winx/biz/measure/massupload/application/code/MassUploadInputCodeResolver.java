@@ -4,7 +4,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
-import com.lge.winx.common.persistence.entity.CostCenter;
+import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -27,10 +27,10 @@ public class MassUploadInputCodeResolver {
     private final ComCodeQueryPort comCodeQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
-    /** Cost Center/Department 입력값(name/name_en) → cost_center.code */
-    public Map<String, String> getCostCenterNameToCodeMap() {
+    /** Department 입력값(name/name_en) → department.code */
+    public Map<String, String> getDepartmentNameToCodeMap() {
         Map<String, String> map = new LinkedHashMap<>();
-        for (CostCenter e : comCodeQueryPort.findActiveCostCenters()) {
+        for (Department e : comCodeQueryPort.findActiveDepartments()) {
             putIfPresent(map, e.getName(), e.getCode());
             putIfPresent(map, e.getNameEn(), e.getCode());
         }

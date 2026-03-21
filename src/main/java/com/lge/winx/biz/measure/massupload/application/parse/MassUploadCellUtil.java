@@ -44,7 +44,7 @@ public final class MassUploadCellUtil {
      * 행의 헤더(키) 중 주어진 헤더 이름과 대소문자 무시로 일치하는 키가 있는지 여부.
      *
      * @param cells      행의 컬럼명 → 셀값 Map
-     * @param headerName 헤더 이름 (예: "Cost Center", "Department")
+     * @param headerName 헤더 이름 (예: "Department")
      * @return 해당 헤더 컬럼이 존재하면 true
      */
     public static boolean hasHeader(Map<String, String> cells, String headerName) {
@@ -62,7 +62,6 @@ public final class MassUploadCellUtil {
 
     /**
      * 주어진 헤더 이름 순서대로 셀 값을 찾아, 첫 번째로 존재하고 비어 있지 않은 값을 반환.
-     * (예: Cost Center / Department 중 하나만 사용할 때 "Cost Center", "Department" 순으로 조회)
      *
      * @param cells       행의 컬럼명 → 셀값 Map
      * @param headerNames 조회할 헤더 이름 순서 (첫 번째로 값이 있는 컬럼 사용)
