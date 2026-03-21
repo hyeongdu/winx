@@ -40,7 +40,6 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionReques
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
-import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
@@ -78,6 +77,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
+
 /**
  * Mass Upload 적용 단계 (스펙 3). 검증 통과 건만 DB 반영.
  *
@@ -101,8 +102,8 @@ import java.util.stream.Collectors;
  *
  * <h3>기존 Measure(Measure ID 있음) 레벨 규칙</h3>
  * <ul>
- *   <li><b>레벨 하향 불가</b> — Apply 단계에서는 measure_level_code를 변경하지 않음. 기존 Measure 업데이트 시 레벨을 내리는 동작은 하지 않음.</li>
- *   <li><b>레벨 상향</b> — Mass Upload에서는 레벨을 올리지 않음. 레벨 상향은 승인 플로우에서 하며, 각 레벨별 필수값은 MeasureLevelValidationUseCase(IL1 등)에서 검증함.</li>
+ *   <li><b>레벨 변경 없음</b> — 검증 단계에서 시트 Implementation Level이 DB와 다르면 applied에서 제외되며, Apply 단계에서는 measure_level_code를 변경하지 않는다(상향·하향 모두).</li>
+ *   <li>레벨 변경이 필요하면 승인 플로우 등 별도 기능을 이용한다.</li>
  * </ul>
  */
 @Slf4j
@@ -127,10 +128,7 @@ public class MassUploadApplyService {
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final UserQueryPort userQueryPort;
     private final MeasureStatusPort measureStatusPort;
-    private final MeasureLevelUpRequestUseCase measureLevelUpRequestUseCase;
 
-
-    private static final String DEFAULT_UPDATER = "SYSTEM";
     /**
      * 검증 결과의 applied 건만 순서대로 적용.
      * <p>오케스트레이션: 적용 대상 확인 → 컨텍스트 구성 → 트리 준비 → Measure/Task/Potential 반영.</p>
@@ -168,7 +166,7 @@ public class MassUploadApplyService {
     /** 적용 단계 수정자 ID. 요청 컨텍스트 없으면 "mass-upload". */
     private static String resolveUpdId() {
         String updId = ContextInfoUtil.getContextMemberNoToString();
-        return (updId != null && !updId.isBlank()) ? updId : DEFAULT_UPDATER;
+        return (updId != null && !updId.isBlank()) ? updId : SYSTEM_ID;
     }
 
     /**
@@ -540,8 +538,7 @@ public class MassUploadApplyService {
 
     /**
      * 기존 Measure 수정. 엑셀 행 기준으로 name, year, measureType, legalEntity, costCenter, measureOwner, currency 등 IL0 필드 반영.
-     * <p>검증 단계에서 레벨 상향(예: IL1→IL2)이 허용된 경우, 여기서 실제로 레벨을 상향하여 이후 Task/Potential 적용이
-     * 레벨·Status 제약(TaskExecutionSaveService 등)에 걸리지 않도록 한다.</p>
+     * <p>measure_level_code는 변경하지 않는다(검증에서 시트 레벨=DB만 통과).</p>
      * Initiative는 prepareTreeAndMeasures에서 이미 이동했을 수 있으므로 여기서는 measure 기준 유지.
      */
     private void applyMeasureUpdate(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto, String updId,
@@ -589,39 +586,6 @@ public class MassUploadApplyService {
         command.setCurrencyCode(currencyCode != null ? currencyCode : measure.getCurrencyCode());
 
         nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
-
-        // 검증 단계에서 레벨 상향이 허용되었는지 여부를 시트 Implementation Level 기준으로 판단하여,
-        // 실제 DB 레벨을 상향(예: IL1→IL2)한다. 이후 Task/Plan 저장 UseCase(TaskExecutionSaveService)는
-        // IL2 + START 상태만 허용하므로, 여기서 해당 조건을 만족시키도록 맞춘다.
-        String requestedLevelRaw = cell(row, MassUploadHeader.MEASURE_LEVEL);
-        MeasureLevelCode requestedLevel = null;
-        if (requestedLevelRaw != null && !requestedLevelRaw.isBlank()) {
-            String v = requestedLevelRaw.trim();
-            try {
-                requestedLevel = MeasureLevelCode.fromCode(v);
-            } catch (Exception ignored) {
-                try {
-                    requestedLevel = MeasureLevelCode.valueOf(v);
-                } catch (Exception ignored2) {
-                    requestedLevel = null;
-                }
-            }
-        }
-        MeasureLevelCode currentLevel = null;
-        try {
-            if (levelCode != null && !levelCode.isBlank()) {
-                currentLevel = MeasureLevelCode.fromCode(levelCode);
-            }
-        } catch (Exception ignored) {
-            currentLevel = null;
-        }
-        if (requestedLevel != null && currentLevel != null && requestedLevel.ordinal() > currentLevel.ordinal()) {
-            // Mass Upload에서 허용된 범위(IL1/IL2) 내에서만 상향. 그 외(IL3/IL4)는 검증 단계에서 이미 컷.
-            if (requestedLevel == MeasureLevelCode.IL1 || requestedLevel == MeasureLevelCode.IL2) {
-                log.info("[MassUpload] level up via mass upload | measureId={} trackingId={} from={} to={}", measure.getId(), trackingId, currentLevel.getCode(), requestedLevel.getCode());
-                measureLevelUpRequestUseCase.requestLevelUp(measure.getId(), requestedLevel.getCode());
-            }
-        }
 
         // 레벨·Status 제약에 맞게 Status를 보정
         enforceMeasureStatusByLevel(measure);

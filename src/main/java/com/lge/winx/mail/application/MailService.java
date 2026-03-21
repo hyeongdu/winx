@@ -82,8 +82,8 @@ public class MailService implements SendTemplateMailUseCase {
 
         try {
             String htmlBody = processTemplate(template, data, resolvedSubject);
-            boolean ok = sendMessage(List.of(actualTo), null, resolvedSubject, htmlBody);
-            return ok;
+            boolean result = sendMessage(List.of(actualTo), null, resolvedSubject, htmlBody);
+            return result;
         } catch (Exception e) {
             log.error("[Mail] 메일 발송 실패. to={}, actualTo={}, template={}, subject={}", to, actualTo, templateName, resolvedSubject, e);
             return false;
