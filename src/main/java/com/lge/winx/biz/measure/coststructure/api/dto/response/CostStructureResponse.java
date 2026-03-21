@@ -7,15 +7,9 @@ import lombok.Getter;
 
 @Getter
 @Builder
-@Schema(description = "Cost Structure 조회 응답")
+@Schema(description = "Cost Structure 조회 응답 (합계 행 포함 flat 목록)")
 public class CostStructureResponse {
 
-    @Schema(description = "통화 코드", example = "KRW")
-    private String currency;
-
-    @Schema(description = "전체 합계 (기타KPI 제외) - 하드코딩 예정")
-    private CostStructureTotalResponse total;
-
-    @Schema(description = "계정별 그룹 목록 (소계 + 하위 Measure items 포함)")
-    private List<CostStructureAccountRowResponse> rows;
+    @Schema(description = "합계 행(Operating Income) + account1/account2 소계 행 flat 목록 (account2 행 안에 Measure items 포함)")
+    private List<CostStructureAccount1RowResponse> rows;
 }

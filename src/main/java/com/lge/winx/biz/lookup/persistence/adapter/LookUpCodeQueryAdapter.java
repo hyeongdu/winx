@@ -20,6 +20,7 @@ import com.lge.winx.biz.lookup.persistence.repository.MeasureTypeJpaRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -243,5 +244,12 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
             return Optional.empty();
         }
         return measureAccountJpaRepository.findFirstByNameEnIgnoreCase(nameEn.trim());
+    }
+
+    @Override
+    public Map<String, MeasureAccount> findMeasureAccountsByCodes(Set<String> codes) {
+        if (codes == null || codes.isEmpty()) return Map.of();
+        return measureAccountJpaRepository.findAllById(codes).stream()
+                .collect(Collectors.toMap(MeasureAccount::getCode, a -> a));
     }
 }

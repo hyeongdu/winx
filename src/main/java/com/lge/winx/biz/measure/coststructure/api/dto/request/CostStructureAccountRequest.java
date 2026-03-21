@@ -43,4 +43,7 @@ public class CostStructureAccountRequest {
 
     @Schema(description = "페이지 크기", example = "10", defaultValue = "10")
     private int size = 10;
+
+    @Schema(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+    private String lang = "ko";
 }

@@ -5,7 +5,9 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface LookUpCodeQueryPort {
 
@@ -60,4 +62,7 @@ public interface LookUpCodeQueryPort {
 
     /** name_en으로 계정 1건 조회 (Mass Upload Account2 → account_code 매칭). */
     Optional<MeasureAccount> findMeasureAccountByNameEn(String nameEn);
+
+    /** 코드 목록으로 MeasureAccount를 bulk 조회. isActive 무관하게 조회. */
+    Map<String, MeasureAccount> findMeasureAccountsByCodes(Set<String> codes);
 }

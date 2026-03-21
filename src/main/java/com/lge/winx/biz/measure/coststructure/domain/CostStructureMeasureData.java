@@ -10,8 +10,10 @@ public class CostStructureMeasureData {
 
     private final String measureId;      // NodeMeasure.trackingId
     private final String measureName;    // NodeMeasure.name
-    private final String accountCode;
-    private final String accountName;
+    private final String account2Code;   // MeasureAccount level=2 코드
+    private final String account2Name;   // MeasureAccount level=2 이름
+    private final String account1Code;   // MeasureAccount level=1 코드 (부모)
+    private final String account1Name;   // MeasureAccount level=1 이름 (부모)
     private final String currencyCode;   // NodeMeasure.currencyCode
     private final MonthlyAmounts planAmounts;   // PLAN, BOTH일 때 세팅. 없으면 MonthlyAmounts.ZERO
     private final MonthlyAmounts actfcAmounts;  // ACTFC, BOTH일 때 세팅. 없으면 MonthlyAmounts.ZERO
@@ -25,13 +27,33 @@ public class CostStructureMeasureData {
                 ? rateMap.get(currencyCode.toUpperCase())
                 : null;
         return CostStructureMeasureData.builder()
-                .measureId(measureId)
-                .measureName(measureName)
-                .accountCode(accountCode)
-                .accountName(accountName)
-                .currencyCode(currencyCode)
-                .planAmounts(planAmounts.applyRate(rate).withRecalculatedTotal())
-                .actfcAmounts(actfcAmounts.applyRate(rate).withRecalculatedTotal())
+                .measureId(this.measureId)
+                .measureName(this.measureName)
+                .account2Code(this.account2Code)
+                .account2Name(this.account2Name)
+                .account1Code(this.account1Code)
+                .account1Name(this.account1Name)
+                .currencyCode(this.currencyCode)
+                .planAmounts(this.planAmounts.applyRate(rate).withRecalculatedTotal())
+                .actfcAmounts(this.actfcAmounts.applyRate(rate).withRecalculatedTotal())
+                .build();
+    }
+
+    /**
+     * MeasureAccount 테이블 조회 결과로 account 정보를 enrichment한 새 인스턴스를 반환한다.
+     * account2Name은 DB에서 가져온 정확한 값으로 교체되며, account1(부모) 정보도 함께 설정된다.
+     */
+    public CostStructureMeasureData withAccountInfo(String account2Name, String account1Code, String account1Name) {
+        return CostStructureMeasureData.builder()
+                .measureId(this.measureId)
+                .measureName(this.measureName)
+                .account2Code(this.account2Code)
+                .account2Name(account2Name)
+                .account1Code(account1Code)
+                .account1Name(account1Name)
+                .currencyCode(this.currencyCode)
+                .planAmounts(this.planAmounts)
+                .actfcAmounts(this.actfcAmounts)
                 .build();
     }
 }

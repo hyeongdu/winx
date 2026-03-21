@@ -44,8 +44,10 @@ public enum BaseErrorCode {
     SUBMISSION_FREEZING(109, "Freezing 기간에는 제출할 수 없습니다.", HttpStatus.BAD_REQUEST),
     SUBMISSION_DEADLINE_EXCEEDED(110, "제출 마감일이 지났습니다.", HttpStatus.BAD_REQUEST),
     POTENTIAL_ACCOUNT_CODE_INVALID(111, "사용할 수 없는 Measure Account Code입니다.", HttpStatus.BAD_REQUEST),
+    EXCHANGE_RATE_YEAR_NOT_FOUND(112, "해당 연도의 환율 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    MEASURE_ACCOUNT_CODE_REQUIRED(113, "Measure Account Code가 등록되지 않았습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
 
-    // 200 승현 
+    // 200 승현
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     APPROVAL_APPROVER_REQUIRED(202, "승인자 staffing 정보가 필요합니다.", HttpStatus.BAD_REQUEST),
     APPROVAL_NOT_IN_REQUEST_STATUS(203, "승인할 수 없는 건이 포함되어 있습니다.", HttpStatus.BAD_REQUEST),
