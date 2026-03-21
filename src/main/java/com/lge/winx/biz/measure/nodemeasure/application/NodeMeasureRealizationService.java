@@ -17,6 +17,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPor
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.common.enums.PotentialRowType;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
@@ -68,10 +69,10 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         response.setCumulativeProfitEffect(formatMoney(sumAllRealization(realizationDetails)));
         response.setCurrency(CURRENCY_KRW);
         response.setRows(List.of(
-                toRow("PLAN", planValues),
-                toRow("REALIZATION", realizationValues),
-                toRow("GAP", gapValues),
-                toRateRow("GAP", rateValues, yearTotalRate)
+                toRow(PotentialRowType.PLAN, planValues),
+                toRow(PotentialRowType.REALIZATION, realizationValues),
+                toRow(PotentialRowType.GAP, gapValues),
+                toRateRow(PotentialRowType.GAP, rateValues, yearTotalRate)
         ));
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
@@ -222,9 +223,9 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
                 .add(nvl(detail.getAmountDec()));
     }
 
-    private RealizationRowResponse toRow(String type, MonthlyValues values) {
+    private RealizationRowResponse toRow(PotentialRowType type, MonthlyValues values) {
         RealizationRowResponse row = new RealizationRowResponse();
-        row.setType(type);
+        row.setType(type.getValue());
         row.setYearTotal(formatMoney(values.total()));
         row.setJan(formatMoney(values.jan));
         row.setFeb(formatMoney(values.feb));
@@ -241,9 +242,9 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         return row;
     }
 
-    private RealizationRowResponse toRateRow(String type, MonthlyValues values, BigDecimal yearTotalRate) {
+    private RealizationRowResponse toRateRow(PotentialRowType type, MonthlyValues values, BigDecimal yearTotalRate) {
         RealizationRowResponse row = new RealizationRowResponse();
-        row.setType(type);
+        row.setType(type.getValue());
         row.setYearTotal(formatRate(yearTotalRate));
         row.setJan(formatRate(values.jan));
         row.setFeb(formatRate(values.feb));

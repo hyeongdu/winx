@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import com.lge.winx.common.enums.PotentialRowType;
 import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -69,11 +71,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                 List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
 
                 return List.of(
-                                toRow("Plan", planDetails),
-                                toRow("Act/FC", actFcDetails),
-                                toRow("Previous Month", pmDetails),
-                                toRow("vs Plan", vsPlanDetails),
-                                toRow("vs PM", vsPmDetails));
+                                toRow(PotentialRowType.PLAN, planDetails),
+                                toRow(PotentialRowType.ACT_FC, actFcDetails),
+                                toRow(PotentialRowType.PREVIOUS_MONTH, pmDetails),
+                                toRow(PotentialRowType.VS_PLAN, vsPlanDetails),
+                                toRow(PotentialRowType.VS_PM, vsPmDetails));
         }
 
         /**
@@ -287,10 +289,10 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
-        private PotentialStatusItemResponse toRow(String category,
+        private PotentialStatusItemResponse toRow(PotentialRowType type,
                         List<PotentialStatusDetailResponse> details) {
                 return PotentialStatusItemResponse.builder()
-                                .category(category)
+                                .category(type.getValue())
                                 .currency(null) // TODO: 통화 정보 연동 시 교체
                                 .details(details)
                                 .build();

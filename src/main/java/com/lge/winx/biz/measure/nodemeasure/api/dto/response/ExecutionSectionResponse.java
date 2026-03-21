@@ -18,8 +18,8 @@ public class ExecutionSectionResponse {
     @Schema(description = "Task 목록")
     private List<SpecificationTaskResponse> tasks;
 
-    @Schema(description = "Financial Effect 목록")
-    private List<SpecificationFinancialEffectResponse> financialEffects;
+    @Schema(description = "Financial Effect 목록 (PLAN / ACTFC 행)")
+    private List<RealizationRowResponse> financialEffects;
 
     @Schema(description = "승인 내역 목록")
     private List<ApprovalHistoryDto> approvalHistories;
