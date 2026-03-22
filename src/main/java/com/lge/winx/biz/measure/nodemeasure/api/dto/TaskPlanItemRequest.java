@@ -26,4 +26,8 @@ public class TaskPlanItemRequest {
 
     @Schema(description = "정렬/추적용 ID")
     private Integer trackingId;
+
+    /** Task 상태 코드(com_code.task_status_code). Plan 단계에서는 null 허용 */
+    @Schema(description = "Task 상태 코드(Plan 단계에서는 선택, null 가능)")
+    private String taskStatusCode;
 }

@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.common.enums.MeasureLevelCode;
 
 import java.math.BigDecimal;
@@ -150,7 +151,7 @@ public final class MassUploadApplyCellSupport {
     /**
      * Potential 행에서 해당 연도 금액 계산.
      *
-     * @param planOnly true면 "(Plan)" 포함 컬럼만 합산 (IL1 시 Act/FC 제외)
+     * @param planOnly true면 "(Plan)" 포함 컬럼만 합산 (IL1·IL2 Plan 반영)
      */
     public static BigDecimal sumYearAmountFromCells(Map<String, String> cells, int year, boolean planOnly) {
         if (cells == null || cells.isEmpty()) {
@@ -166,6 +167,128 @@ public final class MassUploadApplyCellSupport {
         for (Map.Entry<String, String> e : cells.entrySet()) {
             String key = e.getKey() != null ? e.getKey().trim() : "";
             if (planOnly && !key.toLowerCase().contains("(plan)")) {
+                continue;
+            }
+            if (key.length() >= 6 && key.substring(0, 6).matches("\\d{6}")) {
+                int y = Integer.parseInt(key.substring(0, 4));
+                if (y == year) {
+                    BigDecimal v = parseBigDecimal(e.getValue());
+                    if (v != null) {
+                        sum = sum.add(v);
+                    }
+                }
+            }
+        }
+        return sum;
+    }
+
+    /**
+     * 해당 연도의 {@code YYYYMM (Plan)} 셀마다 통화 배율을 곱한 값을 {@code amountJan}~{@code amountDec} 에 넣는다.
+     * 월 셀이 없으면 해당 월은 null. 연도 단일 컬럼({@code 2026})만 있는 경우 월 키가 없어 모두 null일 수 있다(합계는 {@link #sumYearAmountFromCells} 로만 잡힘).
+     */
+    public static void applyPlanMonthAmountsScaled(
+            SavePotentialExecutionItemRequest item,
+            Map<String, String> cells,
+            int year,
+            BigDecimal multiplier) {
+        if (item == null || cells == null || cells.isEmpty() || multiplier == null) {
+            return;
+        }
+        for (int m = 1; m <= 12; m++) {
+            String yyyymm = String.format("%04d%02d", year, m);
+            BigDecimal raw = findMonthPlanCellRaw(cells, yyyymm);
+            BigDecimal scaled = raw != null ? raw.multiply(multiplier) : null;
+            setItemMonthAmount(item, m, scaled);
+        }
+    }
+
+    /**
+     * IL2 Implementation 패스: {@code YYYYMM} 헤더 중 "(Plan)" 이 **없는** 월(Act/FC 등)만 배율 적용해 월별 필드에 넣는다.
+     */
+    public static void applyExecutionMonthAmountsScaled(
+            SavePotentialExecutionItemRequest item,
+            Map<String, String> cells,
+            int year,
+            BigDecimal multiplier) {
+        if (item == null || cells == null || cells.isEmpty() || multiplier == null) {
+            return;
+        }
+        for (int m = 1; m <= 12; m++) {
+            String yyyymm = String.format("%04d%02d", year, m);
+            BigDecimal raw = findMonthNonPlanCellRaw(cells, yyyymm);
+            BigDecimal scaled = raw != null ? raw.multiply(multiplier) : null;
+            setItemMonthAmount(item, m, scaled);
+        }
+    }
+
+    /** 동일 {@code YYYYMM} 접두사·(Plan) 조건인 열이 여러 개면 연간 합산과 같이 합한다. */
+    private static BigDecimal findMonthPlanCellRaw(Map<String, String> cells, String yyyymm6) {
+        BigDecimal sum = null;
+        for (Map.Entry<String, String> e : cells.entrySet()) {
+            String key = e.getKey() != null ? e.getKey().trim() : "";
+            if (key.length() < 6 || !key.substring(0, 6).equals(yyyymm6)) {
+                continue;
+            }
+            if (!key.toLowerCase().contains("(plan)")) {
+                continue;
+            }
+            BigDecimal v = parseBigDecimal(e.getValue());
+            if (v != null) {
+                sum = sum == null ? v : sum.add(v);
+            }
+        }
+        return sum;
+    }
+
+    private static BigDecimal findMonthNonPlanCellRaw(Map<String, String> cells, String yyyymm6) {
+        BigDecimal sum = null;
+        for (Map.Entry<String, String> e : cells.entrySet()) {
+            String key = e.getKey() != null ? e.getKey().trim() : "";
+            if (key.length() < 6 || !key.substring(0, 6).equals(yyyymm6)) {
+                continue;
+            }
+            if (key.toLowerCase().contains("(plan)")) {
+                continue;
+            }
+            BigDecimal v = parseBigDecimal(e.getValue());
+            if (v != null) {
+                sum = sum == null ? v : sum.add(v);
+            }
+        }
+        return sum;
+    }
+
+    private static void setItemMonthAmount(SavePotentialExecutionItemRequest item, int month1to12, BigDecimal v) {
+        switch (month1to12) {
+            case 1 -> item.setAmountJan(v);
+            case 2 -> item.setAmountFeb(v);
+            case 3 -> item.setAmountMar(v);
+            case 4 -> item.setAmountApr(v);
+            case 5 -> item.setAmountMay(v);
+            case 6 -> item.setAmountJun(v);
+            case 7 -> item.setAmountJul(v);
+            case 8 -> item.setAmountAug(v);
+            case 9 -> item.setAmountSep(v);
+            case 10 -> item.setAmountOct(v);
+            case 11 -> item.setAmountNov(v);
+            case 12 -> item.setAmountDec(v);
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * IL2 두 번째 단계 — 연도별 {@code YYYYMM…} 헤더 중 "(Plan)" 이 없는 월만 합산.
+     * 연도 단일 컬럼({@code 2026} 등)은 Plan/실행 구분이 없어 이 패스에서는 무시한다(Plan 패스에서만 사용).
+     */
+    public static BigDecimal sumYearAmountFromCellsExecutionOnly(Map<String, String> cells, int year) {
+        if (cells == null || cells.isEmpty()) {
+            return null;
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        for (Map.Entry<String, String> e : cells.entrySet()) {
+            String key = e.getKey() != null ? e.getKey().trim() : "";
+            if (key.toLowerCase().contains("(plan)")) {
                 continue;
             }
             if (key.length() >= 6 && key.substring(0, 6).matches("\\d{6}")) {

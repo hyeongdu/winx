@@ -1,20 +1,74 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
+import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
+import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Measure status를 레벨 규칙에 맞게 보정 (IL0 → Ready, IL4 미만 Completed → START 등).
+ * 시트 Status 컬럼 반영 및 Measure status를 레벨 규칙에 맞게 보정 (IL0 → Ready, IL4 미만 Completed → START 등).
  */
 @Component
 @RequiredArgsConstructor
 public class MassUploadApplyMeasureStatusApplier {
 
+    private static final String STATUS_NOT_STARTED = "Not Started";
+
     private final MeasureStatusPort measureStatusPort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+
+    /**
+     * 시트의 Status 셀을 DB {@code measure_status_code}에 반영한 뒤, 레벨 규칙으로 한 번 더 보정한다.
+     * <p>검증을 통과한 행만 적용되므로, IL1/IL2의 Started·Dropped·IL0의 Not Started 등이 여기서 반영된다.</p>
+     */
+    public void applySheetMeasureStatusThenEnforceByLevel(Long nodeMeasureId, MeasureUploadRowDto row) {
+        if (nodeMeasureId == null) {
+            return;
+        }
+        applyMeasureStatusFromSheetRow(nodeMeasureId, row);
+        NodeMeasure fresh = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        enforceMeasureStatusByLevel(fresh);
+    }
+
+    /**
+     * 시트 Status → 코드 매핑 후 업데이트. 빈 셀이면 DB 유지.
+     */
+    private void applyMeasureStatusFromSheetRow(Long nodeMeasureId, MeasureUploadRowDto row) {
+        if (row == null) {
+            return;
+        }
+        String statusCell = MassUploadApplyCellSupport.cell(row, MassUploadHeader.MEASURE_STATUS);
+        if (statusCell == null || statusCell.isBlank()) {
+            return;
+        }
+        String trimmed = statusCell.trim();
+        String code = resolveStatusCodeFromSheetLabel(trimmed);
+        if (code != null) {
+            measureStatusPort.updateMeasureStatusCode(nodeMeasureId, code);
+        }
+    }
+
+    private static String resolveStatusCodeFromSheetLabel(String trimmed) {
+        if (trimmed.equalsIgnoreCase(STATUS_NOT_STARTED)
+                || trimmed.equalsIgnoreCase(ComMeasureStatusCode.Ready.getName())) {
+            return ComMeasureStatusCode.Ready.getCode();
+        }
+        if (trimmed.equalsIgnoreCase(ComMeasureStatusCode.START.getName())) {
+            return ComMeasureStatusCode.START.getCode();
+        }
+        if (trimmed.equalsIgnoreCase(ComMeasureStatusCode.DROP.getName())) {
+            return ComMeasureStatusCode.DROP.getCode();
+        }
+        if (trimmed.equalsIgnoreCase(ComMeasureStatusCode.COMPLETED.getName())) {
+            return ComMeasureStatusCode.COMPLETED.getCode();
+        }
+        return null;
+    }
 
     /**
      * <ul>

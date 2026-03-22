@@ -3,6 +3,8 @@ package com.lge.winx.biz.measure.massupload.persistence.adapter;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -21,6 +23,9 @@ public class MassUploadMeasureQueryAdapter implements MassUploadMeasureQueryPort
 
     private final NodeMeasureRepository nodeMeasureRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Override
     public Optional<NodeMeasure> findByTrackingId(String trackingId) {
         if (trackingId == null || trackingId.isBlank()) {
@@ -36,6 +41,13 @@ public class MassUploadMeasureQueryAdapter implements MassUploadMeasureQueryPort
         }
         return nodeMeasureRepository.findByTrackingId(trackingId)
                 .filter(m -> nodeBusinessId.equals(m.getNodeBusinessId()));
+    }
+
+    @Override
+    public Optional<NodeMeasure> findByTrackingIdAndNodeBusinessIdRefreshed(String trackingId, Long nodeBusinessId) {
+        Optional<NodeMeasure> opt = findByTrackingIdAndNodeBusinessId(trackingId, nodeBusinessId);
+        opt.ifPresent(entityManager::refresh);
+        return opt;
     }
 
     @Override
