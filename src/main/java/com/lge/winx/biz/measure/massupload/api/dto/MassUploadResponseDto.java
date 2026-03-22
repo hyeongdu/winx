@@ -29,14 +29,16 @@ public class MassUploadResponseDto {
     @Schema(description = "적용된 건")
     private MassUploadAppliedDto applied;
 
-    /** 검증 실패로 DB 미반영 건 목록 (에러 코드·메시지·조치 안내 포함) */
-    @Schema(description = "미적용 건 (검증 실패)")
+    /**
+     * 미적용 건수 요약. {@code groupView}가 있으면 상세는 그룹 뷰에만 있고 {@code items}는 비어 있다.
+     */
+    @Schema(description = "미적용 건 (검증 실패). groupView가 있으면 count만 채우고 items는 비움")
     private MassUploadNotAppliedDto notApplied;
 
     /**
-     * 그룹 단위 뷰 (MASS_UPLOAD_GROUP_RESPONSE_SPEC.md). 행 단위 필드와 병행 가능.
+     * 그룹 단위 뷰 (MASS_UPLOAD_GROUP_RESPONSE_SPEC.md). 검증·적용 정상 경로에서는 미적용 상세의 단일 소스.
      * 적용 후 tracking_id 보강이 끝난 applied 목록으로 조립하는 것을 권장.
      */
-    @Schema(description = "그룹 단위 응답 (group-v1, 선택)")
+    @Schema(description = "그룹 단위 응답 (group-v1). 미적용 상세는 여기서만 제공(행 단위 notApplied.items와 중복 없음)")
     private MassUploadGroupViewDto groupView;
 }

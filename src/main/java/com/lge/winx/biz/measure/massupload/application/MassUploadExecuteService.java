@@ -58,7 +58,8 @@ public class MassUploadExecuteService implements MassUploadExecuteUseCase {
      *   <li>동일 응답을 JSON으로 직렬화하여 {@code mass_upload} 행 저장(파일명·등록자·등록시각 포함)</li>
      *   <li>시스템 로그에 원본 파일명 기록</li>
      * </ol>
-     * <p>반환값은 2번에서 {@code response} 컬럼에 넣은 내용과 동일하다(스펙 6.1: summary, applied, notApplied).</p>
+     * <p>반환값은 2번에서 {@code response} 컬럼에 넣은 내용과 동일하다. 미적용 상세는 {@code groupView}에만 두고
+     * {@code notApplied.items}는 비운다(건수는 summary·notApplied.count에 유지).</p>
      *
      * @param file       업로드 엑셀 파일
      * @param businessId 사업 식별자 ({@code node_business_id})

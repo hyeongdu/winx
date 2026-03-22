@@ -46,6 +46,8 @@ public enum MassUploadErrorCode {
     MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED("MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED", "IL3, IL4는 Mass Upload에서 입력·수정할 수 없습니다.", "Implementation Level은 IL0, IL1, IL2만 입력 가능합니다. DB가 이미 IL3/IL4인 Measure는 수정할 수 없습니다."),
     /** IL0 단계에서는 시트의 Status가 Not Started만 허용 */
     MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하거나 비워두세요."),
+    /** IL1·IL2 단계에서는 시트의 Status가 Started 또는 Dropped만 허용 */
+    MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED("MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED", "IL1·IL2 단계에서는 Status가 Started 또는 Dropped만 허용됩니다.", "Status를 Started 또는 Dropped로 입력하거나 비워두세요."),
     /** IL0 단계에서는 Measure Name이 필수 */
     MEASURE_NAME_REQUIRED_IL0("MEASURE_NAME_REQUIRED_IL0", "IL0 단계에서는 Measure Name이 필수입니다.", "Measure Name을 입력하세요."),
     /** Measure Upload: Department 값이 department 테이블에 없음 */

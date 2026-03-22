@@ -34,6 +34,8 @@ public class MassUploadGroupResponseAssembler {
     private static final String KIND_MODIFY = "MODIFY";
     private static final String MSG_SUCCESS = "업로드 완료";
     private static final String MSG_FAILED = "일부 행 검증 실패";
+    /** Map 키로 묶이지 않은 notApplied 행 전용 그룹 */
+    private static final String MSG_FAILED_UNMATCHED = "일부 행 검증 실패 (Measure 그룹과 매칭되지 않음)";
 
     /**
      * Map 키(그룹) 순서를 유지한 채 그룹 뷰를 만든다.
@@ -62,6 +64,13 @@ public class MassUploadGroupResponseAssembler {
             String key = resolveGroupKey(item, map);
             if (key != null && failuresByKey.containsKey(key)) {
                 failuresByKey.get(key).add(item);
+            }
+        }
+        List<MassUploadNotAppliedItemDto> unmatchedFailures = new ArrayList<>();
+        for (MassUploadNotAppliedItemDto item : notApplied) {
+            String key = resolveGroupKey(item, map);
+            if (key == null || !failuresByKey.containsKey(key)) {
+                unmatchedFailures.add(item);
             }
         }
 
@@ -97,6 +106,20 @@ public class MassUploadGroupResponseAssembler {
             } else {
                 createSucceeded++;
             }
+        }
+
+        if (!unmatchedFailures.isEmpty()) {
+            failedGroups.add(MassUploadGroupItemDto.builder()
+                    .trackingId(null)
+                    .nodeMeasureId(null)
+                    .mappingCode(null)
+                    .measureName(null)
+                    .kind(KIND_CREATE)
+                    .message(MSG_FAILED_UNMATCHED)
+                    .failures(unmatchedFailures.stream()
+                            .map(MassUploadGroupResponseAssembler::toFailureDto)
+                            .collect(Collectors.toList()))
+                    .build());
         }
 
         int succeeded = appliedGroups.size();

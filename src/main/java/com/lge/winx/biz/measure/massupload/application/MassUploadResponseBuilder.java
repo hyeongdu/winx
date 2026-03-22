@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 /**
  * Mass Upload API 응답 DTO 생성 전담.
- * <p>스펙 6.1 구조(summary, applied, notApplied)에 맞춰 응답 객체만 생성하며, DB/파일 등 다른 책임은 갖지 않는다.</p>
+ * <p>스펙 6.1 기반 구조(summary, applied, notApplied, 선택적 groupView)에 맞춰 응답 객체만 생성하며, DB/파일 등 다른 책임은 갖지 않는다.</p>
  */
 @Component
 public class MassUploadResponseBuilder {
@@ -129,7 +129,7 @@ public class MassUploadResponseBuilder {
     /**
      * 검증·적용 결과로 스펙 6.1 응답 + 선택적 그룹 뷰(group-v1)를 생성한다.
      *
-     * @param groupView 그룹 단위 응답; null이면 행 단위만 채움
+     * @param groupView 그룹 단위 응답; null이 아니면 미적용 상세는 {@code groupView}에만 두고 {@code notApplied.items}는 비운다(건수는 유지).
      */
     public MassUploadResponseDto buildFromValidationResult(int totalRows,
                                                            List<MassUploadAppliedItemDto> appliedItems,
@@ -137,6 +137,8 @@ public class MassUploadResponseBuilder {
                                                            MassUploadGroupViewDto groupView) {
         int appliedCount = appliedItems != null ? appliedItems.size() : 0;
         int notAppliedCount = notAppliedItems != null ? notAppliedItems.size() : 0;
+        List<MassUploadNotAppliedItemDto> notAppliedRows =
+                groupView != null ? List.of() : (notAppliedItems != null ? notAppliedItems : new ArrayList<>());
         return MassUploadResponseDto.builder()
                 .summary(MassUploadSummaryDto.builder()
                         .totalRows(totalRows)
@@ -149,7 +151,7 @@ public class MassUploadResponseBuilder {
                         .build())
                 .notApplied(MassUploadNotAppliedDto.builder()
                         .count(notAppliedCount)
-                        .items(notAppliedItems != null ? notAppliedItems : new ArrayList<>())
+                        .items(notAppliedRows)
                         .build())
                 .groupView(groupView)
                 .build();

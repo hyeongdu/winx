@@ -25,6 +25,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ import java.util.stream.Collectors;
  *   <li>IL1 단계에서는 Task·Potential 시트에 Act/FC 데이터 입력 불가 (Plan만 허용). Act/FC 입력 시 notApplied.</li>
  *   <li>IL3, IL4는 Mass Upload에서 입력·수정 불가. 시트에 IL3/IL4 입력 시 notApplied. DB가 이미 IL3/IL4인 Measure도 수정 불가(notApplied).</li>
  *   <li>IL0 단계에서는 시트의 Status가 Not Started만 허용. 다른 값(Started, Completed 등) 입력 시 notApplied.</li>
+ *   <li>IL1·IL2 단계에서는 시트의 Status가 Started 또는 Dropped만 허용(Not Started·Completed 등 입력 시 notApplied). 비어 있으면 통과.</li>
  *   <li>IL0 단계에서는 Measure Name 필수. Measure Owner는 선택.</li>
  * </ol>
  * <p><b>레벨 필수 조건 판단:</b> 신규 등록은 시트로만 판단. 기존 Measure는 레벨 변경이 없으므로 “상향 시 필수값” 교차 검증은 하지 않는다.</p>
@@ -239,6 +241,9 @@ public class MassUploadValidationService {
                 if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
+                if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, isIl1OrIl2LevelCode(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                    continue;
+                }
                 if (MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode())
                         && !isCellPresent(measureRow, MassUploadHeader.MEASURE_NAME)) {
                     out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
@@ -290,6 +295,9 @@ public class MassUploadValidationService {
                 }
                 MeasureLevelCode newRowLevel = parseMeasureLevelCode(cell(measureRow, MassUploadHeader.MEASURE_LEVEL));
                 if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
+                    continue;
+                }
+                if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL1.equals(newRowLevel) || MeasureLevelCode.IL2.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
                 if (MeasureLevelCode.IL0.equals(newRowLevel) && !isCellPresent(measureRow, MassUploadHeader.MEASURE_NAME)) {
@@ -954,6 +962,33 @@ public class MassUploadValidationService {
         }
         notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
                 MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED, statusCell.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private static boolean isIl1OrIl2LevelCode(String measureLevelCode) {
+        if (measureLevelCode == null || measureLevelCode.isBlank()) {
+            return false;
+        }
+        return MeasureLevelCode.IL1.getCode().equals(measureLevelCode) || MeasureLevelCode.IL2.getCode().equals(measureLevelCode);
+    }
+
+    /** IL1·IL2일 때 시트의 Status는 Started 또는 Dropped만 허용. 비어 있으면 통과. */
+    private boolean isIl1OrIl2StatusAllowed(MeasureUploadRowDto measureRow, int rowNum, boolean isIl1OrIl2,
+                                            List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
+        if (!isIl1OrIl2) {
+            return true;
+        }
+        String statusCell = cell(measureRow, MassUploadHeader.MEASURE_STATUS);
+        if (statusCell == null || statusCell.isBlank()) {
+            return true;
+        }
+        String trimmed = statusCell.trim();
+        if (trimmed.equalsIgnoreCase(ComMeasureStatusCode.START.getName())
+                || trimmed.equalsIgnoreCase(ComMeasureStatusCode.DROP.getName())) {
+            return true;
+        }
+        notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED, trimmed, rowTrackingId, rowMappingCode));
         return false;
     }
 

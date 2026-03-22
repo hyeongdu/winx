@@ -53,7 +53,7 @@ public final class MassUploadHeader {
     public static final String INITIATIVE = "Initiative";
     /** Implementation Level (엑셀 헤더명. 기존 Measure일 때 시트 값이 DB 레벨보다 낮으면 notApplied) */
     public static final String MEASURE_LEVEL = "Implementation Level";
-    /** Status (Measure 상태. IL0일 때는 Not Started만 허용) */
+    /** Status (Measure 상태. IL0: Not Started만, IL1·IL2: Started·Dropped만 — 빈 칸은 각 레벨 검증에서 통과) */
     public static final String MEASURE_STATUS = "Status";
 
     // ---------- Task Upload 시트 ----------

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.massupload.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,16 +23,20 @@ import java.util.List;
 @Schema(description = "Measure 그룹 1건")
 public class MassUploadGroupItemDto {
 
-    @Schema(description = "node_measure.tracking_id (문자열 식별자)")
+    @JsonInclude(Include.ALWAYS)
+    @Schema(description = "node_measure.tracking_id (문자열 식별자). 없으면 null")
     private String trackingId;
 
-    @Schema(description = "node_measure.id (DB PK). 다른 API의 measureId(Long)와 동일")
+    @JsonInclude(Include.ALWAYS)
+    @Schema(description = "node_measure.id (DB PK). 다른 API의 measureId(Long)와 동일. 없으면 null")
     private Long nodeMeasureId;
 
-    @Schema(description = "Mapping Code (신규·식별용)")
+    @JsonInclude(Include.ALWAYS)
+    @Schema(description = "Mapping Code (신규·식별용). 없으면 null")
     private String mappingCode;
 
-    @Schema(description = "표시명")
+    @JsonInclude(Include.ALWAYS)
+    @Schema(description = "표시명. 없으면 null")
     private String measureName;
 
     @Schema(description = "CREATE | MODIFY")
