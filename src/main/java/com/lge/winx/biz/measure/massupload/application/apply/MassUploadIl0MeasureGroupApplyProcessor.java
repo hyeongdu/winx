@@ -32,7 +32,7 @@ public class MassUploadIl0MeasureGroupApplyProcessor implements MassUploadMeasur
 
     @Override
     public void applyAfterNewMeasure(Long nodeBusinessId, String mapKey, String trackingId,
-                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {
+                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         // 등록 경로에서 Measure 본문은 코디네이터가 이미 create 완료 — 여기서는 Task/Potential 없음만 명시
         logSkipTaskPotential("afterCreate", mapKey, trackingId, dto);
     }

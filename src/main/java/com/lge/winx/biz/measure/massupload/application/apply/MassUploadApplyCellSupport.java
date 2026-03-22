@@ -8,6 +8,8 @@ import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -134,6 +136,25 @@ public final class MassUploadApplyCellSupport {
             return LocalDate.parse(s.trim());
         } catch (DateTimeParseException e) {
             return null;
+        }
+    }
+
+    /**
+     * Task 시트 전용. 셀이 비어 있으면 null. 값이 있으면 ISO-8601({@code yyyy-MM-dd})로만 파싱하며,
+     * 존재하지 않는 일자(예: 2025-11-31)나 형식 오류 시 {@link CustomApiException}({@link BaseErrorCode#INVALID_REQUEST}).
+     *
+     * @param fieldLabel 에러 메시지용 (예: {@code Plan 시작일})
+     */
+    public static LocalDate parseLocalDateStrictForTask(String s, String fieldLabel) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        String trimmed = s.trim();
+        try {
+            return LocalDate.parse(trimmed);
+        } catch (DateTimeParseException e) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                    fieldLabel + ": 유효하지 않은 날짜입니다. (" + trimmed + ")");
         }
     }
 

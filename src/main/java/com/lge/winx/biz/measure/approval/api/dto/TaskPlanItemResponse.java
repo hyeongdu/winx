@@ -23,7 +23,7 @@ public class TaskPlanItemResponse {
     @Schema(description = "과제명", example = "과제명")
     private String name;
 
-    @Schema(description = "과제 상태 코드(Plan 단계에서는 null 가능)", example = "TS01")
+    @Schema(description = "과제 상태 코드(Plan 단계에서는 null 가능)")
     private String taskStatusCode;
 
     @Schema(description = "시작일")

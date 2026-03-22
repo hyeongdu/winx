@@ -17,4 +17,10 @@ public interface NodeMeasureHistoryQueryPort {
     Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId);
 
     List<NodeMeasureHistory> findByIdIn(List<Long> ids);
+
+    /**
+     * IL2 등 특정 레벨에서 정보수정(UPDATE_INFO) 이력이 이미 있는지 — IL2 마사업 최초 스냅샷 1회 적재 여부 판별에 사용.
+     */
+    boolean existsByNodeMeasureIdAndMeasureLevelCodeAndMeasureChangeTypeCode(
+            Long nodeMeasureId, String measureLevelCode, String measureChangeTypeCode);
 }

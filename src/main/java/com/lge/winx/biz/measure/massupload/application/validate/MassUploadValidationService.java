@@ -18,14 +18,11 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
-import com.lge.winx.biz.measure.massupload.application.support.MassUploadPotentialAccountRules;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -86,7 +83,6 @@ public class MassUploadValidationService {
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
-    private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
@@ -119,8 +115,6 @@ public class MassUploadValidationService {
         // ======================================================================
 
         // ----- 2b) 키별 검증: Measure 존재·소속, OH Account, Module, applied/notApplied 판단 -----
-        // Potential Account2 DB 중복용: 같은 Measure + 같은 Account2 의미가 DB에 이미 존재하는 행들
-        Set<String> potentialAccount2DuplicateWithDbKeyRows = new HashSet<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
             MeasureTaskPotentialDto dto = entry.getValue();
@@ -233,17 +227,6 @@ public class MassUploadValidationService {
                 if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, isIl1OrIl2LevelCode(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                // 기존 Measure의 DB Potential과 시트 Potential 간 Account2 의미 중복 검사
-                addNotAppliedForPotentialAccount2DuplicateWithDb(
-                        key,
-                        dto,
-                        measureOpt.get(),
-                        ctx.accountByNameEn,
-                        ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows,
-                        out
-                );
                 // Measure 자체가 applied이면, 하위 Task/Potential도 "개별 제외 사유"가 없는 행에 한해 applied로 포함한다.
                 out.addApplied(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
@@ -254,8 +237,7 @@ public class MassUploadValidationService {
                 addAppliedForTaskPotentialRows(dto, key, measureId.trim(), out,
                         ctx.taskDuplicateKeyRows,
                         ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows);
+                        ctx.potentialAccount2DuplicateKeyRows);
             } else {
                 // ----- 신규 Measure 생성 흐름(Measure ID 없음) -----
                 // 신규는 DB 기준 검증이 불가하므로 "시트 자체 완결성(필수값/레벨 필수조건)"으로만 판단한다.
@@ -305,8 +287,7 @@ public class MassUploadValidationService {
                 addAppliedForTaskPotentialRows(dto, key, null, out,
                         ctx.taskDuplicateKeyRows,
                         ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows);
+                        ctx.potentialAccount2DuplicateKeyRows);
             }
         }
 
@@ -502,7 +483,7 @@ public class MassUploadValidationService {
                                                 MassUploadValidationCollector out,
                                                 Set<String> taskDuplicateKeyRows,
                                                 Set<String> potentialYearOutKeyRows,
-                                                Set<String> potentialAccount2DuplicateKeyRows, Set<String> potentialAccount2DuplicateWithDbKeyRows) {
+                                                Set<String> potentialAccount2DuplicateKeyRows) {
         String tid = trackingId;
         for (var row : dto.getTaskRows()) {
             if (taskDuplicateKeyRows.contains(key + "|" + row.getRowNumber())) {
@@ -519,11 +500,10 @@ public class MassUploadValidationService {
         for (var row : dto.getPotentialRows()) {
             String keyRow = key + "|" + row.getRowNumber();
             if (potentialYearOutKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateWithDbKeyRows.contains(keyRow)) {
+                    || potentialAccount2DuplicateKeyRows.contains(keyRow)) {
                 continue;
             }
-            // Potential은 기간 밖/시트 내 Account2 중복/DB와 의미 중복을 모두 제외한 행만 포함한다.
+            // Potential은 기간 밖·시트 내 Account2 중복을 제외한 행만 포함한다. (DB에 동일 계정이 있어도 적용 단계에서 갱신)
             out.addApplied(MassUploadAppliedItemDto.builder()
                     .sheet(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD)
                     .row(row.getRowNumber())
@@ -726,127 +706,6 @@ public class MassUploadValidationService {
             return false;
         }
         return true;
-    }
-
-    /**
-     * 기존 Measure(Measure ID 있음)에 대해 DB Potential과 시트 Potential의 Account2 의미 중복을 notApplied로 추가.
-     */
-    private void addNotAppliedForPotentialAccount2DuplicateWithDb(String key,
-                                                                  MeasureTaskPotentialDto dto,
-                                                                  NodeMeasure measure,
-                                                                  Map<String, MeasureAccount> accountByNameEn,
-                                                                  Set<String> potentialYearOutKeyRows,
-                                                                  Set<String> potentialAccount2DuplicateKeyRows,
-                                                                  Set<String> potentialAccount2DuplicateWithDbKeyRows,
-                                                                  MassUploadValidationCollector out) {
-        if (dto == null || dto.getPotentialRows() == null || dto.getPotentialRows().isEmpty()) {
-            return;
-        }
-        Set<String> existingSemanticKeys = buildExistingPotentialSemanticKeys(measure);
-        if (existingSemanticKeys.isEmpty()) {
-            return;
-        }
-        for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-            String keyRow = key + "|" + row.getRowNumber();
-            // 이미 다른 이유(연도 기간 밖, 시트 내 Account2 중복)로 제외된 행은 스킵
-            if (potentialYearOutKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateKeyRows.contains(keyRow)) {
-                continue;
-            }
-            String accountLarge = cellPotential(row, MassUploadHeader.ACCOUNT_LARGE);
-            String account2 = cellPotential(row, MassUploadHeader.ACCOUNT2);
-            String semanticKey = buildSemanticKeyForSheetAccount2(accountLarge, account2, accountByNameEn);
-            if (semanticKey == null) {
-                continue;
-            }
-            if (existingSemanticKeys.contains(semanticKey)) {
-                // 시트의 Account2 "표현"이 달라도 DB에서 같은 의미(코드 또는 OTHERS명)라면 중복으로 간주한다.
-                potentialAccount2DuplicateWithDbKeyRows.add(keyRow);
-                out.addNotApplied(notApplied(
-                        MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
-                        row.getRowNumber(),
-                        MassUploadHeader.ACCOUNT2,
-                        MassUploadErrorCode.POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB,
-                        account2
-                ));
-            }
-        }
-    }
-
-    /**
-     * 기존 Measure의 활성 Potential 목록으로부터 Account2 의미 키(Set)를 구성.
-     */
-    private Set<String> buildExistingPotentialSemanticKeys(NodeMeasure measure) {
-        if (measure == null || measure.getId() == null) {
-            return Set.of();
-        }
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measure.getId());
-        if (potentials == null || potentials.isEmpty()) {
-            return Set.of();
-        }
-        Set<String> keys = new HashSet<>();
-        for (MeasurePotential p : potentials) {
-            String accountCode = p.getMeasureAccountCode();
-            String accountName = p.getMeasureAccountName();
-            String semanticKey = buildSemanticKeyForDbAccount(accountCode, accountName);
-            if (semanticKey != null) {
-                keys.add(semanticKey);
-            }
-        }
-        return keys;
-    }
-
-    /**
-     * DB Potential의 account_code/account_name으로부터 Account2 의미 키 생성.
-     */
-    private String buildSemanticKeyForDbAccount(String accountCode, String accountName) {
-        if (accountCode == null || accountCode.isBlank()) {
-            return null;
-        }
-        if (isOthersKpisCode(accountCode)) {
-            if (accountName == null || accountName.isBlank()) {
-                return null;
-            }
-            // OTHERS 계열은 코드만으로는 의미가 분해되지 않으므로, name(자유 텍스트)을 의미 키에 포함한다.
-            return "OTHERS:" + accountName.trim().toLowerCase();
-        }
-        return "NORMAL:" + accountCode.trim();
-    }
-
-    /**
-     * 시트 Account(Large)·Account(Medium)과 lookup으로부터 Potential 계정 의미 키 생성.
-     * <p>{@code Account(Large)} 가 Others(KPIs) 이면 {@code Account(Medium)} 은 코드 매핑 없이 name 텍스트만으로 키를 만든다.</p>
-     */
-    private String buildSemanticKeyForSheetAccount2(String accountLarge, String account2, Map<String, MeasureAccount> accountByNameEn) {
-        if (account2 == null || account2.isBlank()) {
-            return null;
-        }
-        String trimmed = account2.trim();
-        if (MassUploadPotentialAccountRules.isOthersKpisAccountLarge(accountLarge)) {
-            return "OTHERS:" + trimmed.toLowerCase();
-        }
-        if (accountByNameEn == null) {
-            return null;
-        }
-        String normalizedText = trimmed.toLowerCase();
-        MeasureAccount account = accountByNameEn.get(normalizedText);
-        if (account == null || account.getCode() == null || account.getCode().isBlank()) {
-            return null;
-        }
-        String code = account.getCode().trim();
-        if (isOthersKpisCode(code)) {
-            return "OTHERS:" + normalizedText;
-        }
-        return "NORMAL:" + code;
-    }
-
-    private boolean isOthersKpisCode(String code) {
-        if (code == null || code.isBlank()) {
-            return false;
-        }
-        String trimmed = code.trim();
-        return MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(trimmed)
-                || MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(trimmed);
     }
 
     /**

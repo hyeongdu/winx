@@ -25,8 +25,10 @@ final class MassUploadTaskApplyShared {
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.ACTION),
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.REMARKS),
                 ComTaskStatusCode.STARTED.getCode(),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START)),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_END)),
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START), "Plan 시작일"),
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_END), "Plan 종료일"),
                 null,
                 null));
     }
@@ -45,9 +47,13 @@ final class MassUploadTaskApplyShared {
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.ACTION),
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.REMARKS),
                 ComTaskStatusCode.STARTED.getCode(),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START)),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_END)),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.START)),
-                MassUploadApplyCellSupport.parseLocalDate(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.END))));
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START), "Plan 시작일"),
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_END), "Plan 종료일"),
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.START), "Act/FC 시작일"),
+                MassUploadApplyCellSupport.parseLocalDateStrictForTask(
+                        MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.END), "Act/FC 종료일")));
     }
 }

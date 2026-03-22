@@ -131,7 +131,7 @@ public class MassUploadMeasureGroupApplyCoordinator {
         }
         measure = measureOpt.get();
 
-        processor.applyAfterNewMeasure(nodeBusinessId, mapKey, newTrackingId, measure, dto, ctx);
+        processor.applyAfterNewMeasure(nodeBusinessId, mapKey, newTrackingId, measure, dto, ctx, updId);
     }
 
     /**

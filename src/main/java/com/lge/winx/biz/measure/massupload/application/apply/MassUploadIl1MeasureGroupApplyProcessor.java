@@ -43,7 +43,7 @@ public class MassUploadIl1MeasureGroupApplyProcessor implements MassUploadMeasur
 
     @Override
     public void applyAfterNewMeasure(Long nodeBusinessId, String mapKey, String trackingId,
-                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {
+                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         // 코디네이터가 넘긴 엔티티가 이미 CREATE 직후 스냅샷이므로 재조회 없이 후속만
         applyTaskThenPotential(nodeBusinessId, mapKey, trackingId, measure, dto, ctx);
     }

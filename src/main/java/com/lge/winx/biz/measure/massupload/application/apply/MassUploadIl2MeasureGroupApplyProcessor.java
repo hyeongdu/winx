@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
+import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
@@ -25,6 +26,7 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
     private final MassUploadTaskImplementationApplyService massUploadTaskImplementationApplyService;
     private final MassUploadPotentialPlanApplyService massUploadPotentialPlanApplyService;
     private final MassUploadPotentialImplementationApplyService massUploadPotentialImplementationApplyService;
+    private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
 
     @Override
     public String supportedLevelCode() {
@@ -40,14 +42,14 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
             log.warn("[MassUpload] IL2: measure not found after update (task/potential skipped) | trackingId={}", trackingId);
             return;
         }
-        applyTaskThenPotential(nodeBusinessId, mapKey, trackingId, measure, dto, ctx);
+        applyTaskThenPotential(nodeBusinessId, mapKey, trackingId, measure, dto, ctx, updId);
     }
 
     @Override
     public void applyAfterNewMeasure(Long nodeBusinessId, String mapKey, String trackingId,
-                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {
+                                     NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         // 코디네이터가 CREATE 직후 조회한 measure 그대로 사용
-        applyTaskThenPotential(nodeBusinessId, mapKey, trackingId, measure, dto, ctx);
+        applyTaskThenPotential(nodeBusinessId, mapKey, trackingId, measure, dto, ctx, updId);
     }
 
     private NodeMeasure reload(Long nodeBusinessId, String trackingId) {
@@ -55,7 +57,7 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
     }
 
     private void applyTaskThenPotential(Long nodeBusinessId, String mapKey, String trackingId, NodeMeasure measure,
-                                       MeasureTaskPotentialDto dto, ApplyContext ctx) {
+                                       MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         log.debug("[MassUpload] IL2: plan/imple task+potential | key={} trackingId={} taskRows={} potentialRows={}",
                 mapKey, trackingId,
                 dto.getTaskRows() != null ? dto.getTaskRows().size() : 0,
@@ -64,6 +66,11 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
         applyImplementationTaskRows(nodeBusinessId, trackingId, dto);
         applyPlanPotentialRows(trackingId, measure, dto, ctx);
         applyImplementationPotentialRows(trackingId, measure, dto, ctx);
+
+        NodeMeasure after = reload(nodeBusinessId, trackingId);
+        if (after != null) {
+            measureHistoryLogSaveUseCase.saveMeasureHistoryIfFirstIl2MassUploadBaseline(after, updId);
+        }
     }
 
     private void applyPlanTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {

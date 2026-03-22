@@ -36,5 +36,5 @@ public interface MassUploadMeasureLevelGroupApplyProcessor {
      * IL1/IL2는 Task를 먼저, Potential을 나중에 적용한다.
      */
     void applyAfterNewMeasure(Long nodeBusinessId, String mapKey, String trackingId,
-                              NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx);
+                              NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId);
 }
