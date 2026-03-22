@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -10,8 +11,13 @@ import static org.mockito.Mockito.when;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderRequest;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringMailTargetQueryPort;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineQueryUseCase;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineResult;
 import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringUpdateSystemLogUseCase;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +38,9 @@ class SubmissionMonitoringMailCommandServiceTest {
     @Mock
     private SubmissionMonitoringUpdateSystemLogUseCase submissionMonitoringUpdateSystemLogUseCase;
 
+    @Mock
+    private SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
+
     @InjectMocks
     private SubmissionMonitoringMailCommandService submissionMonitoringMailCommandService;
 
@@ -40,6 +49,8 @@ class SubmissionMonitoringMailCommandServiceTest {
     void sendMailReminders_whenMailSendFails_excludesMeasureAndCountsZeroSentMail() {
         // Given
         SubmissionMonitoringMailReminderRequest request = createRequest(List.of(11L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
         when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(11L)), any(Integer.class), any(Integer.class)))
                 .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
                         11L,
@@ -72,6 +83,8 @@ class SubmissionMonitoringMailCommandServiceTest {
     void sendMailReminders_whenMeasureAlreadySubmitted_excludesSubmittedMeasure() {
         // Given
         SubmissionMonitoringMailReminderRequest request = createRequest(List.of(21L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
         when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(21L)), any(Integer.class), any(Integer.class)))
                 .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
                         21L,
@@ -103,6 +116,8 @@ class SubmissionMonitoringMailCommandServiceTest {
     void sendMailReminders_whenOwnerEmailMissing_excludesMeasureWithoutOwnerEmail() {
         // Given
         SubmissionMonitoringMailReminderRequest request = createRequest(List.of(31L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
         when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(31L)), any(Integer.class), any(Integer.class)))
                 .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
                         31L,
@@ -127,6 +142,25 @@ class SubmissionMonitoringMailCommandServiceTest {
         verify(sendTemplateMailUseCase, never())
                 .send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), any(String.class), any(), any());
         verify(submissionMonitoringUpdateSystemLogUseCase).save(10L, 0);
+    }
+
+    @Test
+    @DisplayName("메일 독촉 가능 시점이 아니면 메일 발송을 차단한다")
+    void sendMailReminders_whenMailReminderUnavailable_throwsDeadlineExceeded() {
+        // Given
+        SubmissionMonitoringMailReminderRequest request = createRequest(List.of(41L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), false));
+
+        // When
+        CustomApiException exception = assertThrows(CustomApiException.class,
+                () -> submissionMonitoringMailCommandService.sendMailReminders(request));
+
+        // Then
+        assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.SUBMISSION_DEADLINE_EXCEEDED);
+        verify(submissionMonitoringMailTargetQueryPort, never())
+                .findMailTargets(any(), any(), any(Integer.class), any(Integer.class));
+        verify(submissionMonitoringUpdateSystemLogUseCase, never()).save(any(), any(Integer.class));
     }
 
     private SubmissionMonitoringMailReminderRequest createRequest(List<Long> nodeMeasureIds) {

@@ -63,6 +63,8 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private Long measureId;
         @Schema(description = "키워드")
         private String keyword;
+        @Schema(description = "메일 독촉 발송 가능 여부")
+        private boolean mailReminderAvailable;
 
         public static Scope of(
                 Long businessId,
@@ -74,7 +76,8 @@ public class SubmissionMonitoringSubmissionPageResponse {
                 Long projectId,
                 Long initiativeId,
                 Long measureId,
-                String keyword) {
+                String keyword,
+                boolean mailReminderAvailable) {
             Scope scope = new Scope();
             scope.setBusinessId(businessId);
             scope.setYear(year);
@@ -86,6 +89,7 @@ public class SubmissionMonitoringSubmissionPageResponse {
             scope.setInitiativeId(initiativeId);
             scope.setMeasureId(measureId);
             scope.setKeyword(keyword);
+            scope.setMailReminderAvailable(mailReminderAvailable);
             return scope;
         }
     }
@@ -161,7 +165,7 @@ public class SubmissionMonitoringSubmissionPageResponse {
     @Setter
     @Schema(description = "제출 상태 코드/라벨")
     public static class Status {
-        @Schema(description = "상태 코드 (SUBMITTED|PENDING|NOT_SUBMITTED)")
+        @Schema(description = "상태 코드 (SUBMITTED|NOT_SUBMITTED)")
         private String code;
         @Schema(description = "상태 라벨")
         private String label;

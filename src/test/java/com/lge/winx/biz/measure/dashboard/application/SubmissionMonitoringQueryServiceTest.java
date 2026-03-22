@@ -10,10 +10,11 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSumm
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionRequest;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineQueryUseCase;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineResult;
 import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringExcelDownloadSystemLogUseCase;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,9 @@ class SubmissionMonitoringQueryServiceTest {
 
     @Mock
     private SubmissionMonitoringExcelDownloadSystemLogUseCase submissionMonitoringExcelDownloadSystemLogUseCase;
+
+    @Mock
+    private SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
 
     @InjectMocks
     private SubmissionMonitoringQueryService submissionMonitoringQueryService;
@@ -70,8 +74,8 @@ class SubmissionMonitoringQueryServiceTest {
     }
 
     @Test
-    @DisplayName("Submission Excel 조회 시 정렬과 전체 건수를 응답한다")
-    void getSubmissionsExcel_returnsSortedItemsAndTotalCount() {
+    @DisplayName("Submission Excel 조회 시 정렬과 전체 건수, 메일 발송 가능 여부를 응답한다")
+    void getSubmissionsExcel_returnsSortedItemsAndMailReminderAvailability() {
         // Given
         SubmissionMonitoringSubmissionRequest request = new SubmissionMonitoringSubmissionRequest();
         request.setBusinessId(10L);
@@ -80,14 +84,12 @@ class SubmissionMonitoringQueryServiceTest {
         Sort sort = Sort.by(
                 Sort.Order.desc("moduleName"),
                 Sort.Order.asc("trackingId"));
-        when(submissionMonitoringQueryPort.findEffectiveDeadline(eq(10L), any(Integer.class), any(Integer.class)))
-                .thenReturn(new SubmissionMonitoringQueryPort.DeadlineSettingRow(15, LocalTime.of(18, 0)));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
         when(submissionMonitoringQueryPort.findSubmissionList(
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
                 any(Integer.class),
-                eq(true),
-                any(Boolean.class),
                 eq(sort)))
                 .thenReturn(List.of(
                         new SubmissionMonitoringQueryPort.SubmissionRow(
@@ -135,14 +137,14 @@ class SubmissionMonitoringQueryServiceTest {
         assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M0002");
         assertThat(response.getItems().get(0).getSubmission().getStatus().getCode()).isEqualTo("SUBMITTED");
         assertThat(response.getItems().get(1).getTrackingId()).isEqualTo("M0001");
+        assertThat(response.getItems().get(1).getSubmission().getStatus().getCode()).isEqualTo("NOT_SUBMITTED");
         assertThat(response.getScope().getKeyword()).isEqualTo("alpha");
+        assertThat(response.getScope().isMailReminderAvailable()).isTrue();
 
         verify(submissionMonitoringQueryPort).findSubmissionList(
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
                 any(Integer.class),
-                eq(true),
-                any(Boolean.class),
                 eq(sort));
         verify(submissionMonitoringExcelDownloadSystemLogUseCase).save(10L);
     }

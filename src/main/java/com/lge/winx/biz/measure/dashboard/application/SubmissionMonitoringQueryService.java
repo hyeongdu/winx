@@ -7,6 +7,8 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmission
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineQueryUseCase;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineResult;
 import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringExcelDownloadSystemLogUseCase;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -15,9 +17,7 @@ import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +53,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
 
     private final SubmissionMonitoringQueryPort submissionMonitoringQueryPort;
     private final SubmissionMonitoringExcelDownloadSystemLogUseCase submissionMonitoringExcelDownloadSystemLogUseCase;
+    private final SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'SUBMISSION_MONITORING_VIEW')")
@@ -136,12 +137,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                         context.searchQuery(),
                         context.year(),
                         context.month(),
-                        context.hasDeadline(),
-                        context.deadlinePassed(),
                         resolvedPageable);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
-                toItems(pageResult.getRows(), context.hasDeadline(), context.deadlinePassed());
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(pageResult.getRows());
 
         SubmissionMonitoringSubmissionPageResponse.Scope scope = SubmissionMonitoringSubmissionPageResponse.Scope.of(
                 context.businessId(),
@@ -153,7 +151,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 reqDto.getProjectId(),
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
-                context.normalizedKeyword());
+                context.normalizedKeyword(),
+                context.mailReminderAvailable());
 
         int pageSize = resolvedPageable.getPageSize();
         long total = pageResult.getTotalCount();
@@ -182,12 +181,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 context.searchQuery(),
                 context.year(),
                 context.month(),
-                context.hasDeadline(),
-                context.deadlinePassed(),
                 resolvedSort);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
-                toItems(rows, context.hasDeadline(), context.deadlinePassed());
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(rows);
 
         SubmissionMonitoringSubmissionExcelResponse.Scope scope = SubmissionMonitoringSubmissionExcelResponse.Scope.of(
                 context.businessId(),
@@ -199,7 +195,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 reqDto.getProjectId(),
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
-                context.normalizedKeyword());
+                context.normalizedKeyword(),
+                context.mailReminderAvailable());
 
         submissionMonitoringExcelDownloadSystemLogUseCase.save(context.businessId());
 
@@ -223,11 +220,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
         int year = now.getYear();
         int month = now.getMonthValue();
-
-        SubmissionMonitoringQueryPort.DeadlineSettingRow deadline =
-                submissionMonitoringQueryPort.findEffectiveDeadline(businessId, year, month);
-        boolean hasDeadline = deadline != null && deadline.getDay() != null && deadline.getTime() != null;
-        boolean deadlinePassed = hasDeadline && isDeadlinePassed(year, month, deadline, now.toLocalDateTime());
+        SubmissionEffectiveDeadlineResult deadline = submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(businessId);
         String normalizedKeyword = normalizeKeyword(reqDto.getKeyword());
 
         SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery = new SubmissionMonitoringQueryPort.SubmissionSearchQuery(
@@ -245,26 +238,21 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 now,
                 year,
                 month,
-                hasDeadline,
-                deadlinePassed,
+                deadline.mailReminderAvailable(),
                 normalizedKeyword,
                 searchQuery);
     }
 
     private List<SubmissionMonitoringSubmissionPageResponse.Item> toItems(
-            List<SubmissionMonitoringQueryPort.SubmissionRow> rows,
-            boolean hasDeadline,
-            boolean deadlinePassed) {
+            List<SubmissionMonitoringQueryPort.SubmissionRow> rows) {
         return rows.stream()
-                .map(row -> toItem(row, hasDeadline, deadlinePassed))
+                .map(this::toItem)
                 .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
-            SubmissionMonitoringQueryPort.SubmissionRow row,
-            boolean hasDeadline,
-            boolean deadlinePassed) {
-        SubmissionStatus status = resolveStatus(row.isSubmitted(), hasDeadline, deadlinePassed);
+            SubmissionMonitoringQueryPort.SubmissionRow row) {
+        SubmissionStatus status = resolveStatus(row.isSubmitted());
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
         SubmissionMonitoringSubmissionPageResponse.Status statusDto = new SubmissionMonitoringSubmissionPageResponse.Status();
@@ -324,25 +312,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         return keyword.trim();
     }
 
-    private boolean isDeadlinePassed(
-            int year,
-            int month,
-            SubmissionMonitoringQueryPort.DeadlineSettingRow deadline,
-            LocalDateTime now) {
-        YearMonth yearMonth = YearMonth.of(year, month);
-        int day = Math.max(1, Math.min(deadline.getDay(), yearMonth.lengthOfMonth()));
-        LocalDateTime deadlineAt = LocalDate.of(year, month, day).atTime(deadline.getTime());
-        return !now.isBefore(deadlineAt);
-    }
-
-    private SubmissionStatus resolveStatus(boolean submitted, boolean hasDeadline, boolean deadlinePassed) {
-        if (submitted) {
-            return SubmissionStatus.SUBMITTED;
-        }
-        if (!hasDeadline || !deadlinePassed) {
-            return SubmissionStatus.PENDING;
-        }
-        return SubmissionStatus.NOT_SUBMITTED;
+    private SubmissionStatus resolveStatus(boolean submitted) {
+        return submitted ? SubmissionStatus.SUBMITTED : SubmissionStatus.NOT_SUBMITTED;
     }
 
     private String resolveUpdatedAfterSubmissionYn(LocalDateTime lastUpdateDate, LocalDateTime submissionRegDtm) {
@@ -417,8 +388,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             ZonedDateTime now,
             int year,
             int month,
-            boolean hasDeadline,
-            boolean deadlinePassed,
+            boolean mailReminderAvailable,
             String normalizedKeyword,
             SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery) {
     }

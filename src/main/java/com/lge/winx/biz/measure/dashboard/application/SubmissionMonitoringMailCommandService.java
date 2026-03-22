@@ -5,6 +5,8 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailRemind
 import com.lge.winx.biz.measure.dashboard.application.dto.SubmissionMonitoringMailTemplateData;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringMailCommandUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringMailTargetQueryPort;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineQueryUseCase;
+import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineResult;
 import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringUpdateSystemLogUseCase;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
 import com.lge.winx.mail.enums.MailTemplate;
@@ -49,12 +51,18 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
     private final SubmissionMonitoringMailTargetQueryPort submissionMonitoringMailTargetQueryPort;
     private final SendTemplateMailUseCase sendTemplateMailUseCase;
     private final SubmissionMonitoringUpdateSystemLogUseCase submissionMonitoringUpdateSystemLogUseCase;
+    private final SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'SUBMISSION_MONITORING_SEND_MAIL')")
     public SubmissionMonitoringMailReminderResponse sendMailReminders(SubmissionMonitoringMailReminderRequest request) {
         if (request == null || request.getBusinessId() == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
+        }
+
+        SubmissionEffectiveDeadlineResult deadline = submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(request.getBusinessId());
+        if (!deadline.mailReminderAvailable()) {
+            throw new CustomApiException(BaseErrorCode.SUBMISSION_DEADLINE_EXCEEDED);
         }
 
         List<Long> uniqueNodeMeasureIds = deduplicateNodeMeasureIds(request.getNodeMeasureIds());

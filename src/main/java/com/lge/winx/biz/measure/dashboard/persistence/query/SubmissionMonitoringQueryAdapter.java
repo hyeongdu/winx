@@ -7,7 +7,6 @@ import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProj
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeWorkstream.nodeWorkstream;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
-import com.lge.winx.biz.freezing.persistence.entity.QDeadlineSetting;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasureApproval;
@@ -26,8 +25,8 @@ import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
-import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -48,40 +47,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
     private static final List<String> TARGET_MEASURE_LEVEL_CODES = List.of("02", "03", "04");
 
     private final JPAQueryFactory queryFactory;
-
-    @Override
-    public DeadlineSettingRow findEffectiveDeadline(Long businessId, int year, int month) {
-        QDeadlineSetting deadlineSetting = QDeadlineSetting.deadlineSetting;
-        // 1) 해당 연/월에 맞는 활성 마감일정이 있으면 우선 사용
-        Tuple monthlyRow = queryFactory
-                .select(deadlineSetting.day, deadlineSetting.time)
-                .from(deadlineSetting)
-                .where(
-                        deadlineSetting.nodeBusinessId.eq(businessId),
-                        deadlineSetting.isActive.isTrue(),
-                        deadlineSetting.year.eq(year),
-                        deadlineSetting.month.eq(month))
-                .orderBy(deadlineSetting.regDtm.desc(), deadlineSetting.id.desc())
-                .fetchFirst();
-        if (monthlyRow != null) {
-            return new DeadlineSettingRow(monthlyRow.get(deadlineSetting.day), monthlyRow.get(deadlineSetting.time));
-        }
-
-        // 2) 연/월 지정 설정이 없으면 매월 반복(isMonthlyRepeat=true) 설정을 fallback으로 사용
-        Tuple repeatRow = queryFactory
-                .select(deadlineSetting.day, deadlineSetting.time)
-                .from(deadlineSetting)
-                .where(
-                        deadlineSetting.nodeBusinessId.eq(businessId),
-                        deadlineSetting.isActive.isTrue(),
-                        deadlineSetting.isMonthlyRepeat.isTrue())
-                .orderBy(deadlineSetting.regDtm.desc(), deadlineSetting.id.desc())
-                .fetchFirst();
-        if (repeatRow == null) {
-            return null;
-        }
-        return new DeadlineSettingRow(repeatRow.get(deadlineSetting.day), repeatRow.get(deadlineSetting.time));
-    }
 
     @Override
     public List<ActiveModuleRow> findActiveModules(Long businessId) {
@@ -142,15 +107,11 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
             SubmissionSearchQuery query,
             int year,
             int month,
-            boolean hasDeadline,
-            boolean deadlinePassed,
             Pageable pageable) {
-        // 부서명 조회용 공통코드 alias
         com.lge.winx.common.persistence.entity.QComCode departmentCode =
                 new com.lge.winx.common.persistence.entity.QComCode("departmentCode");
         QMeasureSubmission msCurrent = new QMeasureSubmission("msCurrent");
 
-        // 재사용 표현식(서브쿼리/CASE)
         BooleanExpression submittedExists = msCurrent.id.isNotNull();
         Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
         Expression<LocalDateTime> submissionRegDtmExpr = msCurrent.regDtm;
@@ -160,13 +121,11 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         Expression<LocalDateTime> potentialLastUpdateExpr = potentialLastUpdateExpr();
         Expression<LocalDateTime> lastUpdateDateExpr = lastUpdateDateExpr(taskLastUpdateExpr, potentialLastUpdateExpr);
         BooleanExpression approvalInProgressExistsExpr = approvalInProgressExists();
-        NumberExpression<Integer> submissionStatusRankExpr =
-                submissionStatusRankExpr(submittedExists, hasDeadline, deadlinePassed);
+        NumberExpression<Integer> submissionStatusRankExpr = submissionStatusRankExpr(submittedExists);
         NumberExpression<Integer> approvalProgressRankExpr = new CaseBuilder()
                 .when(approvalInProgressExistsExpr).then(0)
                 .otherwise(1);
 
-        // 기본 스코프 + 선택 필터 + keyword + submissionStatus 필터 조합
         BooleanExpression where = baseScope(query.getBusinessId())
                 .and(optionalEq(nodeModule.id, query.getModuleId()))
                 .and(optionalEq(nodeWorkstream.id, query.getWorkstreamId()))
@@ -174,9 +133,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
                 .and(keywordCondition(query.getKeyword(), departmentCode))
-                .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists, hasDeadline, deadlinePassed));
+                .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
-        // 실제 목록 조회 쿼리
         JPAQuery<Tuple> contentQuery = baseMeasureQuery()
                 .leftJoin(msCurrent).on(
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
@@ -211,7 +169,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
 
         List<Tuple> contentRows = contentQuery.fetch();
 
-        // total count 조회(목록 쿼리와 동일 where 조건)
         Long total = baseMeasureQuery()
                 .leftJoin(msCurrent).on(
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
@@ -225,7 +182,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .where(where)
                 .fetchOne();
 
-        // Tuple -> SubmissionRow DTO 매핑
         List<SubmissionRow> rows = new ArrayList<>();
         for (Tuple row : contentRows) {
             rows.add(new SubmissionRow(
@@ -255,8 +211,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
             SubmissionSearchQuery query,
             int year,
             int month,
-            boolean hasDeadline,
-            boolean deadlinePassed,
             Sort sort) {
         com.lge.winx.common.persistence.entity.QComCode departmentCode =
                 new com.lge.winx.common.persistence.entity.QComCode("departmentCode");
@@ -271,8 +225,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         Expression<LocalDateTime> potentialLastUpdateExpr = potentialLastUpdateExpr();
         Expression<LocalDateTime> lastUpdateDateExpr = lastUpdateDateExpr(taskLastUpdateExpr, potentialLastUpdateExpr);
         BooleanExpression approvalInProgressExistsExpr = approvalInProgressExists();
-        NumberExpression<Integer> submissionStatusRankExpr =
-                submissionStatusRankExpr(submittedExists, hasDeadline, deadlinePassed);
+        NumberExpression<Integer> submissionStatusRankExpr = submissionStatusRankExpr(submittedExists);
         NumberExpression<Integer> approvalProgressRankExpr = new CaseBuilder()
                 .when(approvalInProgressExistsExpr).then(0)
                 .otherwise(1);
@@ -284,7 +237,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
                 .and(keywordCondition(query.getKeyword(), departmentCode))
-                .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists, hasDeadline, deadlinePassed));
+                .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
         List<Tuple> contentRows = baseMeasureQuery()
                 .leftJoin(msCurrent).on(
@@ -411,41 +364,22 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .exists();
     }
 
-    private NumberExpression<Integer> submissionStatusRankExpr(
-            BooleanExpression submittedExists,
-            boolean hasDeadline,
-            boolean deadlinePassed) {
-        if (hasDeadline && deadlinePassed) {
-            return new CaseBuilder()
-                    .when(submittedExists).then(SubmissionStatus.SUBMITTED.getRank())
-                    .otherwise(SubmissionStatus.NOT_SUBMITTED.getRank());
-        }
+    private NumberExpression<Integer> submissionStatusRankExpr(BooleanExpression submittedExists) {
         return new CaseBuilder()
                 .when(submittedExists).then(SubmissionStatus.SUBMITTED.getRank())
-                .otherwise(SubmissionStatus.PENDING.getRank());
+                .otherwise(SubmissionStatus.NOT_SUBMITTED.getRank());
     }
 
     private BooleanExpression submissionStatusCondition(
             SubmissionStatus status,
-            BooleanExpression submittedExists,
-            boolean hasDeadline,
-            boolean deadlinePassed) {
+            BooleanExpression submittedExists) {
         if (status == null) {
             return null;
         }
         return switch (status) {
             case SUBMITTED -> submittedExists;
-            case PENDING -> (hasDeadline && deadlinePassed)
-                    ? alwaysFalse()
-                    : submittedExists.not();
-            case NOT_SUBMITTED -> (hasDeadline && deadlinePassed)
-                    ? submittedExists.not()
-                    : alwaysFalse();
+            case NOT_SUBMITTED -> submittedExists.not();
         };
-    }
-
-    private BooleanExpression alwaysFalse() {
-        return Expressions.FALSE.isTrue();
     }
 
     private BooleanExpression keywordCondition(
