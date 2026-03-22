@@ -15,7 +15,7 @@ public class SubmissionMonitoringSubmissionRequest {
     private Long businessId;
 
     @Schema(
-            description = "제출 상태 필터 (코드: SUBMITTED=제출 완료, PENDING=제출 대기, NOT_SUBMITTED=미제출)")
+            description = "제출 상태 필터 (코드: SUBMITTED=제출 완료, NOT_SUBMITTED=미제출)")
     private SubmissionStatus submissionStatus;
 
     @Schema(description = "모듈 ID")
@@ -33,6 +33,6 @@ public class SubmissionMonitoringSubmissionRequest {
     @Schema(description = "node_measure.id")
     private Long measureId;
 
-    @Schema(description = "키워드(부서/Owner/Measure명). null 또는 trim 후 blank면 미적용")
+    @Schema(description = "키워드. null 또는 trim 후 blank면 미적용")
     private String keyword;
 }
