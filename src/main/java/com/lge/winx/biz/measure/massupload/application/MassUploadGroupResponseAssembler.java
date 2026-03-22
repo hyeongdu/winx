@@ -17,7 +17,6 @@ import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelPars
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -156,20 +155,7 @@ public class MassUploadGroupResponseAssembler {
     }
 
     private static MassUploadGroupViewDto emptyView() {
-        return MassUploadGroupViewDto.builder()
-                .schemaVersion(MassUploadGroupViewDto.SCHEMA_GROUP_V1)
-                .summary(MassUploadGroupSummaryDto.builder()
-                        .totalGroups(0)
-                        .createAttempted(0)
-                        .modifyAttempted(0)
-                        .createSucceeded(0)
-                        .modifySucceeded(0)
-                        .succeededGroups(0)
-                        .failedGroups(0)
-                        .build())
-                .applied(MassUploadGroupSectionDto.builder().count(0).groups(Collections.emptyList()).build())
-                .notApplied(MassUploadGroupSectionDto.builder().count(0).groups(Collections.emptyList()).build())
-                .build();
+        return MassUploadGroupViewDto.empty();
     }
 
     private static MassUploadNotAppliedItemDto syntheticFailure(String message) {

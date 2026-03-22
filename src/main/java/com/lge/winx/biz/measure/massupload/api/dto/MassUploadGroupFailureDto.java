@@ -16,8 +16,8 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(description = "그룹 내 실패 행 1건")
+@JsonInclude(JsonInclude.Include.ALWAYS)
+@Schema(description = "그룹 내 실패 행 1건 (필드 고정 스키마, 미사용 값은 null)")
 public class MassUploadGroupFailureDto {
 
     @Schema(description = "시트명")

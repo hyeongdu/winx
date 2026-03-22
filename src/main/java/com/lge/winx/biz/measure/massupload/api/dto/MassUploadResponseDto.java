@@ -36,9 +36,9 @@ public class MassUploadResponseDto {
     private MassUploadNotAppliedDto notApplied;
 
     /**
-     * 그룹 단위 뷰 (MASS_UPLOAD_GROUP_RESPONSE_SPEC.md). 검증·적용 정상 경로에서는 미적용 상세의 단일 소스.
-     * 적용 후 tracking_id 보강이 끝난 applied 목록으로 조립하는 것을 권장.
+     * 그룹 단위 뷰 (MASS_UPLOAD_GROUP_RESPONSE_SPEC.md). 항상 포함하며, 그룹이 없으면 {@link MassUploadGroupViewDto#empty()}와 동일한 빈 구조.
+     * 검증·적용 경로에서 실제 그룹이 있을 때는 미적용 상세의 단일 소스(행 단위 notApplied.items 비움).
      */
-    @Schema(description = "그룹 단위 응답 (group-v1). 미적용 상세는 여기서만 제공(행 단위 notApplied.items와 중복 없음)")
+    @Schema(description = "그룹 단위 응답 (group-v1). 항상 존재; 그룹 없으면 applied/notApplied.groups 빈 배열")
     private MassUploadGroupViewDto groupView;
 }
