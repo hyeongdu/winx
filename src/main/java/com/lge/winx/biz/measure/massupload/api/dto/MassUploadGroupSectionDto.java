@@ -18,8 +18,8 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(description = "그룹 목록 섹션 (count + groups)")
+@JsonInclude(JsonInclude.Include.ALWAYS)
+@Schema(description = "그룹 목록 섹션 (count + groups, 필드 고정 스키마)")
 public class MassUploadGroupSectionDto {
 
     @Schema(description = "그룹 개수")

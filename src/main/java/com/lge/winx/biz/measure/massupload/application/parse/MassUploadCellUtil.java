@@ -7,8 +7,8 @@ import java.util.Map;
  * <p>헤더 이름으로 셀 값을 찾을 때 trim + 대소문자 무시로 매칭한다.</p>
  *
  * <p>고정 헤더 키는 {@link com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader}에서
- * 관리한다. Measure/Task 시트는 해당 상수 사용, Potential 시트는 고정 컬럼(Measure ID, Mapping Code, No, Account2)만
- * 상수이며 연도/월 컬럼(202601, 202602 등)은 동적이라 문자열로 조회한다.</p>
+ * 관리한다. Measure/Task 시트는 해당 상수 사용, Potential 시트는 고정 컬럼(Measure ID, Mapping Code, No,
+ * Account(Large), Account(Medium) 등)만 상수이며 연도/월 컬럼(202601, 202602 등)은 동적이라 문자열로 조회한다.</p>
  */
 public final class MassUploadCellUtil {
 

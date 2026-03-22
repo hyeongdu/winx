@@ -1,0 +1,54 @@
+package com.lge.winx.biz.measure.massupload.application.apply;
+
+import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
+import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
+import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.common.enums.MeasureLevelCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+/**
+ * Measure 그룹 1건에서 공통으로 쓰는 <b>시트 Measure 행 → DB 동기화</b>.
+ * <p>신규(create 직후)와 기존(UPDATE 전 레벨로 프로세서가 정해진 뒤) 모두 같은 진입을 쓴다.</p>
+ */
+@Component
+@RequiredArgsConstructor
+public class MassUploadMeasureSheetRowSyncService {
+
+    private final MassUploadMeasureIl0FieldsApplier massUploadMeasureIl0FieldsApplier;
+    private final MassUploadMeasureIl1FieldsApplier massUploadMeasureIl1FieldsApplier;
+    private final MassUploadMeasureSheetLevelApplier massUploadMeasureSheetLevelApplier;
+    private final MassUploadApplyMeasureStatusApplier massUploadApplyMeasureStatusApplier;
+    private final MassUploadIl0MeasureSheetUpdateApplier massUploadIl0MeasureSheetUpdateApplier;
+    private final MassUploadIl1Il2MeasureSheetUpdateApplier massUploadIl1Il2MeasureSheetUpdateApplier;
+
+    /**
+     * 신규 Measure — create로 생긴 행에 대해 임시저장 IL0·IL1, 시트 레벨, Status 반영.
+     */
+    public void syncAfterNewMeasureCreate(NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
+        if (measure == null || dto == null || dto.getMeasureRow() == null) {
+            return;
+        }
+        MeasureUploadRowDto row = dto.getMeasureRow();
+        massUploadMeasureIl0FieldsApplier.applyTemporaryIl0FromNewMeasureRow(measure, row, dto, ctx, updId);
+        massUploadMeasureIl1FieldsApplier.applyTemporaryIl1FromNewMeasureRow(measure.getId(), row, dto, ctx, updId);
+        massUploadMeasureSheetLevelApplier.syncSheetLevelToDb(measure.getId(), row);
+        massUploadApplyMeasureStatusApplier.applySheetMeasureStatusThenEnforceByLevel(measure.getId(), row);
+    }
+
+    /**
+     * 기존 Measure — DB {@code measure_level_code}(IL0 vs IL1/IL2)에 맞는 시트 반영기를 호출한다.
+     */
+    public void syncExistingMeasureSheet(Long nodeBusinessId, String mapKey, String trackingId,
+                                         MeasureTaskPotentialDto dto, String updId, ApplyContext ctx,
+                                         Map<String, Long> groupKeyToNodeMeasureId, String levelCode) {
+        if (MeasureLevelCode.IL0.getCode().equals(levelCode)) {
+            massUploadIl0MeasureSheetUpdateApplier.apply(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId);
+        } else if (MeasureLevelCode.IL1.getCode().equals(levelCode) || MeasureLevelCode.IL2.getCode().equals(levelCode)) {
+            massUploadIl1Il2MeasureSheetUpdateApplier.apply(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId);
+        }
+    }
+}

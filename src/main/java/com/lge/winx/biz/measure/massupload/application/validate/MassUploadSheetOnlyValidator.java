@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.massupload.application.validate;
 
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
+import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
+import com.lge.winx.biz.measure.massupload.application.support.MassUploadPotentialAccountRules;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadParseResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
@@ -48,9 +50,11 @@ final class MassUploadSheetOnlyValidator {
         // 2) Task 시트(map 기준): 같은 그룹 키 안에서 Task trackingId 중복 → 중복 행 notApplied.
         //    반환 Set은 "key|taskRowNum" 형태 → 이후 applied에서 Task 행 제외할 때 사용.
         Set<String> taskDuplicateKeyRows = validateTaskSheet(map, out);
-        // 3) Potential 시트: 같은 키 내 Account2 텍스트(소문자 정규화) 중복 → 해당 행 notApplied.
+        // 3) Potential 시트: 같은 키 내 Account(Medium) 중복 → 해당 행 notApplied (§3.8.1).
         //    키별로 Potential에 등장한 통화 집합도 수집(이후 MassUploadValidationService에서 Measure 통화와 대조).
         PotentialAccount2PhaseResult potentialAcct = validatePotentialAccount2AndCurrency(map, out);
+        // 3b) Potential 시트: 그룹 키별 Currency 필수·동일 코드(정규화 후) 검증 → 키별 통일 통화 스냅샷
+        Map<String, String> keyToUnifiedPotentialCurrency = validatePotentialCurrencyUnification(map, out);
         // 4) Potential 연도: DB Measure 기간(또는 시트상 추정) 대비 연도가 범위 밖이면 해당 Potential 행 notApplied.
         //    키별 허용 연도 구간은 이후 로직 참조용으로 함께 반환.
         PotentialYearPhaseResult year = validatePotentialYearBounds(nodeBusinessId, map, out);
@@ -63,6 +67,7 @@ final class MassUploadSheetOnlyValidator {
                 year.potentialYearOutKeyRows(),
                 measure.keyToMeasureCurrency(),
                 potentialAcct.keyToPotentialCurrencies(),
+                keyToUnifiedPotentialCurrency,
                 year.keyToYearRange()
         );
     }
@@ -188,24 +193,31 @@ final class MassUploadSheetOnlyValidator {
                 value));
     }
 
-    /** Potential 시트: Account2 텍스트 중복(키+정규화값 기준), 키별 Potential 통화 집합 수집. */
+    /** Potential 시트: Account(Medium) 중복(그룹 키별), 키별 Potential 통화 집합 수집. */
     private static PotentialAccount2PhaseResult validatePotentialAccount2AndCurrency(
             Map<String, MeasureTaskPotentialDto> map,
             MassUploadValidationCollector out) {
-        // 그룹 키 → (정규화 Account2 → 그 텍스트가 등장한 행 번호들). Account2 비어 있으면 중복 판정에서 제외.
+        // 그룹 키 → (중복 판별 키 → 그 값이 등장한 행 번호들). Account(Medium) 비어 있으면 중복 판정에서 제외.
         Map<String, Map<String, List<Integer>>> keyToAccount2TextRows = new LinkedHashMap<>();
         // 그룹 키 → Potential 시트에 등장한 통화 값 집합(빈 값 제외). 이후 Measure 통화와 교차 검증할 때 사용.
         Map<String, Set<String>> keyToPotentialCurrencies = new LinkedHashMap<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
             for (PotentialUploadRowDto row : entry.getValue().getPotentialRows()) {
+                String accountLarge = cellPotential(row, MassUploadHeader.ACCOUNT_LARGE);
                 String account2 = cellPotential(row, MassUploadHeader.ACCOUNT2);
                 if (account2 != null && !account2.isBlank()) {
-                    // 대소문자 구분 없이 동일 의미면 중복으로 본다.
-                    String normalized = account2.trim().toLowerCase();
+                    String dedupeKey;
+                    if (MassUploadPotentialAccountRules.isOthersKpisAccountLarge(accountLarge)) {
+                        // Others(KPIs): Account(Medium) 은 name 식별 — 완전 동일 문자열(trim 후, 대소문자 구분)
+                        dedupeKey = "O|" + account2.trim();
+                    } else {
+                        // 일반: 코드/name_en lookup 전제 — 소문자 정규화로 동일 의미 중복 방지
+                        dedupeKey = "N|" + account2.trim().toLowerCase();
+                    }
                     keyToAccount2TextRows
                             .computeIfAbsent(key, k -> new LinkedHashMap<>())
-                            .computeIfAbsent(normalized, k -> new ArrayList<>())
+                            .computeIfAbsent(dedupeKey, k -> new ArrayList<>())
                             .add(row.getRowNumber());
                 }
                 String potentialCurrency = cellPotential(row, MassUploadHeader.CURRENCY);
@@ -216,7 +228,7 @@ final class MassUploadSheetOnlyValidator {
                 }
             }
         }
-        // 같은 그룹·같은 정규화 Account2가 2행 이상 → 해당 행 전부 notApplied + applied 제외용 "key|rowNum"
+        // 같은 그룹·같은 중복 판별 키가 2행 이상 → 해당 행 전부 notApplied + applied 제외용 "key|rowNum"
         Set<String> potentialAccount2DuplicateKeyRows = new HashSet<>();
         for (Map.Entry<String, Map<String, List<Integer>>> e : keyToAccount2TextRows.entrySet()) {
             String key = e.getKey();
@@ -238,13 +250,92 @@ final class MassUploadSheetOnlyValidator {
                                 rowNum,
                                 MassUploadHeader.ACCOUNT2,
                                 MassUploadErrorCode.POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET,
-                                valueEntry.getKey()
+                                stripAccountMediumDedupeKeyForMessage(valueEntry.getKey())
                         ));
                     }
                 }
             }
         }
         return new PotentialAccount2PhaseResult(potentialAccount2DuplicateKeyRows, keyToPotentialCurrencies);
+    }
+
+    /**
+     * Potential 시트만 Currency를 갖는 포맷: 그룹 키마다 (1) 비어 있지 않을 것 (2) 파싱 가능할 것 (3) 행 간 동일 코드일 것.
+     */
+    private static Map<String, String> validatePotentialCurrencyUnification(
+            Map<String, MeasureTaskPotentialDto> map,
+            MassUploadValidationCollector out) {
+        Map<String, String> keyToUnified = new LinkedHashMap<>();
+        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
+            String key = entry.getKey();
+            List<PotentialUploadRowDto> rows = entry.getValue().getPotentialRows();
+            if (rows == null || rows.isEmpty()) {
+                continue;
+            }
+            List<String> normalizedCodes = new ArrayList<>();
+            boolean rowLevelError = false;
+            for (PotentialUploadRowDto row : rows) {
+                if (row == null) {
+                    rowLevelError = true;
+                    continue;
+                }
+                if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
+                    continue;
+                }
+                String raw = cellPotential(row, MassUploadHeader.CURRENCY);
+                if (raw == null || raw.isBlank()) {
+                    rowLevelError = true;
+                    out.addNotApplied(notApplied(
+                            MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
+                            row.getRowNumber(),
+                            MassUploadHeader.CURRENCY,
+                            MassUploadErrorCode.POTENTIAL_CURRENCY_REQUIRED,
+                            raw));
+                    addMeasureRowNotAppliedDueToChildSheetIfNeeded(
+                            key, entry.getValue().getMeasureRow(), out, MassUploadErrorCode.MEASURE_ROW_NOT_APPLIED_DUE_TO_POTENTIAL_SHEET);
+                    continue;
+                }
+                String code = MassUploadCurrencyResolver.toCurrencyCode(raw);
+                if (code == null || code.isBlank()) {
+                    rowLevelError = true;
+                    out.addNotApplied(notApplied(
+                            MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
+                            row.getRowNumber(),
+                            MassUploadHeader.CURRENCY,
+                            MassUploadErrorCode.POTENTIAL_CURRENCY_INVALID,
+                            raw));
+                    addMeasureRowNotAppliedDueToChildSheetIfNeeded(
+                            key, entry.getValue().getMeasureRow(), out, MassUploadErrorCode.MEASURE_ROW_NOT_APPLIED_DUE_TO_POTENTIAL_SHEET);
+                    continue;
+                }
+                normalizedCodes.add(code);
+            }
+            if (rowLevelError) {
+                continue;
+            }
+            if (normalizedCodes.isEmpty()) {
+                continue;
+            }
+            List<String> distinct = normalizedCodes.stream().distinct().toList();
+            if (distinct.size() > 1) {
+                for (PotentialUploadRowDto row : rows) {
+                    if (row == null || out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
+                        continue;
+                    }
+                    out.addNotApplied(notApplied(
+                            MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
+                            row.getRowNumber(),
+                            MassUploadHeader.CURRENCY,
+                            MassUploadErrorCode.POTENTIAL_CURRENCY_INCONSISTENT_IN_GROUP,
+                            cellPotential(row, MassUploadHeader.CURRENCY)));
+                }
+                addMeasureRowNotAppliedDueToChildSheetIfNeeded(
+                        key, entry.getValue().getMeasureRow(), out, MassUploadErrorCode.MEASURE_ROW_NOT_APPLIED_DUE_TO_POTENTIAL_SHEET);
+                continue;
+            }
+            keyToUnified.put(key, distinct.get(0));
+        }
+        return keyToUnified;
     }
 
     /**
@@ -342,6 +433,7 @@ final class MassUploadSheetOnlyValidator {
             Set<String> potentialYearOutKeyRows,
             Map<String, String> keyToMeasureCurrency,
             Map<String, Set<String>> keyToPotentialCurrencies,
+            Map<String, String> keyToUnifiedPotentialCurrency,
             Map<String, int[]> keyToYearRange
     ) {
     }
@@ -356,6 +448,17 @@ final class MassUploadSheetOnlyValidator {
     }
 
     private record PotentialYearPhaseResult(Set<String> potentialYearOutKeyRows, Map<String, int[]> keyToYearRange) {
+    }
+
+    /** 중복 판별 키({@code O|…} / {@code N|…})에서 사용자 메시지용 Account(Medium) 표시 문자열만 추출 */
+    private static String stripAccountMediumDedupeKeyForMessage(String dedupeKey) {
+        if (dedupeKey == null || dedupeKey.length() < 3) {
+            return dedupeKey;
+        }
+        if (dedupeKey.startsWith("O|") || dedupeKey.startsWith("N|")) {
+            return dedupeKey.substring(2);
+        }
+        return dedupeKey;
     }
 
     private static String cell(MeasureUploadRowDto row, String col) {

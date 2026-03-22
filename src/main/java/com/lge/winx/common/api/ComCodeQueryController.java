@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "V2 Common Code", description = "V2 공통코드 조회 API (com_code, group-code, Legal Entity, Cost Center)")
+@Tag(name = "V2 Common Code", description = "V2 공통코드 조회 API (com_code, group-code, Legal Entity, Cost Center, Department)")
 @RestController
 @RequestMapping("/v2/common")
 @RequiredArgsConstructor
@@ -55,6 +55,14 @@ public class ComCodeQueryController {
     public BaseResDto<List<ComCodeResponse>> getCostCenter(
             @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
         List<ComCodeResponse> result = comCodeQueryUseCase.getCostCenter(lang);
+        return BaseResDto.success(result);
+    }
+
+    @Operation(summary = "Department 목록 조회", description = "Department(부서) 코드 목록을 반환합니다. lang으로 한글/영문 명칭을 선택할 수 있습니다.")
+    @GetMapping("/department")
+    public BaseResDto<List<ComCodeResponse>> getDepartment(
+            @Parameter(description = "언어 (ko: 한글, en: 영문)", example = "ko") @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        List<ComCodeResponse> result = comCodeQueryUseCase.getDepartment(lang);
         return BaseResDto.success(result);
     }
 

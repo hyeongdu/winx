@@ -22,9 +22,9 @@ import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelPars
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -58,10 +58,12 @@ import java.util.stream.Collectors;
  * <ol>
  *   <li><b>기존 Measure(Measure ID 있음):</b> Implementation Level 셀 필수. DB의 measure_level_code와 동일해야 함. 다르면 notApplied(상·하향 모두 불가).</li>
  *   <li><b>신규 Measure(Measure ID 없음):</b> 시트에 지정한 레벨에 대해 필수 필드·Task·Potential 조건은 기존과 같이 검증.</li>
- *   <li>IL1 단계에서는 Task·Potential 시트에 Act/FC 데이터 입력 불가 (Plan만 허용). Act/FC 입력 시 notApplied.</li>
+ *   <li>IL1 단계: Task는 Plan 컬럼만·Act/FC·Issues &amp; Remarks 금지, 필수 컬럼 검증(§3.8.2). Potential은 Plan 외 금지.</li>
+ *   <li>IL2 단계: Task는 Issues &amp; Remarks 제외 필수 컬럼 검증(No·Action·Plan·Act/FC·Task Status — §3.8.2).</li>
  *   <li>IL3, IL4는 Mass Upload에서 입력·수정 불가. 시트에 IL3/IL4 입력 시 notApplied. DB가 이미 IL3/IL4인 Measure도 수정 불가(notApplied).</li>
- *   <li>IL0 단계에서는 시트의 Status가 Not Started만 허용. 다른 값(Started, Completed 등) 입력 시 notApplied.</li>
- *   <li>IL0 단계에서는 Measure Name 필수. Measure Owner는 선택.</li>
+ *   <li>IL0 단계에서는 시트의 Status가 필수이며 Not Started만 허용. 빈 칸·다른 값(Started, Completed 등) 입력 시 notApplied.</li>
+ *   <li>IL1·IL2 단계에서는 시트의 Status가 필수이며 Started 또는 Dropped만 허용. 빈 칸·Not Started·Completed 등은 notApplied.</li>
+ *   <li>§3.5 `필`·IL0 `×` 컬럼·IL0 Task/Potential 행 금지는 전용 검증 메서드로 처리한다.</li>
  * </ol>
  * <p><b>레벨 필수 조건 판단:</b> 신규 등록은 시트로만 판단. 기존 Measure는 레벨 변경이 없으므로 “상향 시 필수값” 교차 검증은 하지 않는다.</p>
  */
@@ -69,10 +71,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MassUploadValidationService {
 
+    /** IL0(§3.5 `×`) — 값이 있으면 안 되는 Measure Upload 컬럼 */
+    private static final String[] IL0_FORBIDDEN_MEASURE_HEADERS = {
+            MassUploadHeader.FREQUENCY,
+            MassUploadHeader.OH_ACCOUNT,
+            MassUploadHeader.CUSTOMIZED,
+            MassUploadHeader.ASSUMPTION,
+            MassUploadHeader.DESCRIPTION,
+    };
+
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
-    private final MeasurePotentialQueryPort measurePotentialQueryPort;
+    private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
     /**
@@ -100,70 +111,19 @@ public class MassUploadValidationService {
 
         // ======================================================================
         // 2) "키(Measure 기준)" 교차 시트/DB 정합성 검증
-        // - Measure ↔ Potential 통화, Measure 존재/소속, 레벨 제약, 모듈/계정 등
+        // - Potential 통화 단일화는 시트 단독 검증, DB와의 통화는 2b 루프 선행 검증
         // ======================================================================
-        // ----- 2a) 키별 통화(Currency) 불일치 검증 -----
-        for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
-            String key = entry.getKey();
-            String measureCurrency = ctx.keyToMeasureCurrency.get(key);
-            Set<String> potentialCurrencies = ctx.keyToPotentialCurrencies.getOrDefault(key, Set.of());
-            if (measureCurrency != null && !measureCurrency.isBlank()
-                    && !potentialCurrencies.isEmpty()
-                    && potentialCurrencies.stream().anyMatch(c -> !measureCurrency.equals(c))) {
-                for (PotentialUploadRowDto row : entry.getValue().getPotentialRows()) {
-                    // 한 행에 대해 이미 notApplied가 결정된 경우 중복 추가를 피한다.
-                    if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
-                        continue;
-                    }
-                    out.addNotApplied(notApplied(
-                            MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
-                            row.getRowNumber(),
-                            MassUploadHeader.CURRENCY,
-                            MassUploadErrorCode.MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS,
-                            cellPotential(row, MassUploadHeader.CURRENCY)
-                    ));
-                }
-            }
-        }
 
         // ----- 2b) 키별 검증: Measure 존재·소속, OH Account, Module, applied/notApplied 판단 -----
-        // Potential Account2 DB 중복용: 같은 Measure + 같은 Account2 의미가 DB에 이미 존재하는 행들
-        Set<String> potentialAccount2DuplicateWithDbKeyRows = new HashSet<>();
         for (Map.Entry<String, MeasureTaskPotentialDto> entry : map.entrySet()) {
             String key = entry.getKey();
             MeasureTaskPotentialDto dto = entry.getValue();
+            validatePotentialCurrencyAgainstDb(key, dto, ctx, out, nodeBusinessId);
             MeasureUploadRowDto measureRow = dto.getMeasureRow();
 
             if (measureRow == null) {
                 // Measure Upload 시트에 없는 키 (Task/Potential 시트에만 있음)
-                // → 이 케이스는 "어떤 Measure을 대상으로 하는지"를 시트만으로 확정할 수 없다.
-                //    다만 key가 DB Measure trackingId일 수 있으므로 통화 불일치만 선 검증 후,
-                //    나머지는 MEASURE_NOT_RESOLVED로 일괄 처리한다.
-                Set<String> potentialCurrencies = ctx.keyToPotentialCurrencies.getOrDefault(key, Set.of());
-                if (!potentialCurrencies.isEmpty()) {
-                    Optional<NodeMeasure> measureOptForCurrency = ctx.findMeasureByTrackingId(key);
-                    if (measureOptForCurrency.isPresent()) {
-                        String dbCurrency = measureOptForCurrency.get().getCurrencyCode();
-                        if (dbCurrency != null && !dbCurrency.isBlank()
-                                && potentialCurrencies.stream().anyMatch(c -> !dbCurrency.equals(c))) {
-                            for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-                                if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
-                                    continue;
-                                }
-                                out.addNotApplied(notApplied(
-                                        MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
-                                        row.getRowNumber(),
-                                        MassUploadHeader.CURRENCY,
-                                        MassUploadErrorCode.MEASURE_CURRENCY_MISMATCH_WITH_DB,
-                                        cellPotential(row, MassUploadHeader.CURRENCY)
-                                ));
-                            }
-                            // 통화 불일치인 경우, 추가 검증 없이 다음 키로
-                            continue;
-                        }
-                    }
-                }
-                // 통화 문제 없으면 기존대로 MEASURE_NOT_RESOLVED 처리
+                // → "어떤 Measure인지" 시트만으로 확정 불가 — MEASURE_NOT_RESOLVED (통화는 위에서 DB 대조)
                 addNotAppliedForTaskPotentialRows(dto, out);
                 continue;
             }
@@ -187,6 +147,18 @@ public class MassUploadValidationService {
                 continue;
             }
             if (isIl3OrIl4Requested(measureRow, rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                continue;
+            }
+            MeasureLevelCode sheetLevel = parseMeasureLevelCode(cell(measureRow, MassUploadHeader.MEASURE_LEVEL));
+            if (MeasureLevelCode.IL0.equals(sheetLevel)) {
+                if (!validateIl0MeasureForbiddenColumnsEmpty(measureRow, rowNum, out, rowTrackingId, rowMappingCode)) {
+                    continue;
+                }
+                if (!validateIl0MeasureHasNoTaskOrPotentialRows(dto, rowNum, out, rowTrackingId, rowMappingCode, hasMeasureId)) {
+                    continue;
+                }
+            }
+            if (!validateMeasureSheetRequiredFieldsByLevel(sheetLevel, measureRow, rowNum, out, rowTrackingId, rowMappingCode)) {
                 continue;
             }
             if (!isDepartmentValid(measureRow, rowNum, ctx.departmentNameToCode, out, rowTrackingId, rowMappingCode)) {
@@ -229,33 +201,32 @@ public class MassUploadValidationService {
                 if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                // 시트 Implementation Level 필수이므로 요청 레벨로 IL1 Act/FC 허용 여부 판단
+                // 시트 Implementation Level 기준 Task/Potential 규칙 (IL1 Plan-only Task, IL2 Task 필수 등 — §3.8.2)
                 String levelCell = cell(measureRow, MassUploadHeader.MEASURE_LEVEL);
                 MeasureLevelCode requestedLevel = parseMeasureLevelCode(levelCell);
                 String effectiveLevelCode = requestedLevel != null ? requestedLevel.getCode() : null;
-                if (isIl1AndHasActFcData(effectiveLevelCode, dto, MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
-                    continue;
+                if (MeasureLevelCode.IL1.getCode().equals(effectiveLevelCode)) {
+                    if (!validateIl1TaskRows(dto, out)) {
+                        addMeasureRowNotAppliedDueToTaskIfNeeded(measureRow, out, rowTrackingId, rowMappingCode);
+                        continue;
+                    }
+                    if (potentialRowsContainActFcData(dto)) {
+                        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_LEVEL,
+                                MassUploadErrorCode.MEASURE_IL1_ACT_FC_NOT_ALLOWED, effectiveLevelCode, rowTrackingId, rowMappingCode));
+                        continue;
+                    }
+                } else if (MeasureLevelCode.IL2.getCode().equals(effectiveLevelCode)) {
+                    if (!validateIl2TaskRows(dto, out)) {
+                        addMeasureRowNotAppliedDueToTaskIfNeeded(measureRow, out, rowTrackingId, rowMappingCode);
+                        continue;
+                    }
                 }
                 if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (MeasureLevelCode.IL0.getCode().equals(measureOpt.get().getMeasureLevelCode())
-                        && !isCellPresent(measureRow, MassUploadHeader.MEASURE_NAME)) {
-                    out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                            MassUploadHeader.MEASURE_NAME, MassUploadErrorCode.MEASURE_NAME_REQUIRED_IL0, null, rowTrackingId, rowMappingCode));
+                if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, isIl1OrIl2LevelCode(measureOpt.get().getMeasureLevelCode()), out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                // 기존 Measure의 DB Potential과 시트 Potential 간 Account2 의미 중복 검사
-                addNotAppliedForPotentialAccount2DuplicateWithDb(
-                        key,
-                        dto,
-                        measureOpt.get(),
-                        ctx.accountByNameEn,
-                        ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows,
-                        out
-                );
                 // Measure 자체가 applied이면, 하위 Task/Potential도 "개별 제외 사유"가 없는 행에 한해 applied로 포함한다.
                 out.addApplied(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
@@ -266,8 +237,7 @@ public class MassUploadValidationService {
                 addAppliedForTaskPotentialRows(dto, key, measureId.trim(), out,
                         ctx.taskDuplicateKeyRows,
                         ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows);
+                        ctx.potentialAccount2DuplicateKeyRows);
             } else {
                 // ----- 신규 Measure 생성 흐름(Measure ID 없음) -----
                 // 신규는 DB 기준 검증이 불가하므로 "시트 자체 완결성(필수값/레벨 필수조건)"으로만 판단한다.
@@ -285,16 +255,27 @@ public class MassUploadValidationService {
                 if (!isNewRowLevelRequirementMet(measureRow, rowNum, dto, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (isIl1AndHasActFcDataForNewRow(measureRow, dto, rowNum, out.getNotAppliedItems(), null, rowMappingCode)) {
-                    continue;
-                }
                 MeasureLevelCode newRowLevel = parseMeasureLevelCode(cell(measureRow, MassUploadHeader.MEASURE_LEVEL));
+                if (MeasureLevelCode.IL1.equals(newRowLevel)) {
+                    if (!validateIl1TaskRows(dto, out)) {
+                        addMeasureRowNotAppliedDueToTaskIfNeeded(measureRow, out, null, rowMappingCode);
+                        continue;
+                    }
+                    if (potentialRowsContainActFcData(dto)) {
+                        out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.MEASURE_LEVEL,
+                                MassUploadErrorCode.MEASURE_IL1_ACT_FC_NOT_ALLOWED, MeasureLevelCode.IL1.getCode(), null, rowMappingCode));
+                        continue;
+                    }
+                } else if (MeasureLevelCode.IL2.equals(newRowLevel)) {
+                    if (!validateIl2TaskRows(dto, out)) {
+                        addMeasureRowNotAppliedDueToTaskIfNeeded(measureRow, out, null, rowMappingCode);
+                        continue;
+                    }
+                }
                 if (!isIl0StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL0.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (MeasureLevelCode.IL0.equals(newRowLevel) && !isCellPresent(measureRow, MassUploadHeader.MEASURE_NAME)) {
-                    out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                            MassUploadHeader.MEASURE_NAME, MassUploadErrorCode.MEASURE_NAME_REQUIRED_IL0, null, null, rowMappingCode));
+                if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL1.equals(newRowLevel) || MeasureLevelCode.IL2.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
                 out.addApplied(MassUploadAppliedItemDto.builder()
@@ -306,8 +287,7 @@ public class MassUploadValidationService {
                 addAppliedForTaskPotentialRows(dto, key, null, out,
                         ctx.taskDuplicateKeyRows,
                         ctx.potentialYearOutKeyRows,
-                        ctx.potentialAccount2DuplicateKeyRows,
-                        potentialAccount2DuplicateWithDbKeyRows);
+                        ctx.potentialAccount2DuplicateKeyRows);
             }
         }
 
@@ -357,6 +337,7 @@ public class MassUploadValidationService {
                 .potentialYearOutKeyRows(sheetOut.potentialYearOutKeyRows())
                 .keyToMeasureCurrency(sheetOut.keyToMeasureCurrency())
                 .keyToPotentialCurrencies(sheetOut.keyToPotentialCurrencies())
+                .keyToUnifiedPotentialCurrency(sheetOut.keyToUnifiedPotentialCurrency())
                 .keyToYearRange(sheetOut.keyToYearRange())
                 .build();
     }
@@ -425,6 +406,64 @@ public class MassUploadValidationService {
                 .validate(nodeBusinessId, map, parseResult, out);
     }
 
+    /**
+     * 기존 Measure: Potential 시트 통화(정규화)가 DB {@code node_measure.currency_code}와 다르면 에러.
+     * Plan Potential({@code measure_potential_plan})에 활성 데이터가 없으면 적용 단계에서 통화 갱신 가능하므로 통과.
+     */
+    private void validatePotentialCurrencyAgainstDb(
+            String key,
+            MeasureTaskPotentialDto dto,
+            MassUploadValidationContext ctx,
+            MassUploadValidationCollector out,
+            Long nodeBusinessId) {
+        String unified = ctx.keyToUnifiedPotentialCurrency.get(key);
+        if (unified == null || unified.isBlank()) {
+            return;
+        }
+        List<PotentialUploadRowDto> rows = dto.getPotentialRows();
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        Optional<NodeMeasure> measureOpt = Optional.empty();
+        MeasureUploadRowDto measureRow = dto.getMeasureRow();
+        if (measureRow != null) {
+            String mid = cell(measureRow, MassUploadHeader.MEASURE_ID);
+            if (mid != null && !mid.isBlank()) {
+                measureOpt = massUploadMeasureQueryPort.findByTrackingId(mid.trim());
+            }
+        } else {
+            measureOpt = ctx.findMeasureByTrackingId(key);
+        }
+        if (measureOpt.isEmpty()) {
+            return;
+        }
+        NodeMeasure m = measureOpt.get();
+        if (nodeBusinessId != null && m.getNodeBusinessId() != null && !nodeBusinessId.equals(m.getNodeBusinessId())) {
+            return;
+        }
+        String dbCur = m.getCurrencyCode();
+        if (dbCur == null || dbCur.isBlank()) {
+            return;
+        }
+        if (unified.equalsIgnoreCase(dbCur.trim())) {
+            return;
+        }
+        if (measurePotentialPlanQueryPort.findActiveByNodeMeasureId(m.getId()).isEmpty()) {
+            return;
+        }
+        for (PotentialUploadRowDto row : rows) {
+            if (out.isNotAppliedRow(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber())) {
+                continue;
+            }
+            out.addNotApplied(notApplied(
+                    MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
+                    row.getRowNumber(),
+                    MassUploadHeader.CURRENCY,
+                    MassUploadErrorCode.MEASURE_CURRENCY_MISMATCH_WITH_DB,
+                    cellPotential(row, MassUploadHeader.CURRENCY)));
+        }
+    }
+
     /** Phase A에서만 사용하는 lookup 스냅샷. */
     private record ValidationLookupCaches(
             Set<String> ohAccountValidCodes,
@@ -444,7 +483,7 @@ public class MassUploadValidationService {
                                                 MassUploadValidationCollector out,
                                                 Set<String> taskDuplicateKeyRows,
                                                 Set<String> potentialYearOutKeyRows,
-                                                Set<String> potentialAccount2DuplicateKeyRows, Set<String> potentialAccount2DuplicateWithDbKeyRows) {
+                                                Set<String> potentialAccount2DuplicateKeyRows) {
         String tid = trackingId;
         for (var row : dto.getTaskRows()) {
             if (taskDuplicateKeyRows.contains(key + "|" + row.getRowNumber())) {
@@ -461,11 +500,10 @@ public class MassUploadValidationService {
         for (var row : dto.getPotentialRows()) {
             String keyRow = key + "|" + row.getRowNumber();
             if (potentialYearOutKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateWithDbKeyRows.contains(keyRow)) {
+                    || potentialAccount2DuplicateKeyRows.contains(keyRow)) {
                 continue;
             }
-            // Potential은 기간 밖/시트 내 Account2 중복/DB와 의미 중복을 모두 제외한 행만 포함한다.
+            // Potential은 기간 밖·시트 내 Account2 중복을 제외한 행만 포함한다. (DB에 동일 계정이 있어도 적용 단계에서 갱신)
             out.addApplied(MassUploadAppliedItemDto.builder()
                     .sheet(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD)
                     .row(row.getRowNumber())
@@ -671,119 +709,6 @@ public class MassUploadValidationService {
     }
 
     /**
-     * 기존 Measure(Measure ID 있음)에 대해 DB Potential과 시트 Potential의 Account2 의미 중복을 notApplied로 추가.
-     */
-    private void addNotAppliedForPotentialAccount2DuplicateWithDb(String key,
-                                                                  MeasureTaskPotentialDto dto,
-                                                                  NodeMeasure measure,
-                                                                  Map<String, MeasureAccount> accountByNameEn,
-                                                                  Set<String> potentialYearOutKeyRows,
-                                                                  Set<String> potentialAccount2DuplicateKeyRows,
-                                                                  Set<String> potentialAccount2DuplicateWithDbKeyRows,
-                                                                  MassUploadValidationCollector out) {
-        if (dto == null || dto.getPotentialRows() == null || dto.getPotentialRows().isEmpty()) {
-            return;
-        }
-        Set<String> existingSemanticKeys = buildExistingPotentialSemanticKeys(measure);
-        if (existingSemanticKeys.isEmpty()) {
-            return;
-        }
-        for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-            String keyRow = key + "|" + row.getRowNumber();
-            // 이미 다른 이유(연도 기간 밖, 시트 내 Account2 중복)로 제외된 행은 스킵
-            if (potentialYearOutKeyRows.contains(keyRow)
-                    || potentialAccount2DuplicateKeyRows.contains(keyRow)) {
-                continue;
-            }
-            String account2 = cellPotential(row, MassUploadHeader.ACCOUNT2);
-            String semanticKey = buildSemanticKeyForSheetAccount2(account2, accountByNameEn);
-            if (semanticKey == null) {
-                continue;
-            }
-            if (existingSemanticKeys.contains(semanticKey)) {
-                // 시트의 Account2 "표현"이 달라도 DB에서 같은 의미(코드 또는 OTHERS명)라면 중복으로 간주한다.
-                potentialAccount2DuplicateWithDbKeyRows.add(keyRow);
-                out.addNotApplied(notApplied(
-                        MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
-                        row.getRowNumber(),
-                        MassUploadHeader.ACCOUNT2,
-                        MassUploadErrorCode.POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB,
-                        account2
-                ));
-            }
-        }
-    }
-
-    /**
-     * 기존 Measure의 활성 Potential 목록으로부터 Account2 의미 키(Set)를 구성.
-     */
-    private Set<String> buildExistingPotentialSemanticKeys(NodeMeasure measure) {
-        if (measure == null || measure.getId() == null) {
-            return Set.of();
-        }
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measure.getId());
-        if (potentials == null || potentials.isEmpty()) {
-            return Set.of();
-        }
-        Set<String> keys = new HashSet<>();
-        for (MeasurePotential p : potentials) {
-            String accountCode = p.getMeasureAccountCode();
-            String accountName = p.getMeasureAccountName();
-            String semanticKey = buildSemanticKeyForDbAccount(accountCode, accountName);
-            if (semanticKey != null) {
-                keys.add(semanticKey);
-            }
-        }
-        return keys;
-    }
-
-    /**
-     * DB Potential의 account_code/account_name으로부터 Account2 의미 키 생성.
-     */
-    private String buildSemanticKeyForDbAccount(String accountCode, String accountName) {
-        if (accountCode == null || accountCode.isBlank()) {
-            return null;
-        }
-        if (isOthersKpisCode(accountCode)) {
-            if (accountName == null || accountName.isBlank()) {
-                return null;
-            }
-            // OTHERS 계열은 코드만으로는 의미가 분해되지 않으므로, name(자유 텍스트)을 의미 키에 포함한다.
-            return "OTHERS:" + accountName.trim().toLowerCase();
-        }
-        return "NORMAL:" + accountCode.trim();
-    }
-
-    /**
-     * 시트 Account2 텍스트와 Measure Account lookup으로부터 Account2 의미 키 생성.
-     */
-    private String buildSemanticKeyForSheetAccount2(String account2, Map<String, MeasureAccount> accountByNameEn) {
-        if (account2 == null || account2.isBlank() || accountByNameEn == null) {
-            return null;
-        }
-        String normalizedText = account2.trim().toLowerCase();
-        MeasureAccount account = accountByNameEn.get(normalizedText);
-        if (account == null || account.getCode() == null || account.getCode().isBlank()) {
-            return null;
-        }
-        String code = account.getCode().trim();
-        if (isOthersKpisCode(code)) {
-            // 시트에서는 OTHERS 계열을 "영문명 텍스트"로 입력받으므로, 텍스트 자체를 의미 키로 사용한다.
-            return "OTHERS:" + normalizedText;
-        }
-        return "NORMAL:" + code;
-    }
-
-    private boolean isOthersKpisCode(String code) {
-        if (code == null || code.isBlank()) {
-            return false;
-        }
-        String trimmed = code.trim();
-        return MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(trimmed)
-                || MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(trimmed);
-    }
-
-    /**
      * Module staffing 전원 지정 여부.
      * PMO, Module Leader, Module Controller, Board Coach 네 역할이 모두 non-null이어야 true.
      */
@@ -880,6 +805,166 @@ public class MassUploadValidationService {
     }
 
     /**
+     * §3.5 표 — 레벨별 Measure Upload 필수(`필`) 컬럼. Status·Implementation Level은 별도 검증.
+     */
+    private static String firstMissingMeasureFieldForSpec(MeasureLevelCode level, MeasureUploadRowDto row) {
+        if (row == null || level == null) {
+            return MassUploadHeader.MEASURE_LEVEL;
+        }
+        for (String col : new String[]{
+                MassUploadHeader.MODULE,
+                MassUploadHeader.WORKSTREAM,
+                MassUploadHeader.INITIATIVE,
+                MassUploadHeader.MEASURE_NAME,
+        }) {
+            if (!isCellPresent(row, col)) {
+                return col;
+            }
+        }
+        if (level == MeasureLevelCode.IL0) {
+            return null;
+        }
+        if (!isCellPresent(row, MassUploadHeader.MEASURE_TYPE)) {
+            return MassUploadHeader.MEASURE_TYPE;
+        }
+        if (!isCellPresent(row, MassUploadHeader.LEGAL_ENTITY)) {
+            return MassUploadHeader.LEGAL_ENTITY;
+        }
+        if (!isDepartmentCellPresent(row)) {
+            return MassUploadHeader.DEPARTMENT;
+        }
+        if (!isCellPresent(row, MassUploadHeader.START_YEAR)) {
+            return MassUploadHeader.START_YEAR;
+        }
+        if (!isCellPresent(row, MassUploadHeader.END_YEAR)) {
+            return MassUploadHeader.END_YEAR;
+        }
+        if (!isCellPresent(row, MassUploadHeader.MEASURE_OWNER)) {
+            return MassUploadHeader.MEASURE_OWNER;
+        }
+        if (level.ordinal() >= MeasureLevelCode.IL2.ordinal()) {
+            if (!isCellPresent(row, MassUploadHeader.DESCRIPTION)) {
+                return MassUploadHeader.DESCRIPTION;
+            }
+            for (String col : new String[]{
+                    MassUploadHeader.FREQUENCY,
+                    MassUploadHeader.OH_ACCOUNT,
+                    MassUploadHeader.CUSTOMIZED,
+                    MassUploadHeader.ASSUMPTION,
+            }) {
+                if (!isCellPresent(row, col)) {
+                    return col;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isDepartmentCellPresent(MeasureUploadRowDto row) {
+        String d = cellDepartment(row);
+        return d != null && !d.isBlank();
+    }
+
+    private boolean validateMeasureSheetRequiredFieldsByLevel(MeasureLevelCode level,
+                                                              MeasureUploadRowDto measureRow,
+                                                              int rowNum,
+                                                              MassUploadValidationCollector out,
+                                                              String rowTrackingId,
+                                                              String rowMappingCode) {
+        String missing = firstMissingMeasureFieldForSpec(level, measureRow);
+        if (missing != null) {
+            out.addNotApplied(notApplied(
+                    MassUploadExcelParser.SHEET_MEASURE_UPLOAD,
+                    rowNum,
+                    missing,
+                    MassUploadErrorCode.MEASURE_REQUIRED_FIELD_MISSING,
+                    null,
+                    rowTrackingId,
+                    rowMappingCode));
+            return false;
+        }
+        return true;
+    }
+
+    /** IL0: §3.5 `×` 컬럼에 값이 있으면 notApplied (lookup 통과 금지 — Frequency 등 선행 검증). */
+    private boolean validateIl0MeasureForbiddenColumnsEmpty(MeasureUploadRowDto measureRow,
+                                                            int rowNum,
+                                                            MassUploadValidationCollector out,
+                                                            String rowTrackingId,
+                                                            String rowMappingCode) {
+        for (String col : IL0_FORBIDDEN_MEASURE_HEADERS) {
+            String v = cell(measureRow, col);
+            if (v != null) {
+                out.addNotApplied(notApplied(
+                        MassUploadExcelParser.SHEET_MEASURE_UPLOAD,
+                        rowNum,
+                        col,
+                        MassUploadErrorCode.MEASURE_IL0_FORBIDDEN_COLUMN_NOT_EMPTY,
+                        v,
+                        rowTrackingId,
+                        rowMappingCode));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * IL0: §3.6.1 — 해당 그룹 키로 Task·Potential 시트에 데이터 행이 있으면 안 됨.
+     */
+    private boolean validateIl0MeasureHasNoTaskOrPotentialRows(MeasureTaskPotentialDto dto,
+                                                               int rowNum,
+                                                               MassUploadValidationCollector out,
+                                                               String rowTrackingId,
+                                                               String rowMappingCode,
+                                                               boolean measureIdKeyOnSheet) {
+        if (dto == null) {
+            return true;
+        }
+        boolean hasTask = dto.getTaskRows() != null && !dto.getTaskRows().isEmpty();
+        boolean hasPot = dto.getPotentialRows() != null && !dto.getPotentialRows().isEmpty();
+        if (!hasTask && !hasPot) {
+            return true;
+        }
+        String groupField = measureIdKeyOnSheet ? MassUploadHeader.MEASURE_ID : MassUploadHeader.MAPPING_CODE;
+        if (dto.getTaskRows() != null) {
+            for (TaskUploadRowDto t : dto.getTaskRows()) {
+                out.addNotApplied(notApplied(
+                        MassUploadExcelParser.SHEET_TASK_UPLOAD,
+                        t.getRowNumber(),
+                        groupField,
+                        MassUploadErrorCode.MEASURE_IL0_TASK_SHEET_NOT_ALLOWED,
+                        null,
+                        rowTrackingId,
+                        rowMappingCode));
+            }
+        }
+        if (dto.getPotentialRows() != null) {
+            for (PotentialUploadRowDto p : dto.getPotentialRows()) {
+                out.addNotApplied(notApplied(
+                        MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD,
+                        p.getRowNumber(),
+                        groupField,
+                        MassUploadErrorCode.MEASURE_IL0_POTENTIAL_SHEET_NOT_ALLOWED,
+                        null,
+                        rowTrackingId,
+                        rowMappingCode));
+            }
+        }
+        if (!out.isNotAppliedRow(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum)) {
+            out.addNotApplied(notApplied(
+                    MassUploadExcelParser.SHEET_MEASURE_UPLOAD,
+                    rowNum,
+                    MassUploadHeader.MEASURE_LEVEL,
+                    MassUploadErrorCode.MEASURE_IL0_SUBSHEETS_NOT_ALLOWED,
+                    null,
+                    rowTrackingId,
+                    rowMappingCode));
+        }
+        return false;
+    }
+
+    /**
      * 신규 행(Measure ID 없음): Implementation Level이 IL2 이상이면 시트 기준으로만 필수 검사.
      * (DB에 Measure가 없으므로 시트에 Task 1개·Potential 1개가 있어야 함.)
      */
@@ -906,20 +991,108 @@ public class MassUploadValidationService {
     }
 
     /**
-     * 기존 Measure가 IL1일 때 Task/Potential 시트에 Act/FC 데이터가 있으면 notApplied.
-     * @return true면 notApplied 추가됐으므로 caller는 continue
+     * Task 시트 검증 실패 시 동일 그룹의 Measure Upload 행도 적용 제외(이미 Measure 행이 실패한 경우는 생략).
      */
-    private boolean isIl1AndHasActFcData(String measureLevelCode, MeasureTaskPotentialDto dto, String sheet, int rowNum,
-                                         List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
-        if (!MeasureLevelCode.IL1.getCode().equals(measureLevelCode)) {
-            return false;
+    private static void addMeasureRowNotAppliedDueToTaskIfNeeded(MeasureUploadRowDto measureRow,
+                                                                 MassUploadValidationCollector out,
+                                                                 String rowTrackingId,
+                                                                 String rowMappingCode) {
+        if (measureRow == null || out.isNotAppliedRow(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, measureRow.getRowNumber())) {
+            return;
         }
-        if (taskRowsContainActFcData(dto) || potentialRowsContainActFcData(dto)) {
-            notAppliedItems.add(notApplied(sheet, rowNum, MassUploadHeader.MEASURE_LEVEL,
-                    MassUploadErrorCode.MEASURE_IL1_ACT_FC_NOT_ALLOWED, measureLevelCode, rowTrackingId, rowMappingCode));
+        String mid = cell(measureRow, MassUploadHeader.MEASURE_ID);
+        String mcode = cell(measureRow, MassUploadHeader.MAPPING_CODE);
+        String field = (mid != null && !mid.isBlank()) ? MassUploadHeader.MEASURE_ID : MassUploadHeader.MAPPING_CODE;
+        String value = (mid != null && !mid.isBlank()) ? mid.trim()
+                : (mcode != null && !mcode.isBlank() ? mcode.trim() : null);
+        out.addNotApplied(notApplied(
+                MassUploadExcelParser.SHEET_MEASURE_UPLOAD,
+                measureRow.getRowNumber(),
+                field,
+                MassUploadErrorCode.MEASURE_ROW_NOT_APPLIED_DUE_TO_TASK_SHEET,
+                value,
+                rowTrackingId,
+                rowMappingCode));
+    }
+
+    /**
+     * IL1·Task 시트: Plan 필드만 허용. Act/FC·Issues & Remarks 금지, No·Action·Plan 일자 필수.
+     */
+    private boolean validateIl1TaskRows(MeasureTaskPotentialDto dto, MassUploadValidationCollector out) {
+        if (dto == null || dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
             return true;
         }
-        return false;
+        boolean ok = true;
+        for (TaskUploadRowDto row : dto.getTaskRows()) {
+            boolean forbidden = false;
+            if (cellTask(row, MassUploadHeader.START) != null) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), MassUploadHeader.START,
+                        MassUploadErrorCode.TASK_IL1_PLAN_ONLY_VIOLATION, cellTask(row, MassUploadHeader.START)));
+                forbidden = true;
+                ok = false;
+            }
+            if (cellTask(row, MassUploadHeader.END) != null) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), MassUploadHeader.END,
+                        MassUploadErrorCode.TASK_IL1_PLAN_ONLY_VIOLATION, cellTask(row, MassUploadHeader.END)));
+                forbidden = true;
+                ok = false;
+            }
+            if (cellTask(row, MassUploadHeader.REMARKS) != null) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), MassUploadHeader.REMARKS,
+                        MassUploadErrorCode.TASK_IL1_PLAN_ONLY_VIOLATION, cellTask(row, MassUploadHeader.REMARKS)));
+                forbidden = true;
+                ok = false;
+            }
+            if (forbidden) {
+                continue;
+            }
+            String missing = firstMissingTaskColumn(row,
+                    MassUploadHeader.TASK_TRACKING_ID,
+                    MassUploadHeader.ACTION,
+                    MassUploadHeader.PLAN_START,
+                    MassUploadHeader.PLAN_END);
+            if (missing != null) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
+                        MassUploadErrorCode.TASK_IL1_REQUIRED_FIELD_MISSING, null));
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    /**
+     * IL2·Task 시트: Issues & Remarks 제외 필수. No·Action·Plan·Act/FC 일자·Task Status.
+     */
+    private boolean validateIl2TaskRows(MeasureTaskPotentialDto dto, MassUploadValidationCollector out) {
+        if (dto == null || dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
+            return true;
+        }
+        boolean ok = true;
+        for (TaskUploadRowDto row : dto.getTaskRows()) {
+            String missing = firstMissingTaskColumn(row,
+                    MassUploadHeader.TASK_TRACKING_ID,
+                    MassUploadHeader.ACTION,
+                    MassUploadHeader.PLAN_START,
+                    MassUploadHeader.PLAN_END,
+                    MassUploadHeader.START,
+                    MassUploadHeader.END,
+                    MassUploadHeader.TASK_STATUS);
+            if (missing != null) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
+                        MassUploadErrorCode.TASK_IL2_REQUIRED_FIELD_MISSING, null));
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private static String firstMissingTaskColumn(TaskUploadRowDto row, String... cols) {
+        for (String col : cols) {
+            if (cellTask(row, col) == null) {
+                return col;
+            }
+        }
+        return null;
     }
 
     /** DB에 등록된 Measure가 이미 IL3 또는 IL4이면 Mass Upload로 수정 불가 → notApplied. */
@@ -937,7 +1110,7 @@ public class MassUploadValidationService {
         return false;
     }
 
-    /** IL0일 때 시트의 Status는 Not Started만 허용. 비어 있으면 통과. */
+    /** IL0일 때 시트의 Status는 필수이며 Not Started만 허용. */
     private static final String STATUS_NOT_STARTED = "Not Started";
 
     private boolean isIl0StatusAllowed(MeasureUploadRowDto measureRow, int rowNum, boolean isIl0,
@@ -947,13 +1120,47 @@ public class MassUploadValidationService {
         }
         String statusCell = cell(measureRow, MassUploadHeader.MEASURE_STATUS);
         if (statusCell == null || statusCell.isBlank()) {
-            return true;
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_STATUS_REQUIRED, null, rowTrackingId, rowMappingCode));
+            return false;
         }
         if (statusCell.trim().equalsIgnoreCase(STATUS_NOT_STARTED)) {
             return true;
         }
         notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
                 MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED, statusCell.trim(), rowTrackingId, rowMappingCode));
+        return false;
+    }
+
+    private static boolean isIl1OrIl2LevelCode(String measureLevelCode) {
+        if (measureLevelCode == null || measureLevelCode.isBlank()) {
+            return false;
+        }
+        return MeasureLevelCode.IL1.getCode().equals(measureLevelCode) || MeasureLevelCode.IL2.getCode().equals(measureLevelCode);
+    }
+
+    /**
+     * IL1·IL2일 때 시트의 Status는 필수이며 Started 또는 Dropped만 허용.
+     * 빈 칸·Not Started(Ready)·그 외 값은 notApplied.
+     */
+    private boolean isIl1OrIl2StatusAllowed(MeasureUploadRowDto measureRow, int rowNum, boolean isIl1OrIl2,
+                                            List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
+        if (!isIl1OrIl2) {
+            return true;
+        }
+        String statusCell = cell(measureRow, MassUploadHeader.MEASURE_STATUS);
+        if (statusCell == null || statusCell.isBlank()) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_STATUS_REQUIRED, null, rowTrackingId, rowMappingCode));
+            return false;
+        }
+        String trimmed = statusCell.trim();
+        if (trimmed.equalsIgnoreCase(ComMeasureStatusCode.START.getName())
+                || trimmed.equalsIgnoreCase(ComMeasureStatusCode.DROP.getName())) {
+            return true;
+        }
+        notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                MassUploadHeader.MEASURE_STATUS, MassUploadErrorCode.MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED, trimmed, rowTrackingId, rowMappingCode));
         return false;
     }
 
@@ -969,40 +1176,6 @@ public class MassUploadValidationService {
             notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
                     MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED, levelCell, rowTrackingId, rowMappingCode));
             return true;
-        }
-        return false;
-    }
-
-    /** 신규 행이 Implementation Level = IL1인데 Task/Potential에 Act/FC 데이터가 있으면 notApplied. */
-    private boolean isIl1AndHasActFcDataForNewRow(MeasureUploadRowDto measureRow, MeasureTaskPotentialDto dto, int rowNum,
-                                                  List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
-        String levelCell = cell(measureRow, MassUploadHeader.MEASURE_LEVEL);
-        MeasureLevelCode level = parseMeasureLevelCode(levelCell);
-        if (level != MeasureLevelCode.IL1) {
-            return false;
-        }
-        return isIl1AndHasActFcData(MeasureLevelCode.IL1.getCode(), dto, MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, notAppliedItems, rowTrackingId, rowMappingCode);
-    }
-
-    /** Task 시트 행 중 Act/FC 컬럼(헤더에 "(Act/FC)" 포함 또는 "Start"/"End")에 값이 있는지. */
-    private static boolean taskRowsContainActFcData(MeasureTaskPotentialDto dto) {
-        if (dto == null || dto.getTaskRows() == null) {
-            return false;
-        }
-        for (TaskUploadRowDto row : dto.getTaskRows()) {
-            if (row.getCells() == null) {
-                continue;
-            }
-            for (Map.Entry<String, String> e : row.getCells().entrySet()) {
-                String key = e.getKey() != null ? e.getKey().trim().toLowerCase() : "";
-                String val = e.getValue();
-                if (val == null || val.isBlank()) {
-                    continue;
-                }
-                if (key.contains("(act/fc)") || "start".equals(key) || "end".equals(key)) {
-                    return true;
-                }
-            }
         }
         return false;
     }
@@ -1036,28 +1209,11 @@ public class MassUploadValidationService {
         return false;
     }
 
-    /** 요청 레벨(IL1 이상)에 필요한 Measure 행 필드만 검사. IL1=기본 필드. IL2+=기본+Description. (Task/Potential은 별도 검사) */
+    /**
+     * 요청 레벨에 §3.5 `필` Measure 행 필드가 모두 있는지. IL0는 Module·Workstream·Initiative·Measure Name 등만(타입·연도 등은 선택).
+     */
     private static boolean hasRequiredMeasureRowFieldsForLevel(MeasureUploadRowDto row, MeasureLevelCode requestedLevel) {
-        if (row == null || requestedLevel == null) {
-            return false;
-        }
-        if (requestedLevel == MeasureLevelCode.IL0) {
-            return true;
-        }
-        boolean hasName = isCellPresent(row, MassUploadHeader.MEASURE_NAME);
-        boolean hasType = isCellPresent(row, MassUploadHeader.MEASURE_TYPE);
-        boolean hasLegal = isCellPresent(row, MassUploadHeader.LEGAL_ENTITY);
-        boolean hasDept = (cellDepartment(row) != null);
-        boolean hasStart = isCellPresent(row, MassUploadHeader.START_YEAR);
-        boolean hasEnd = isCellPresent(row, MassUploadHeader.END_YEAR);
-        boolean hasOwner = isCellPresent(row, MassUploadHeader.MEASURE_OWNER);
-        if (!hasName || !hasType || !hasLegal || !hasDept || !hasStart || !hasEnd || !hasOwner) {
-            return false;
-        }
-        if (requestedLevel.ordinal() >= MeasureLevelCode.IL2.ordinal()) {
-            return isCellPresent(row, MassUploadHeader.DESCRIPTION);
-        }
-        return true;
+        return firstMissingMeasureFieldForSpec(requestedLevel, row) == null;
     }
 
     private static boolean isCellPresent(MeasureUploadRowDto row, String col) {

@@ -41,13 +41,38 @@ public enum MassUploadErrorCode {
     /** 신규 행 또는 IL2+ 필수 필드: 해당 레벨 필수값 미충족 */
     MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING("MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING", "요청한 레벨에 필요한 필수 데이터가 없습니다.", "해당 레벨(IL1/IL2 등)에 필요한 필드를 모두 입력하세요."),
     /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
-    MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Task·Potential에 Act/FC 데이터를 입력할 수 없습니다.", "Plan 데이터만 입력하세요. Act/FC는 IL2 이상에서 입력 가능합니다."),
+    MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Potential에 Plan 외(Actual/Forecast) 데이터를 입력할 수 없습니다.", "Potential은 Plan 컬럼만 사용하세요. Task 규칙은 Task Upload 필수·금지 컬럼(문서 §3.8.2)을 확인하세요."),
+    /** IL1 Task: Act/FC 날짜 또는 Issues & Remarks 입력 불가(Plan만 허용) */
+    TASK_IL1_PLAN_ONLY_VIOLATION("TASK_IL1_PLAN_ONLY_VIOLATION", "IL1에서는 Task에 Start/End date (Act/FC) 또는 Issues & Remarks를 입력할 수 없습니다.", "Plan 관련 컬럼만 입력하세요. Act/FC·Issues & Remarks는 IL2에서 허용됩니다."),
+    /** IL1 Task: 필수 컬럼 누락 */
+    TASK_IL1_REQUIRED_FIELD_MISSING("TASK_IL1_REQUIRED_FIELD_MISSING", "IL1 Task 행에 필수 값이 비어 있습니다.", "No., Action Plan, Start date (Plan), End date (Plan)를 모두 입력하세요."),
+    /** IL2 Task: Issues & Remarks 제외 필수 컬럼 누락 */
+    TASK_IL2_REQUIRED_FIELD_MISSING("TASK_IL2_REQUIRED_FIELD_MISSING", "IL2 Task 행에 필수 값이 비어 있습니다.", "No., Action Plan, Plan·Act/FC 날짜, Task Status를 모두 입력하세요. Issues & Remarks는 선택입니다."),
     /** Mass Upload에서는 IL3, IL4 입력·수정 불가 (시트에 IL3/IL4 입력 불가, DB가 IL3/IL4인 Measure 수정 불가) */
     MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED("MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED", "IL3, IL4는 Mass Upload에서 입력·수정할 수 없습니다.", "Implementation Level은 IL0, IL1, IL2만 입력 가능합니다. DB가 이미 IL3/IL4인 Measure는 수정할 수 없습니다."),
+    /** Measure Upload 시트: Status 셀 미입력(IL0·IL1·IL2 공통) */
+    MEASURE_STATUS_REQUIRED("MEASURE_STATUS_REQUIRED", "Status는 필수입니다.", "Status를 입력하세요."),
     /** IL0 단계에서는 시트의 Status가 Not Started만 허용 */
-    MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하거나 비워두세요."),
+    MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED("MEASURE_IL0_STATUS_MUST_BE_NOT_STARTED", "IL0 단계에서는 Status가 Not Started만 허용됩니다.", "Status를 Not Started로 입력하세요."),
+    /**
+     * @deprecated IL1·IL2 빈 칸은 {@link #MEASURE_STATUS_REQUIRED} 사용. 호환용으로 유지.
+     */
+    @Deprecated
+    MEASURE_IL1_IL2_STATUS_REQUIRED("MEASURE_IL1_IL2_STATUS_REQUIRED", "IL1·IL2 단계에서는 Status가 필수입니다.", "Status에 Started 또는 Dropped를 입력하세요."),
+    /** IL1·IL2 단계에서는 시트의 Status가 Started 또는 Dropped만 허용(Not Started·Completed 등 불가) */
+    MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED("MEASURE_IL1_STATUS_MUST_BE_STARTED_OR_DROPPED", "IL1·IL2 단계에서는 Status가 Started 또는 Dropped만 허용됩니다.", "Not Started 등 허용되지 않은 값은 사용할 수 없습니다. Started 또는 Dropped로 입력하세요."),
     /** IL0 단계에서는 Measure Name이 필수 */
     MEASURE_NAME_REQUIRED_IL0("MEASURE_NAME_REQUIRED_IL0", "IL0 단계에서는 Measure Name이 필수입니다.", "Measure Name을 입력하세요."),
+    /** IL0 단계에서는 §3.5 `×` 컬럼(Frequency, OH Account, Customized, Assumption, Measure Description)에 값을 넣을 수 없음 */
+    MEASURE_IL0_FORBIDDEN_COLUMN_NOT_EMPTY("MEASURE_IL0_FORBIDDEN_COLUMN_NOT_EMPTY", "IL0 단계에서는 해당 컬럼에 값을 입력할 수 없습니다.", "Frequency, OH Account, Customized, Assumption, Measure Description는 비워 두세요."),
+    /** IL0 단계에서는 Task Upload 시트에 데이터 행이 있으면 안 됨 */
+    MEASURE_IL0_TASK_SHEET_NOT_ALLOWED("MEASURE_IL0_TASK_SHEET_NOT_ALLOWED", "IL0 단계에서는 Task Upload 시트에 행을 입력할 수 없습니다.", "Task 시트에서 해당 Measure 행을 제거하세요."),
+    /** IL0 단계에서는 Potential Upload 시트에 데이터 행이 있으면 안 됨 */
+    MEASURE_IL0_POTENTIAL_SHEET_NOT_ALLOWED("MEASURE_IL0_POTENTIAL_SHEET_NOT_ALLOWED", "IL0 단계에서는 Potential Upload 시트에 행을 입력할 수 없습니다.", "Potential 시트에서 해당 Measure 행을 제거하세요."),
+    /** IL0 단계에서 Task·Potential 중 하나라도 행이 있으면 Measure 행도 적용 제외(요약) */
+    MEASURE_IL0_SUBSHEETS_NOT_ALLOWED("MEASURE_IL0_SUBSHEETS_NOT_ALLOWED", "IL0 단계에서는 Task·Potential 시트에 행을 둘 수 없습니다.", "Task·Potential 시트에서 해당 Measure 관련 행을 모두 제거하세요."),
+    /** §3.5 표 기준 Measure Upload 필수(`필`) 컬럼 누락 */
+    MEASURE_REQUIRED_FIELD_MISSING("MEASURE_REQUIRED_FIELD_MISSING", "Measure Upload 필수 필드가 비어 있습니다.", "문서 §3.5 표의 해당 레벨 필수 컬럼을 모두 입력하세요."),
     /** Measure Upload: Department 값이 department 테이블에 없음 */
     DEPARTMENT_INVALID("DEPARTMENT_INVALID", "Department 값이 유효하지 않습니다.", "등록된 Department 이름 또는 영문명을 입력하세요."),
     /** Measure Upload: Measure Type 값이 lookup에 없음 */
@@ -58,10 +83,20 @@ public enum MassUploadErrorCode {
     FREQUENCY_INVALID("FREQUENCY_INVALID", "Frequency 값이 유효하지 않습니다.", "Frequency에 등록된 값을 입력하세요."),
     /** Measure Upload: Customized 값이 lookup에 없음 */
     CUSTOMIZED_INVALID("CUSTOMIZED_INVALID", "Customized 값이 유효하지 않습니다.", "Customized에 등록된 값을 입력하세요."),
-    /** Measure / Potential 시트 간 통화(Currency) 불일치 */
-    MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS("MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS", "Measure Upload와 Potential Upload의 통화(Currency)가 일치하지 않습니다.", "Measure Upload 시트의 Currency와 Potential Upload 시트의 Currency를 동일하게 맞춰주세요."),
-    /** Measure Upload에는 없고 Potential Upload에만 있는 Measure ID의 통화가 DB와 불일치 */
-    MEASURE_CURRENCY_MISMATCH_WITH_DB("MEASURE_CURRENCY_MISMATCH_WITH_DB", "DB의 Measure 통화와 Potential Upload 시트의 통화가 일치하지 않습니다.", "해당 Measure의 통화를 확인하고 Potential Upload 시트의 Currency를 일치시키거나, 다른 Measure ID를 사용하세요."),
+    /** @deprecated Currency는 Potential 시트에만 둠 — {@link #POTENTIAL_CURRENCY_INCONSISTENT_IN_GROUP} 등 사용 */
+    @Deprecated
+    MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS("MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS", "Measure Upload와 Potential Upload의 통화(Currency)가 일치하지 않습니다.", "Potential 시트 그룹 내 통화를 통일하거나, 기존 Measure와 맞춰 주세요."),
+    /**
+     * 기존 Measure의 DB 통화와 Potential 시트 통화 불일치.
+     * Plan Potential(measure_potential_plan)에 데이터가 있으면 변경 불가. 비어 있으면 적용 단계에서 Measure 통화 갱신 가능.
+     */
+    MEASURE_CURRENCY_MISMATCH_WITH_DB("MEASURE_CURRENCY_MISMATCH_WITH_DB", "DB에 저장된 Measure 통화와 Potential 시트의 통화가 일치하지 않습니다.", "통화를 맞추거나, Plan Potential 데이터가 없을 때만 시트 통화로 갱신할 수 있습니다."),
+    /** Potential 행에 Currency가 비어 있음 */
+    POTENTIAL_CURRENCY_REQUIRED("POTENTIAL_CURRENCY_REQUIRED", "Potential Upload 행에 Currency가 필요합니다.", "해당 행에 Currency를 입력하세요."),
+    /** Potential Currency 셀 값을 통화 코드로 해석할 수 없음 */
+    POTENTIAL_CURRENCY_INVALID("POTENTIAL_CURRENCY_INVALID", "Potential Upload의 Currency 값이 유효하지 않습니다.", "KRW, USD 등 지원 통화 형식으로 입력하세요."),
+    /** 같은 Measure 그룹 키 안에서 Potential Currency가 행마다 다름 */
+    POTENTIAL_CURRENCY_INCONSISTENT_IN_GROUP("POTENTIAL_CURRENCY_INCONSISTENT_IN_GROUP", "같은 Measure에 대해 Potential 시트의 Currency가 서로 다릅니다.", "해당 Measure의 모든 Potential 행에 동일한 Currency를 입력하세요."),
     /** Potential: 같은 Measure 내 Account2 텍스트 중복 */
     POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET("POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET", "같은 Measure 내 Account2 텍스트가 중복됩니다.", "같은 Measure 내에서는 Account2 텍스트를 고유하게 입력하거나, 중복 행을 제거하세요."),
     /** Potential: 기존 DB Potential과 같은 Account2 의미 중복 */

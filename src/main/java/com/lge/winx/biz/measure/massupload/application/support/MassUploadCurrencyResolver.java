@@ -1,6 +1,13 @@
 package com.lge.winx.biz.measure.massupload.application.support;
 
+import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
+import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto;
+import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
+
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -9,6 +16,9 @@ import java.util.regex.Pattern;
  * <p>Potential 시트 금액은 통화별 단위로 입력됨: KRW(백만원)=1→100만원, USD(1,000)=1→1,000, EUR(1,000)=1→1,000.</p>
  */
 public final class MassUploadCurrencyResolver {
+
+    /** 시트·DB 모두 통화가 없을 때 {@code node_measure.currency_code} 기본값 */
+    public static final String DEFAULT_MEASURE_CURRENCY_CODE = CurrencyCode.KRW.getCode();
 
     private static final Pattern CODE_PREFIX = Pattern.compile("^([A-Za-z]{3}).*");
 
@@ -41,6 +51,21 @@ public final class MassUploadCurrencyResolver {
     }
 
     /**
+     * 인자 순서대로 첫 non-blank 통화 코드를 쓰고, 모두 없으면 {@link CurrencyCode#KRW}.
+     * <p>예: 시트 파싱값 → DB 기존값 → 기본 통화.</p>
+     */
+    public static String coalesceMeasureCurrency(String... codes) {
+        if (codes != null) {
+            for (String c : codes) {
+                if (c != null && !c.isBlank()) {
+                    return c;
+                }
+            }
+        }
+        return DEFAULT_MEASURE_CURRENCY_CODE;
+    }
+
+    /**
      * Potential 시트 금액 단위 배수. 시트에 입력된 값(1 등)에 곱하면 실제 저장 금액이 됨.
      * <ul>
      *   <li>KRW(백만원): 1 → 1,000,000</li>
@@ -55,14 +80,43 @@ public final class MassUploadCurrencyResolver {
         if (currencyCode == null || currencyCode.isBlank()) {
             return BigDecimal.ONE;
         }
-        switch (currencyCode.toUpperCase()) {
-            case "KRW":
-                return MULTIPLIER_KRW;
-            case "USD":
-            case "EUR":
-                return MULTIPLIER_THOUSAND;
-            default:
-                return BigDecimal.ONE;
+        String upper = currencyCode.trim().toUpperCase();
+        if (CurrencyCode.KRW.getCode().equals(upper)) {
+            return MULTIPLIER_KRW;
         }
+        if (CurrencyCode.USD.getCode().equals(upper) || CurrencyCode.EUR.getCode().equals(upper)) {
+            return MULTIPLIER_THOUSAND;
+        }
+        return BigDecimal.ONE;
+    }
+
+    /**
+     * Potential 시트 행들에서 통화를 하나로 통일해 반환합니다.
+     * 빈 셀·해석 불가·행 간 불일치 시 empty.
+     */
+    public static Optional<String> unifiedCurrencyFromPotentialRows(List<PotentialUploadRowDto> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return Optional.empty();
+        }
+        String first = null;
+        for (PotentialUploadRowDto row : rows) {
+            if (row == null || row.getCells() == null) {
+                return Optional.empty();
+            }
+            String raw = MassUploadCellUtil.getCellValueByHeader(row.getCells(), MassUploadHeader.CURRENCY);
+            if (raw == null || raw.isBlank()) {
+                return Optional.empty();
+            }
+            String code = toCurrencyCode(raw);
+            if (code == null || code.isBlank()) {
+                return Optional.empty();
+            }
+            if (first == null) {
+                first = code;
+            } else if (!first.equalsIgnoreCase(code)) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(first);
     }
 }

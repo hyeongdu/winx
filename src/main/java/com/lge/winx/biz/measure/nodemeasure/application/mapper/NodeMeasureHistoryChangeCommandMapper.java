@@ -93,6 +93,16 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         return c;
     }
 
+    /**
+     * IL2 마사업 적용 완료 후 현재 {@link NodeMeasure} 스냅샷을 이력으로 남길 때 사용.
+     * 필드 변경 여부 플래그는 모두 false(당시 전체 상태 기록).
+     */
+    public static NodeMeasureHistoryChangeCommand fromIl2MassUploadBaseline(NodeMeasure m) {
+        NodeMeasureHistoryChangeCommand c = from(m);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());
+        return c;
+    }
+
     public static NodeMeasureHistoryChangeCommand fromPotentialExecutionSave(NodeMeasure m, String currency) {
         NodeMeasureHistoryChangeCommand c = from(m);
         c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());

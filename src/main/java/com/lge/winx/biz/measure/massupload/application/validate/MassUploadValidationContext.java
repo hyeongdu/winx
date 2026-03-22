@@ -43,10 +43,12 @@ final class MassUploadValidationContext {
     final Set<String> potentialAccount2DuplicateKeyRows;
     final Set<String> potentialYearOutKeyRows;
 
-    // key(Measure ID 또는 mappingCode) → Measure 시트 Currency
+    // key(Measure ID 또는 mappingCode) → Measure 시트 Currency (레거시·참고용)
     final Map<String, String> keyToMeasureCurrency;
-    // key → Potential 시트 Currency 집합
+    // key → Potential 시트 Currency 원문 집합 (레거시·참고용)
     final Map<String, Set<String>> keyToPotentialCurrencies;
+    /** key → Potential 시트에서 정규화된 단일 통화 코드 (시트 단독 검증 통과 시만 존재) */
+    final Map<String, String> keyToUnifiedPotentialCurrency;
     // key → Measure 기간(startYear,endYear)
     final Map<String, int[]> keyToYearRange;
 
@@ -69,6 +71,7 @@ final class MassUploadValidationContext {
 
         this.keyToMeasureCurrency = b.keyToMeasureCurrency;
         this.keyToPotentialCurrencies = b.keyToPotentialCurrencies;
+        this.keyToUnifiedPotentialCurrency = b.keyToUnifiedPotentialCurrency;
         this.keyToYearRange = b.keyToYearRange;
     }
 
@@ -103,6 +106,7 @@ final class MassUploadValidationContext {
 
         Map<String, String> keyToMeasureCurrency = new LinkedHashMap<>();
         Map<String, Set<String>> keyToPotentialCurrencies = new LinkedHashMap<>();
+        Map<String, String> keyToUnifiedPotentialCurrency = new LinkedHashMap<>();
         Map<String, int[]> keyToYearRange = new LinkedHashMap<>();
 
         Builder ohAccountValidCodes(Set<String> v) {
@@ -182,6 +186,11 @@ final class MassUploadValidationContext {
 
         Builder keyToPotentialCurrencies(Map<String, Set<String>> v) {
             this.keyToPotentialCurrencies = v != null ? v : new LinkedHashMap<>();
+            return this;
+        }
+
+        Builder keyToUnifiedPotentialCurrency(Map<String, String> v) {
+            this.keyToUnifiedPotentialCurrency = v != null ? v : new LinkedHashMap<>();
             return this;
         }
 

@@ -26,6 +26,9 @@ public class SaveNodeMeasureTemporaryRequest {
     @Schema(description = "Cost Center 코드")
     private String costCenterCode;
 
+    @Schema(description = "Department 코드. 미입력 시 기존값 유지")
+    private String departmentCode;
+
     @Schema(description = "Measure Owner ID")
     private Long measureOwnerId;
 

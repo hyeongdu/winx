@@ -10,6 +10,7 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,8 +130,7 @@ public class MassUploadExcelParser {
         }
         List<String> headers = new ArrayList<>();
         for (int c = FIRST_COLUMN_INDEX; c < lastCellNum; c++) {
-            Cell cell = headerRow.getCell(c);
-            headers.add(getCellString(cell));
+            headers.add(resolveHeaderText(sheet, HEADER_ROW_INDEX, c));
         }
         log.debug("[MassUpload] sheet[{}] headers(B~)={}", sheetIndex + 1, headers.stream().limit(15).collect(Collectors.joining(", ")) + (headers.size() > 15 ? "..." : ""));
 
@@ -165,6 +165,37 @@ public class MassUploadExcelParser {
         }
         log.debug("[MassUpload] sheet[{}] name='{}' dataRows={}", sheetIndex + 1, actualSheetName, rows.size());
         return rows;
+    }
+
+    /**
+     * 헤더 행 셀 문자열. 값이 비어 있으면(병합으로 본문이 좌상단에만 있는 경우 등)
+     * 해당 좌표가 속한 {@link CellRangeAddress} 의 첫 셀 값을 사용한다.
+     * 그렇지 않으면 Potential 월 합산 로직이 {@code 202601 (Plan)} 형 키를 찾지 못해
+     * {@code col20} 등으로만 매핑되고 연도 금액 합이 0이 될 수 있다.
+     */
+    private String resolveHeaderText(Sheet sheet, int headerRowIndex, int colIndex) {
+        Row row = sheet.getRow(headerRowIndex);
+        if (row == null) {
+            return "";
+        }
+        Cell cell = row.getCell(colIndex);
+        String s = getCellString(cell);
+        if (s != null && !s.isBlank()) {
+            return s.trim();
+        }
+        int n = sheet.getNumMergedRegions();
+        for (int i = 0; i < n; i++) {
+            CellRangeAddress region = sheet.getMergedRegion(i);
+            if (region.isInRange(headerRowIndex, colIndex)) {
+                Row r0 = sheet.getRow(region.getFirstRow());
+                if (r0 == null) {
+                    return "";
+                }
+                Cell c0 = r0.getCell(region.getFirstColumn());
+                return getCellString(c0).trim();
+            }
+        }
+        return "";
     }
 
     /** 셀 값을 문자열로 반환. STRING/NUMERIC/BOOLEAN/FORMULA 처리, null/빈 셀은 "". */

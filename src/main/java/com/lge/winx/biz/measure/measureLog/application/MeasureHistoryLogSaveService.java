@@ -6,11 +6,12 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.ComMeasureLogTypeCode;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,40 @@ public class MeasureHistoryLogSaveService implements MeasureHistoryLogSaveUseCas
         Long historyId = nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, requesterId);
 
         // 4. Measure Log 저장
+        measureLogCommandPort.save(
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                ComMeasureLogTargetCode.MEASURE.getCode(),
+                ComMeasureLogTypeCode.MEASURE_UPDATE_INFO.getCode(),
+                historyId);
+    }
+
+    @Override
+    public void saveMeasureHistoryIfFirstIl2MassUploadBaseline(NodeMeasure measure, String requesterId) {
+        if (measure == null || measure.getId() == null) {
+            log.warn("saveMeasureHistoryIfFirstIl2MassUploadBaseline invalid measure: requesterId={}", requesterId);
+            return;
+        }
+        if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
+            return;
+        }
+        boolean alreadyHasIl2UpdateInfo = nodeMeasureHistoryQueryPort
+                .existsByNodeMeasureIdAndMeasureLevelCodeAndMeasureChangeTypeCode(
+                        measure.getId(),
+                        MeasureLevelCode.IL2.getCode(),
+                        ComMeasureChangeTypeCode.UPDATE_INFO.getCode());
+        if (alreadyHasIl2UpdateInfo) {
+            return;
+        }
+
+        NodeMeasureHistoryChangeCommand historyCommand =
+                NodeMeasureHistoryChangeCommandMapper.fromIl2MassUploadBaseline(measure);
+        int version = nodeMeasureHistoryQueryPort.findMaxVersionByNodeMeasureId(measure.getId())
+                .map(v -> v + 1)
+                .orElse(0);
+        historyCommand.setVersion(version);
+
+        Long historyId = nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, requesterId);
         measureLogCommandPort.save(
                 measure.getId(),
                 measure.getMeasureLevelCode(),

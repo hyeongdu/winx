@@ -17,6 +17,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.lge.winx.common.enums.ComTaskStatusCode.STARTED;
+
 /**
  * 01→02 PLAN 승인 완료 시 task_plan → task → task_history (version 0). measure edit 등에서 재사용.
  */
@@ -51,13 +53,12 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         MeasureTask t = new MeasureTask();
         t.setNodeMeasureId(plan.getNodeMeasureId());
         t.setAction(plan.getAction());
-        t.setTaskStatusCode(plan.getTaskStatusCode());
+        t.setTaskStatusCode(STARTED.getCode()); //start로 변경
         t.setStartDate(plan.getStartDate());
         t.setEndDate(plan.getEndDate());
         t.setPlanStartDate(plan.getStartDate());
         t.setPlanEndDate(plan.getEndDate());
         t.setDiffEndDay(0); // version 0 초기 스냅샷
-        t.setRemarks(plan.getRemarks());
         t.setTrackingId(plan.getTrackingId());
         t.setIsActive(plan.getIsActive());
         t.setRegId(regId);

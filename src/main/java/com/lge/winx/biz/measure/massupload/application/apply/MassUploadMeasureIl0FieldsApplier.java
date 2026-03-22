@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
+import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
@@ -21,7 +22,7 @@ public class MassUploadMeasureIl0FieldsApplier {
 
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
 
-    public void applyTemporaryIl0FromNewMeasureRow(NodeMeasure measure, MeasureUploadRowDto row, ApplyContext ctx, String updId) {
+    public void applyTemporaryIl0FromNewMeasureRow(NodeMeasure measure, MeasureUploadRowDto row, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         Integer startYear = MassUploadApplyCellSupport.parseYear(MassUploadApplyCellSupport.cell(row, MassUploadHeader.START_YEAR));
         Integer endYear = MassUploadApplyCellSupport.parseYear(MassUploadApplyCellSupport.cell(row, MassUploadHeader.END_YEAR));
         String measureTypeCode = MassUploadApplyCellSupport.resolveCodeFromMap(
@@ -30,7 +31,9 @@ public class MassUploadMeasureIl0FieldsApplier {
                 MassUploadApplyCellSupport.cell(row, MassUploadHeader.LEGAL_ENTITY), ctx.getLegalEntityNameEnToCode());
         String departmentCode = MassUploadApplyCellSupport.resolveDepartmentCode(
                 MassUploadApplyCellSupport.cell(row, MassUploadHeader.DEPARTMENT), ctx);
-        String currencyCode = MassUploadCurrencyResolver.toCurrencyCode(MassUploadApplyCellSupport.cell(row, MassUploadHeader.CURRENCY));
+        String sheetCurrency = MassUploadCurrencyResolver.toCurrencyCode(MassUploadApplyCellSupport.cell(row, MassUploadHeader.CURRENCY));
+        String currencyCode = MassUploadCurrencyResolver.unifiedCurrencyFromPotentialRows(dto != null ? dto.getPotentialRows() : null)
+                .orElse(sheetCurrency);
         if (legalEntityCode == null || legalEntityCode.isBlank()) {
             legalEntityCode = LegalEntityCode.NOT_APPLIED.getCode();
         }
@@ -49,7 +52,7 @@ public class MassUploadMeasureIl0FieldsApplier {
         command.setStartYear(startYear);
         command.setEndYear(endYear);
         command.setMeasureTypeCode(measureTypeCode);
-        command.setCurrencyCode(currencyCode != null ? currencyCode : "KRW");
+        command.setCurrencyCode(MassUploadCurrencyResolver.coalesceMeasureCurrency(currencyCode));
         nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
     }
 }

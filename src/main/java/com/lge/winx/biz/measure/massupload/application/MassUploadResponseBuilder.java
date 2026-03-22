@@ -17,7 +17,8 @@ import java.util.stream.Collectors;
 
 /**
  * Mass Upload API 응답 DTO 생성 전담.
- * <p>스펙 6.1 구조(summary, applied, notApplied)에 맞춰 응답 객체만 생성하며, DB/파일 등 다른 책임은 갖지 않는다.</p>
+ * <p>스펙 6.1 기반 구조(summary, applied, notApplied, groupView)에 맞춰 응답 객체만 생성하며, DB/파일 등 다른 책임은 갖지 않는다.
+ * {@code groupView}는 항상 채우며, 그룹이 없으면 {@link MassUploadGroupViewDto#empty()}로 동일 스키마를 유지한다.</p>
  */
 @Component
 public class MassUploadResponseBuilder {
@@ -57,7 +58,7 @@ public class MassUploadResponseBuilder {
                         .count(items.size())
                         .items(items)
                         .build())
-                .groupView(null)
+                .groupView(MassUploadGroupViewDto.empty())
                 .build();
     }
 
@@ -92,7 +93,7 @@ public class MassUploadResponseBuilder {
                         .count(1)
                         .items(List.of(item))
                         .build())
-                .groupView(null)
+                .groupView(MassUploadGroupViewDto.empty())
                 .build();
     }
 
@@ -114,7 +115,7 @@ public class MassUploadResponseBuilder {
                         .count(totalRows)
                         .items(new ArrayList<>())
                         .build())
-                .groupView(null)
+                .groupView(MassUploadGroupViewDto.empty())
                 .build();
     }
 
@@ -129,7 +130,7 @@ public class MassUploadResponseBuilder {
     /**
      * 검증·적용 결과로 스펙 6.1 응답 + 선택적 그룹 뷰(group-v1)를 생성한다.
      *
-     * @param groupView 그룹 단위 응답; null이면 행 단위만 채움
+     * @param groupView 실제 그룹 뷰; null이면 {@link MassUploadGroupViewDto#empty()}로 대체. null이 아닐 때만 미적용 상세를 {@code groupView}에만 두고 {@code notApplied.items}는 비운다(건수는 유지).
      */
     public MassUploadResponseDto buildFromValidationResult(int totalRows,
                                                            List<MassUploadAppliedItemDto> appliedItems,
@@ -137,6 +138,9 @@ public class MassUploadResponseBuilder {
                                                            MassUploadGroupViewDto groupView) {
         int appliedCount = appliedItems != null ? appliedItems.size() : 0;
         int notAppliedCount = notAppliedItems != null ? notAppliedItems.size() : 0;
+        MassUploadGroupViewDto resolvedGroupView = groupView != null ? groupView : MassUploadGroupViewDto.empty();
+        List<MassUploadNotAppliedItemDto> notAppliedRows =
+                groupView != null ? List.of() : (notAppliedItems != null ? notAppliedItems : new ArrayList<>());
         return MassUploadResponseDto.builder()
                 .summary(MassUploadSummaryDto.builder()
                         .totalRows(totalRows)
@@ -149,9 +153,9 @@ public class MassUploadResponseBuilder {
                         .build())
                 .notApplied(MassUploadNotAppliedDto.builder()
                         .count(notAppliedCount)
-                        .items(notAppliedItems != null ? notAppliedItems : new ArrayList<>())
+                        .items(notAppliedRows)
                         .build())
-                .groupView(groupView)
+                .groupView(resolvedGroupView)
                 .build();
     }
 
@@ -161,7 +165,7 @@ public class MassUploadResponseBuilder {
                 .summary(MassUploadSummaryDto.builder().totalRows(0).appliedCount(0).notAppliedCount(0).build())
                 .applied(emptyApplied())
                 .notApplied(MassUploadNotAppliedDto.builder().count(0).items(Collections.emptyList()).build())
-                .groupView(null)
+                .groupView(MassUploadGroupViewDto.empty())
                 .build();
     }
 

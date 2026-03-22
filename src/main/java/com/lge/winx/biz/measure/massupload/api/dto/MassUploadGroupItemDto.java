@@ -18,20 +18,20 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(description = "Measure 그룹 1건")
+@JsonInclude(JsonInclude.Include.ALWAYS)
+@Schema(description = "Measure 그룹 1건 (필드 고정 스키마, 미사용 값은 null)")
 public class MassUploadGroupItemDto {
 
-    @Schema(description = "node_measure.tracking_id (문자열 식별자)")
+    @Schema(description = "node_measure.tracking_id (문자열 식별자). 없으면 null")
     private String trackingId;
 
-    @Schema(description = "node_measure.id (DB PK). 다른 API의 measureId(Long)와 동일")
+    @Schema(description = "node_measure.id (DB PK). 다른 API의 measureId(Long)와 동일. 없으면 null")
     private Long nodeMeasureId;
 
-    @Schema(description = "Mapping Code (신규·식별용)")
+    @Schema(description = "Mapping Code (신규·식별용). 없으면 null")
     private String mappingCode;
 
-    @Schema(description = "표시명")
+    @Schema(description = "표시명. 없으면 null")
     private String measureName;
 
     @Schema(description = "CREATE | MODIFY")

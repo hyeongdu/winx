@@ -26,4 +26,11 @@ public class NodeMeasureHistoryQueryAdapter implements NodeMeasureHistoryQueryPo
     public List<NodeMeasureHistory> findByIdIn(List<Long> ids) {
         return nodeMeasureHistoryRepository.findAllById(ids);
     }
+
+    @Override
+    public boolean existsByNodeMeasureIdAndMeasureLevelCodeAndMeasureChangeTypeCode(
+            Long nodeMeasureId, String measureLevelCode, String measureChangeTypeCode) {
+        return nodeMeasureHistoryRepository.existsByNodeMeasureIdAndMeasureLevelCodeAndMeasureChangeTypeCode(
+                nodeMeasureId, measureLevelCode, measureChangeTypeCode);
+    }
 }

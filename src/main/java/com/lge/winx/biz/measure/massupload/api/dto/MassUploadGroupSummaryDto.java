@@ -16,8 +16,8 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(description = "그룹 단위 집계 (그룹 개수 기준)")
+@JsonInclude(JsonInclude.Include.ALWAYS)
+@Schema(description = "그룹 단위 집계 (그룹 개수 기준, 필드 고정 스키마)")
 public class MassUploadGroupSummaryDto {
 
     @Schema(description = "이번 요청에서 식별된 전체 그룹 수")

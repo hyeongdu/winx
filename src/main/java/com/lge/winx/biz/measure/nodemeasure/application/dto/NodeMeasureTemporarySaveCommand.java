@@ -33,6 +33,7 @@ public class NodeMeasureTemporarySaveCommand {
         command.setName(request.getName());
         command.setLegalEntityCode(request.getLegalEntityCode());
         command.setCostCenterCode(request.getCostCenterCode());
+        command.setDepartmentCode(request.getDepartmentCode());
         command.setMeasureOwnerId(request.getMeasureOwnerId());
         command.setStartYear(request.getStartYear());
         command.setEndYear(request.getEndYear());
