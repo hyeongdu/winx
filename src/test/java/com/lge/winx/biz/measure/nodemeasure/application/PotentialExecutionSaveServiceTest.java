@@ -12,7 +12,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionReques
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
-import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measureLog.application.component.PotentialHistoryRecorder;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -55,7 +55,7 @@ class PotentialExecutionSaveServiceTest {
         private NodeMeasureQueryPort nodeMeasureQueryPort;
 
         @Mock
-        private PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
+        private PotentialHistoryRecorder potentialHistoryRecorder;
 
         @InjectMocks
         private PotentialExecutionSaveService potentialExecutionSaveService;
@@ -78,6 +78,9 @@ class PotentialExecutionSaveServiceTest {
                 mockNow = LocalDateTime.of(2024, 1, 1, 12, 0);
                 mockAppClock = mockStatic(AppClock.class);
                 mockAppClock.when(AppClock::nowDateTime).thenReturn(mockNow);
+
+                when(potentialHistoryRecorder.openVersion(anyLong()))
+                                .thenReturn(0);
         }
 
         @AfterEach
@@ -125,14 +128,15 @@ class PotentialExecutionSaveServiceTest {
 
                 // then
                 // 2. History & Log Usecase 호출 검사
-                verify(potentialHistoryLogSaveUseCase).savePotentialHistoryAndLog(
+                verify(potentialHistoryRecorder).recordFromRequest(
+                                eq(0),
                                 any(),
                                 any(),
                                 any(SavePotentialExecutionItemRequest.class),
                                 any(),
                                 any(),
                                 any(),
-                                eq(true)); // isNew = true
+                                eq(true));
         }
 
         @Test
@@ -177,14 +181,15 @@ class PotentialExecutionSaveServiceTest {
 
                 // then
                 // 2. History & Log Usecase 호출 검사
-                verify(potentialHistoryLogSaveUseCase).savePotentialHistoryAndLog(
+                verify(potentialHistoryRecorder).recordFromRequest(
+                                eq(0),
                                 any(),
                                 any(),
                                 any(SavePotentialExecutionItemRequest.class),
                                 any(),
                                 any(),
                                 any(),
-                                eq(false)); // isNew = false
+                                eq(false));
         }
 
         // ── soft-delete 테스트 ────────────────────────────────────────────────────
@@ -246,12 +251,12 @@ class PotentialExecutionSaveServiceTest {
                 assertThat(deactivated.getUpdDtm()).isEqualTo(mockNow);
 
                 // then - potential2에 대해 삭제 이력 1번 호출 (detail 리스트 전달)
-                verify(potentialHistoryLogSaveUseCase, times(1)).savePotentialDeletionHistoryAndLog(
-                                Mockito.eq(potential2), Mockito.eq(List.of(detail2)), Mockito.eq(measure),
+                verify(potentialHistoryRecorder, times(1)).recordDeletion(
+                                eq(0), Mockito.eq(potential2), Mockito.eq(List.of(detail2)), Mockito.eq(measure),
                                 Mockito.eq("user1"), Mockito.eq(mockNow));
                 // potential1은 삭제 이력 없음
-                verify(potentialHistoryLogSaveUseCase, never()).savePotentialDeletionHistoryAndLog(
-                                Mockito.eq(potential1), any(), any(), any(), any());
+                verify(potentialHistoryRecorder, never()).recordDeletion(
+                                anyInt(), Mockito.eq(potential1), any(), any(), any(), any());
         }
 
         @Test
@@ -303,8 +308,8 @@ class PotentialExecutionSaveServiceTest {
                 potentialExecutionSaveService.savePotentials(request);
 
                 // then - 기존 potential soft-delete (detail 리스트 전달)
-                verify(potentialHistoryLogSaveUseCase, times(1)).savePotentialDeletionHistoryAndLog(
-                                Mockito.eq(existingPotential), Mockito.eq(List.of(lastDetail)), Mockito.eq(measure),
+                verify(potentialHistoryRecorder, times(1)).recordDeletion(
+                                eq(0), Mockito.eq(existingPotential), Mockito.eq(List.of(lastDetail)), Mockito.eq(measure),
                                 Mockito.eq("user1"), Mockito.eq(mockNow));
         }
 
@@ -353,8 +358,8 @@ class PotentialExecutionSaveServiceTest {
 
                 // then - soft-delete 없음
                 verify(measurePotentialQueryPort, never()).save(any());
-                verify(potentialHistoryLogSaveUseCase, never()).savePotentialDeletionHistoryAndLog(
-                                any(), any(), any(), any(), any());
+                verify(potentialHistoryRecorder, never()).recordDeletion(
+                                anyInt(), any(), any(), any(), any(), any());
         }
 
         @Test
@@ -405,7 +410,8 @@ class PotentialExecutionSaveServiceTest {
                 potentialExecutionSaveService.savePotentials(request);
 
                 // then - detail 2개가 모두 포함된 리스트로 이력 호출
-                verify(potentialHistoryLogSaveUseCase, times(1)).savePotentialDeletionHistoryAndLog(
+                verify(potentialHistoryRecorder, times(1)).recordDeletion(
+                                eq(0),
                                 Mockito.eq(deletedPotential),
                                 Mockito.eq(List.of(detail2024, detail2025)),
                                 Mockito.eq(measure),

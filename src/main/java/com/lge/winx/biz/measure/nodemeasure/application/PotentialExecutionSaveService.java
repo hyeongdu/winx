@@ -4,7 +4,7 @@ import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
-import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measureLog.application.component.PotentialHistoryRecorder;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -39,7 +39,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
-        private final PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
+        private final PotentialHistoryRecorder potentialHistoryRecorder;
 
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -72,12 +72,14 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .stream()
                                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
 
+                int historyVersion = potentialHistoryRecorder.openVersion(nodeMeasureId);
+
                 for (SavePotentialExecutionItemRequest item : request.getPotentials()) {
                         if (item.getId() == null) {
-                                createPotentialExecution(measure, item, userId, now);
+                                createPotentialExecution(measure, item, userId, now, historyVersion);
                         } else {
                                 MeasurePotential potential = getValidPotential(potentialMap, item.getId());
-                                processPotentialExecution(potential, measure, item, userId, now);
+                                processPotentialExecution(potential, measure, item, userId, now, historyVersion);
                         }
                 }
 
@@ -88,7 +90,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .collect(Collectors.toSet());
 
                 // 삭제 처리
-                deactivateMissingPotentials(potentialMap, requestPotentialIds, measure, userId, now);
+                deactivateMissingPotentials(potentialMap, requestPotentialIds, measure, userId, now, historyVersion);
         }
 
         /** 요청에 없는 기존 활성 Potential을 soft-delete하고 삭제 이력을 기록한다. */
@@ -97,7 +99,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         Set<Long> requestPotentialIds,
                         NodeMeasure measure,
                         String userId,
-                        LocalDateTime now) {
+                        LocalDateTime now,
+                        int historyVersion) {
 
                 List<MeasurePotential> deleteTargets = potentialMap.values().stream()
                                 .filter(p -> !requestPotentialIds.contains(p.getId()))
@@ -123,7 +126,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                         List<MeasurePotentialDetail> lastDetails =
                                         detailsByPotentialId.getOrDefault(potential.getId(), List.of());
-                        potentialHistoryLogSaveUseCase.savePotentialDeletionHistoryAndLog(
+                        potentialHistoryRecorder.recordDeletion(
+                                        historyVersion,
                                         potential, lastDetails, measure, userId, now);
                 }
         }
@@ -146,7 +150,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
         private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
                         String userId,
-                        LocalDateTime now) {
+                        LocalDateTime now,
+                        int historyVersion) {
                 // 1. MeasurePotential 신규 생성
                 MeasurePotential potential = new MeasurePotential();
                 potential.setNodeMeasureId(measure.getId());
@@ -191,8 +196,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 item.setDetailId(savedDetail.getId());
 
                 // 3. History 및 MeasureLog 저장 (신규)
-                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                                savedPotential, null, item, measure, userId, now, true);
+                potentialHistoryRecorder.recordFromRequest(
+                                historyVersion, savedPotential, null, item, measure, userId, now, true);
         }
 
         private void processPotentialExecution(
@@ -200,7 +205,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         NodeMeasure measure,
                         SavePotentialExecutionItemRequest item,
                         String userId,
-                        LocalDateTime now) {
+                        LocalDateTime now,
+                        int historyVersion) {
 
                 List<MeasurePotentialDetail> originalDetails = measurePotentialDetailQueryPort
                                 .findByMeasurePotentialId(potential.getId());
@@ -215,8 +221,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 log.info("potential:{}, originalDetail:{}, item:{}, measure:{}, userId:{}, now:{}, false:{}",
                          potential, originalDetail, item, measure, userId, now, false);
                 // History 및 MeasureLog 적재 역할 이관
-                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                                potential, originalDetail, item, measure, userId, now, false);
+                potentialHistoryRecorder.recordFromRequest(
+                                historyVersion, potential, originalDetail, item, measure, userId, now, false);
         }
 
         private MeasurePotential getValidPotential(Map<Long, MeasurePotential> map, Long id) {

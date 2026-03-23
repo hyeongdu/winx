@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.potential.application;
 
+import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
@@ -15,7 +16,6 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCo
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
@@ -49,7 +49,7 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
-    private final MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
+    private final MeasurePotentialHistoryVersionResolver measurePotentialHistoryVersionResolver;
     private final MeasurePotentialHistoryCommandPort measurePotentialHistoryCommandPort;
     private final MeasurePotentialDetailHistoryCommandPort measurePotentialDetailHistoryCommandPort;
     private final MeasurePotentialHistoryMapper measurePotentialHistoryMapper;
@@ -100,18 +100,14 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
         Map<Long, List<MeasurePotentialDetail>> detailsByPotentialId = allDetails.stream()
                 .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
 
+        int version = measurePotentialHistoryVersionResolver.nextVersionForMeasure(nodeMeasureId);
+
         // 8. potential 단위 루프: detail 업데이트 + 이력 저장 + MeasureLog
         for (MeasurePotential potential : potentials) {
             List<MeasurePotentialDetail> details = detailsByPotentialId.getOrDefault(potential.getId(), List.of());
             if (details.isEmpty()) {
                 continue;
             }
-
-            // 8-1. 버전 채번: 기존 최대 버전 + 1, 이력이 없으면 1
-            int version = measurePotentialHistoryQueryPort
-                    .findMaxVersionByMeasurePotentialId(potential.getId())
-                    .map(v -> v + 1)
-                    .orElse(1);
 
             // 8-2. potential history 헤더 저장 (changeTypeCode = UPDATE)
             MeasurePotentialHistoryCreateCommand headerCommand = MeasurePotentialHistoryCreateCommand.builder()

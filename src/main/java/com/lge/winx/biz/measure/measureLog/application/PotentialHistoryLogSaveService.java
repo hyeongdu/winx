@@ -12,7 +12,6 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.mapper.MeasurePotentialHistoryMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
@@ -29,7 +28,6 @@ import java.time.LocalDateTime;
 @Transactional
 public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUseCase {
 
-    private final MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
     private final MeasurePotentialHistoryCommandPort measurePotentialHistoryCommandPort;
     private final MeasurePotentialDetailHistoryCommandPort measurePotentialDetailHistoryCommandPort;
     private final MeasureLogCommandPort measureLogCommandPort;
@@ -43,32 +41,25 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             NodeMeasure measure,
             String requesterId,
             LocalDateTime now,
-            boolean isNew) {
+            boolean isNew,
+            int version) {
 
-        int version = 1;
         String changeTypeCode = ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode();
         String logTypeCode = ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode();
 
         if (!isNew) {
-            version = measurePotentialHistoryQueryPort
-                    .findMaxVersionByMeasurePotentialId(potential.getId())
-                    .map(v -> v + 1)
-                    .orElse(0);
             changeTypeCode = ComPotentialChangeTypeCode.UPDATE.getCode();
             logTypeCode = ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode();
         }
 
-        // 1. History 엔티티 생성을 위한 Command 조립
         MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
                 potential, originalDetail, itemRequest, version, requesterId, now);
 
         MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
         history.setPotentialChangeTypeCode(changeTypeCode);
 
-        // 2. 부모 History DB 저장
         MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
 
-        // 3. 자식 Detail History DB 저장 (월별 금액 내역)
         MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = command.getDetail();
         if (detailCmd != null) {
             MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
@@ -76,7 +67,6 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             measurePotentialDetailHistoryCommandPort.save(detailHistory);
         }
 
-        // 4. MeasureLog 저장 (TargetCode=POTENTIAL 등)
         measureLogCommandPort.save(
                 measure.getId(),
                 measure.getMeasureLevelCode(),
@@ -93,17 +83,13 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             NodeMeasure measure,
             String requesterId,
             LocalDateTime now,
-            boolean isNew) {
+            boolean isNew,
+            int version) {
 
-        int version = 1;
         String changeTypeCode = ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode();
         String logTypeCode = ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode();
 
         if (!isNew) {
-            version = measurePotentialHistoryQueryPort
-                    .findMaxVersionByMeasurePotentialId(potential.getId())
-                    .map(v -> v + 1)
-                    .orElse(0);
             changeTypeCode = ComPotentialChangeTypeCode.UPDATE.getCode();
             logTypeCode = ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode();
         }
@@ -137,25 +123,17 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             java.util.List<MeasurePotentialDetail> lastDetails,
             NodeMeasure measure,
             String requesterId,
-            LocalDateTime now) {
+            LocalDateTime now,
+            int version) {
 
-        // 1. Version 채번
-        int version = measurePotentialHistoryQueryPort
-                .findMaxVersionByMeasurePotentialId(potential.getId())
-                .map(v -> v + 1)
-                .orElse(0);
-
-        // 2. parent History 1건 생성 (detail 없이 potential 기준)
         MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
                 potential, (MeasurePotentialDetail) null, (MeasurePotentialDetail) null, version, requesterId, now);
 
         MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
         history.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
 
-        // 3. parent 이력 저장
         MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
 
-        // 4. detail 이력 저장 - detail 건수만큼 각각 기록
         if (lastDetails != null) {
             for (MeasurePotentialDetail detail : lastDetails) {
                 MeasurePotentialHistoryCreateCommand detailCommand = MeasurePotentialHistoryCreateCommand.of(
@@ -169,7 +147,6 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             }
         }
 
-        // 5. 공통 로그 기록 - POTENTIAL_DELETE (potential 1건당 1번)
         measureLogCommandPort.save(
                 measure.getId(),
                 measure.getMeasureLevelCode(),
