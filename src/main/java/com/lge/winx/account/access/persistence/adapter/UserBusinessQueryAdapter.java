@@ -26,7 +26,14 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
     @Override
     public Optional<String> findRoleCode(Long userId, Long businessId) {
         List<String> roleCodes = userAuthorityAccessRepository.findActiveRoleCodesByUserIdAndBusinessId(userId, businessId);
-        return resolveSingleRoleCode(userId, businessId, roleCodes);
+        Optional<String> resolvedRoleCode = resolveSingleRoleCode(userId, businessId, roleCodes);
+        if (resolvedRoleCode.isPresent()) {
+            return resolvedRoleCode;
+        }
+        if (isSystemAdmin(userId)) {
+            return Optional.of("06");
+        }
+        return Optional.empty();
     }
 
     @Override
