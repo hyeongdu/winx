@@ -53,8 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (path.startsWith("/v1/users/login") ||
                 path.startsWith("/v1/users/refresh") ||
                 path.startsWith("/v1/health") ||
-                path.startsWith("/v2/users/login") ||
-                path.startsWith("/")) {
+                path.startsWith("/v2/users/login")) {
             log.debug("[JwtAuthenticationFilter] Skipping authentication for public endpoint: {}", path);
             filterChain.doFilter(request, response);
             return;
