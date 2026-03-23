@@ -1,0 +1,36 @@
+package com.lge.winx.biz.measure.nodemeasure.application;
+
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequest;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
+import org.springframework.stereotype.Component;
+
+/**
+ * Measure 기간(startYear/endYear) 검증 공통 컴포넌트.
+ */
+@Component
+public class NodeMeasurePeriodValidationComponent {
+
+    /**
+     * IL0 제외 레벨에서 startYear 수정 금지.
+     */
+    public void validateStartYearNotChangedForNonIL0(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        Integer requestStartYear = request.getStartYear();
+        Integer measureStartYear = measure.getStartYear();
+        if (requestStartYear != null && measureStartYear != null && !requestStartYear.equals(measureStartYear)) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    /**
+     * IL2 이상에서 endYear 축소 금지.
+     */
+    public void validateEndYearNotReducedForIL2OrAbove(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        Integer requestEndYear = request.getEndYear();
+        Integer measureEndYear = measure.getEndYear();
+        if (requestEndYear != null && measureEndYear != null && requestEndYear < measureEndYear) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+    }
+}

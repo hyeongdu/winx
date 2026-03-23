@@ -18,11 +18,21 @@ import com.lge.winx.biz.syslog.application.port.ProcessTemporarySaveSystemLogUse
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskPlanQueryPort;
+import com.lge.winx.biz.measure.task.application.port.MeasureTaskPlanCommandPort;
+import com.lge.winx.biz.measure.task.application.dto.TaskPlanSaveCommand;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskPlan;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
+import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -55,6 +65,12 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     private final NodeContextQueryPort nodeContextQueryPort;
     private final ProcessTemporarySaveSystemLogUseCase processTemporarySaveSystemLogUseCase;
     private final UserBusinessQueryPort userBusinessQueryPort;
+    private final NodeMeasurePeriodValidationComponent nodeMeasurePeriodValidationComponent;
+    private final MeasureTaskPlanQueryPort measureTaskPlanQueryPort;
+    private final MeasureTaskPlanCommandPort measureTaskPlanCommandPort;
+    private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
+    private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
+    private final MeasurePotentialPlanCommandPort measurePotentialPlanCommandPort;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryRequest request) {
@@ -66,13 +82,11 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         validateTemporarySavePermissionByLevel(measure);
 
         // 레벨에 따라 분기: IL0 / IL1 / IL2 이상
-        if (MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode())) {
-            return executeForIL0(request, measure, updId);
-        }
-        if (MeasureLevelCode.IL1.getCode().equals(measure.getMeasureLevelCode())) {
-            return executeForIL1(request, measure, updId);
-        }
-        return executeForIL2OrAbove(request, measure, updId);
+        return switch (MeasureLevelCode.fromCode(measure.getMeasureLevelCode())) {
+            case IL0 -> executeForIL0(request, measure, updId);
+            case IL1 -> executeForIL1(request, measure, updId);
+            default -> executeForIL2OrAbove(request, measure, updId);
+        };
     }
 
     /** IL0 전용: 필수값 검증 없음, period 요청값 반영. 공통 저장 후 SysLog 미저장. */
@@ -85,15 +99,18 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     /** IL1 전용: 전체 필수값 검증, period 요청값 그대로 반영. 공통 저장 후 SysLog 미저장. */
     private Long executeForIL1(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
         validateAllDataRequiredForIL0Request(request);
+        nodeMeasurePeriodValidationComponent.validateStartYearNotChangedForNonIL0(request, measure);
         Long initiativeId = resolveInitiativeId(request, measure);
         applyTemporarySave(request, measure, initiativeId, PeriodPolicy.FROM_REQUEST, updId);
+        applyIL1EndYearReductionSideEffectsIfNeeded(request, measure, updId);
         return request.getMeasureId();
     }
 
     /** IL2 이상 전용: 전체 필수값 검증, startYear 고정 + endYear 확장만 허용. 공통 저장 후 Process(02) 임시저장 SysLog 저장. */
     private Long executeForIL2OrAbove(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
         validateAllDataRequiredForIL0Request(request);
-        validateEndYearNotReduced(request, measure);
+        nodeMeasurePeriodValidationComponent.validateStartYearNotChangedForNonIL0(request, measure);
+        nodeMeasurePeriodValidationComponent.validateEndYearNotReducedForIL2OrAbove(request, measure);
         Long initiativeId = resolveInitiativeId(request, measure);
         applyTemporarySave(request, measure, initiativeId, PeriodPolicy.IL2_EXTEND_ONLY, updId);
         saveTemporarySaveSysLogIfNeeded(measure.getMeasureLevelCode(), measure.getNodeBusinessId(), request.getMeasureId());
@@ -146,15 +163,6 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             }
         }
         throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
-    }
-
-    /** IL2 이상: endYear 축소 불가. 요청 endYear가 measure 기존 endYear보다 작으면 INVALID_REQUEST */
-    private void validateEndYearNotReduced(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
-        Integer requestEndYear = request.getEndYear();
-        Integer measureEndYear = measure.getEndYear();
-        if (requestEndYear != null && measureEndYear != null && requestEndYear < measureEndYear) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
-        }
     }
 
     /** IL1 이상일 때만: 요청 필드 전체 필수. 하나라도 비어 있으면 INVALID_REQUEST */
@@ -271,6 +279,58 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         historyCommand.setIsChangedNodeModuleId(!Objects.equals(fromNodeModuleId, toNodeModuleId));
         historyCommand.setIsChangedNodeInitiativeId(true);
         nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, updId);
+    }
+
+    /**
+     * IL1에서 endYear 축소 시 후처리:
+     * 1) task plan endDate 전체 null 처리
+     * 2) potential plan detail 중 축소로 제외된 연도(year > requestEndYear) 삭제
+     */
+    private void applyIL1EndYearReductionSideEffectsIfNeeded(
+            SaveNodeMeasureTemporaryRequest request,
+            NodeMeasure measure,
+            String updId) {
+        Integer requestEndYear = request.getEndYear();
+        Integer measureEndYear = measure.getEndYear();
+        if (requestEndYear == null || measureEndYear == null || requestEndYear >= measureEndYear) {
+            return;
+        }
+        clearTaskPlanEndDates(request.getMeasureId(), updId);
+        deletePotentialPlanDetailsBeyondEndYear(request.getMeasureId(), requestEndYear);
+    }
+
+    /** 해당 measure의 task plan 종료일을 모두 null로 초기화 */
+    private void clearTaskPlanEndDates(Long measureId, String updId) {
+        List<MeasureTaskPlan> plans = measureTaskPlanQueryPort.findByNodeMeasureId(measureId);
+        for (MeasureTaskPlan plan : plans) {
+            if (plan.getEndDate() == null) {
+                continue;
+            }
+            TaskPlanSaveCommand cmd = new TaskPlanSaveCommand();
+            cmd.setTaskPlanId(plan.getId());
+            cmd.setName(plan.getAction());
+            cmd.setTaskStatusCode(plan.getTaskStatusCode());
+            cmd.setStartDate(plan.getStartDate());
+            cmd.setEndDate(null);
+            cmd.setRemarks(plan.getRemarks());
+            cmd.setTrackingId(plan.getTrackingId());
+            measureTaskPlanCommandPort.updatePlan(plan.getId(), cmd, updId);
+        }
+    }
+
+    /** 해당 measure의 potential plan detail 중 requestEndYear 초과 연도 데이터를 삭제 */
+    private void deletePotentialPlanDetailsBeyondEndYear(Long measureId, Integer requestEndYear) {
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findByNodeMeasureId(measureId);
+        if (plans.isEmpty()) {
+            return;
+        }
+        List<Long> planIds = plans.stream().map(MeasurePotentialPlan::getId).toList();
+        List<MeasurePotentialPlanDetail> details = measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(planIds);
+        for (MeasurePotentialPlanDetail detail : details) {
+            if (detail.getYear() != null && detail.getYear() > requestEndYear) {
+                measurePotentialPlanCommandPort.deleteDetail(detail.getId());
+            }
+        }
     }
 
     /** IL2 이상이고 businessId가 있을 때만 Process(02) 임시저장 SysLog 저장. detail = IDENTIFICATION */

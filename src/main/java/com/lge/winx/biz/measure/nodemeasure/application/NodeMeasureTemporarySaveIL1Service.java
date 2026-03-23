@@ -9,6 +9,8 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeS
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateSnapshot;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureIL1TemporarySaveHistoryLogUseCase;
+import com.lge.winx.biz.measure.potential.application.port.PotentialCurrencyChangeUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
@@ -72,8 +74,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final UserBusinessQueryPort userBusinessQueryPort;
     private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
     private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
-    // TODO : 활성화 예정
-    //private final PotentialCurrencyChangeUseCase potentialCurrencyChangeUseCase;
+    private final MeasureIL1TemporarySaveHistoryLogUseCase measureIL1TemporarySaveHistoryLogUseCase;
+    private final PotentialCurrencyChangeUseCase potentialCurrencyChangeUseCase;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
@@ -369,8 +371,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 request.getAssumptionOfMeasure(),
                 changeFlags.isChangedFrequency(), changeFlags.isChangedCustomized(), changeFlags.isChangedDescription(),
                 changeFlags.isChangedAssumption());
-        // TODO : 개발 완료 시, 활성화 예정
-        //measureIL1TemporarySaveHistoryLogUseCase.recordTemporarySaveChange(historyLogCommand);
+        measureIL1TemporarySaveHistoryLogUseCase.recordTemporarySaveChange(historyLogCommand);
     }
 
     /** IL2 임시저장 이력·로그용 Command 생성 (4개 필드 적용값 + 변경 플래그) */
