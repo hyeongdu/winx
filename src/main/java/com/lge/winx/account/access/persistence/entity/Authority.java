@@ -32,6 +32,9 @@ public class Authority {
     @Column(name = "RESPONSIBILITY_OPTION_CODE", length = 30, nullable = false)
     private String responsibilityOptionCode;
 
+    @Column(name = "ROLE_CODE", length = 50)
+    private String roleCode;
+
     @Column(name = "RESPONSIBILITY_NAME", length = 300)
     private String responsibilityName;
 
