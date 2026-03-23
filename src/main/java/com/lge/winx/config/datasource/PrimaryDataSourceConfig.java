@@ -1,5 +1,7 @@
 package com.lge.winx.config.datasource;
 
+import java.util.HashMap;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
@@ -62,6 +64,11 @@ public class PrimaryDataSourceConfig {
     public LocalContainerEntityManagerFactoryBean primaryEntityManagerFactory(
             EntityManagerFactoryBuilder builder,
             @Qualifier("primaryDataSource") DataSource dataSource) {
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("hibernate.physical_naming_strategy",
+                "org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl");
+        properties.put("hibernate.globally_quoted_identifiers", true);
+
         return builder
                 .dataSource(dataSource)
                 .packages(
@@ -74,6 +81,7 @@ public class PrimaryDataSourceConfig {
                         "com.lge.winx.fx",
                         "com.lge.winx.attachment"
                 )
+                .properties(properties)
                 .persistenceUnit("primary")
                 .build();
     }
