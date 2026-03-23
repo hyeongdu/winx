@@ -44,7 +44,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     private final UserQueryPort userQueryPort;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
 
-    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm");
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode");
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {

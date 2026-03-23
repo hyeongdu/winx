@@ -10,53 +10,31 @@ import lombok.Getter;
 @Getter
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(description = "Cost Structure 계정별 그룹 행 (소계 포함)")
+@Schema(description = "Cost Structure account2(중분류) 그룹 행 (소계 포함)")
 public class CostStructureAccountRowResponse {
 
-    @Schema(description = "계정 코드", example = "AC001")
+    @Schema(description = "account2 코드 (중분류)", example = "AC0101")
     private String accountCode;
 
-    @Schema(description = "계정명", example = "지급수수료(고정)")
+    @Schema(description = "account2 명칭 (중분류)", example = "지급수수료(고정)")
     private String accountName;
 
-    @Schema(description = "계정 소계 - 연도 합계")
+    // ── PLAN / ACTFC 단일 소계 ───────────────────────────────────────────
+    @Schema(description = "account2 소계 - 연도 합계")
     private BigDecimal totalAmount;
 
-    // ── 월별 (MONTHLY) ──────────────────────────────────────────────────
-    @Schema(description = "1월")
-    private BigDecimal amountJan;
-    @Schema(description = "2월")
-    private BigDecimal amountFeb;
-    @Schema(description = "3월")
-    private BigDecimal amountMar;
-    @Schema(description = "4월")
-    private BigDecimal amountApr;
-    @Schema(description = "5월")
-    private BigDecimal amountMay;
-    @Schema(description = "6월")
-    private BigDecimal amountJun;
-    @Schema(description = "7월")
-    private BigDecimal amountJul;
-    @Schema(description = "8월")
-    private BigDecimal amountAug;
-    @Schema(description = "9월")
-    private BigDecimal amountSep;
-    @Schema(description = "10월")
-    private BigDecimal amountOct;
-    @Schema(description = "11월")
-    private BigDecimal amountNov;
-    @Schema(description = "12월")
-    private BigDecimal amountDec;
-
-    // ── 분기별 (QUARTERLY) ───────────────────────────────────────────────
-    @Schema(description = "1분기 (Jan+Feb+Mar)")
-    private BigDecimal amountQ1;
-    @Schema(description = "2분기 (Apr+May+Jun)")
-    private BigDecimal amountQ2;
-    @Schema(description = "3분기 (Jul+Aug+Sep)")
-    private BigDecimal amountQ3;
-    @Schema(description = "4분기 (Oct+Nov+Dec)")
-    private BigDecimal amountQ4;
+    @Schema(description = "1월") private BigDecimal amountJan;
+    @Schema(description = "2월") private BigDecimal amountFeb;
+    @Schema(description = "3월") private BigDecimal amountMar;
+    @Schema(description = "4월") private BigDecimal amountApr;
+    @Schema(description = "5월") private BigDecimal amountMay;
+    @Schema(description = "6월") private BigDecimal amountJun;
+    @Schema(description = "7월") private BigDecimal amountJul;
+    @Schema(description = "8월") private BigDecimal amountAug;
+    @Schema(description = "9월") private BigDecimal amountSep;
+    @Schema(description = "10월") private BigDecimal amountOct;
+    @Schema(description = "11월") private BigDecimal amountNov;
+    @Schema(description = "12월") private BigDecimal amountDec;
 
     // ── BOTH (Plan + ActFc 동시 출력) ────────────────────────────────────
     @Schema(description = "연도 합계 (Plan)") private BigDecimal totalAmountPlan;
@@ -87,15 +65,6 @@ public class CostStructureAccountRowResponse {
     @Schema(description = "12월 (Plan)") private BigDecimal amountDecPlan;
     @Schema(description = "12월 (ActFc)") private BigDecimal amountDecActfc;
 
-    @Schema(description = "1분기 (Plan)") private BigDecimal amountQ1Plan;
-    @Schema(description = "1분기 (ActFc)") private BigDecimal amountQ1Actfc;
-    @Schema(description = "2분기 (Plan)") private BigDecimal amountQ2Plan;
-    @Schema(description = "2분기 (ActFc)") private BigDecimal amountQ2Actfc;
-    @Schema(description = "3분기 (Plan)") private BigDecimal amountQ3Plan;
-    @Schema(description = "3분기 (ActFc)") private BigDecimal amountQ3Actfc;
-    @Schema(description = "4분기 (Plan)") private BigDecimal amountQ4Plan;
-    @Schema(description = "4분기 (ActFc)") private BigDecimal amountQ4Actfc;
-
-    @Schema(description = "해당 계정의 Measure 목록")
+    @Schema(description = "해당 account2의 Measure 목록")
     private List<CostStructureItemResponse> items;
 }

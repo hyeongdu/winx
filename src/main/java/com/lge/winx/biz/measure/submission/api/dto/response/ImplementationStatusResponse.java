@@ -15,6 +15,9 @@ public class ImplementationStatusResponse {
     @Schema(description = "Act/FC 데이터 조회 일시 (stale 검증용)", example = "2026-02-27T15:00:00")
     private LocalDateTime fetchedAt;
 
+    @Schema(description = "통화 코드", example = "KRW")
+    private String currency;
+
     @Schema(description = "실행 Task 현황 리스트")
     private List<TaskExecutionItemResponse> tasks;
 

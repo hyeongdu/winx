@@ -46,8 +46,9 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                         throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
                 }
 
-                if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
-                        log.warn("saveExecution invalid level: requesterId={}, measureId={}, expectedLevel={}, actualLevel={}",
+                MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
+                if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
+                        log.warn("saveExecution invalid level: requesterId={}, measureId={}, expectedMinLevel={}, actualLevel={}",
                                         requestId, request.getMeasureId(), MeasureLevelCode.IL2.getCode(),
                                         measure.getMeasureLevelCode());
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);

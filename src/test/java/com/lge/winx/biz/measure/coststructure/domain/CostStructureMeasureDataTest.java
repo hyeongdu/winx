@@ -31,8 +31,10 @@ class CostStructureMeasureDataTest {
         return CostStructureMeasureData.builder()
                 .measureId("M-001")
                 .measureName("테스트 Measure")
-                .accountCode("AC001")
-                .accountName("테스트 계정")
+                .account2Code("AC001")
+                .account2Name("테스트 계정")
+                .account1Code("AC00")
+                .account1Name("테스트 대분류")
                 .currencyCode(currencyCode)
                 .planAmounts(planAmounts)
                 .actfcAmounts(actfcAmounts)
@@ -93,7 +95,7 @@ class CostStructureMeasureDataTest {
         }
 
         @Test
-        @DisplayName("반환된 객체의 나머지 필드(measureId, accountCode 등)는 그대로 유지")
+        @DisplayName("반환된 객체의 나머지 필드(measureId, account2Code 등)는 그대로 유지")
         void otherFieldsPreserved() {
             CostStructureMeasureData data = measureOf("USD",
                     uniformMonthly(bd(100)), MonthlyAmounts.ZERO);
@@ -102,9 +104,42 @@ class CostStructureMeasureDataTest {
 
             assertThat(result.getMeasureId()).isEqualTo("M-001");
             assertThat(result.getMeasureName()).isEqualTo("테스트 Measure");
-            assertThat(result.getAccountCode()).isEqualTo("AC001");
-            assertThat(result.getAccountName()).isEqualTo("테스트 계정");
+            assertThat(result.getAccount2Code()).isEqualTo("AC001");
+            assertThat(result.getAccount2Name()).isEqualTo("테스트 계정");
+            assertThat(result.getAccount1Code()).isEqualTo("AC00");
+            assertThat(result.getAccount1Name()).isEqualTo("테스트 대분류");
             assertThat(result.getCurrencyCode()).isEqualTo("USD");
+        }
+    }
+
+    // ── withAccountInfo ──────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("withAccountInfo")
+    class WithAccountInfoTest {
+
+        @Test
+        @DisplayName("withAccountInfo 호출 시 account2Name, account1Code, account1Name이 교체된다")
+        void withAccountInfo_replacesAccountFields() {
+            CostStructureMeasureData data = CostStructureMeasureData.builder()
+                    .measureId("M-001")
+                    .account2Code("AC001")
+                    .account2Name("원본 중분류명")
+                    .account1Code(null)
+                    .account1Name(null)
+                    .currencyCode("KRW")
+                    .planAmounts(MonthlyAmounts.ZERO)
+                    .actfcAmounts(MonthlyAmounts.ZERO)
+                    .build();
+
+            CostStructureMeasureData result =
+                    data.withAccountInfo("정확한 중분류명", "AC00", "대분류명");
+
+            assertThat(result.getAccount2Code()).isEqualTo("AC001"); // code는 유지
+            assertThat(result.getAccount2Name()).isEqualTo("정확한 중분류명");
+            assertThat(result.getAccount1Code()).isEqualTo("AC00");
+            assertThat(result.getAccount1Name()).isEqualTo("대분류명");
+            assertThat(result.getMeasureId()).isEqualTo("M-001"); // 나머지 필드 유지
         }
     }
 }

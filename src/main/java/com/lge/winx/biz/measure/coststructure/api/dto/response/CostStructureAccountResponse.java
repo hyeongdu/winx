@@ -14,5 +14,5 @@ public class CostStructureAccountResponse {
     private Long totalCount;
 
     @Schema(description = "Measure 목록")
-    private List<CostStructureAccountItemResponse> items;
+    private List<CostStructureAccountItemResponse> rows;
 }

@@ -7,19 +7,16 @@ import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAcco
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAccountResponse;
 import com.lge.winx.biz.measure.coststructure.application.port.CostStructureAccountQueryUseCase;
 import com.lge.winx.biz.measure.coststructure.domain.CostStructureMeasureData;
+import com.lge.winx.biz.measure.coststructure.application.helper.ExchangeRateMapHelper;
 import com.lge.winx.biz.measure.coststructure.domain.ExchangeRateByMonth;
 import com.lge.winx.biz.measure.coststructure.domain.MonthlyAmounts;
 import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructureQuerydslRepository;
-import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
-import com.lge.winx.fx.api.dto.ExchangeRateQueryRequest;
-import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
-import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,7 +30,7 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
 
     private final CostStructureQuerydslRepository costStructureQuerydslRepository;
     private final InitiativeContextQueryPort initiativeContextQueryPort;
-    private final ExchangeRateQueryUseCase exchangeRateQueryService;
+    private final ExchangeRateMapHelper exchangeRateMapHelper;
 
     @Override
     public CostStructureAccountResponse getCostStructureByAccount(CostStructureAccountRequest request) {
@@ -45,16 +42,16 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
                 request.getInitiativeId());
 
         if (initiativeIds != null && initiativeIds.isEmpty()) {
-            return CostStructureAccountResponse.builder().totalCount(0L).items(List.of()).build();
+            return CostStructureAccountResponse.builder().totalCount(0L).rows(List.of()).build();
         }
 
         // 1. 전체 건수 조회
         long totalCount = costStructureQuerydslRepository.countAccountItems(request, initiativeIds);
         if (totalCount == 0) {
-            return CostStructureAccountResponse.builder().totalCount(0L).items(List.of()).build();
+            return CostStructureAccountResponse.builder().totalCount(0L).rows(List.of()).build();
         }
 
-        // 2. 페이지 데이터 조회 (환율 미적용 raw 데이터)
+        // 2. 페이지 데이터 조회 (환율 미적용 raw 데이터, account1 정보 미포함)
         List<CostStructureMeasureData> measureDataList =
                 costStructureQuerydslRepository.findAccountItems(request, initiativeIds);
 
@@ -65,28 +62,8 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
                 .collect(Collectors.toSet());
 
         // 4. currency별 환율 조회 → Map<currencyCode, ExchangeRateByMonth> 구성
-        Map<String, ExchangeRateByMonth> exchangeRateMap = new LinkedHashMap<>();
-        for (String currencyCodeStr : foreignCurrencies) {
-            CurrencyCode fromCurrency = CurrencyCode.fromCode(currencyCodeStr);
-            if (fromCurrency == null) continue;
-
-            ExchangeRateQueryResponse rateResponse = exchangeRateQueryService.getExchangeRates(
-                    ExchangeRateQueryRequest.builder()
-                            .nodeBusinessId(request.getBusinessId())
-                            .startYear(request.getYear())
-                            .endYear(request.getYear())
-                            .fromCurrency(fromCurrency)
-                            .toCurrency(CurrencyCode.KRW)
-                            .build());
-
-            ExchangeRateByYearResponse byYear = (rateResponse != null
-                    && rateResponse.getByYear() != null
-                    && !rateResponse.getByYear().isEmpty())
-                    ? rateResponse.getByYear().getFirst()
-                    : null;
-
-            exchangeRateMap.put(currencyCodeStr.toUpperCase(), ExchangeRateByMonth.from(byYear));
-        }
+        Map<String, ExchangeRateByMonth> exchangeRateMap = exchangeRateMapHelper.build(
+                request.getBusinessId(), request.getYear(), foreignCurrencies);
 
         // 5. 환율 적용 후 DisplayType에 따라 CostStructureAccountItemResponse로 조립
         DisplayType effectiveDisplayType = request.getDisplayType() != null
@@ -99,7 +76,7 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
 
         return CostStructureAccountResponse.builder()
                 .totalCount(totalCount)
-                .items(items)
+                .rows(items)
                 .build();
     }
 

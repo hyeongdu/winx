@@ -82,3 +82,5 @@ compile_output*.txt
 
 ### measure massupload ref (spec/template 등)
 src/main/java/com/lge/winx/biz/measure/massupload/ref/
+
+!libs/*.jar

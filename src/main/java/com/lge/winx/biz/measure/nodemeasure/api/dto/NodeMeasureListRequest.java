@@ -26,7 +26,7 @@ public class NodeMeasureListRequest {
     @Schema(description = "Page size", example = "20")
     private Integer size = 20;
 
-    @Schema(description = "Sort", example = "regDtm,desc")
+    @Schema(description = "Sort (허용 필드: regDtm, name, trackingId, measureLevelCode, measureStatusCode)", example = "regDtm,desc")
     private String sort = "regDtm,desc";
 
     @NotNull(message = "businessId는 필수값입니다.")

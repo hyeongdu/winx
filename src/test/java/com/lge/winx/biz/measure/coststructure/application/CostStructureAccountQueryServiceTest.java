@@ -12,14 +12,14 @@ import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureAccou
 import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureSearchRequest.DisplayType;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAccountItemResponse;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAccountResponse;
+import com.lge.winx.biz.measure.coststructure.application.helper.ExchangeRateMapHelper;
 import com.lge.winx.biz.measure.coststructure.domain.CostStructureMeasureData;
+import com.lge.winx.biz.measure.coststructure.domain.ExchangeRateByMonth;
 import com.lge.winx.biz.measure.coststructure.domain.MonthlyAmounts;
 import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructureQuerydslRepository;
-import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
-import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
-import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -41,7 +41,7 @@ class CostStructureAccountQueryServiceTest {
     private InitiativeContextQueryPort initiativeContextQueryPort;
 
     @Mock
-    private ExchangeRateQueryUseCase exchangeRateQueryService;
+    private ExchangeRateMapHelper exchangeRateMapHelper;
 
     @InjectMocks
     private CostStructureAccountQueryService service;
@@ -64,7 +64,10 @@ class CostStructureAccountQueryServiceTest {
         return CostStructureMeasureData.builder()
                 .measureId(measureId)
                 .measureName(measureName)
-                .accountCode("AC001")
+                .account2Code("AC001")
+                .account2Name("테스트 중분류")
+                .account1Code("AC00")
+                .account1Name("테스트 대분류")
                 .currencyCode("KRW")
                 .planAmounts(uniformMonthly(monthly))
                 .actfcAmounts(MonthlyAmounts.ZERO)
@@ -77,7 +80,10 @@ class CostStructureAccountQueryServiceTest {
         return CostStructureMeasureData.builder()
                 .measureId(measureId)
                 .measureName(measureName)
-                .accountCode("AC001")
+                .account2Code("AC001")
+                .account2Name("외화 중분류")
+                .account1Code("AC00")
+                .account1Name("외화 대분류")
                 .currencyCode(currencyCode)
                 .planAmounts(uniformMonthly(monthly))
                 .actfcAmounts(MonthlyAmounts.ZERO)
@@ -92,14 +98,10 @@ class CostStructureAccountQueryServiceTest {
                 monthly, monthly, monthly, monthly, monthly, monthly);
     }
 
-    /** 월별 환율이 모두 동일한 ExchangeRateQueryResponse 생성 */
-    private ExchangeRateQueryResponse uniformRateResponse(BigDecimal rate) {
-        ExchangeRateByYearResponse byYear = ExchangeRateByYearResponse.builder()
-                .year(2025)
-                .jan(rate).feb(rate).mar(rate).apr(rate).may(rate).jun(rate)
-                .jul(rate).aug(rate).sep(rate).oct(rate).nov(rate).dec(rate)
-                .build();
-        return ExchangeRateQueryResponse.builder().byYear(List.of(byYear)).build();
+    /** 12개월 모두 동일한 환율로 구성된 ExchangeRateByMonth 생성 */
+    private ExchangeRateByMonth uniformExchangeRateOf(BigDecimal rate) {
+        return new ExchangeRateByMonth(rate, rate, rate, rate, rate, rate,
+                rate, rate, rate, rate, rate, rate);
     }
 
     private BigDecimal bd(double v) {
@@ -124,7 +126,7 @@ class CostStructureAccountQueryServiceTest {
 
             verify(repository).countAccountItems(any(), eq(null));
             assertThat(result.getTotalCount()).isZero();
-            assertThat(result.getItems()).isEmpty();
+            assertThat(result.getRows()).isEmpty();
         }
 
         @Test
@@ -139,18 +141,21 @@ class CostStructureAccountQueryServiceTest {
             verify(repository, never()).countAccountItems(any(), any());
             verify(repository, never()).findAccountItems(any(), any());
             assertThat(result.getTotalCount()).isZero();
-            assertThat(result.getItems()).isEmpty();
+            assertThat(result.getRows()).isEmpty();
         }
 
         @Test
         @DisplayName("initiativeIds 존재 → 해당 initiative 기준으로 조회")
         void withInitiativeIds_passesIdsToRepository() {
             List<Long> initiativeIds = List.of(1L, 2L);
+            CostStructureMeasureData data = krwPlanData("M-001", "Measure A", bd(100));
+
             when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
                     .thenReturn(initiativeIds);
             when(repository.countAccountItems(any(), eq(initiativeIds))).thenReturn(1L);
-            when(repository.findAccountItems(any(), eq(initiativeIds)))
-                    .thenReturn(List.of(krwPlanData("M-001", "Measure A", bd(100))));
+            when(repository.findAccountItems(any(), eq(initiativeIds))).thenReturn(List.of(data));
+
+            when(exchangeRateMapHelper.build(any(), any(), any())).thenReturn(Map.of());
 
             service.getCostStructureByAccount(requestOf("AC001", DisplayType.PLAN));
 
@@ -170,7 +175,7 @@ class CostStructureAccountQueryServiceTest {
 
             verify(repository, never()).findAccountItems(any(), any());
             assertThat(result.getTotalCount()).isZero();
-            assertThat(result.getItems()).isEmpty();
+            assertThat(result.getRows()).isEmpty();
         }
     }
 
@@ -181,8 +186,8 @@ class CostStructureAccountQueryServiceTest {
     class KrwOnlyTest {
 
         @Test
-        @DisplayName("KRW 통화만 있을 경우 환율 조회 미호출, 금액 그대로 반환")
-        void krwOnly_noExchangeRateCall() {
+        @DisplayName("KRW 통화만 있을 경우 금액 그대로 반환")
+        void krwOnly_amountPreserved() {
             CostStructureMeasureData data = krwPlanData("M-001", "원가절감 Measure", bd(100));
 
             when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
@@ -190,16 +195,15 @@ class CostStructureAccountQueryServiceTest {
             when(repository.countAccountItems(any(), any())).thenReturn(1L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(data));
 
+            when(exchangeRateMapHelper.build(any(), any(), any())).thenReturn(Map.of());
+
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.PLAN));
 
-            // 환율 조회 미호출 검증
-            verify(exchangeRateQueryService, never()).getExchangeRates(any());
-
             assertThat(result.getTotalCount()).isEqualTo(1L);
-            assertThat(result.getItems()).hasSize(1);
+            assertThat(result.getRows()).hasSize(1);
 
-            CostStructureAccountItemResponse item = result.getItems().get(0);
+            CostStructureAccountItemResponse item = result.getRows().get(0);
             assertThat(item.getMeasureId()).isEqualTo("M-001");
             assertThat(item.getMeasureName()).isEqualTo("원가절감 Measure");
             // KRW: 환율 적용 없이 원본 금액 그대로 (total = 100 * 12 = 1200)
@@ -208,12 +212,15 @@ class CostStructureAccountQueryServiceTest {
         }
 
         @Test
-        @DisplayName("KRW 통화 BOTH 모드 - Plan/Actfc 모두 환율 조회 미호출")
-        void krwOnly_both_noExchangeRateCall() {
+        @DisplayName("KRW 통화 BOTH 모드 - Plan/Actfc 모두 원본 금액 유지")
+        void krwOnly_both_planAndActfcPreserved() {
             CostStructureMeasureData data = CostStructureMeasureData.builder()
                     .measureId("M-001")
                     .measureName("공정 개선")
-                    .accountCode("AC001")
+                    .account2Code("AC001")
+                    .account2Name("중분류")
+                    .account1Code("AC00")
+                    .account1Name("대분류")
                     .currencyCode("KRW")
                     .planAmounts(uniformMonthly(bd(100)))
                     .actfcAmounts(uniformMonthly(bd(200)))
@@ -224,12 +231,12 @@ class CostStructureAccountQueryServiceTest {
             when(repository.countAccountItems(any(), any())).thenReturn(1L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(data));
 
+            when(exchangeRateMapHelper.build(any(), any(), any())).thenReturn(Map.of());
+
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.BOTH));
 
-            verify(exchangeRateQueryService, never()).getExchangeRates(any());
-
-            CostStructureAccountItemResponse item = result.getItems().get(0);
+            CostStructureAccountItemResponse item = result.getRows().get(0);
             assertThat(item.getTotalAmountPlan()).isEqualByComparingTo(bd(1200));
             assertThat(item.getTotalAmountActfc()).isEqualByComparingTo(bd(2400));
             assertThat(item.getTotalAmount()).isNull(); // BOTH 모드에서 단일 totalAmount는 null
@@ -252,15 +259,16 @@ class CostStructureAccountQueryServiceTest {
                     .thenReturn(null);
             when(repository.countAccountItems(any(), any())).thenReturn(1L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(data));
-            when(exchangeRateQueryService.getExchangeRates(any()))
-                    .thenReturn(uniformRateResponse(bd(1300)));
+
+            when(exchangeRateMapHelper.build(any(), any(), any()))
+                    .thenReturn(Map.of("USD", uniformExchangeRateOf(bd(1300))));
 
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.PLAN));
 
-            verify(exchangeRateQueryService).getExchangeRates(any());
+            verify(exchangeRateMapHelper).build(any(), any(), any());
 
-            CostStructureAccountItemResponse item = result.getItems().get(0);
+            CostStructureAccountItemResponse item = result.getRows().get(0);
             assertThat(item.getAmountJan()).isEqualByComparingTo(bd(130000));
             assertThat(item.getTotalAmount()).isEqualByComparingTo(bd(1560000));
         }
@@ -268,11 +276,13 @@ class CostStructureAccountQueryServiceTest {
         @Test
         @DisplayName("USD 통화 ACTFC 모드 - 환율 조회 후 actfc 금액에 환율 적용")
         void usdActfc_appliesExchangeRate() {
-            // USD 50/month, 환율 1400
             CostStructureMeasureData data = CostStructureMeasureData.builder()
                     .measureId("M-001")
                     .measureName("USD ActFc Measure")
-                    .accountCode("AC001")
+                    .account2Code("AC001")
+                    .account2Name("중분류")
+                    .account1Code("AC00")
+                    .account1Name("대분류")
                     .currencyCode("USD")
                     .planAmounts(MonthlyAmounts.ZERO)
                     .actfcAmounts(uniformMonthly(bd(50)))
@@ -282,13 +292,14 @@ class CostStructureAccountQueryServiceTest {
                     .thenReturn(null);
             when(repository.countAccountItems(any(), any())).thenReturn(1L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(data));
-            when(exchangeRateQueryService.getExchangeRates(any()))
-                    .thenReturn(uniformRateResponse(bd(1400)));
+
+            when(exchangeRateMapHelper.build(any(), any(), any()))
+                    .thenReturn(Map.of("USD", uniformExchangeRateOf(bd(1400))));
 
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.ACTFC));
 
-            CostStructureAccountItemResponse item = result.getItems().get(0);
+            CostStructureAccountItemResponse item = result.getRows().get(0);
             assertThat(item.getAmountJan()).isEqualByComparingTo(bd(70000));
             assertThat(item.getTotalAmount()).isEqualByComparingTo(bd(840000));
         }
@@ -296,11 +307,13 @@ class CostStructureAccountQueryServiceTest {
         @Test
         @DisplayName("USD 통화 BOTH 모드 - Plan/Actfc 모두 환율 적용")
         void usdBoth_appliesExchangeRateToBothPlanAndActfc() {
-            // USD Plan 100/month, ActFc 200/month, 환율 1000
             CostStructureMeasureData data = CostStructureMeasureData.builder()
                     .measureId("M-001")
                     .measureName("USD Both Measure")
-                    .accountCode("AC001")
+                    .account2Code("AC001")
+                    .account2Name("중분류")
+                    .account1Code("AC00")
+                    .account1Name("대분류")
                     .currencyCode("USD")
                     .planAmounts(uniformMonthly(bd(100)))
                     .actfcAmounts(uniformMonthly(bd(200)))
@@ -310,16 +323,17 @@ class CostStructureAccountQueryServiceTest {
                     .thenReturn(null);
             when(repository.countAccountItems(any(), any())).thenReturn(1L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(data));
-            when(exchangeRateQueryService.getExchangeRates(any()))
-                    .thenReturn(uniformRateResponse(bd(1000)));
+
+            when(exchangeRateMapHelper.build(any(), any(), any()))
+                    .thenReturn(Map.of("USD", uniformExchangeRateOf(bd(1000))));
 
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.BOTH));
 
-            // USD 환율은 1회만 조회 (동일 currency 중복 조회 없음)
-            verify(exchangeRateQueryService).getExchangeRates(any());
+            // exchangeRateMapHelper.build는 1회만 호출 (동일 currency 중복 조회 없음)
+            verify(exchangeRateMapHelper).build(any(), any(), any());
 
-            CostStructureAccountItemResponse item = result.getItems().get(0);
+            CostStructureAccountItemResponse item = result.getRows().get(0);
             assertThat(item.getAmountJanPlan()).isEqualByComparingTo(bd(100000));
             assertThat(item.getAmountJanActfc()).isEqualByComparingTo(bd(200000));
             assertThat(item.getTotalAmountPlan()).isEqualByComparingTo(bd(1200000));
@@ -327,8 +341,8 @@ class CostStructureAccountQueryServiceTest {
         }
 
         @Test
-        @DisplayName("KRW + USD 혼재 - USD만 환율 조회 호출, KRW는 원본 금액 유지")
-        void mixedCurrencies_onlyForeignCurrencyFetchesRate() {
+        @DisplayName("KRW + USD 혼재 - KRW는 원본 금액 유지, USD는 환율 적용")
+        void mixedCurrencies_krwPreservedUsdConverted() {
             CostStructureMeasureData krwData = krwPlanData("M-001", "KRW Measure", bd(100));
             CostStructureMeasureData usdData = foreignPlanData("M-002", "USD Measure", "USD", bd(10));
 
@@ -336,24 +350,25 @@ class CostStructureAccountQueryServiceTest {
                     .thenReturn(null);
             when(repository.countAccountItems(any(), any())).thenReturn(2L);
             when(repository.findAccountItems(any(), any())).thenReturn(List.of(krwData, usdData));
-            when(exchangeRateQueryService.getExchangeRates(any()))
-                    .thenReturn(uniformRateResponse(bd(1300)));
+
+            when(exchangeRateMapHelper.build(any(), any(), any()))
+                    .thenReturn(Map.of("USD", uniformExchangeRateOf(bd(1300))));
 
             CostStructureAccountResponse result = service.getCostStructureByAccount(
                     requestOf("AC001", DisplayType.PLAN));
 
-            // 환율 조회는 USD에 대해서만 1회
-            verify(exchangeRateQueryService).getExchangeRates(any());
+            // exchangeRateMapHelper.build는 1회 호출
+            verify(exchangeRateMapHelper).build(any(), any(), any());
 
             assertThat(result.getTotalCount()).isEqualTo(2L);
-            assertThat(result.getItems()).hasSize(2);
+            assertThat(result.getRows()).hasSize(2);
 
-            CostStructureAccountItemResponse krwItem = result.getItems().get(0);
+            CostStructureAccountItemResponse krwItem = result.getRows().get(0);
             assertThat(krwItem.getMeasureId()).isEqualTo("M-001");
             // KRW: 환율 적용 없이 원본 그대로
             assertThat(krwItem.getAmountJan()).isEqualByComparingTo(bd(100));
 
-            CostStructureAccountItemResponse usdItem = result.getItems().get(1);
+            CostStructureAccountItemResponse usdItem = result.getRows().get(1);
             assertThat(usdItem.getMeasureId()).isEqualTo("M-002");
             // USD: 10 * 1300 = 13000
             assertThat(usdItem.getAmountJan()).isEqualByComparingTo(bd(13000));
