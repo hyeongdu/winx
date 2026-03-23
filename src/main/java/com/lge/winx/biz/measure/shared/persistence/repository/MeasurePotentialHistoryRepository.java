@@ -10,4 +10,8 @@ public interface MeasurePotentialHistoryRepository extends JpaRepository<Measure
 
     @Query("SELECT MAX(h.version) FROM MeasurePotentialHistory h WHERE h.measurePotentialId = :measurePotentialId")
     Optional<Integer> findMaxVersionByMeasurePotentialId(@Param("measurePotentialId") Long measurePotentialId);
+
+    @Query("SELECT MAX(h.version) FROM MeasurePotentialHistory h WHERE h.measurePotentialId IN "
+            + "(SELECT p.id FROM MeasurePotential p WHERE p.nodeMeasureId = :nodeMeasureId)")
+    Optional<Integer> findMaxVersionByNodeMeasureId(@Param("nodeMeasureId") Long nodeMeasureId);
 }

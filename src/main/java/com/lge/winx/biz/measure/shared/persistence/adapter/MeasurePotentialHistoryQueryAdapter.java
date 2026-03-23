@@ -26,6 +26,11 @@ public class MeasurePotentialHistoryQueryAdapter implements MeasurePotentialHist
     }
 
     @Override
+    public Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId) {
+        return measurePotentialHistoryRepository.findMaxVersionByNodeMeasureId(nodeMeasureId);
+    }
+
+    @Override
     public Page<Tuple> findHistoryWithDetailByMeasurePotentialIds(Collection<Long> measurePotentialIds,
             Pageable pageable) {
         return measurePotentialHistoryQuerydslRepository.findHistoryWithDetailByMeasurePotentialIds(measurePotentialIds,

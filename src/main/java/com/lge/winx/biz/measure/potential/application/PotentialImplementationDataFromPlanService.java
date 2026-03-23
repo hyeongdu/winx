@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHi
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
+import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.shared.AppClock;
@@ -33,8 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PotentialImplementationDataFromPlanService implements PotentialImplementationDataFromPlanUseCase {
 
-    private static final int VERSION_ZERO = 0;
-
+    private final MeasurePotentialHistoryVersionResolver measurePotentialHistoryVersionResolver;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasurePotentialCommandPort measurePotentialCommandPort;
@@ -47,6 +47,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         String regId = ContextInfoUtil.getContextUser().id();
         LocalDateTime now = AppClock.nowDateTime();
         List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        int planCopyVersion = measurePotentialHistoryVersionResolver.nextVersionForMeasure(nodeMeasureId);
 
         for (MeasurePotentialPlan plan : plans) {
             // 1. plan → potential 저장
@@ -54,7 +55,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
             potential = measurePotentialCommandPort.save(potential);
 
             // 2. potential → potential_history (version 0) 저장
-            MeasurePotentialHistory history = toPotentialHistory(potential, regId, now);
+            MeasurePotentialHistory history = toPotentialHistory(potential, regId, now, planCopyVersion);
             MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
 
             // 3. plan_detail → detail → detail_history (version 0) 저장 (해당 potential 기준)
@@ -63,7 +64,8 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
                 MeasurePotentialDetail detail = toPotentialDetail(planDetail, potential.getId(), regId, now);
                 detail = measurePotentialDetailCommandPort.save(detail);
 
-                MeasurePotentialDetailHistory detailHistory = toPotentialDetailHistory(detail, savedHistory.getId(), regId, now);
+                MeasurePotentialDetailHistory detailHistory =
+                        toPotentialDetailHistory(detail, savedHistory.getId(), regId, now, planCopyVersion);
                 measurePotentialDetailHistoryCommandPort.save(detailHistory);
             }
         }
@@ -83,13 +85,14 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         return p;
     }
 
-    private static MeasurePotentialHistory toPotentialHistory(MeasurePotential potential, String regId, LocalDateTime now) {
+    private static MeasurePotentialHistory toPotentialHistory(
+            MeasurePotential potential, String regId, LocalDateTime now, int version) {
         MeasurePotentialHistory h = new MeasurePotentialHistory();
         h.setMeasurePotentialId(potential.getId());
         h.setMeasureAccountCode(potential.getMeasureAccountCode());
         h.setMeasureAccountName(potential.getMeasureAccountName());
         h.setTrackingId(potential.getTrackingId());
-        h.setVersion(VERSION_ZERO);
+        h.setVersion(version);
         h.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode());
         h.setRegId(regId);
         h.setRegDtm(now);
@@ -120,12 +123,17 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         return d;
     }
 
-    private static MeasurePotentialDetailHistory toPotentialDetailHistory(MeasurePotentialDetail detail, Long measurePotentialHistoryId, String regId, LocalDateTime now) {
+    private static MeasurePotentialDetailHistory toPotentialDetailHistory(
+            MeasurePotentialDetail detail,
+            Long measurePotentialHistoryId,
+            String regId,
+            LocalDateTime now,
+            int version) {
         MeasurePotentialDetailHistory h = new MeasurePotentialDetailHistory();
         h.setMeasurePotentialDetailId(detail.getId());
         h.setMeasurePotentialHistoryId(measurePotentialHistoryId);
         h.setYear(detail.getYear());
-        h.setVersion(VERSION_ZERO);
+        h.setVersion(version);
         h.setAmountJan(detail.getAmountJan());
         h.setAmountFeb(detail.getAmountFeb());
         h.setAmountMar(detail.getAmountMar());

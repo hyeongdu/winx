@@ -22,6 +22,7 @@ public interface PotentialHistoryLogSaveUseCase {
      * @param requesterId    요청자 ID
      * @param now            요청 시각
      * @param isNew          신규 생성 여부 (true: 신규, false: 수정)
+     * @param version        node_measure 단위로 미리 채번한 버전 (한 요청 내 동일 버전 공유)
      */
     void savePotentialHistoryAndLog(
             MeasurePotential potential,
@@ -30,7 +31,8 @@ public interface PotentialHistoryLogSaveUseCase {
             NodeMeasure measure,
             String requesterId,
             LocalDateTime now,
-            boolean isNew);
+            boolean isNew,
+            int version);
 
     /**
      * Potential 변경 이력(History)과 로그를 저장한다. (MeasurePotentialDetail 기반)
@@ -42,6 +44,7 @@ public interface PotentialHistoryLogSaveUseCase {
      * @param requesterId    요청자 ID
      * @param now            요청 시각
      * @param isNew          신규 생성 여부 (true: 신규, false: 수정)
+     * @param version        node_measure 단위로 미리 채번한 버전
      */
     void savePotentialHistoryAndLog(
             MeasurePotential potential,
@@ -50,7 +53,8 @@ public interface PotentialHistoryLogSaveUseCase {
             NodeMeasure measure,
             String requesterId,
             LocalDateTime now,
-            boolean isNew);
+            boolean isNew,
+            int version);
 
     /**
      * Potential 삭제 이력(History)과 로그를 저장한다.
@@ -61,11 +65,13 @@ public interface PotentialHistoryLogSaveUseCase {
      * @param measure     NodeMeasure
      * @param requesterId 요청자 ID
      * @param now         요청 시각
+     * @param version     node_measure 단위로 미리 채번한 버전
      */
     void savePotentialDeletionHistoryAndLog(
             MeasurePotential potential,
             java.util.List<MeasurePotentialDetail> lastDetails,
             NodeMeasure measure,
             String requesterId,
-            LocalDateTime now);
+            LocalDateTime now,
+            int version);
 }

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
@@ -25,7 +26,6 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCo
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
@@ -58,7 +58,7 @@ class PotentialCurrencyChangeServiceTest {
     @Mock private MeasurePotentialQueryPort measurePotentialQueryPort;
     @Mock private MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     @Mock private MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
-    @Mock private MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
+    @Mock private MeasurePotentialHistoryVersionResolver measurePotentialHistoryVersionResolver;
     @Mock private MeasurePotentialHistoryCommandPort measurePotentialHistoryCommandPort;
     @Mock private MeasurePotentialDetailHistoryCommandPort measurePotentialDetailHistoryCommandPort;
     @Mock private MeasurePotentialHistoryMapper measurePotentialHistoryMapper;
@@ -217,10 +217,10 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(100L))).thenReturn(List.of(d));
             when(potentialDataConvertWithFx.convertList(anyList(), eq(NODE_BUSINESS_ID), eq("USD"), eq("KRW")))
                     .thenReturn(List.of(converted));
-            when(measurePotentialHistoryQueryPort.findMaxVersionByMeasurePotentialId(100L)).thenReturn(Optional.of(0));
+            when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any())).thenReturn(historyEntity);
             when(measurePotentialHistoryCommandPort.save(historyEntity)).thenReturn(savedHistoryEntity);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(1), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             // when
@@ -246,8 +246,8 @@ class PotentialCurrencyChangeServiceTest {
         }
 
         @Test
-        @DisplayName("버전이 없으면 1부터 시작한다")
-        void noExistingVersion_startsAtOne() {
+        @DisplayName("버전이 없으면 0부터 시작한다")
+        void noExistingVersion_startsAtZero() {
             MeasurePotential p = potential(100L);
             MeasurePotentialDetail d = detail(200L, 100L, new BigDecimal("500.00"));
             PotentialDetailAmounts converted = convertedAmounts(200L, new BigDecimal("650.00"));
@@ -258,16 +258,16 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(100L))).thenReturn(List.of(d));
             when(potentialDataConvertWithFx.convertList(anyList(), any(), anyString(), anyString()))
                     .thenReturn(List.of(converted));
-            when(measurePotentialHistoryQueryPort.findMaxVersionByMeasurePotentialId(100L)).thenReturn(Optional.empty());
+            when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any())).thenReturn(historyEntity);
             when(measurePotentialHistoryCommandPort.save(historyEntity)).thenReturn(savedHistory(1L));
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(1), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);
 
-            // version=1 로 toDetailHistoryEntity 호출됐는지 확인
-            verify(measurePotentialHistoryMapper).toDetailHistoryEntity(anyLong(), eq(1), any(), anyString(), any());
+            // version=0 로 toDetailHistoryEntity 호출됐는지 확인
+            verify(measurePotentialHistoryMapper).toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any());
         }
 
         @Test
@@ -289,12 +289,12 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(100L, 101L))).thenReturn(List.of(d1, d2));
             when(potentialDataConvertWithFx.convertList(anyList(), any(), anyString(), anyString()))
                     .thenReturn(List.of(c1, c2));
-            when(measurePotentialHistoryQueryPort.findMaxVersionByMeasurePotentialId(anyLong())).thenReturn(Optional.of(0));
+            when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any()))
                     .thenReturn(new MeasurePotentialHistory())
                     .thenReturn(new MeasurePotentialHistory());
             when(measurePotentialHistoryCommandPort.save(any())).thenReturn(h1).thenReturn(h2);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(1), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);
@@ -318,14 +318,14 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(100L))).thenReturn(List.of(d));
             when(potentialDataConvertWithFx.convertList(anyList(), any(), anyString(), anyString()))
                     .thenReturn(List.of(converted));
-            when(measurePotentialHistoryQueryPort.findMaxVersionByMeasurePotentialId(100L)).thenReturn(Optional.of(0));
+            when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any())).thenReturn(new MeasurePotentialHistory());
             when(measurePotentialHistoryCommandPort.save(any())).thenReturn(savedHistory(1L));
 
             ArgumentCaptor<com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand.DetailCommand>
                     detailCmdCaptor = ArgumentCaptor.forClass(
                     com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand.DetailCommand.class);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(1), detailCmdCaptor.capture(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), detailCmdCaptor.capture(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);

@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.measureLog.application.port.PotentialHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measureLog.application.component.PotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
@@ -40,7 +40,7 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
     private final PotentialDataConvertWithFx potentialDataConvertWithFx;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final PotentialHistoryLogSaveUseCase potentialHistoryLogSaveUseCase;
+    private final PotentialHistoryRecorder potentialHistoryRecorder;
 
     @Override
     public void updatePotentialPlan(PotentialPlanUpdateCommand command) {
@@ -59,16 +59,17 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
         NodeMeasure measure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND,
                         "id: " + measureId));
+        int historyVersion = potentialHistoryRecorder.openVersion(measureId);
 
         // 1. 통화 변경: from != to 이면 기존 DB의 MeasurePotentialDetail 환율 적용
         if (fromCurrencyCode != null && toCurrencyCode != null
                 && !fromCurrencyCode.equals(toCurrencyCode)) {
-            applyCurrencyChange(measureId, measure, fromCurrencyCode, toCurrencyCode, regId);
+            applyCurrencyChange(measureId, measure, fromCurrencyCode, toCurrencyCode, regId, historyVersion);
         }
 
         // 2 & 3. changes 처리 (신규 추가 / accountCode 변경)
         if (changes != null && !changes.isEmpty()) {
-            processChanges(measureId, measure, changes, regId);
+            processChanges(measureId, measure, changes, regId, historyVersion);
         }
     }
 
@@ -77,7 +78,7 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
      * {@link com.lge.winx.biz.measure.potential.application.PotentialPlanCurrencyChangeService#applyPlanCurrencyChange} 참고.
      */
     private void applyCurrencyChange(Long measureId, NodeMeasure measure,
-            String fromCurrencyCode, String toCurrencyCode, String regId) {
+            String fromCurrencyCode, String toCurrencyCode, String regId, int historyVersion) {
 
         List<MeasurePotentialDetail> details = getPotentialDetails(
                 measureId, fromCurrencyCode, toCurrencyCode, regId);
@@ -116,8 +117,8 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
 
             MeasurePotential parentPotential = potentialById.get(detail.getMeasurePotentialId());
             if (parentPotential != null) {
-                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                        parentPotential, detail, newDetailSnapshot, measure, regId, now, false);
+                potentialHistoryRecorder.recordFromDetail(
+                        historyVersion, parentPotential, detail, newDetailSnapshot, measure, regId, now, false);
             }
 
             applyAmounts(detail, a);
@@ -150,23 +151,23 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
 
     /** changes Map 순회: prev=null → 신규 추가, prev!=null → accountCode 변경 */
     private void processChanges(Long measureId, NodeMeasure measure,
-            Map<Long, PotentialPlanChangeDto> changes, String regId) {
+            Map<Long, PotentialPlanChangeDto> changes, String regId, int historyVersion) {
         for (Map.Entry<Long, PotentialPlanChangeDto> entry : changes.entrySet()) {
             PotentialPlanChangeDto change = entry.getValue();
             PotentialPlanChangeSnapshot prev = change.getPrev();
             PotentialPlanChangeSnapshot current = change.getCurrent();
 
             if (prev == null && current != null) {
-                insertNewPotential(measureId, measure, current, regId);
+                insertNewPotential(measureId, measure, current, regId, historyVersion);
             } else if (prev != null && current != null) {
-                updateAccountCode(measureId, prev, current, regId, measure);
+                updateAccountCode(prev, current, regId, measure, historyVersion);
             }
         }
     }
 
     /** 신규 추가: current의 accountCode/accountName/detailList로 MeasurePotential + MeasurePotentialDetail insert */
     private void insertNewPotential(Long measureId, NodeMeasure measure,
-            PotentialPlanChangeSnapshot current, String regId) {
+            PotentialPlanChangeSnapshot current, String regId, int historyVersion) {
         // 이미 동일 accountCode가 존재하면 중복 추가하지 않음
         List<MeasurePotential> existing = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
         boolean alreadyExists = existing.stream()
@@ -216,16 +217,16 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
 
             // history: 신규 추가 건별 이력 저장
             for (MeasurePotentialDetail savedDetail : savedDetails) {
-                potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                        saved, null, savedDetail, measure, regId, now, true);
+                potentialHistoryRecorder.recordFromDetail(
+                        historyVersion, saved, null, savedDetail, measure, regId, now, true);
             }
         }
     }
 
     /** accountCode 변경: prev의 accountCode로 기존 MeasurePotential 조회 → current의 accountCode/accountName으로 변경 */
-    private void updateAccountCode(Long measureId, PotentialPlanChangeSnapshot prev,
-            PotentialPlanChangeSnapshot current, String regId, NodeMeasure measure) {
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
+    private void updateAccountCode(PotentialPlanChangeSnapshot prev,
+            PotentialPlanChangeSnapshot current, String regId, NodeMeasure measure, int historyVersion) {
+        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measure.getId());
 
         LocalDateTime now = AppClock.nowDateTime();
 
@@ -237,8 +238,8 @@ public class PotentialPlanUpdateService implements PotentialPlanUpdateUseCase {
                     List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort
                             .findByMeasurePotentialIdIn(List.of(potential.getId()));
                     for (MeasurePotentialDetail detail : details) {
-                        potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                                potential, detail, detail, measure, regId, now, false);
+                        potentialHistoryRecorder.recordFromDetail(
+                                historyVersion, potential, detail, detail, measure, regId, now, false);
                     }
 
                     potential.setMeasureAccountCode(current.getAccountCode());
