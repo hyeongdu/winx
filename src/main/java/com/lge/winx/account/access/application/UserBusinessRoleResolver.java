@@ -147,7 +147,7 @@ public class UserBusinessRoleResolver {
         if (role != null) {
             return role;
         }
-        log.error("===> [UserBusinessRoleResolver] user_business role 매핑 오류. userId={}, businessId={}, roleCode={}",
+        log.error("===> [UserBusinessRoleResolver] role 매핑 오류. userId={}, businessId={}, roleCode={}",
                 userId, businessId, roleCode);
         throw new CustomApiException(BaseErrorCode.AUTHZ_USER_BUSINESS_ROLE_INVALID);
     }

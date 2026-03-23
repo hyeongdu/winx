@@ -183,7 +183,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     }
 
     private void validatePermission(User user, Long userId, Long businessId) {
-        if (Boolean.TRUE.equals(user.getIsAdmin())) {
+        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
             return;
         }
         // TODO: Spring Security 적용 시 @PreAuthorize 기반 권한 검증으로 변경

@@ -8,6 +8,8 @@ import java.util.Map;
 public interface UserBusinessQueryPort {
     Optional<String> findRoleCode(Long userId, Long businessId);
 
+    boolean isSystemAdmin(Long userId);
+
     Map<Long, String> findActiveRoleCodeMapByUserId(Long userId);
 
     Map<Long, UserBusinessRoleDto> findActiveUserBusinessRoleMapByUserId(Long userId);

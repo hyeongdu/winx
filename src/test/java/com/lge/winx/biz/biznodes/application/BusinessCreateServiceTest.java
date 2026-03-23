@@ -8,9 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.account.access.application.port.UserBusinessCommandUseCase;
+import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
@@ -49,11 +48,12 @@ class BusinessCreateServiceTest {
 
     private static final Long USER_ID = 100L;
     private static final Long BUSINESS_ID = 999L;
+    private static final String BUSINESS_CODE = "B0001";
 
     @Mock
     private BusinessCreatePort businessCreatePort;
     @Mock
-    private UserBusinessCommandUseCase userBusinessCommandUseCase;
+    private AuthorityCommandUseCase authorityCommandUseCase;
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
@@ -71,10 +71,11 @@ class BusinessCreateServiceTest {
 
         User admin = new User();
         admin.setIfUserId(USER_ID);
-        admin.setIsAdmin(true);
+        admin.setAttribute3("Y");
         admin.setUseFlag("Y");
         when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(admin));
         when(businessCreatePort.existsActiveBusinessByName("New Business")).thenReturn(false);
+        when(businessCreatePort.getNextBusinessCode()).thenReturn(BUSINESS_CODE);
 
         Mockito.lenient().when(businessCreatePort.saveBusiness(any())).thenAnswer(invocation -> {
             NodeBusiness business = invocation.getArgument(0);
@@ -128,7 +129,7 @@ class BusinessCreateServiceTest {
         assertNotNull(response.getRegDtm());
 
         verify(businessCreatePort).existsActiveBusinessByName("New Business");
-        verify(userBusinessCommandUseCase).assignRole(USER_ID, BUSINESS_ID, Role.ADMIN.getCode(), String.valueOf(USER_ID));
+        verify(authorityCommandUseCase).createBusinessAuthorities(BUSINESS_CODE, "New Business", String.valueOf(USER_ID));
         verify(businessCardCreateSystemLogUseCase).save(BUSINESS_ID, "New Business");
 
         ArgumentCaptor<AttachmentSaveCommand> commandCaptor = ArgumentCaptor.forClass(AttachmentSaveCommand.class);

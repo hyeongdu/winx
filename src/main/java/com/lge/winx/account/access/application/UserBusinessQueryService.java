@@ -19,6 +19,14 @@ public class UserBusinessQueryService implements UserBusinessQueryUseCase {
     private final UserBusinessQueryPort userBusinessQueryPort;
 
     @Override
+    public boolean isSystemAdmin(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return userBusinessQueryPort.isSystemAdmin(userId);
+    }
+
+    @Override
     public List<Long> getActiveBusinessIdsByUserId(Long userId) {
         return userBusinessQueryPort.findActiveBusinessIdsByUserId(userId);
     }

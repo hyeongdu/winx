@@ -30,6 +30,14 @@ public class BusinessCreateAdapter implements BusinessCreatePort {
     }
 
     @Override
+    public String getNextBusinessCode() {
+        return nodeBusinessRepository.findTopByCodeStartingWithOrderByCodeDesc("B")
+                .map(NodeBusiness::getCode)
+                .map(this::incrementBusinessCode)
+                .orElse("B0001");
+    }
+
+    @Override
     public NodeBusiness saveBusiness(NodeBusiness business) {
         return nodeBusinessRepository.save(business);
     }
@@ -52,5 +60,13 @@ public class BusinessCreateAdapter implements BusinessCreatePort {
     @Override
     public NodeInitiative saveInitiative(NodeInitiative initiative) {
         return nodeInitiativeRepository.save(initiative);
+    }
+
+    private String incrementBusinessCode(String currentCode) {
+        if (currentCode == null || currentCode.length() < 5) {
+            return "B0001";
+        }
+        int next = Integer.parseInt(currentCode.substring(1)) + 1;
+        return "B" + String.format("%04d", next);
     }
 }

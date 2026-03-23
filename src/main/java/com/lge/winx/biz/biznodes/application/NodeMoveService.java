@@ -465,7 +465,7 @@ public class NodeMoveService implements NodeMoveUseCase {
     }
 
     private void validatePermission(User user, Long userId, Long businessId) {
-        if (Boolean.TRUE.equals(user.getIsAdmin())) {
+        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
             return;
         }
         Role role = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)

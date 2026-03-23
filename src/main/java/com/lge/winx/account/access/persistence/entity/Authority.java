@@ -32,7 +32,7 @@ public class Authority {
     @Column(name = "RESPONSIBILITY_OPTION_CODE", length = 30, nullable = false)
     private String responsibilityOptionCode;
 
-    @Column(name = "ROLE_CODE", length = 50)
+    @Column(name = "ROLE_CODE", length = 50, nullable = false)
     private String roleCode;
 
     @Column(name = "RESPONSIBILITY_NAME", length = 300)

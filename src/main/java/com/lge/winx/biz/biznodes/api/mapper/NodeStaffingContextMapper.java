@@ -1,13 +1,11 @@
 package com.lge.winx.biz.biznodes.api.mapper;
 
-import com.lge.winx.biz.biznodes.api.dto.CodeNameResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodePathItemResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodePathResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingCandidatesResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingResponse;
 import com.lge.winx.biz.biznodes.api.dto.StaffingUserResponse;
-import com.lge.winx.biz.biznodes.application.dto.CodeNameDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingCandidatesDto;
@@ -94,16 +92,11 @@ public final class NodeStaffingContextMapper {
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                toResponse(user.getDepartment()),
-                toResponse(user.getPosition()),
-                toResponse(user.getRole()),
+                user.getDepartmentCode(),
+                user.getDepartmentName(),
+                user.getPositionName(),
+                user.getRoleCode(),
+                user.getRoleName(),
                 user.getEligible());
-    }
-
-    private static CodeNameResponse toResponse(CodeNameDto codeName) {
-        if (codeName == null) {
-            return null;
-        }
-        return new CodeNameResponse(codeName.getCode(), codeName.getName());
     }
 }

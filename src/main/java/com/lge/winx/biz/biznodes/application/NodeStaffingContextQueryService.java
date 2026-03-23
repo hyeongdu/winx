@@ -1,7 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.biz.biznodes.application.dto.CodeNameDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathItemDto;
@@ -14,8 +13,6 @@ import com.lge.winx.biz.biznodes.application.port.NodeStaffingContextQueryUseCas
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.port.NodeContextQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUserQueryPort;
-import com.lge.winx.common.api.dto.ComCodeResponse;
-import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.ArrayList;
@@ -34,8 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NodeStaffingContextQueryService implements NodeStaffingContextQueryUseCase {
 
-    private static final String GROUP_DEPARTMENT = "department_code";
-    private static final String GROUP_POSITION = "position_code";
     private static final int MIN_BOARD_COACH = 1;
     private static final int MIN_MEASURE_OWNER = 2;
     private static final int MIN_MEASURE_CONTROLLER = 3;
@@ -44,7 +39,6 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
 
     private final NodeContextQueryPort nodeContextQueryPort;
     private final NodeStaffingUserQueryPort nodeStaffingUserQueryPort;
-    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
     public NodeStaffingContextDto getContext(String nodeType, Long nodeId, String lang) {
@@ -85,11 +79,9 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         log.info("===> [StaffingContext] staffingIds={}, candidates={}",
                 staffingUserIds.size(), candidates.size());
 
-        CodeMaps codeMaps = loadCodeMaps(lang);
-
         NodeStaffingDto staffing = staffingUserIds.isEmpty()
                 ? null
-                : buildStaffingResponse(context, staffingUserById, codeMaps);
+                : buildStaffingResponse(context, staffingUserById);
 
         List<StaffingUserDto> boardCoachCandidates = new ArrayList<>();
         List<StaffingUserDto> measureOwnerCandidates = new ArrayList<>();
@@ -98,7 +90,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         List<StaffingUserDto> pmoCandidates = new ArrayList<>();
 
         for (UserStaffingDto candidate : candidates) {
-            StaffingUserDto dto = toStaffingUserResponse(candidate, codeMaps, true);
+            StaffingUserDto dto = toStaffingUserResponse(candidate, true);
             if (dto == null) {
                 continue;
             }
@@ -169,21 +161,6 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         return map;
     }
 
-    private CodeMaps loadCodeMaps(String lang) {
-        Map<String, CodeNameDto> departmentMap = loadComCodeMap(GROUP_DEPARTMENT, lang);
-        Map<String, CodeNameDto> positionMap = loadComCodeMap(GROUP_POSITION, lang);
-        return new CodeMaps(departmentMap, positionMap);
-    }
-
-    private Map<String, CodeNameDto> loadComCodeMap(String groupCode, String lang) {
-        List<ComCodeResponse> comCodes = comCodeQueryUseCase.getCodesByGroupCode(groupCode, lang);
-        Map<String, CodeNameDto> map = new HashMap<>();
-        for (ComCodeResponse code : comCodes) {
-            map.put(code.getCode(), CodeNameDto.of(code.getCode(), code.getName()));
-        }
-        return map;
-    }
-
     private NodePathDto buildPathResponse(NodeContextDto context) {
         NodePathDto response = new NodePathDto();
         if (context.getBusinessId() != null) {
@@ -225,47 +202,46 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
     }
 
     private NodeStaffingDto buildStaffingResponse(NodeContextDto context,
-            Map<Long, UserStaffingDto> staffingUserById, CodeMaps codeMaps) {
+            Map<Long, UserStaffingDto> staffingUserById) {
         NodeStaffingDto staffing = new NodeStaffingDto();
-        staffing.setPmo(toAssignedStaffingUser(context.getPmoId(), staffingUserById, codeMaps, MIN_PMO));
+        staffing.setPmo(toAssignedStaffingUser(context.getPmoId(), staffingUserById, MIN_PMO));
         staffing.setModuleLeader(
-                toAssignedStaffingUser(context.getModuleLeaderId(), staffingUserById, codeMaps, MIN_MODULE_LEADER));
+                toAssignedStaffingUser(context.getModuleLeaderId(), staffingUserById, MIN_MODULE_LEADER));
         staffing.setModuleController(toAssignedStaffingUser(
-                context.getModuleControllerId(), staffingUserById, codeMaps, MIN_MEASURE_CONTROLLER));
+                context.getModuleControllerId(), staffingUserById, MIN_MEASURE_CONTROLLER));
         staffing.setBoardCoach(
-                toAssignedStaffingUser(context.getBoardCoachId(), staffingUserById, codeMaps, MIN_BOARD_COACH));
+                toAssignedStaffingUser(context.getBoardCoachId(), staffingUserById, MIN_BOARD_COACH));
         staffing.setMeasureOwner(
-                toAssignedStaffingUser(context.getMeasureOwnerId(), staffingUserById, codeMaps, MIN_MEASURE_OWNER));
+                toAssignedStaffingUser(context.getMeasureOwnerId(), staffingUserById, MIN_MEASURE_OWNER));
         return staffing;
     }
 
     private StaffingUserDto toAssignedStaffingUser(Long userId, Map<Long, UserStaffingDto> staffingUserById,
-            CodeMaps codeMaps, int minRoleLevel) {
+            int minRoleLevel) {
         if (userId == null) {
             return null;
         }
         UserStaffingDto dto = staffingUserById.get(userId);
         if (dto == null) {
-            return StaffingUserDto.of(userId, null, null, null, null, null, false);
+            return StaffingUserDto.of(userId, null, null, null, null, null, null, null, false);
         }
-        return toStaffingUserResponse(dto, codeMaps, isEligibleForRole(dto, minRoleLevel));
+        return toStaffingUserResponse(dto, isEligibleForRole(dto, minRoleLevel));
     }
 
-    private StaffingUserDto toStaffingUserResponse(UserStaffingDto dto, CodeMaps codeMaps, boolean eligible) {
+    private StaffingUserDto toStaffingUserResponse(UserStaffingDto dto, boolean eligible) {
         if (dto == null) {
             return null;
         }
-        CodeNameDto department = dto.getDepartmentCode() != null
-                ? codeMaps.departmentMap.get(dto.getDepartmentCode())
-                : null;
-        CodeNameDto position = dto.getPositionCode() != null
-                ? codeMaps.positionMap.get(dto.getPositionCode())
-                : null;
-        CodeNameDto role = dto.getRoleCode() != null
-                ? CodeNameDto.of(dto.getRoleCode(), dto.getRoleName())
-                : null;
-        return StaffingUserDto.of(dto.getUserId(), dto.getUserName(), dto.getEmail(),
-                department, position, role, eligible);
+        return StaffingUserDto.of(
+                dto.getUserId(),
+                dto.getUserName(),
+                dto.getEmail(),
+                dto.getDepartmentCode(),
+                dto.getDepartmentName(),
+                dto.getPositionName(),
+                dto.getRoleCode(),
+                dto.getRoleName(),
+                eligible);
     }
 
     private boolean isEligibleForRole(UserStaffingDto dto, int minRoleLevel) {
@@ -282,16 +258,5 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
     private int roleRank(String roleCode) {
         Role role = Role.fromCode(roleCode);
         return role != null ? role.getLevel() : 0;
-    }
-
-    private static class CodeMaps {
-        private final Map<String, CodeNameDto> departmentMap;
-        private final Map<String, CodeNameDto> positionMap;
-
-        private CodeMaps(Map<String, CodeNameDto> departmentMap,
-                Map<String, CodeNameDto> positionMap) {
-            this.departmentMap = departmentMap;
-            this.positionMap = positionMap;
-        }
     }
 }

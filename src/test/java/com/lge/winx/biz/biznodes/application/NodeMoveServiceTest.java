@@ -66,8 +66,8 @@ class NodeMoveServiceTest {
 
         User admin = new User();
         admin.setIfUserId(100L);
-        admin.setIsAdmin(true);
         when(userExistenceUseCase.findById(100L)).thenReturn(Optional.of(admin));
+        when(userBusinessRoleQueryUseCase.isSystemAdmin(100L)).thenReturn(true);
     }
 
     @AfterEach

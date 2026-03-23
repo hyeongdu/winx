@@ -1,10 +1,14 @@
 package com.lge.winx.biz.biznodes.persistence.query;
 
+import static com.lge.winx.account.access.persistence.entity.QAuthority.authority;
 import static com.lge.winx.account.access.persistence.entity.QRole.role;
-import static com.lge.winx.account.access.persistence.entity.QUserBusiness.userBusiness;
+import static com.lge.winx.account.access.persistence.entity.QUserAuthority.userAuthority;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
+import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
 
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -20,23 +24,31 @@ public class NodeStaffingUserQuerydslRepository {
 
     public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId) {
         BooleanBuilder where = new BooleanBuilder()
-                .and(userBusiness.nodeBusinessId.eq(businessId))
-                .and(userBusiness.isActive.isTrue())
-                .and(userBusiness.roleCode.isNotNull());
+                .and(nodeBusiness.id.eq(businessId))
+                .and(user.useFlag.eq("Y"))
+                .and(userAuthority.useFlag.eq("Y"))
+                .and(authority.useFlag.eq("Y"));
 
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
                         user.ifUserId,
                         user.userName,
-                        user.email,
+                        user.mailAddr,
                         user.departmentCode,
-                        user.positionCode,
+                        user.departmentName,
+                        user.positionName,
                         role.code,
                         role.name))
-                .from(userBusiness)
-                .join(user).on(user.ifUserId.eq(userBusiness.userId).and(user.isActive.isTrue()))
-                .leftJoin(role).on(role.code.eq(userBusiness.roleCode).and(role.isActive.isTrue()))
+                .from(nodeBusiness)
+                .join(userAuthority).on(userAuthority.responsibilityOptionCode.eq(nodeBusiness.code))
+                .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
+                        .and(authority.responsibilityOptionCode.eq(nodeBusiness.code))
+                        .and(authority.useFlag.eq("Y")))
+                .join(user).on(user.userCode.eq(userAuthority.userCode)
+                        .and(user.useFlag.eq("Y")))
+                .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
+                .distinct()
                 .where(where)
                 .fetch();
     }
@@ -45,23 +57,37 @@ public class NodeStaffingUserQuerydslRepository {
         if (userIds == null || userIds.isEmpty()) {
             return List.of();
         }
+        BooleanExpression userActive = Expressions.booleanTemplate(
+                "case when {0} = 'Y' then true else false end",
+                user.useFlag);
+        BooleanExpression userBusinessActive = Expressions.booleanTemplate(
+                "case when {0} = 'Y' and {1} = 'Y' then true else false end",
+                userAuthority.useFlag,
+                authority.useFlag);
+
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
-                        userBusiness.userId,
+                        user.ifUserId,
                         user.userName,
-                        user.email,
+                        user.mailAddr,
                         user.departmentCode,
-                        user.positionCode,
+                        user.departmentName,
+                        user.positionName,
                         role.code,
                         role.name,
-                        user.isActive,
-                        userBusiness.isActive))
-                .from(userBusiness)
-                .leftJoin(user).on(user.ifUserId.eq(userBusiness.userId))
-                .leftJoin(role).on(role.code.eq(userBusiness.roleCode))
-                .where(userBusiness.nodeBusinessId.eq(businessId)
-                        .and(userBusiness.userId.in(userIds)))
+                        userActive,
+                        userBusinessActive))
+                .from(nodeBusiness)
+                .join(user).on(user.ifUserId.in(userIds))
+                .leftJoin(userAuthority).on(userAuthority.userCode.eq(user.userCode)
+                        .and(userAuthority.responsibilityOptionCode.eq(nodeBusiness.code)))
+                .leftJoin(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
+                        .and(authority.responsibilityOptionCode.eq(nodeBusiness.code)))
+                .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
+                .distinct()
+                .where(nodeBusiness.id.eq(businessId)
+                        .and(user.ifUserId.in(userIds)))
                 .fetch();
     }
 }
