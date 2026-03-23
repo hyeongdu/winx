@@ -52,7 +52,8 @@ public class NodeBusiness {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 
-    private NodeBusiness(String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
+    private NodeBusiness(String code, String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
+        this.code = code;
         this.name = name;
         this.description = null;
         this.isActive = true;
@@ -61,8 +62,8 @@ public class NodeBusiness {
         this.regDtm = regDtm;
     }
 
-    public static NodeBusiness create(String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
-        return new NodeBusiness(name, isHidden, regId, regDtm);
+    public static NodeBusiness create(String code, String name, Boolean isHidden, String regId, LocalDateTime regDtm) {
+        return new NodeBusiness(code, name, isHidden, regId, regDtm);
     }
 
     public void updateBusinessCard(String name, Boolean isHidden, String updId, LocalDateTime updDtm) {

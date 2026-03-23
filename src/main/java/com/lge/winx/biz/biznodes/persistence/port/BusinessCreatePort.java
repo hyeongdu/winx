@@ -9,6 +9,8 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 public interface BusinessCreatePort {
     boolean existsActiveBusinessByName(String businessName);
 
+    String getNextBusinessCode();
+
     NodeBusiness saveBusiness(NodeBusiness business);
 
     NodeModule saveModule(NodeModule module);

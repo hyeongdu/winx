@@ -21,6 +21,14 @@ public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCas
     }
 
     @Override
+    public boolean isSystemAdmin(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return userBusinessQueryPort.isSystemAdmin(userId);
+    }
+
+    @Override
     public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
         return userBusinessQueryPort.isEligibleForStaffing(userId, businessId, minRoleLevel);
     }

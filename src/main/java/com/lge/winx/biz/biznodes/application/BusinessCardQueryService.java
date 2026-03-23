@@ -4,7 +4,6 @@ import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCardResponse;
 import com.lge.winx.biz.biznodes.application.port.BusinessCardQueryUseCase;
@@ -39,9 +38,9 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
 
-        User user = userExistenceUseCase.findById(userId)
+        userExistenceUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
-        boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin());
+        boolean isAdmin = userBusinessQueryUseCase.isSystemAdmin(userId);
 
         Map<Long, UserBusinessRoleDto> userBusinessRoleMap =
                 userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(userId);

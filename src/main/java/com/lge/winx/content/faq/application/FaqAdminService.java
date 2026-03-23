@@ -1,5 +1,6 @@
 package com.lge.winx.content.faq.application;
 
+import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.syslog.application.port.FaqSystemLogUseCase;
@@ -38,6 +39,7 @@ public class FaqAdminService implements FaqAdminUseCase {
     private static final int QUESTION_MAX_LENGTH = 500;
     private static final int ANSWER_MAX_LENGTH = 5000;
 
+    private final UserBusinessQueryUseCase userBusinessQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final FaqCategoryQueryPort faqCategoryQueryPort;
     private final FaqCategoryCommandPort faqCategoryCommandPort;
@@ -251,7 +253,7 @@ public class FaqAdminService implements FaqAdminUseCase {
 
         User user = userExistenceUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.FAQ_ADMIN_USER_NOT_FOUND));
-        if (!Boolean.TRUE.equals(user.getIsAdmin())) {
+        if (!userBusinessQueryUseCase.isSystemAdmin(userId)) {
             throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
         }
 

@@ -1,8 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessCommandUseCase;
+import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
+import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
@@ -36,7 +36,8 @@ public class BusinessCreateService implements BusinessCreateUseCase {
     private static final String TEMP_NODE_NAME = "TEMP";
 
     private final BusinessCreatePort businessCreatePort;
-    private final UserBusinessCommandUseCase userBusinessCommandUseCase;
+    private final AuthorityCommandUseCase authorityCommandUseCase;
+    private final UserBusinessQueryUseCase userBusinessQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final BusinessCardCreateSystemLogUseCase businessCardCreateSystemLogUseCase;
@@ -50,7 +51,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
 
         User user = userExistenceUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND));
-        validateCreatePermission(user);
+        validateCreatePermission(userId);
 
         String normalizedBusinessName = normalize(command.businessName());
         if (normalizedBusinessName.isBlank()) {
@@ -62,15 +63,17 @@ public class BusinessCreateService implements BusinessCreateUseCase {
 
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = String.valueOf(userId);
+        String businessCode = businessCreatePort.getNextBusinessCode();
 
         NodeBusiness savedBusiness = businessCreatePort.saveBusiness(NodeBusiness.create(
+                businessCode,
                 normalizedBusinessName,
                 Boolean.TRUE.equals(command.isHidden()),
                 actorId,
                 now));
 
         createTempPath(savedBusiness.getId(), actorId, now);
-        createCreatorBusinessRole(savedBusiness.getId(), userId, actorId);
+        createBusinessAuthorities(savedBusiness.getCode(), savedBusiness.getName(), actorId);
 
         String fileUrl = null;
         if (image != null && !image.isEmpty()) {
@@ -91,8 +94,8 @@ public class BusinessCreateService implements BusinessCreateUseCase {
                 savedBusiness.getRegDtm());
     }
 
-    private void validateCreatePermission(User user) {
-        if (!Boolean.TRUE.equals(user.getIsAdmin())) {
+    private void validateCreatePermission(Long userId) {
+        if (!userBusinessQueryUseCase.isSystemAdmin(userId)) {
             throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
         }
     }
@@ -107,8 +110,8 @@ public class BusinessCreateService implements BusinessCreateUseCase {
                 NodeInitiative.createTemp(TEMP_NODE_NAME, businessId, project.getId(), actorId, now));
     }
 
-    private void createCreatorBusinessRole(Long businessId, Long userId, String actorId) {
-        userBusinessCommandUseCase.assignRole(userId, businessId, Role.ADMIN.getCode(), actorId);
+    private void createBusinessAuthorities(String businessCode, String businessName, String actorId) {
+        authorityCommandUseCase.createBusinessAuthorities(businessCode, businessName, actorId);
     }
 
     private String buildBusinessImageUrl(Long businessId) {

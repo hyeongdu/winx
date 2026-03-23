@@ -3,35 +3,48 @@ package com.lge.winx.account.access.persistence.adapter;
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.access.persistence.query.UserBusinessEligibilityQuerydslRepository;
-import com.lge.winx.account.access.persistence.repository.UserBusinessRepository;
 import com.lge.winx.account.access.persistence.repository.projection.UserBusinessRoleCodeProjection;
+import com.lge.winx.account.access.persistence.repository.UserAuthorityAccessRepository;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
+@Slf4j
 public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
 
-    private final UserBusinessRepository userBusinessRepository;
+    private final UserAuthorityAccessRepository userAuthorityAccessRepository;
     private final UserBusinessEligibilityQuerydslRepository userBusinessEligibilityQuerydslRepository;
 
     @Override
     public Optional<String> findRoleCode(Long userId, Long businessId) {
-        return userBusinessRepository.findRoleCodeByUserIdAndBusinessId(userId, businessId);
+        List<String> roleCodes = userAuthorityAccessRepository.findActiveRoleCodesByUserIdAndBusinessId(userId, businessId);
+        return resolveSingleRoleCode(userId, businessId, roleCodes);
+    }
+
+    @Override
+    public boolean isSystemAdmin(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return userAuthorityAccessRepository.existsSystemAdminByUserId(userId);
     }
 
     @Override
     public Map<Long, String> findActiveRoleCodeMapByUserId(Long userId) {
         Map<Long, String> result = new LinkedHashMap<>();
-        for (UserBusinessRoleCodeProjection row : userBusinessRepository.findActiveRoleCodesByUserId(userId)) {
+        for (UserBusinessRoleCodeProjection row : userAuthorityAccessRepository.findActiveRoleCodesByUserId(userId)) {
             if (row.getNodeBusinessId() == null || row.getRoleCode() == null) {
                 continue;
             }
-            result.put(row.getNodeBusinessId(), row.getRoleCode());
+            putUniqueRoleCode(result, userId, row.getNodeBusinessId(), row.getRoleCode());
         }
         return result;
     }
@@ -39,34 +52,75 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
     @Override
     public Map<Long, UserBusinessRoleDto> findActiveUserBusinessRoleMapByUserId(Long userId) {
         Map<Long, UserBusinessRoleDto> result = new LinkedHashMap<>();
-        for (UserBusinessRoleCodeProjection row : userBusinessRepository.findActiveRoleCodesByUserId(userId)) {
-            if (row.getNodeBusinessId() == null) {
+        Map<Long, String> roleCodeMap = new LinkedHashMap<>();
+        for (UserBusinessRoleCodeProjection row : userAuthorityAccessRepository.findActiveRoleCodesByUserId(userId)) {
+            if (row.getNodeBusinessId() == null || row.getRoleCode() == null) {
                 continue;
             }
-            result.put(row.getNodeBusinessId(),
-                    new UserBusinessRoleDto(row.getNodeBusinessId(), row.getRoleCode()));
+            putUniqueRoleCode(roleCodeMap, userId, row.getNodeBusinessId(), row.getRoleCode());
+        }
+        for (Map.Entry<Long, String> entry : roleCodeMap.entrySet()) {
+            result.put(entry.getKey(), new UserBusinessRoleDto(entry.getKey(), entry.getValue()));
         }
         return result;
     }
 
     @Override
     public List<Long> findActiveBusinessIdsByUserId(Long userId) {
-        return userBusinessRepository.findActiveBusinessIdsByUserId(userId);
+        return userAuthorityAccessRepository.findActiveBusinessIdsByUserId(userId);
     }
 
     @Override
     public List<Long> findActiveUserIdsByBusinessIdAndRoleCodes(Long nodeBusinessId, List<String> roleCodes) {
-        return userBusinessRepository.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
+        return userAuthorityAccessRepository.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
     }
 
     @Override
     public List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(Long nodeBusinessId) {
-        return userBusinessRepository.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
+        return userAuthorityAccessRepository.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
     }
 
     @Override
     public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
         return userBusinessEligibilityQuerydslRepository
                 .existsEligibleStaffingUser(userId, businessId, minRoleLevel);
+    }
+
+    private Optional<String> resolveSingleRoleCode(Long userId, Long businessId, List<String> roleCodes) {
+        if (roleCodes == null || roleCodes.isEmpty()) {
+            return Optional.empty();
+        }
+
+        String resolved = null;
+        for (String roleCode : roleCodes) {
+            if (roleCode == null || roleCode.isBlank()) {
+                continue;
+            }
+            if (resolved == null) {
+                resolved = roleCode;
+                continue;
+            }
+            if (!resolved.equals(roleCode)) {
+                log.error("===> [UserBusinessQueryAdapter] active role data conflict. userId={}, businessId={}, roleCodes={}",
+                        userId, businessId, roleCodes);
+                throw new CustomApiException(BaseErrorCode.AUTHZ_USER_BUSINESS_ROLE_INVALID);
+            }
+        }
+
+        return Optional.ofNullable(resolved);
+    }
+
+    private String putUniqueRoleCode(Map<Long, String> target, Long userId, Long businessId, String roleCode) {
+        String existing = target.get(businessId);
+        if (existing == null) {
+            target.put(businessId, roleCode);
+            return roleCode;
+        }
+        if (existing.equals(roleCode)) {
+            return existing;
+        }
+        log.error("===> [UserBusinessQueryAdapter] active role data conflict. userId={}, businessId={}, roleCodes=[{}, {}]",
+                userId, businessId, existing, roleCode);
+        throw new CustomApiException(BaseErrorCode.AUTHZ_USER_BUSINESS_ROLE_INVALID);
     }
 }

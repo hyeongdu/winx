@@ -77,7 +77,7 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private void validatePermission(User user, Long userId, Long businessId) {
-        if (Boolean.TRUE.equals(user.getIsAdmin())) {
+        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
             return;
         }
         // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경

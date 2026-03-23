@@ -10,29 +10,36 @@ import lombok.Setter;
 @NoArgsConstructor
 @Schema(description = "Staffing user")
 public class StaffingUserResponse {
-    @Schema(description = "User id")
+    @Schema(description = "User id", example = "1001")
     private Long id;
-    @Schema(description = "User name")
+    @Schema(description = "User name", example = "Hong Gil Dong")
     private String name;
-    @Schema(description = "Email")
+    @Schema(description = "Email", example = "hong.gildong@lge.com")
     private String email;
-    @Schema(description = "Department")
-    private CodeNameResponse department;
-    @Schema(description = "Position")
-    private CodeNameResponse position;
-    @Schema(description = "Role")
-    private CodeNameResponse role;
-    @Schema(description = "Eligible for staffing")
+    @Schema(description = "Department code", example = "D001")
+    private String departmentCode;
+    @Schema(description = "Department name", example = "Strategic Planning Team")
+    private String departmentName;
+    @Schema(description = "Position name", example = "Manager")
+    private String positionName;
+    @Schema(description = "Role code", example = "05")
+    private String roleCode;
+    @Schema(description = "Role name", example = "PMO")
+    private String roleName;
+    @Schema(description = "Eligible for staffing", example = "true")
     private Boolean eligible;
 
     public StaffingUserResponse(Long id, String name, String email,
-            CodeNameResponse department, CodeNameResponse position, CodeNameResponse role, Boolean eligible) {
+            String departmentCode, String departmentName, String positionName,
+            String roleCode, String roleName, Boolean eligible) {
         this.id = id;
         this.name = name;
         this.email = email;
-        this.department = department;
-        this.position = position;
-        this.role = role;
+        this.departmentCode = departmentCode;
+        this.departmentName = departmentName;
+        this.positionName = positionName;
+        this.roleCode = roleCode;
+        this.roleName = roleName;
         this.eligible = eligible;
     }
 }
