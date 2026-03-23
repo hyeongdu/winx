@@ -63,7 +63,7 @@ class BusinessCardQueryServiceTest {
         // Given
         setAuthentication(USER_ID);
         User admin = new User();
-        admin.setId(USER_ID);
+        admin.setIfUserId(USER_ID);
         admin.setIsAdmin(true);
 
         NodeBusiness business = createBusiness(1L, "Alpha", false, "desc");
@@ -96,7 +96,7 @@ class BusinessCardQueryServiceTest {
         // Given
         setAuthentication(USER_ID);
         User user = new User();
-        user.setId(USER_ID);
+        user.setIfUserId(USER_ID);
         user.setIsAdmin(false);
 
         NodeBusiness visibleBusiness = createBusiness(2L, "Visible", false, null);
@@ -125,7 +125,7 @@ class BusinessCardQueryServiceTest {
         // Given
         setAuthentication(USER_ID);
         User user = new User();
-        user.setId(USER_ID);
+        user.setIfUserId(USER_ID);
         user.setIsAdmin(false);
 
         NodeBusiness pmoBusiness = createBusiness(10L, "Pmo Biz", false, null);

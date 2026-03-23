@@ -27,15 +27,15 @@ public class NodeStaffingUserQuerydslRepository {
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
-                        user.id,
-                        user.name,
+                        user.ifUserId,
+                        user.userName,
                         user.email,
                         user.departmentCode,
                         user.positionCode,
                         role.code,
                         role.name))
                 .from(userBusiness)
-                .join(user).on(user.id.eq(userBusiness.userId).and(user.isActive.isTrue()))
+                .join(user).on(user.ifUserId.eq(userBusiness.userId).and(user.isActive.isTrue()))
                 .leftJoin(role).on(role.code.eq(userBusiness.roleCode).and(role.isActive.isTrue()))
                 .where(where)
                 .fetch();
@@ -49,7 +49,7 @@ public class NodeStaffingUserQuerydslRepository {
                 .select(Projections.constructor(
                         UserStaffingDto.class,
                         userBusiness.userId,
-                        user.name,
+                        user.userName,
                         user.email,
                         user.departmentCode,
                         user.positionCode,
@@ -58,7 +58,7 @@ public class NodeStaffingUserQuerydslRepository {
                         user.isActive,
                         userBusiness.isActive))
                 .from(userBusiness)
-                .leftJoin(user).on(user.id.eq(userBusiness.userId))
+                .leftJoin(user).on(user.ifUserId.eq(userBusiness.userId))
                 .leftJoin(role).on(role.code.eq(userBusiness.roleCode))
                 .where(userBusiness.nodeBusinessId.eq(businessId)
                         .and(userBusiness.userId.in(userIds)))

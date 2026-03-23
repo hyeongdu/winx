@@ -71,7 +71,7 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
                 .toList();
         Map<Long, User> userMap = actorUserIds.isEmpty() ? Map.of()
                 : userQueryPort.findAllById(actorUserIds).stream()
-                        .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+                        .collect(Collectors.toMap(User::getIfUserId, u -> u, (a, b) -> a));
         List<ApprovalHistoryItemDto> list = result.getRows().stream()
                 .map(row -> toApprovalHistoryItemDto(row, result.getApproverMap(), userMap))
                 .toList();
@@ -105,7 +105,7 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
                 .approvalLogTypeCode(row.getApprovalLogTypeCode())
                 .comment(row.getComment())
                 .actorId(row.getActorId())
-                .actorName(user != null ? user.getName() : null)
+                .actorName(user != null ? user.getUserName() : null)
                 .actorPosition(user != null ? user.getPositionCode() : null)
                 .regDtm(row.getRegDtm())
                 .measureLevelCode(row.getToLevelCode())

@@ -97,8 +97,8 @@ class NodeMeasureSpecificationHistoryServiceTest {
 
     private User createUser(Long id, String name) {
         User user = new User();
-        user.setId(id);
-        user.setName(name);
+        user.setIfUserId(id);
+        user.setUserName(name);
         return user;
     }
 }

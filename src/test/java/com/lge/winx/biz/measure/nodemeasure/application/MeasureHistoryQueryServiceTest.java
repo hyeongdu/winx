@@ -102,8 +102,8 @@ class MeasureHistoryQueryServiceTest {
 
                 // 4. User 준비
                 User user = new User();
-                user.setId(12345L);
-                user.setName("테스트유저");
+                user.setIfUserId(12345L);
+                user.setUserName("테스트유저");
 
                 // Mocks
                 when(measureLogQueryPort.searchMeasureLogs(any(Long.class), any(MeasureHistorySearchRequest.class),
@@ -189,8 +189,8 @@ class MeasureHistoryQueryServiceTest {
 
                 // 3. User
                 User user = new User();
-                user.setId(12345L);
-                user.setName("테스트유저");
+                user.setIfUserId(12345L);
+                user.setUserName("테스트유저");
 
                 // Mocks
                 when(measureLogQueryPort.searchMeasureLogs(any(Long.class), any(MeasureHistorySearchRequest.class),

@@ -71,7 +71,7 @@ public class SystemLogListItemEnricher {
 
         // 사용자·Measure 일괄 조회 (ID 기준)
         Map<Long, User> userById = regIdLongs.isEmpty() ? Map.of() : userQueryPort.findAllById(regIdLongs).stream()
-                .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+                .collect(Collectors.toMap(User::getIfUserId, u -> u, (a, b) -> a));
         Map<Long, NodeMeasure> measureById = measureIds.isEmpty() ? Map.of() : nodeMeasureQueryPort.findAllById(measureIds).stream()
                 .collect(Collectors.toMap(NodeMeasure::getId, m -> m, (a, b) -> a));
 
@@ -116,7 +116,7 @@ public class SystemLogListItemEnricher {
                 if (regIdLong != null) {
                     User user = userById.get(regIdLong);
                     if (user != null) {
-                        regName = user.getName();
+                        regName = user.getUserName();
                         regPositionName = user.getPositionCode() == null ? null : positionCodeToName.get(user.getPositionCode());
                         regDepartmentName = user.getDepartmentCode() == null ? null : departmentCodeToName.get(user.getDepartmentCode());
                     }

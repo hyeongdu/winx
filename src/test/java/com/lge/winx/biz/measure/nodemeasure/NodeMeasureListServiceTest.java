@@ -69,8 +69,8 @@ class NodeMeasureListServiceTest {
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
 
         User owner = new User();
-        owner.setId(10001L);
-        owner.setName("Tester");
+        owner.setIfUserId(10001L);
+        owner.setUserName("Tester");
         when(userQueryPort.findAllById(List.of(10001L))).thenReturn(List.of(owner));
 
         NodeMeasureListRequest request = new NodeMeasureListRequest();

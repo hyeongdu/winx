@@ -47,7 +47,7 @@ public class ApprovalListItemEnricher {
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+                .collect(Collectors.toMap(User::getIfUserId, u -> u, (a, b) -> a));
         List<ApprovalListItemDto> content = rawContent.stream()
                 .map(raw -> ApprovalListItemMapper.toDto(raw, userMap))
                 .toList();

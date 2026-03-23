@@ -16,7 +16,6 @@ import com.lge.winx.shared.paging.PagingUtil;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -318,8 +317,8 @@ public class NodeDeleteHistoryQueryService implements NodeDeleteHistoryQueryUseC
                 return Optional.of(cached);
             }
             Optional<User> user = useCase.findById(id);
-            user.map(User::getName).ifPresent(name -> userNames.put(id, name));
-            return user.map(User::getName);
+            user.map(User::getUserName).ifPresent(name -> userNames.put(id, name));
+            return user.map(User::getUserName);
         }
     }
 }

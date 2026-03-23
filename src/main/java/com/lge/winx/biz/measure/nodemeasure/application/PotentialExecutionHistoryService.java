@@ -59,8 +59,8 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                 .collect(Collectors.toSet());
 
         Map<Long, String> userMap = userExistenceUseCase.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId,
-                        user -> user.getName() != null ? user.getName() : String.valueOf(user.getId()),
+                .collect(Collectors.toMap(User::getIfUserId,
+                        user -> user.getUserName() != null ? user.getUserName() : String.valueOf(user.getIfUserId()),
                         (u1, u2) -> u1));
 
         return historyPage.map(tuple -> toResponse(tuple, userMap));

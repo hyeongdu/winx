@@ -18,7 +18,7 @@ public class UserBusinessEligibilityQuerydslRepository {
         Integer fetchOne = queryFactory
                 .selectOne()
                 .from(userBusiness)
-                .join(user).on(user.id.eq(userBusiness.userId).and(user.isActive.isTrue()))
+                .join(user).on(user.ifUserId.eq(userBusiness.userId).and(user.isActive.isTrue()))
                 .join(role).on(role.code.eq(userBusiness.roleCode).and(role.isActive.isTrue()))
                 .where(userBusiness.userId.eq(userId)
                         .and(userBusiness.nodeBusinessId.eq(businessId))

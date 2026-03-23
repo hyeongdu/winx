@@ -27,7 +27,7 @@ public class MassUploadMeasureOwnerResolver {
             return byId;
         }
         return userQueryPort.findByEmail(trimmed)
-                .map(User::getId)
+                .map(User::getIfUserId)
                 .orElse(null);
     }
 }

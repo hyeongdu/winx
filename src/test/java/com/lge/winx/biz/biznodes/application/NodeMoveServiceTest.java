@@ -65,7 +65,7 @@ class NodeMoveServiceTest {
                 new UsernamePasswordAuthenticationToken("100", "N/A", Collections.emptyList()));
 
         User admin = new User();
-        admin.setId(100L);
+        admin.setIfUserId(100L);
         admin.setIsAdmin(true);
         when(userExistenceUseCase.findById(100L)).thenReturn(Optional.of(admin));
     }

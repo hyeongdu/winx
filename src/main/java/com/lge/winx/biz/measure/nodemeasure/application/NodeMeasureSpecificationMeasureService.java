@@ -40,7 +40,7 @@ public class NodeMeasureSpecificationMeasureService implements NodeMeasureSpecif
                 .distinct()
                 .toList();
         Map<Long, String> userNameMap = userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getIfUserId, User::getUserName, (a, b) -> a));
 
         SpecificationMeasureResponse response = new SpecificationMeasureResponse();
         response.setId(measure.getId());

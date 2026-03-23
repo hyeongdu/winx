@@ -29,14 +29,14 @@ public class UserBusinessCandidateQuerydslRepository {
         return queryFactory
                 .select(Projections.constructor(
                         UserBusinessContextDto.class,
-                        user.id,
-                        user.name,
+                        user.ifUserId,
+                        user.userName,
                         nodeBusiness.id,
                         nodeBusiness.name,
                         role.code,
                         role.name))
                 .from(userBusiness)
-                .join(user).on(user.id.eq(userBusiness.userId).and(user.isActive.isTrue()))
+                .join(user).on(user.ifUserId.eq(userBusiness.userId).and(user.isActive.isTrue()))
                 .join(nodeBusiness).on(nodeBusiness.id.eq(userBusiness.nodeBusinessId)
                         .and(nodeBusiness.isActive.isTrue()))
                 .join(role).on(role.code.eq(userBusiness.roleCode).and(role.isActive.isTrue()))

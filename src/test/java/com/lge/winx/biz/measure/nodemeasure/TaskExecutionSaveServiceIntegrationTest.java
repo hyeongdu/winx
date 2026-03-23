@@ -50,7 +50,7 @@ class TaskExecutionSaveServiceIntegrationTest {
             // getContextUser() 모킹 (NPE 방지용)
             com.lge.winx.shared.contextinfo.ContextUser mockUser = Mockito
                     .mock(com.lge.winx.shared.contextinfo.ContextUser.class);
-            Mockito.when(mockUser.id()).thenReturn("TEST_USER_01");
+            Mockito.when(mockuser.ifUserId()).thenReturn("TEST_USER_01");
             ctx.when(ContextInfoUtil::getContextUser).thenReturn(mockUser);
 
             // given: 실제 DB에 존재하는 ID 매핑 (제공받은 JSON 데이터 기준)

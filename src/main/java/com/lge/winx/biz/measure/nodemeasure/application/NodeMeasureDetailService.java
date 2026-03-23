@@ -27,7 +27,7 @@ import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.Collections;
+
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -157,8 +157,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         }
 
         UserRefResponse ref = new UserRefResponse();
-        ref.setId(optMeasureOwner.get().getId());
-        ref.setName(optMeasureOwner.get().getName());
+        ref.setId(optMeasureOwner.get().getIfUserId());
+        ref.setName(optMeasureOwner.get().getUserName());
         return ref;
 
     }

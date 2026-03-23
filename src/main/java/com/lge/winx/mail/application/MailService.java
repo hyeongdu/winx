@@ -55,7 +55,7 @@ public class MailService implements SendTemplateMailUseCase {
     @Override
     public boolean send(Long userId, MailTemplate template, Object data) {
         String to = userQueryPort.findById(userId)
-                .map(User::getEmail)
+                .map(User::getMailAddr)
                 .filter(email -> email != null && !email.isBlank())
                 .orElse(null);
         if (to == null) {
@@ -136,8 +136,8 @@ public class MailService implements SendTemplateMailUseCase {
             return Map.of();
         }
         return userQueryPort.findAllById(userIdList).stream()
-                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank())
-                .collect(Collectors.toMap(User::getId, User::getEmail, (a, b) -> a));
+                .filter(u -> u.getMailAddr() != null && !u.getMailAddr().isBlank())
+                .collect(Collectors.toMap(User::getIfUserId, User::getMailAddr, (a, b) -> a));
     }
 
     /** userId 목록 순서대로 맵에서 이메일 추출 */
