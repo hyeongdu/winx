@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "user")
+@Table(name = "USER_TMP")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,7 +20,7 @@ public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
+    @Column(name = "IF_USER_ID", nullable = false)
     private Long ifUserId;
 
     @Column(name = "SYSTEM_CODE", length = 30, nullable = false)
@@ -28,7 +28,6 @@ public class User {
 
     @Column(name = "USER_CODE", length = 100, nullable = false)
     private String userCode;
-
 
     @Column(name = "AFFILIATE_CODE", length = 4)
     private String affiliateCode;
@@ -38,7 +37,7 @@ public class User {
 
     @Column(name = "SSO_USER_ID", length = 40, nullable = false)
     private String ssoUserId;
-    
+
     @Column(name = "USER_NAME", length = 100)
     private String userName;
 
@@ -66,14 +65,14 @@ public class User {
     @Column(name = "DEPARTMENT_NAME", length = 100)
     private String departmentName;
 
-    @Column(name = "position_code", length = 50)
-    private String positionCode; // TODO
-
     @Column(name = "LEGAL_ENTITY_CODE", length = 50)
     private String legalEntityCode;
 
     @Column(name = "JOB_NAME", length = 300)
     private String jobName;
+
+    @Column(name = "POSITION_CODE", length = 50)
+    private String positionCode;
 
     @Column(name = "POSITION_NAME", length = 300)
     private String positionName;
@@ -182,6 +181,4 @@ public class User {
 
     @Column(name = "APIGW_TRANSFER_DATE")
     private LocalDateTime apigwTransferDate;
-
-    private Boolean isAdmin; // TODO 삭제
 }
