@@ -25,11 +25,8 @@ public class SsoController {
     @Value("${sso.bypass:false}")
     private boolean ssoBypass;
 
-    @Value("${sso.test-uid:test}")
-    private String ssoTestUid;
-
-    @Value("${sso.test-employee-number:00000}")
-    private String ssoTestEmployeeNumber;
+    @Value("${sso.redirect-url:/}")
+    private String ssoRedirectUrl;
 
     @PostMapping("/login")
     public ResponseEntity<Void> loginPage(HttpServletRequest request) {
@@ -53,8 +50,6 @@ public class SsoController {
         String errorMessage = null;
 
         if (false) {
-            ssoId = ssoTestUid;
-            ssoEmp = ssoTestEmployeeNumber;
             ssoHeaderId = ssoId;
         } else {
             try {
@@ -134,7 +129,7 @@ public class SsoController {
                     .sameSite("Lax")
                     .build();
 
-            String location = "/api/be/?uid=" + urlEncode(ssoId) + "&employeenumber=" + urlEncode(ssoEmp);
+            String location = ssoRedirectUrl;
 
             return ResponseEntity.status(302)
                     .header(HttpHeaders.SET_COOKIE, accessTokenCookie.toString(), refreshTokenCookie.toString())

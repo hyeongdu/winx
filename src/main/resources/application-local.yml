@@ -58,5 +58,5 @@ scheduler:
 
 sso:
   bypass: true
-  test-uid: testuser
-  test-employee-number: 12345
+  redirect-url: http://13.209.95.3:9002/
+  cookie-secure: false # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
