@@ -11,31 +11,24 @@ public class StaffingUserDto {
     private Long id;
     private String name;
     private String email;
-    private String departmentCode;
-    private String departmentName;
-    private String positionName;
-    private String roleCode;
-    private String roleName;
+    private CodeNameDto department;
+    private CodeNameDto position;
+    private CodeNameDto role;
     private Boolean eligible;
 
     private StaffingUserDto(Long id, String name, String email,
-            String departmentCode, String departmentName, String positionName,
-            String roleCode, String roleName, Boolean eligible) {
+            CodeNameDto department, CodeNameDto position, CodeNameDto role, Boolean eligible) {
         this.id = id;
         this.name = name;
         this.email = email;
-        this.departmentCode = departmentCode;
-        this.departmentName = departmentName;
-        this.positionName = positionName;
-        this.roleCode = roleCode;
-        this.roleName = roleName;
+        this.department = department;
+        this.position = position;
+        this.role = role;
         this.eligible = eligible;
     }
 
     public static StaffingUserDto of(Long id, String name, String email,
-            String departmentCode, String departmentName, String positionName,
-            String roleCode, String roleName, Boolean eligible) {
-        return new StaffingUserDto(
-                id, name, email, departmentCode, departmentName, positionName, roleCode, roleName, eligible);
+            CodeNameDto department, CodeNameDto position, CodeNameDto role, Boolean eligible) {
+        return new StaffingUserDto(id, name, email, department, position, role, eligible);
     }
 }

@@ -2,6 +2,7 @@ package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.biznodes.application.dto.NodeContextDto;
+import com.lge.winx.biz.biznodes.application.dto.CodeNameDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathDto;
 import com.lge.winx.biz.biznodes.application.dto.NodePathItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingCandidatesDto;
@@ -223,7 +224,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         }
         UserStaffingDto dto = staffingUserById.get(userId);
         if (dto == null) {
-            return StaffingUserDto.of(userId, null, null, null, null, null, null, null, false);
+            return StaffingUserDto.of(userId, null, null, null, null, null, false);
         }
         return toStaffingUserResponse(dto, isEligibleForRole(dto, minRoleLevel));
     }
@@ -236,11 +237,9 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 dto.getUserId(),
                 dto.getUserName(),
                 dto.getEmail(),
-                dto.getDepartmentCode(),
-                dto.getDepartmentName(),
-                dto.getPositionName(),
-                dto.getRoleCode(),
-                dto.getRoleName(),
+                CodeNameDto.of(dto.getDepartmentCode(), dto.getDepartmentName()),
+                CodeNameDto.of(dto.getPositionCode(), dto.getPositionName()),
+                CodeNameDto.of(dto.getRoleCode(), dto.getRoleName()),
                 eligible);
     }
 
