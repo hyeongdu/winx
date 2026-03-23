@@ -5,6 +5,8 @@ import static com.lge.winx.account.access.persistence.entity.QRole.role;
 import static com.lge.winx.account.access.persistence.entity.QUserAuthority.userAuthority;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
+import static com.lge.winx.common.persistence.entity.QDepartment.department;
+import static com.lge.winx.common.persistence.entity.QPosition.position;
 
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -36,8 +38,9 @@ public class NodeStaffingUserQuerydslRepository {
                         user.userName,
                         user.mailAddr,
                         user.departmentCode,
-                        user.departmentName,
-                        user.positionName,
+                        department.name,
+                        user.positionCode,
+                        position.name,
                         role.code,
                         role.name))
                 .from(nodeBusiness)
@@ -47,6 +50,10 @@ public class NodeStaffingUserQuerydslRepository {
                         .and(authority.useFlag.eq("Y")))
                 .join(user).on(user.userCode.eq(userAuthority.userCode)
                         .and(user.useFlag.eq("Y")))
+                .leftJoin(department).on(department.code.eq(user.departmentCode)
+                        .and(department.isActive.isTrue()))
+                .leftJoin(position).on(position.code.eq(user.positionCode)
+                        .and(position.isActive.isTrue()))
                 .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
                 .distinct()
                 .where(where)
@@ -72,8 +79,9 @@ public class NodeStaffingUserQuerydslRepository {
                         user.userName,
                         user.mailAddr,
                         user.departmentCode,
-                        user.departmentName,
-                        user.positionName,
+                        department.name,
+                        user.positionCode,
+                        position.name,
                         role.code,
                         role.name,
                         userActive,
@@ -84,6 +92,10 @@ public class NodeStaffingUserQuerydslRepository {
                         .and(userAuthority.responsibilityOptionCode.eq(nodeBusiness.code)))
                 .leftJoin(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
                         .and(authority.responsibilityOptionCode.eq(nodeBusiness.code)))
+                .leftJoin(department).on(department.code.eq(user.departmentCode)
+                        .and(department.isActive.isTrue()))
+                .leftJoin(position).on(position.code.eq(user.positionCode)
+                        .and(position.isActive.isTrue()))
                 .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
                 .distinct()
                 .where(nodeBusiness.id.eq(businessId)
