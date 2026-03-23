@@ -53,8 +53,8 @@ public class MeasurePotentialHistoryQuerydslRepository {
     }
 
     private OrderSpecifier<?>[] toOrderSpecifiers(Sort sort) {
-        if (sort == null || sort.isUnsorted()) { // default sort by version desc or regDtm desc
-            return new OrderSpecifier[] { measurePotentialHistory.regDtm.desc() };
+        if (sort == null || sort.isUnsorted()) {
+            return new OrderSpecifier[] { measurePotentialHistory.version.asc() };
         }
         return sort.stream()
                 .map(this::toOrderSpecifier)

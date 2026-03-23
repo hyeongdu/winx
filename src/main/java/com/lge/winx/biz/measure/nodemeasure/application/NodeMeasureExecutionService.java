@@ -16,6 +16,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDeta
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -66,6 +67,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setMeasureId(task.getNodeMeasureId());
         response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
+        response.setStatus(ComTaskStatusCode.fromCode(task.getTaskStatusCode()).getName());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
         response.setEndDate(task.getEndDate());
