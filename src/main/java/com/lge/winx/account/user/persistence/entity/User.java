@@ -65,6 +65,9 @@ public class User {
     @Column(name = "DEPARTMENT_NAME", length = 100)
     private String departmentName;
 
+    @Column(name = "LEGAL_ENTITY_CODE", length = 50)
+    private String legalEntityCode;
+
     @Column(name = "JOB_NAME", length = 300)
     private String jobName;
 
