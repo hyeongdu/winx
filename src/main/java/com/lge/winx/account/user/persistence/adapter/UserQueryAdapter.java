@@ -31,4 +31,12 @@ public class UserQueryAdapter implements UserQueryPort {
         }
         return userJpaRepository.findByMailAddr(email.trim());
     }
+
+    @Override
+    public Optional<User> findByUserCode(String userCode) {
+        if (userCode == null || userCode.isBlank()) {
+            return Optional.empty();
+        }
+        return userJpaRepository.findByUserCode(userCode.trim());
+    }
 }

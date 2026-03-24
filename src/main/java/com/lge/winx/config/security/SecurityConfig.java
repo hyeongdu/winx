@@ -1,9 +1,7 @@
 package com.lge.winx.config.security;
 
-import com.lge.winx.old.feature.common.jwt.JwtAuthenticationFilter;
-import com.lge.winx.old.feature.common.jwt.JwtUtil;
-import com.lge.winx.old.feature.user.SessionService;
-import com.lge.winx.old.feature.user.UserRepository;
+import com.lge.winx.account.auth.application.JwtCookieAuthenticationFilter;
+import com.lge.winx.account.auth.application.JwtProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -19,9 +17,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   JwtUtil jwtUtil,
-                                                   SessionService sessionService,
-                                                   UserRepository userRepository,
+                                                   JwtProvider jwtProvider,
                                                    ApiAuthenticationEntryPoint apiAuthenticationEntryPoint,
                                                    ApiAccessDeniedHandler apiAccessDeniedHandler) throws Exception {
         http
@@ -46,7 +42,7 @@ public class SecurityConfig {
                 )
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(jwtUtil, sessionService, userRepository),
+                        new JwtCookieAuthenticationFilter(jwtProvider),
                         UsernamePasswordAuthenticationFilter.class
                 )
         ;
