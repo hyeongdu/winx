@@ -32,6 +32,7 @@ batch:
 jwt:
   secret: local-development-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security
   expiration: 3600000
+  refresh-expiration: 604800000
 
 management:
   tracing:

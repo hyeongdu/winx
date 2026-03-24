@@ -32,6 +32,7 @@ batch:
 jwt:
   secret: ${JWT_SECRET:dev-server-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security}
   expiration: ${JWT_EXPIRATION:3600000}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
 
 app:
   base-url: http://localhost:9001
