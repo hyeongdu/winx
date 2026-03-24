@@ -5,5 +5,5 @@ import com.lge.winx.account.access.enums.CandidateType;
 import java.util.List;
 
 public interface CandidateQueryUseCase {
-    List<UserBusinessContextDto> getCandidates(Long businessId, CandidateType candidateType);
+    List<UserBusinessContextDto> getCandidates(Long businessId, CandidateType candidateType, String lang);
 }

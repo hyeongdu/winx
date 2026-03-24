@@ -7,7 +7,6 @@ import com.lge.winx.account.access.application.dto.AccessibleMenuTreeDto;
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.account.access.application.port.AccessibleMenuQueryUseCase;
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -33,7 +32,6 @@ public class UserBusinessQueryController {
 
     private final AccessibleMenuQueryUseCase accessibleMenuQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-    private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
 
     @Operation(summary = "roleCode 조회", description = "현재 로그인 사용자의 businessId 기준 roleCode를 조회합니다.")
@@ -49,34 +47,23 @@ public class UserBusinessQueryController {
         return BaseResDto.success(new UserBusinessRoleResponse(roleCode.orElse(null)));
     }
 
-    @Operation(summary = "사용자 사업 권한 컨텍스트 조회", description = "현재 로그인 사용자의 businessId 기준 사업/권한 정보를 조회합니다.")
-    @GetMapping("/context")
-    public BaseResDto<UserBusinessContextResponse> getContext(
-            @Parameter(description = "사용자 ID", example = "1") @RequestParam(required = false) Long userId,
-            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
-        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
-        if (currentUserId == null) {
-            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
-        }
-        UserBusinessContextDto context = userBusinessContextQueryUseCase.getContext(userId, businessId);
-        return BaseResDto.success(toResponse(context));
-    }
-
     @Operation(summary = "Measure Owner 후보 조회", description = "businessId로 Measure Owner 후보 목록을 조회합니다.")
     @GetMapping("/measure-owner-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
-            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
+            @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
         List<UserBusinessContextDto> candidates =
-                candidateQueryUseCase.getCandidates(businessId, CandidateType.MEASURE_OWNER);
+                candidateQueryUseCase.getCandidates(businessId, CandidateType.MEASURE_OWNER, lang);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
     @Operation(summary = "승인자 후보 조회", description = "businessId로 승인자 후보 목록을 조회합니다.")
     @GetMapping("/approver-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getApproverCandidates(
-            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
+            @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
         List<UserBusinessContextDto> candidates =
-                candidateQueryUseCase.getCandidates(businessId, CandidateType.APPROVER);
+                candidateQueryUseCase.getCandidates(businessId, CandidateType.APPROVER, lang);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
@@ -99,7 +86,9 @@ public class UserBusinessQueryController {
                 dto.getBusinessId(),
                 dto.getBusinessName(),
                 dto.getRoleCode(),
-                dto.getRoleName());
+                dto.getRoleName(),
+                dto.getDepartmentCode(),
+                dto.getDepartmentName());
     }
 
     private AccessibleMenuResponse toResponse(AccessibleMenuTreeDto dto) {

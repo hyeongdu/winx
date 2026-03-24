@@ -17,9 +17,10 @@ public class CandidateQueryService implements CandidateQueryUseCase {
     private final UserBusinessCandidateQueryPort userBusinessCandidateQueryPort;
 
     @Override
-    public List<UserBusinessContextDto> getCandidates(Long businessId, CandidateType candidateType) {
+    public List<UserBusinessContextDto> getCandidates(Long businessId, CandidateType candidateType, String lang) {
         return userBusinessCandidateQueryPort.findCandidatesByMinimumRoleLevel(
                 businessId,
-                candidateType.getMinimumRole().getLevel());
+                candidateType.getMinimumRole().getLevel(),
+                lang);
     }
 }

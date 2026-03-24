@@ -26,6 +26,7 @@ import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.StringExpression;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQuery;
@@ -107,8 +108,13 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
             SubmissionSearchQuery query,
             int year,
             int month,
-            Pageable pageable) {
+            Pageable pageable,
+            String lang) {
         QMeasureSubmission msCurrent = new QMeasureSubmission("msCurrent");
+        StringExpression deptNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(department.nameEn)
+                .otherwise(department.name);
 
         BooleanExpression submittedExists = msCurrent.id.isNotNull();
         Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
@@ -130,7 +136,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeProject.id, query.getProjectId()))
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
-                .and(keywordCondition(query.getKeyword(), department))
+                .and(keywordCondition(query.getKeyword(), deptNameExpr))
                 .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
         JPAQuery<Tuple> contentQuery = baseMeasureQuery()
@@ -146,7 +152,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeModule.name,
                         nodeWorkstream.name,
                         nodeMeasure.name,
-                        department.name,
+                        deptNameExpr,
                         user.userName,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
@@ -159,7 +165,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         approvalInProgressExistsExpr)
                 .where(where)
                 .orderBy(toOrderSpecifiers(pageable.getSort(), submissionStatusRankExpr, approvalProgressRankExpr,
-                        ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, department))
+                        ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, deptNameExpr))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize());
 
@@ -184,7 +190,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeModule.name),
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
-                    row.get(department.name),
+                    row.get(deptNameExpr),
                     row.get(user.userName),
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
@@ -205,8 +211,13 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
             SubmissionSearchQuery query,
             int year,
             int month,
-            Sort sort) {
+            Sort sort,
+            String lang) {
         QMeasureSubmission msCurrent = new QMeasureSubmission("msCurrent");
+        StringExpression deptNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(department.nameEn)
+                .otherwise(department.name);
 
         BooleanExpression submittedExists = msCurrent.id.isNotNull();
         Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
@@ -228,7 +239,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeProject.id, query.getProjectId()))
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
-                .and(keywordCondition(query.getKeyword(), department))
+                .and(keywordCondition(query.getKeyword(), deptNameExpr))
                 .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
         List<Tuple> contentRows = baseMeasureQuery()
@@ -244,7 +255,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeModule.name,
                         nodeWorkstream.name,
                         nodeMeasure.name,
-                        department.name,
+                        deptNameExpr,
                         user.userName,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
@@ -257,7 +268,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         approvalInProgressExistsExpr)
                 .where(where)
                 .orderBy(toOrderSpecifiers(sort, submissionStatusRankExpr, approvalProgressRankExpr,
-                        ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, department))
+                        ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, deptNameExpr))
                 .fetch();
 
         List<SubmissionRow> rows = new ArrayList<>();
@@ -268,7 +279,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeModule.name),
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
-                    row.get(department.name),
+                    row.get(deptNameExpr),
                     row.get(user.userName),
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
@@ -374,14 +385,14 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
 
     private BooleanExpression keywordCondition(
             String keyword,
-            com.lge.winx.common.persistence.entity.QDepartment department) {
+            StringExpression deptNameExpr) {
         if (!StringUtils.hasText(keyword) || keyword.trim().isBlank()) {
             return null;
         }
         String likeKeyword = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
         return nodeMeasure.name.lower().like(likeKeyword)
                 .or(user.userName.lower().like(likeKeyword))
-                .or(department.name.lower().like(likeKeyword));
+                .or(deptNameExpr.lower().like(likeKeyword));
     }
 
     private <T> BooleanExpression optionalEq(com.querydsl.core.types.dsl.SimpleExpression<T> path, T value) {
@@ -395,7 +406,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
             Expression<LocalDateTime> ilApprovedDateExpr,
             Expression<LocalDateTime> submissionDateExpr,
             Expression<LocalDateTime> lastUpdateDateExpr,
-            com.lge.winx.common.persistence.entity.QDepartment department) {
+            StringExpression deptNameExpr) {
         List<OrderSpecifier<?>> orders = new ArrayList<>();
         for (Sort.Order order : sort) {
             Order direction = order.isAscending() ? Order.ASC : Order.DESC;
@@ -405,7 +416,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 case "moduleName" -> orders.add(new OrderSpecifier<>(direction, nodeModule.name));
                 case "workstreamName" -> orders.add(new OrderSpecifier<>(direction, nodeWorkstream.name));
                 case "measureName" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.name));
-                case "departmentName" -> orders.add(new OrderSpecifier<>(direction, department.name));
+                case "departmentName" -> orders.add(new OrderSpecifier<>(direction, deptNameExpr));
                 case "measureOwnerName" -> orders.add(new OrderSpecifier<>(direction, user.userName));
                 case "currentIl" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.measureLevelCode));
                 case "ilApprovedDate" -> orders.add(new OrderSpecifier<>(direction, ilApprovedDateExpr));

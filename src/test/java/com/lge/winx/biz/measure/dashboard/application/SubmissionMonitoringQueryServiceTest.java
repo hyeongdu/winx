@@ -90,7 +90,8 @@ class SubmissionMonitoringQueryServiceTest {
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
                 any(Integer.class),
-                eq(sort)))
+                eq(sort),
+                any(String.class)))
                 .thenReturn(List.of(
                         new SubmissionMonitoringQueryPort.SubmissionRow(
                                 1L,
@@ -129,7 +130,7 @@ class SubmissionMonitoringQueryServiceTest {
 
         // When
         SubmissionMonitoringSubmissionExcelResponse response =
-                submissionMonitoringQueryService.getSubmissionsExcel(request, PageRequest.of(0, 20, sort));
+                submissionMonitoringQueryService.getSubmissionsExcel(request, PageRequest.of(0, 20, sort), "ko");
 
         // Then
         assertThat(response.getTotalElements()).isEqualTo(2L);
@@ -145,7 +146,8 @@ class SubmissionMonitoringQueryServiceTest {
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
                 any(Integer.class),
-                eq(sort));
+                eq(sort),
+                any(String.class));
         verify(submissionMonitoringExcelDownloadSystemLogUseCase).save(10L);
     }
 }

@@ -18,13 +18,15 @@ public interface SubmissionMonitoringQueryPort {
             SubmissionSearchQuery query,
             int year,
             int month,
-            Pageable pageable);
+            Pageable pageable,
+            String lang);
 
     List<SubmissionRow> findSubmissionList(
             SubmissionSearchQuery query,
             int year,
             int month,
-            Sort sort);
+            Sort sort,
+            String lang);
 
     final class ModuleRequiredCountRow {
         private final Long moduleId;

@@ -12,9 +12,11 @@ public interface SubmissionMonitoringQueryUseCase {
 
     SubmissionMonitoringSubmissionPageResponse getSubmissions(
             SubmissionMonitoringSubmissionRequest query,
-            Pageable pageable);
+            Pageable pageable,
+            String lang);
 
     SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(
             SubmissionMonitoringSubmissionRequest query,
-            Pageable pageable);
+            Pageable pageable,
+            String lang);
 }

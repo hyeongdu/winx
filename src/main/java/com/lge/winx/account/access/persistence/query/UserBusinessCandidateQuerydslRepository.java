@@ -5,11 +5,15 @@ import static com.lge.winx.account.access.persistence.entity.QAuthority.authorit
 import static com.lge.winx.account.access.persistence.entity.QUserAuthority.userAuthority;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
+import static com.lge.winx.common.persistence.entity.QDepartment.department;
 
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.StringExpression;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.util.LinkedHashMap;
@@ -26,7 +30,11 @@ public class UserBusinessCandidateQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
-    public List<UserBusinessContextDto> findCandidatesByMinimumRoleLevel(Long businessId, int minimumRoleLevel) {
+    public List<UserBusinessContextDto> findCandidatesByMinimumRoleLevel(Long businessId, int minimumRoleLevel, String lang) {
+        StringExpression departmentNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(department.nameEn)
+                .otherwise(department.name);
         BooleanBuilder where = new BooleanBuilder()
                 .and(nodeBusiness.id.eq(businessId))
                 .and(userAuthority.useFlag.eq("Y"))
@@ -41,9 +49,12 @@ public class UserBusinessCandidateQuerydslRepository {
                         nodeBusiness.id,
                         nodeBusiness.name,
                         role.code,
-                        role.name))
+                        role.name,
+                        user.departmentCode,
+                        departmentNameExpr))
                 .from(userAuthority)
                 .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.useFlag.eq("Y")))
+                .leftJoin(department).on(department.code.eq(user.departmentCode))
                 .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))
                 .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)

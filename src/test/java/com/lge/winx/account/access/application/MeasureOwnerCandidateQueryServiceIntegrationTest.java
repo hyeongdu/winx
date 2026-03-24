@@ -26,7 +26,7 @@ class MeasureOwnerCandidateQueryServiceIntegrationTest {
     @DisplayName("Local DB lookup: returns measure owner and upper roles in the business")
     void getCandidates_returnsMeasureOwnerAndUpperRoles() {
         List<UserBusinessContextDto> candidates =
-                candidateQueryUseCase.getCandidates(1L, CandidateType.MEASURE_OWNER);
+                candidateQueryUseCase.getCandidates(1L, CandidateType.MEASURE_OWNER, "ko");
         assertNotNull(candidates);
         assertTrue(candidates.stream().noneMatch(dto -> "01".equals(dto.getRoleCode())));
         System.out.println("candidates=" + candidates);

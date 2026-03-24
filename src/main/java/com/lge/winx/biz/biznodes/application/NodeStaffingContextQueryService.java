@@ -73,9 +73,9 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         Map<Long, UserStaffingDto> staffingUserById = staffingUserIds.isEmpty()
                 ? new HashMap<>()
                 : toUserMap(nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(
-                        businessId, staffingUserIds));
+                        businessId, staffingUserIds, lang));
 
-        List<UserStaffingDto> candidates = nodeStaffingUserQueryPort.findCandidatesByBusinessId(businessId);
+        List<UserStaffingDto> candidates = nodeStaffingUserQueryPort.findCandidatesByBusinessId(businessId, lang);
 
         log.info("===> [StaffingContext] staffingIds={}, candidates={}",
                 staffingUserIds.size(), candidates.size());
