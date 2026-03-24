@@ -32,7 +32,7 @@ class UserInfoControllerTest {
     class GetUserInfo {
 
         @Test
-        @DisplayName("정상 요청 -> 200 OK, userName/departmentCode 반환")
+        @DisplayName("정상 요청 -> 200 OK, userName/departmentName 반환")
         void success_returns200WithBody() throws Exception {
             when(userInfoQueryUseCase.getUserInfo())
                     .thenReturn(new UserInfoResponse("홍길동", "D001"));
@@ -40,7 +40,7 @@ class UserInfoControllerTest {
             mockMvc.perform(get("/v2/users/me"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.userName").value("홍길동"))
-                    .andExpect(jsonPath("$.data.departmentCode").value("D001"));
+                    .andExpect(jsonPath("$.data.departmentName").value("D001"));
         }
     }
 
