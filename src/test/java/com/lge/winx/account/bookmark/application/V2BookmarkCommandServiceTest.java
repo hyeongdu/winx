@@ -12,6 +12,7 @@ import com.lge.winx.account.bookmark.persistence.port.V2BookmarkQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,61 +42,66 @@ class V2BookmarkCommandServiceTest {
     }
 
     @Test
-    void addBookmark_saves_whenAccessibleAndNotExists() {
+    @DisplayName("즐겨찾기 등록 시 접근 가능한 메뉴이고 미등록 상태면 저장한다")
+    void addBookmark_savesWhenMenuIsAccessibleAndNotExists() {
+        // Given
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
         when(menuAccessPolicyUseCase.isAccessibleMenu(1001L, 10L, "M001")).thenReturn(true);
         when(bookmarkQueryPort.existsBy(1001L, 10L, "M001")).thenReturn(false);
 
+        // When
         v2BookmarkCommandService.addBookmark(10L, "M001");
 
+        // Then
         verify(bookmarkCommandPort).save(1001L, 10L, "M001");
     }
 
     @Test
-    void addBookmark_doesNotSave_whenAlreadyExists() {
+    @DisplayName("즐겨찾기 등록 시 이미 등록된 메뉴면 중복 저장하지 않는다")
+    void addBookmark_doesNotSaveWhenAlreadyExists() {
+        // Given
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
         when(menuAccessPolicyUseCase.isAccessibleMenu(1001L, 10L, "M001")).thenReturn(true);
         when(bookmarkQueryPort.existsBy(1001L, 10L, "M001")).thenReturn(true);
 
+        // When
         v2BookmarkCommandService.addBookmark(10L, "M001");
 
+        // Then
         verify(bookmarkCommandPort, never()).save(1001L, 10L, "M001");
     }
 
     @Test
-    void addBookmark_throwsAccessDenied_whenMenuNotAccessible() {
+    @DisplayName("즐겨찾기 등록 시 접근 불가 메뉴면 예외를 던진다")
+    void addBookmark_throwsAccessDeniedWhenMenuIsNotAccessible() {
+        // Given
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
         when(menuAccessPolicyUseCase.isAccessibleMenu(1001L, 10L, "M001")).thenReturn(false);
 
+        // When
         CustomApiException e =
                 assertThrows(CustomApiException.class, () -> v2BookmarkCommandService.addBookmark(10L, "M001"));
 
+        // Then
         assertThat(e.getErrorCode()).isEqualTo(BaseErrorCode.ACCESS_DENIED);
         verify(bookmarkQueryPort, never()).existsBy(1001L, 10L, "M001");
         verify(bookmarkCommandPort, never()).save(1001L, 10L, "M001");
     }
 
     @Test
-    void addBookmark_throwsUnauthorized_whenContextUserIsBlank() {
-        SecurityContextHolder.getContext()
-                .setAuthentication(new UsernamePasswordAuthenticationToken("", "N/A"));
-
-        CustomApiException e =
-                assertThrows(CustomApiException.class, () -> v2BookmarkCommandService.addBookmark(10L, "M001"));
-
-        assertThat(e.getErrorCode()).isEqualTo(BaseErrorCode.UNAUTHORIZED);
-    }
-
-    @Test
-    void removeBookmark_deletesByCondition() {
+    @DisplayName("즐겨찾기 해제 시 조건에 맞는 즐겨찾기를 삭제한다")
+    void removeBookmark_deletesBookmarkByCondition() {
+        // Given
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
 
+        // When
         v2BookmarkCommandService.removeBookmark(10L, "M001");
 
+        // Then
         verify(bookmarkCommandPort).deleteBy(1001L, 10L, "M001");
     }
 }

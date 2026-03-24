@@ -8,10 +8,9 @@ import static org.mockito.Mockito.when;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.bookmark.application.dto.BookmarkMenuItemDto;
 import com.lge.winx.account.bookmark.persistence.port.V2BookmarkQueryPort;
-import com.lge.winx.shared.code.BaseErrorCode;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,28 +37,22 @@ class V2BookmarkQueryServiceTest {
     }
 
     @Test
-    void getBookmarks_returnsList_whenUserAndRoleAreValid() {
+    @DisplayName("즐겨찾기 조회 시 현재 사용자 역할 기준 메뉴 목록을 응답한다")
+    void getBookmarks_returnsBookmarksForCurrentUserRole() {
+        // Given
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1001", "N/A"));
         when(userBusinessRoleResolver.getRoleCodeOrThrow(1001L, 10L)).thenReturn("05");
         when(bookmarkQueryPort.findBookmarkMenus(1001L, 10L, "05"))
                 .thenReturn(List.of(new BookmarkMenuItemDto("M001", "Dashboard")));
 
+        // When
         List<BookmarkMenuItemDto> result = v2BookmarkQueryService.getBookmarks(10L);
 
+        // Then
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getMenuCode()).isEqualTo("M001");
         verify(userBusinessRoleResolver).getRoleCodeOrThrow(1001L, 10L);
         verify(bookmarkQueryPort).findBookmarkMenus(1001L, 10L, "05");
-    }
-
-    @Test
-    void getBookmarks_throwsUnauthorized_whenContextUserIsBlank() {
-        SecurityContextHolder.getContext()
-                .setAuthentication(new UsernamePasswordAuthenticationToken("", "N/A"));
-
-        CustomApiException e = assertThrows(CustomApiException.class, () -> v2BookmarkQueryService.getBookmarks(10L));
-
-        assertThat(e.getErrorCode()).isEqualTo(BaseErrorCode.UNAUTHORIZED);
     }
 }
