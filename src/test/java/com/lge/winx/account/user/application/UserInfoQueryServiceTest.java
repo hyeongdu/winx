@@ -39,7 +39,7 @@ class UserInfoQueryServiceTest {
     }
 
     @Test
-    @DisplayName("유저 조회 성공 시 userName, departmentCode 반환")
+    @DisplayName("유저 조회 성공 시 userName, departmentName 반환")
     void getUserInfo_success() {
         User user = new User();
         user.setUserName("홍길동");
@@ -49,7 +49,7 @@ class UserInfoQueryServiceTest {
         UserInfoResponse result = userInfoQueryService.getUserInfo();
 
         assertThat(result.userName()).isEqualTo("홍길동");
-        assertThat(result.departmentCode()).isEqualTo("D001");
+        assertThat(result.departmentName()).isEqualTo("D001");
     }
 
     @Test
