@@ -14,12 +14,12 @@ public class NodeStaffingUserQueryAdapter implements NodeStaffingUserQueryPort {
     private final NodeStaffingUserQuerydslRepository nodeStaffingUserQuerydslRepository;
 
     @Override
-    public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId) {
-        return nodeStaffingUserQuerydslRepository.findCandidatesByBusinessId(businessId);
+    public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId, String lang) {
+        return nodeStaffingUserQuerydslRepository.findCandidatesByBusinessId(businessId, lang);
     }
 
     @Override
-    public List<UserStaffingDto> findUsersByBusinessIdAndUserIds(Long businessId, List<Long> userIds) {
-        return nodeStaffingUserQuerydslRepository.findUsersByBusinessIdAndUserIds(businessId, userIds);
+    public List<UserStaffingDto> findUsersByBusinessIdAndUserIds(Long businessId, List<Long> userIds, String lang) {
+        return nodeStaffingUserQuerydslRepository.findUsersByBusinessIdAndUserIds(businessId, userIds, lang);
     }
 }

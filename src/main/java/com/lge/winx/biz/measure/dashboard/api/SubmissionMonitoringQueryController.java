@@ -64,8 +64,9 @@ public class SubmissionMonitoringQueryController {
     public SubmissionMonitoringSubmissionPageResponse getSubmissions(
             @Valid @ParameterObject SubmissionMonitoringSubmissionRequest query,
             @ParameterObject
-            @PageableDefault(size = 20, sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable) {
-        return submissionMonitoringQueryUseCase.getSubmissions(query, pageable);
+            @PageableDefault(size = 20, sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable,
+            @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
+        return submissionMonitoringQueryUseCase.getSubmissions(query, pageable, lang);
     }
 
     @GetMapping("/submissions/excel")
@@ -80,7 +81,8 @@ public class SubmissionMonitoringQueryController {
     public SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(
             @Valid @ParameterObject SubmissionMonitoringSubmissionRequest query,
             @ParameterObject
-            @PageableDefault(sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable) {
-        return submissionMonitoringQueryUseCase.getSubmissionsExcel(query, pageable);
+            @PageableDefault(sort = "trackingId", direction = Sort.Direction.ASC) Pageable pageable,
+            @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
+        return submissionMonitoringQueryUseCase.getSubmissionsExcel(query, pageable, lang);
     }
 }

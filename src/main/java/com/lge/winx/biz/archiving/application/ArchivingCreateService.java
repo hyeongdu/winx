@@ -123,16 +123,17 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
             if (m.getModuleLeaderId() != null) userIds.add(m.getModuleLeaderId());
             if (m.getModuleControllerId() != null) userIds.add(m.getModuleControllerId());
         }
+        // 코드-이름 매핑용 캐시 (성능 최적화)
+        String lang = "en"; // 기본 언어
+
         Map<Long, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            var users = nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(nodeBusinessId, new ArrayList<>(userIds));
+            var users = nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(nodeBusinessId, new ArrayList<>(userIds), lang);
             for (var u : users) {
                 userNameMap.put(u.getUserId(), u.getUserName());
             }
         }
 
-        // 코드-이름 매핑용 캐시 (성능 최적화)
-        String lang = "en"; // 기본 언어
         Map<String, String> typeMap = new HashMap<>();
         lookUpCodeQueryUseCase.getMeasureType(lang).forEach(c -> typeMap.put(c.getCode(), c.getName()));
         

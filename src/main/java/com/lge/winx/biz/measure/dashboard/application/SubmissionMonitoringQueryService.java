@@ -128,7 +128,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     @PreAuthorize("@authzService.canAccessBusinessFunction(#reqDto.businessId, 'SUBMISSION_MONITORING_VIEW')")
     public SubmissionMonitoringSubmissionPageResponse getSubmissions(
             SubmissionMonitoringSubmissionRequest reqDto,
-            Pageable pageable) {
+            Pageable pageable,
+            String lang) {
         Pageable resolvedPageable = resolvePageable(pageable);
         SubmissionQueryContext context = buildSubmissionQueryContext(reqDto, resolvedPageable.getSort());
 
@@ -137,7 +138,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                         context.searchQuery(),
                         context.year(),
                         context.month(),
-                        resolvedPageable);
+                        resolvedPageable,
+                        lang);
 
         List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(pageResult.getRows());
 
@@ -173,7 +175,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     @PreAuthorize("@authzService.canAccessBusinessFunction(#reqDto.businessId, 'SUBMISSION_MONITORING_EXCEL_DOWNLOAD')")
     public SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(
             SubmissionMonitoringSubmissionRequest reqDto,
-            Pageable pageable) {
+            Pageable pageable,
+            String lang) {
         Sort resolvedSort = resolveSort(pageable);
         SubmissionQueryContext context = buildSubmissionQueryContext(reqDto, resolvedSort);
 
@@ -181,7 +184,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 context.searchQuery(),
                 context.year(),
                 context.month(),
-                resolvedSort);
+                resolvedSort,
+                lang);
 
         List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(rows);
 

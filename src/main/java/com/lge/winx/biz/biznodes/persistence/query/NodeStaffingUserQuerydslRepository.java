@@ -10,7 +10,9 @@ import static com.lge.winx.common.persistence.entity.QPosition.position;
 
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.StringExpression;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Projections;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -24,7 +26,17 @@ public class NodeStaffingUserQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
-    public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId) {
+    public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId, String lang) {
+        StringExpression deptNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(department.nameEn)
+                .otherwise(department.name);
+
+        StringExpression posNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(position.nameEn)
+                .otherwise(position.name);
+
         BooleanBuilder where = new BooleanBuilder()
                 .and(nodeBusiness.id.eq(businessId))
                 .and(user.useFlag.eq("Y"))
@@ -38,9 +50,9 @@ public class NodeStaffingUserQuerydslRepository {
                         user.userName,
                         user.mailAddr,
                         user.departmentCode,
-                        department.name,
+                        deptNameExpr,
                         user.positionCode,
-                        position.name,
+                        posNameExpr,
                         role.code,
                         role.name))
                 .from(nodeBusiness)
@@ -60,10 +72,19 @@ public class NodeStaffingUserQuerydslRepository {
                 .fetch();
     }
 
-    public List<UserStaffingDto> findUsersByBusinessIdAndUserIds(Long businessId, List<Long> userIds) {
+    public List<UserStaffingDto> findUsersByBusinessIdAndUserIds(Long businessId, List<Long> userIds, String lang) {
         if (userIds == null || userIds.isEmpty()) {
             return List.of();
         }
+        StringExpression deptNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(department.nameEn)
+                .otherwise(department.name);
+
+        StringExpression posNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(position.nameEn)
+                .otherwise(position.name);
         BooleanExpression userActive = Expressions.booleanTemplate(
                 "case when {0} = 'Y' then true else false end",
                 user.useFlag);
@@ -79,9 +100,9 @@ public class NodeStaffingUserQuerydslRepository {
                         user.userName,
                         user.mailAddr,
                         user.departmentCode,
-                        department.name,
+                        deptNameExpr,
                         user.positionCode,
-                        position.name,
+                        posNameExpr,
                         role.code,
                         role.name,
                         userActive,

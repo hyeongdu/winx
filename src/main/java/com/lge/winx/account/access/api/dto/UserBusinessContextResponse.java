@@ -22,14 +22,20 @@ public class UserBusinessContextResponse {
     private String roleCode;
     @Schema(description = "권한 이름")
     private String roleName;
+    @Schema(description = "부서 코드")
+    private String departmentCode;
+    @Schema(description = "부서명")
+    private String departmentName;
 
     public UserBusinessContextResponse(Long userId, String userName, Long businessId, String businessName,
-            String roleCode, String roleName) {
+            String roleCode, String roleName, String departmentCode, String departmentName) {
         this.userId = userId;
         this.userName = userName;
         this.businessId = businessId;
         this.businessName = businessName;
         this.roleCode = roleCode;
         this.roleName = roleName;
+        this.departmentCode = departmentCode;
+        this.departmentName = departmentName;
     }
 }
