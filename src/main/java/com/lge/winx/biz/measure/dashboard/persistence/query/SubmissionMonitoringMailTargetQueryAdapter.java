@@ -36,18 +36,18 @@ public class SubmissionMonitoringMailTargetQueryAdapter implements SubmissionMon
                         nodeMeasure.trackingId,
                         nodeMeasure.isActive,
                         nodeMeasure.measureOwnerId,
-                        owner.mailAddr,
-                        pmo.mailAddr,
-                        moduleLeader.mailAddr,
-                        moduleController.mailAddr,
+                        owner.email,
+                        pmo.email,
+                        moduleLeader.email,
+                        moduleController.email,
                         measureSubmission.id)
                 .from(nodeMeasure)
-                .leftJoin(owner).on(owner.ifUserId.eq(nodeMeasure.measureOwnerId), owner.useFlag.eq("Y"))
-                .leftJoin(pmo).on(pmo.ifUserId.eq(nodeMeasure.pmoId), pmo.useFlag.eq("Y"))
-                .leftJoin(moduleLeader).on(moduleLeader.ifUserId.eq(nodeMeasure.moduleLeaderId), moduleLeader.useFlag.eq("Y"))
+                .leftJoin(owner).on(owner.id.eq(nodeMeasure.measureOwnerId), owner.isActive.isTrue())
+                .leftJoin(pmo).on(pmo.id.eq(nodeMeasure.pmoId), pmo.isActive.isTrue())
+                .leftJoin(moduleLeader).on(moduleLeader.id.eq(nodeMeasure.moduleLeaderId), moduleLeader.isActive.isTrue())
                 .leftJoin(moduleController).on(
-                        moduleController.ifUserId.eq(nodeMeasure.moduleControllerId),
-                        moduleController.useFlag.eq("Y"))
+                        moduleController.id.eq(nodeMeasure.moduleControllerId),
+                        moduleController.isActive.isTrue())
                 .leftJoin(measureSubmission).on(
                         measureSubmission.nodeMeasureId.eq(nodeMeasure.id),
                         measureSubmission.year.eq(year),
@@ -64,10 +64,10 @@ public class SubmissionMonitoringMailTargetQueryAdapter implements SubmissionMon
                     tuple.get(nodeMeasure.trackingId),
                     tuple.get(nodeMeasure.isActive),
                     tuple.get(nodeMeasure.measureOwnerId),
-                    tuple.get(owner.mailAddr),
-                    tuple.get(pmo.mailAddr),
-                    tuple.get(moduleLeader.mailAddr),
-                    tuple.get(moduleController.mailAddr),
+                    tuple.get(owner.email),
+                    tuple.get(pmo.email),
+                    tuple.get(moduleLeader.email),
+                    tuple.get(moduleController.email),
                     tuple.get(measureSubmission.id) != null));
         }
         return rows;

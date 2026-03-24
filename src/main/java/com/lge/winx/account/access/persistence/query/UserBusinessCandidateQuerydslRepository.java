@@ -44,8 +44,8 @@ public class UserBusinessCandidateQuerydslRepository {
         List<UserBusinessContextDto> rows = queryFactory
                 .select(Projections.constructor(
                         UserBusinessContextDto.class,
-                        user.ifUserId,
-                        user.userName,
+                        user.id,
+                        user.name,
                         nodeBusiness.id,
                         nodeBusiness.name,
                         role.code,
@@ -53,7 +53,7 @@ public class UserBusinessCandidateQuerydslRepository {
                         user.departmentCode,
                         departmentNameExpr))
                 .from(userAuthority)
-                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.useFlag.eq("Y")))
+                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
                 .leftJoin(department).on(department.code.eq(user.departmentCode))
                 .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))

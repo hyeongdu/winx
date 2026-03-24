@@ -144,7 +144,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .leftJoin(department).on(department.code.eq(user.departmentCode))
                 .select(
                         nodeMeasure.id,
@@ -153,7 +153,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeWorkstream.name,
                         nodeMeasure.name,
                         deptNameExpr,
-                        user.userName,
+                        user.name,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
                         submittedExists,
@@ -176,7 +176,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .leftJoin(department).on(department.code.eq(user.departmentCode))
                 .select(nodeMeasure.id.countDistinct())
                 .where(where)
@@ -191,7 +191,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
                     row.get(deptNameExpr),
-                    row.get(user.userName),
+                    row.get(user.name),
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
                     Boolean.TRUE.equals(row.get(submittedExists)),
@@ -247,7 +247,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .leftJoin(department).on(department.code.eq(user.departmentCode))
                 .select(
                         nodeMeasure.id,
@@ -256,7 +256,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeWorkstream.name,
                         nodeMeasure.name,
                         deptNameExpr,
-                        user.userName,
+                        user.name,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
                         submittedExists,
@@ -280,7 +280,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
                     row.get(deptNameExpr),
-                    row.get(user.userName),
+                    row.get(user.name),
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
                     Boolean.TRUE.equals(row.get(submittedExists)),
@@ -391,7 +391,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         }
         String likeKeyword = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
         return nodeMeasure.name.lower().like(likeKeyword)
-                .or(user.userName.lower().like(likeKeyword))
+                .or(user.name.lower().like(likeKeyword))
                 .or(deptNameExpr.lower().like(likeKeyword));
     }
 
@@ -417,7 +417,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 case "workstreamName" -> orders.add(new OrderSpecifier<>(direction, nodeWorkstream.name));
                 case "measureName" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.name));
                 case "departmentName" -> orders.add(new OrderSpecifier<>(direction, deptNameExpr));
-                case "measureOwnerName" -> orders.add(new OrderSpecifier<>(direction, user.userName));
+                case "measureOwnerName" -> orders.add(new OrderSpecifier<>(direction, user.name));
                 case "currentIl" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.measureLevelCode));
                 case "ilApprovedDate" -> orders.add(new OrderSpecifier<>(direction, ilApprovedDateExpr));
                 case "submissionStatus" -> orders.add(new OrderSpecifier<>(direction, submissionStatusRankExpr));

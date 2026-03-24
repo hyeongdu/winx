@@ -51,7 +51,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
     public List<IdleRow> findIdleTopMeasures(Long businessId, int year, int size) {
         DateTimeExpression<java.time.LocalDateTime> lastUpdate = measureLog.regDtm.max();
         return baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .join(measureLog).on(
                         measureLog.nodeMeasureId.eq(nodeMeasure.id),
                         measureLog.measureLogTargetCode.in(IDLE_LOG_TARGETS))
@@ -62,7 +62,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName,
+                        user.name,
                         lastUpdate))
                 .where(snapshotScope(businessId, year))
                 .groupBy(
@@ -71,7 +71,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName)
+                        user.name)
                 .orderBy(lastUpdate.asc(), nodeMeasure.id.asc())
                 .limit(size)
                 .fetch();
@@ -135,7 +135,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
 
         // 2차: top N measure의 표시용 상세정보 조회
         List<OverdueDetailRow> details = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .select(Projections.constructor(
                         OverdueDetailRow.class,
                         nodeMeasure.id,
@@ -143,7 +143,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName))
+                        user.name))
                 .where(nodeMeasure.id.in(measureIds))
                 .fetch();
 
@@ -191,7 +191,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
         NumberExpression<BigDecimal> sumDec;
 
         var query = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId));
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId));
 
         if (source == ShortfallSource.PLAN) {
             sumJan = measurePotentialPlanDetail.amountJan.sum();
@@ -244,7 +244,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName,
+                        user.name,
                         nodeMeasure.currencyCode,
                         sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
@@ -255,7 +255,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName,
+                        user.name,
                         nodeMeasure.currencyCode)
                 .fetch();
 
@@ -287,7 +287,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                 row.get(nodeModule.name),
                 row.get(nodeMeasure.name),
                 row.get(nodeMeasure.measureOwnerId),
-                row.get(user.userName),
+                row.get(user.name),
                 row.get(nodeMeasure.currencyCode),
                 nz(row.get(sumJan)),
                 nz(row.get(sumFeb)),
