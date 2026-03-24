@@ -38,4 +38,7 @@ public class SpecificationMeasureResponse {
 
     @Schema(description = "측정방법")
     private String assumptionOfMeasure;
+
+    @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
+    private String currency;
 }
