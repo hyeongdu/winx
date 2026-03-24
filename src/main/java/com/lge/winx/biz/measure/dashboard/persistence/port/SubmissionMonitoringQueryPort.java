@@ -8,8 +8,6 @@ import org.springframework.data.domain.Sort;
 
 public interface SubmissionMonitoringQueryPort {
 
-    DeadlineSettingRow findEffectiveDeadline(Long businessId, int year, int month);
-
     List<ActiveModuleRow> findActiveModules(Long businessId);
 
     List<ModuleRequiredCountRow> findModuleRequiredCounts(Long businessId);
@@ -20,31 +18,13 @@ public interface SubmissionMonitoringQueryPort {
             SubmissionSearchQuery query,
             int year,
             int month,
-            boolean hasDeadline,
-            boolean deadlinePassed,
             Pageable pageable);
 
     List<SubmissionRow> findSubmissionList(
             SubmissionSearchQuery query,
             int year,
             int month,
-            boolean hasDeadline,
-            boolean deadlinePassed,
             Sort sort);
-
-    final class DeadlineSettingRow {
-        private final Integer day;
-        private final java.time.LocalTime time;
-
-        public DeadlineSettingRow(Integer day, java.time.LocalTime time) {
-            this.day = day;
-            this.time = time;
-        }
-
-        public Integer getDay() { return day; }
-
-        public java.time.LocalTime getTime() { return time; }
-    }
 
     final class ModuleRequiredCountRow {
         private final Long moduleId;

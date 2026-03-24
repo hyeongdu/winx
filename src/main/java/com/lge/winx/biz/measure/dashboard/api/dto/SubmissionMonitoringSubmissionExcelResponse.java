@@ -61,6 +61,8 @@ public class SubmissionMonitoringSubmissionExcelResponse {
         private Long measureId;
         @Schema(description = "키워드")
         private String keyword;
+        @Schema(description = "메일 독촉 발송 가능 여부")
+        private boolean mailReminderAvailable;
 
         public static Scope of(
                 Long businessId,
@@ -72,7 +74,8 @@ public class SubmissionMonitoringSubmissionExcelResponse {
                 Long projectId,
                 Long initiativeId,
                 Long measureId,
-                String keyword) {
+                String keyword,
+                boolean mailReminderAvailable) {
             Scope scope = new Scope();
             scope.setBusinessId(businessId);
             scope.setYear(year);
@@ -84,6 +87,7 @@ public class SubmissionMonitoringSubmissionExcelResponse {
             scope.setInitiativeId(initiativeId);
             scope.setMeasureId(measureId);
             scope.setKeyword(keyword);
+            scope.setMailReminderAvailable(mailReminderAvailable);
             return scope;
         }
     }

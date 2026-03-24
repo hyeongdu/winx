@@ -9,8 +9,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum SubmissionStatus {
     SUBMITTED("제출 완료", 1),
-    PENDING("제출 대기", 2),
-    NOT_SUBMITTED("미제출", 3);
+    NOT_SUBMITTED("미제출", 2);
 
     private final String label;
     private final int rank;
