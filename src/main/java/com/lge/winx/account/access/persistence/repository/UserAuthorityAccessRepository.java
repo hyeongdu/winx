@@ -12,11 +12,11 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
     @Query("""
             select count(a) > 0
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = ua.responsibilityOptionCode
                 and a.useFlag = 'Y'
-            where u.ifUserId = :userId
+            where u.id = :userId
               and ua.useFlag = 'Y'
               and ua.responsibilityOptionCode = 'S0000'
               and a.roleCode = '06'
@@ -26,12 +26,12 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
     @Query("""
             select a.roleCode
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = nb.code
                 and a.useFlag = 'Y'
-            where u.ifUserId = :userId
+            where u.id = :userId
               and nb.id = :businessId
               and ua.useFlag = 'Y'
               and a.roleCode is not null
@@ -43,12 +43,12 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
             select nb.id as nodeBusinessId,
                    a.roleCode as roleCode
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = nb.code
                 and a.useFlag = 'Y'
-            where u.ifUserId = :userId
+            where u.id = :userId
               and ua.useFlag = 'Y'
               and a.roleCode is not null
             """)
@@ -57,21 +57,21 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
     @Query("""
             select distinct nb.id
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = nb.code
                 and a.useFlag = 'Y'
-            where u.ifUserId = :userId
+            where u.id = :userId
               and ua.useFlag = 'Y'
               and a.roleCode is not null
             """)
     List<Long> findActiveBusinessIdsByUserId(@Param("userId") Long userId);
 
     @Query("""
-            select distinct u.ifUserId
+            select distinct u.id
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = nb.code
@@ -84,9 +84,9 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
             @Param("roleCodes") List<String> roleCodes);
 
     @Query("""
-            select distinct u.ifUserId
+            select distinct u.id
             from UserAuthority ua
-            join User u on u.userCode = ua.userCode and u.useFlag = 'Y'
+            join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
                 and a.responsibilityOptionCode = nb.code

@@ -150,7 +150,7 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
         NumberExpression<BigDecimal> periodPotential = periodPotentialExpression(fromMonth, toMonth);
 
         List<Tuple> contentRows = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.ifUserId.eq(nodeMeasure.measureOwnerId))
+                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(
@@ -158,7 +158,7 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.trackingId,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName,
+                        user.name,
                         nodeMeasure.measureStatusCode,
                         periodPotential)
                 .where(
@@ -172,7 +172,7 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.trackingId,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.userName,
+                        user.name,
                         nodeMeasure.measureStatusCode)
                 .having(periodPotential.gt(BigDecimal.ZERO))
                 .orderBy(nodeMeasure.trackingId.asc())
@@ -187,7 +187,7 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         row.get(nodeMeasure.trackingId),
                         row.get(nodeMeasure.name),
                         row.get(nodeMeasure.measureOwnerId),
-                        row.get(user.userName),
+                        row.get(user.name),
                         row.get(nodeMeasure.measureStatusCode),
                         nz(row.get(periodPotential))))
                 .toList();

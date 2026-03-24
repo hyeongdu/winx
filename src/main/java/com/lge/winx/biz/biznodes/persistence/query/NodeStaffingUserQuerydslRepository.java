@@ -39,16 +39,16 @@ public class NodeStaffingUserQuerydslRepository {
 
         BooleanBuilder where = new BooleanBuilder()
                 .and(nodeBusiness.id.eq(businessId))
-                .and(user.useFlag.eq("Y"))
+                .and(user.isActive.isTrue())
                 .and(userAuthority.useFlag.eq("Y"))
                 .and(authority.useFlag.eq("Y"));
 
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
-                        user.ifUserId,
-                        user.userName,
-                        user.mailAddr,
+                        user.id,
+                        user.name,
+                        user.email,
                         user.departmentCode,
                         deptNameExpr,
                         user.positionCode,
@@ -61,7 +61,7 @@ public class NodeStaffingUserQuerydslRepository {
                         .and(authority.responsibilityOptionCode.eq(nodeBusiness.code))
                         .and(authority.useFlag.eq("Y")))
                 .join(user).on(user.userCode.eq(userAuthority.userCode)
-                        .and(user.useFlag.eq("Y")))
+                        .and(user.isActive.isTrue()))
                 .leftJoin(department).on(department.code.eq(user.departmentCode)
                         .and(department.isActive.isTrue()))
                 .leftJoin(position).on(position.code.eq(user.positionCode)
@@ -86,8 +86,8 @@ public class NodeStaffingUserQuerydslRepository {
                 .then(position.nameEn)
                 .otherwise(position.name);
         BooleanExpression userActive = Expressions.booleanTemplate(
-                "case when {0} = 'Y' then true else false end",
-                user.useFlag);
+                "case when {0} = true then true else false end",
+                user.isActive);
         BooleanExpression userBusinessActive = Expressions.booleanTemplate(
                 "case when {0} = 'Y' and {1} = 'Y' then true else false end",
                 userAuthority.useFlag,
@@ -96,9 +96,9 @@ public class NodeStaffingUserQuerydslRepository {
         return queryFactory
                 .select(Projections.constructor(
                         UserStaffingDto.class,
-                        user.ifUserId,
-                        user.userName,
-                        user.mailAddr,
+                        user.id,
+                        user.name,
+                        user.email,
                         user.departmentCode,
                         deptNameExpr,
                         user.positionCode,
@@ -108,7 +108,7 @@ public class NodeStaffingUserQuerydslRepository {
                         userActive,
                         userBusinessActive))
                 .from(nodeBusiness)
-                .join(user).on(user.ifUserId.in(userIds))
+                .join(user).on(user.id.in(userIds))
                 .leftJoin(userAuthority).on(userAuthority.userCode.eq(user.userCode)
                         .and(userAuthority.responsibilityOptionCode.eq(nodeBusiness.code)))
                 .leftJoin(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
@@ -120,7 +120,7 @@ public class NodeStaffingUserQuerydslRepository {
                 .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
                 .distinct()
                 .where(nodeBusiness.id.eq(businessId)
-                        .and(user.ifUserId.in(userIds)))
+                        .and(user.id.in(userIds)))
                 .fetch();
     }
 }
