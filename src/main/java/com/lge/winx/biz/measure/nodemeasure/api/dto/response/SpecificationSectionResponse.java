@@ -51,4 +51,7 @@ public class SpecificationSectionResponse {
 
     @Schema(description = "승인 내역 목록")
     private List<ApprovalHistoryDto> approvalHistories;
+
+    @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
+    private String currency;
 }

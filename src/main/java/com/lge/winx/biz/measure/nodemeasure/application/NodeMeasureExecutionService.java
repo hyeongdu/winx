@@ -6,16 +6,16 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionRes
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
+import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase {
 
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
@@ -38,6 +39,9 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
     @Override
     public ExecutionSectionResponse getExecution(Long id, String lang) {
+        NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(id)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+
         ExecutionSectionResponse response = new ExecutionSectionResponse();
         response.setTasks(toTaskResponses(id));
         response.setFinancialEffects(toFinancialEffects(id));
@@ -47,6 +51,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 .stream()
                 .map(ApprovalHistoryDto::from)
                 .toList());
+        response.setCurrency(nodeMeasure.getCurrencyCode());
         return response;
     }
 
@@ -66,6 +71,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setMeasureId(task.getNodeMeasureId());
         response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
+        response.setStatus(ComTaskStatusCode.fromCode(task.getTaskStatusCode()).getName());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
         response.setEndDate(task.getEndDate());

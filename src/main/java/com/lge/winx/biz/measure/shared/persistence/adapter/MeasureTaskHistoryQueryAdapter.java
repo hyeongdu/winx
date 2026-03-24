@@ -19,7 +19,7 @@ public class MeasureTaskHistoryQueryAdapter implements MeasureTaskHistoryQueryPo
 
     @Override
     public Page<MeasureTaskHistory> findByMeasureTaskIds(Collection<Long> measureTaskIds, Pageable pageable) {
-        return measureTaskHistoryRepository.findByMeasureTaskIdIn(measureTaskIds, pageable);
+        return measureTaskHistoryRepository.findByMeasureTaskIdInOrderByVersionAsc(measureTaskIds, pageable);
     }
 
     @Override

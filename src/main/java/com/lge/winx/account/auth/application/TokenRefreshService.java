@@ -17,12 +17,12 @@ public class TokenRefreshService implements TokenRefreshUseCase {
     private final JwtProvider jwtProvider;
 
     @Override
-    public TokenResult refresh(String accessToken) {
-        if (jwtProvider.isTokenExpired(accessToken)) {
+    public TokenResult refresh(String refreshToken) {
+        if (jwtProvider.isTokenExpired(refreshToken)) {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
 
-        String userId = jwtProvider.extractUserId(accessToken);
+        String userId = jwtProvider.extractUserId(refreshToken);
         String sessionId = UUID.randomUUID().toString();
 
         String newAccessToken = jwtProvider.generateToken(userId, sessionId);

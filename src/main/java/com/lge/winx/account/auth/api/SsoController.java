@@ -89,11 +89,9 @@ public class SsoController {
 
     @PostMapping("/token/refresh")
     public ResponseEntity<Void> refreshToken(
-            @CookieValue(value = COOKIE_ACCESS_TOKEN, required = false) String accessToken) {
-        if (accessToken == null) {
-            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
-        }
-        TokenResult result = tokenRefreshUseCase.refresh(accessToken);
+            @CookieValue(value = COOKIE_REFRESH_TOKEN, required = false) String refreshToken) {
+        
+        TokenResult result = tokenRefreshUseCase.refresh(refreshToken);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE,

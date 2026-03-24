@@ -52,6 +52,7 @@ public class NodeMeasureSpecificationMeasureService implements NodeMeasureSpecif
         response.setModuleController(toUserRef(measure.getModuleControllerId(), userNameMap));
         response.setMeasureAccount(toMeasureAccount(measure.getMeasureAccountCode(), lang));
         response.setAssumptionOfMeasure(measure.getAssumptionOfMeasure());
+        response.setCurrency(measure.getCurrencyCode());
         return response;
     }
 

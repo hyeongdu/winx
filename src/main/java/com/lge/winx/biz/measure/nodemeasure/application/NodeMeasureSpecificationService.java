@@ -14,6 +14,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectio
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
@@ -67,6 +68,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setAssumptionOfMeasure(measureResponse.getAssumptionOfMeasure());
         response.setTasks(toTaskResponses(measure.getId()));
         response.setFinancialEffects(toFinancialEffects(measure.getId()));
+        response.setCurrency(measure.getCurrencyCode());
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
                         .getApprovalHistoryByMeasureAndLevel(measure.getId(), MeasureLevelCode.IL1.getCode(), lang)
@@ -119,6 +121,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setMeasureId(task.getNodeMeasureId());
         response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
+        response.setStatus(ComTaskStatusCode.fromCode(task.getTaskStatusCode()).getName());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
         response.setEndDate(task.getEndDate());
