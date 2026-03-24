@@ -151,8 +151,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 reqDto.getProjectId(),
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
-                context.normalizedKeyword(),
-                context.mailReminderAvailable());
+                context.normalizedKeyword());
 
         int pageSize = resolvedPageable.getPageSize();
         long total = pageResult.getTotalCount();
@@ -165,6 +164,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         return SubmissionMonitoringSubmissionPageResponse.of(
                 context.now().toOffsetDateTime(),
                 scope,
+                context.mailReminderAvailable(),
                 page,
                 items);
     }
