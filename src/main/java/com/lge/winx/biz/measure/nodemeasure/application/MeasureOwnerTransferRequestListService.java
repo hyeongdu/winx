@@ -64,7 +64,7 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
                 .distinct()
                 .toList();
         Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, User::getUserName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
         return list.stream()
                 .map(dto -> toResponse(dto, ownerNameMap))

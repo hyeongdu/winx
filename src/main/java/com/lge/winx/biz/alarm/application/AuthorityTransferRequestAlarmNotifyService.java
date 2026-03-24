@@ -28,7 +28,7 @@ public class AuthorityTransferRequestAlarmNotifyService implements AuthorityTran
         String comment = command.getComment() != null ? command.getComment().trim() : "";
         String toOwnerName = command.getToOwnerId() != null
                 ? userExistenceUseCase.findById(command.getToOwnerId())
-                        .map(User::getUserName)
+                        .map(User::getName)
                         .orElse("")
                 : "";
 

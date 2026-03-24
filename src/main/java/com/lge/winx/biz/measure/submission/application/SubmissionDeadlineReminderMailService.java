@@ -93,7 +93,7 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
         Set<Long> ownerIds = targets.stream().map(OwnerBusinessKey::ownerId).collect(Collectors.toSet());
         Set<Long> businessIds = targets.stream().map(OwnerBusinessKey::businessId).collect(Collectors.toSet());
         Map<Long, User> userMap = userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, u -> u));
+                .collect(Collectors.toMap(User::getId, u -> u));
         Map<Long, NodeBusiness> businessMap = businessCardQueryPort
                 .findActiveBusinessesByIdsOrderByName(businessIds.stream().toList())
                 .stream()
@@ -103,7 +103,7 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
         int sent = 0;
         for (OwnerBusinessKey key : targets) {
             User user = userMap.get(key.ownerId());
-            if (user == null || user.getMailAddr() == null || user.getMailAddr().isBlank()) {
+            if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
                 continue;
             }
             String businessName = businessMap.containsKey(key.businessId())
@@ -113,11 +113,11 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
             String deadlineText = deadline != null ? deadline.format(DEADLINE_FORMAT) : "";
 
             SubmissionDeadlineReminderMailDto dto = SubmissionDeadlineReminderMailDto.builder()
-                    .recipientName(user.getUserName() != null ? user.getUserName() : "")
+                    .recipientName(user.getName() != null ? user.getName() : "")
                     .businessName(businessName)
                     .deadlineText(deadlineText)
                     .build();
-            sendTemplateMailUseCase.send(user.getMailAddr(), MailTemplate.SUBMISSION_DEADLINE_REMINDER, dto);
+            sendTemplateMailUseCase.send(user.getEmail(), MailTemplate.SUBMISSION_DEADLINE_REMINDER, dto);
             sent++;
         }
 

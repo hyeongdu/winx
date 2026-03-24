@@ -30,10 +30,10 @@ public class BypassLoginService implements BypassLoginUseCase {
         User user = userQueryPort.findByUserCode(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.ERROR_ID_INVALID));
 
-        log.info("[BypassLogin] userId: {}, ifUserId: {}", userId, user.getIfUserId());
+        log.info("[BypassLogin] userId: {}, ifUserId: {}", userId, user.getId());
 
         String sessionId = UUID.randomUUID().toString();
-        String subject = String.valueOf(user.getIfUserId());
+        String subject = String.valueOf(user.getId());
         String accessToken = jwtProvider.generateToken(subject, sessionId);
         String refreshToken = jwtProvider.generateRefreshToken(subject, sessionId);
 

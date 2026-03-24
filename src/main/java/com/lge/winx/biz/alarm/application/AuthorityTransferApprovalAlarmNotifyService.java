@@ -27,7 +27,7 @@ public class AuthorityTransferApprovalAlarmNotifyService implements AuthorityTra
     public void notify(AuthorityTransferApprovalAlarmNotifyCommand command) {
         String toOwnerName = command.getToOwnerId() != null
                 ? userExistenceUseCase.findById(command.getToOwnerId())
-                        .map(User::getUserName)
+                        .map(User::getName)
                         .orElse("")
                 : "";
 

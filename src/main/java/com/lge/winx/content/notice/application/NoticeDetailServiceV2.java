@@ -49,8 +49,8 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         try {
             Long userId = Long.parseLong(regId);
             return userExistenceUseCase.findById(userId)
-                    .map(user -> user.getUserName() != null && !user.getUserName().isBlank()
-                                 ? user.getUserName() : regId)
+                    .map(user -> user.getName() != null && !user.getName().isBlank()
+                                 ? user.getName() : regId)
                     .orElse(regId);
         } catch (NumberFormatException e) {
             return regId;

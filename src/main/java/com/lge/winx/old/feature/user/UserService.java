@@ -78,7 +78,7 @@ public class UserService {
 
         com.lge.winx.account.user.persistence.entity.User tmpUserInfo = tmpUserInfoOpt.get();
 
-        List<Long> activeBusinessIdsByUserId = userBusinessQueryPort.findActiveBusinessIdsByUserId(tmpUserInfo.getIfUserId());
+        List<Long> activeBusinessIdsByUserId = userBusinessQueryPort.findActiveBusinessIdsByUserId(tmpUserInfo.getId());
 
         Long testBusinessId = 1L;
 
@@ -117,9 +117,9 @@ public class UserService {
             dto.setHasExistingSession(false);
 
             UserDto userDto = new UserDto();
-            userDto.setId(String.valueOf(tmpUserInfo.getIfUserId()));
-            userDto.setName(tmpUserInfo.getUserName());
-            userDto.setEmail(tmpUserInfo.getMailAddr());
+            userDto.setId(String.valueOf(tmpUserInfo.getId()));
+            userDto.setName(tmpUserInfo.getName());
+            userDto.setEmail(tmpUserInfo.getEmail());
             userDto.setRoleCode(roleCode);
             userDto.setAccessToken(tmpToken);
             userDto.setRefreshToken(tmpToken);
@@ -142,9 +142,9 @@ public class UserService {
             dto.setHasExistingSession(true);
 
             UserDto userDto = new UserDto();
-            userDto.setId(String.valueOf(tmpUserInfo.getIfUserId()));
-            userDto.setName(tmpUserInfo.getUserName());
-            userDto.setEmail(tmpUserInfo.getMailAddr());
+            userDto.setId(String.valueOf(tmpUserInfo.getId()));
+            userDto.setName(tmpUserInfo.getName());
+            userDto.setEmail(tmpUserInfo.getEmail());
             userDto.setOldUser(dto);
             return userDto;
         }

@@ -70,9 +70,8 @@ class BusinessCreateServiceTest {
                 new UsernamePasswordAuthenticationToken(String.valueOf(USER_ID), "N/A", Collections.emptyList()));
 
         User admin = new User();
-        admin.setIfUserId(USER_ID);
-        admin.setAttribute3("Y");
-        admin.setUseFlag("Y");
+        admin.setId(USER_ID);
+        admin.setIsActive(true);
         when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(admin));
         when(businessCreatePort.existsActiveBusinessByName("New Business")).thenReturn(false);
         when(businessCreatePort.getNextBusinessCode()).thenReturn(BUSINESS_CODE);

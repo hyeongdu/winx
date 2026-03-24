@@ -157,8 +157,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         }
 
         UserRefResponse ref = new UserRefResponse();
-        ref.setId(optMeasureOwner.get().getIfUserId());
-        ref.setName(optMeasureOwner.get().getUserName());
+        ref.setId(optMeasureOwner.get().getId());
+        ref.setName(optMeasureOwner.get().getName());
         return ref;
 
     }

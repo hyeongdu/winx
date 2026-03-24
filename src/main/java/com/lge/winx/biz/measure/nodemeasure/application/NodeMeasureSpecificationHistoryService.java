@@ -53,7 +53,7 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
                 .toList();
 
         Map<Long, String> userNameMap = userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, User::getUserName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
         page.getContent().forEach(item -> {
             item.setModuleLeader(toUserRef(item.getModuleLeaderId(), userNameMap));

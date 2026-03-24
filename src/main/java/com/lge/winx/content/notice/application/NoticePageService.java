@@ -120,9 +120,9 @@ public class NoticePageService implements NoticePageUseCase {
 
         return userExistenceUseCase.findAllById(userIds).stream()
                 .collect(Collectors.toMap(
-                        user -> String.valueOf(user.getIfUserId()),
-                        user -> user.getUserName() != null && !user.getUserName().isBlank()
-                                ? user.getUserName() : String.valueOf(user.getIfUserId())));
+                        user -> String.valueOf(user.getId()),
+                        user -> user.getName() != null && !user.getName().isBlank()
+                                ? user.getName() : String.valueOf(user.getId())));
     }
 
     private Sort parseSort(String sort) {

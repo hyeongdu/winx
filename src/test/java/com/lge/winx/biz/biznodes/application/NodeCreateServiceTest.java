@@ -52,8 +52,8 @@ class NodeCreateServiceTest {
                 new UsernamePasswordAuthenticationToken("100", "N/A", Collections.emptyList()));
 
         User admin = new User();
-        admin.setIfUserId(100L);
-        admin.setUseFlag("Y");
+        admin.setId(100L);
+        admin.setIsActive(true);
         when(userExistenceUseCase.findById(100L)).thenReturn(Optional.of(admin));
         when(userBusinessRoleQueryUseCase.isSystemAdmin(100L)).thenReturn(true);
     }
