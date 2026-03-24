@@ -11,4 +11,6 @@ public interface UserQueryPort {
 
     /** 이메일로 사용자 조회 (Mass Upload Measure Owner 등). */
     Optional<User> findByEmail(String email);
+
+    Optional<User> findByUserCode(String userCode);
 }

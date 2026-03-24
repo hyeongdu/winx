@@ -27,6 +27,9 @@ public class JwtProvider {
     @Value("${jwt.expiration:3600000}")
     private long expiration;
 
+    @Value("${jwt.refresh-expiration:604800000}")
+    private long refreshExpiration;
+
     private SecretKey signingKey;
 
     @PostConstruct
@@ -50,12 +53,20 @@ public class JwtProvider {
     }
 
     public String generateToken(String userId, String sessionId) {
+        return buildToken(userId, sessionId, expiration);
+    }
+
+    public String generateRefreshToken(String userId, String sessionId) {
+        return buildToken(userId, sessionId, refreshExpiration);
+    }
+
+    private String buildToken(String userId, String sessionId, long expirationMs) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .claims(Map.of("sessionId", sessionId))
                 .subject(userId)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusMillis(expiration)))
+                .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(signingKey)
                 .compact();
     }
@@ -90,6 +101,10 @@ public class JwtProvider {
 
     public long getExpiration() {
         return expiration;
+    }
+
+    public long getRefreshExpiration() {
+        return refreshExpiration;
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {

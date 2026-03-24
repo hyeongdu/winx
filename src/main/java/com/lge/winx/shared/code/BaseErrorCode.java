@@ -11,7 +11,7 @@ public enum BaseErrorCode {
     // 0 -100 공통
     SUCCESS(0, "성공", HttpStatus.OK),
     ETC_ERROR(1, "기타 에러", HttpStatus.INTERNAL_SERVER_ERROR),
-    ERROR_ID_PASSWORD_INVALID(11, "아이디 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
+    ERROR_ID_INVALID(11, "아이디가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
     INVALID_REQUEST(12, "요청 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
     INVALID_ORDER_BY(13, "정렬 데이터를 확인해 주세요.", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED(14, "인증 정보가 없습니다.", HttpStatus.UNAUTHORIZED),
@@ -32,6 +32,9 @@ public enum BaseErrorCode {
     ATTACHMENT_INVALID_JSON(29, "생성된 JSON 파일 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
     METHOD_NOT_ALLOWED(30, "지원하지 않는 HTTP 메서드입니다.", HttpStatus.METHOD_NOT_ALLOWED),
     UNSUPPORTED_MEDIA_TYPE(31, "지원하지 않는 미디어 타입입니다.", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+    UNSUPPORTED_LOGIN_PROCESS(32, "지원하지 않는 로그인 프로세스입니다.", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+
+
     // 100 형두
     MEASURE_EXIST(101, "중복되는 Measure Name 입니다. ", HttpStatus.CONFLICT),
     MEASURE_NOT_FOUND(102, "Measure 정보를 찾을 수 없습니다. ", HttpStatus.NOT_FOUND),

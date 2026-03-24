@@ -1,157 +1,119 @@
 package com.lge.winx.account.auth.api;
 
-import com.lge.sso.crypt.CaCrypt;
+import com.lge.winx.account.auth.application.JwtProvider;
+import com.lge.winx.account.auth.application.dto.LoginResult;
+import com.lge.winx.account.auth.application.port.BypassLoginUseCase;
+import com.lge.winx.account.auth.application.port.SsoLoginUseCase;
+import com.lge.winx.account.auth.application.port.TokenRefreshUseCase;
+import com.lge.winx.account.auth.application.dto.TokenResult;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
-import java.util.Arrays;
-import java.util.Date;
-import java.util.TimeZone;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Slf4j
-@Controller
+@RestController
 @RequestMapping("/v2/users")
+@RequiredArgsConstructor
 public class SsoController {
+
+    private static final String COOKIE_ACCESS_TOKEN = "accessToken";
+    private static final String COOKIE_REFRESH_TOKEN = "refreshToken";
 
     @Value("${sso.bypass:false}")
     private boolean ssoBypass;
 
-    @Value("${sso.redirect-url:/}")
-    private String ssoRedirectUrl;
+    private final SsoLoginUseCase ssoLoginUseCase;
+    private final BypassLoginUseCase bypassLoginUseCase;
+    private final TokenRefreshUseCase tokenRefreshUseCase;
+    private final JwtProvider jwtProvider;
 
-    @PostMapping("/login")
-    public ResponseEntity<Void> loginPage(HttpServletRequest request) {
-
-        // Agentless URL
-        String ofcRedirectUrl = "http://sso.lge.com/agentless/seoul/winxAgentless.jsp";
-
-        // ofcid, ofcdata 값
-        String strOfcId = request.getParameter("ofcid");
-        String strOfcData = request.getParameter("ofcdata");
-        String ssoId = "";
-        String ssoEmp = "";
-        String ssoHeaderId = "";
-
-        log.info("strOfcId: {}", strOfcId);
-        log.info("strOfcData: {}", strOfcData);
-
-        // 기본 AES 256 설정
-        CaCrypt.setKey(CaCrypt.AES_256_MODE);
-
-        String errorMessage = null;
-
-        if (false) {
-            ssoHeaderId = ssoId;
-        } else {
-            try {
-                String[] extTimeValue = CaCrypt.decrypt(strOfcData).split("\\|");
-                String[] extValue = CaCrypt.decrypt(strOfcData).split(";");
-                String[] extValueId = CaCrypt.decrypt(strOfcId).split("\\|");
-                strOfcId = CaCrypt.decrypt(strOfcId);
-
-                log.info("extTimeValue: {}", Arrays.toString(extTimeValue));
-                log.info("extValue: {}", Arrays.toString(extValue));
-                log.info("extValueId: {}", Arrays.toString(extValueId));
-
-                String ofcdataTime = extTimeValue[0];
-                String ofcidTime = extValueId[0];
-
-                SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyyMMddHHmmss");
-                DATE_FORMAT.setTimeZone(TimeZone.getTimeZone("GMT"));
-                long TIME_OUT = 5 * 60 * 1000;
-                Date now = new Date(System.currentTimeMillis() - TIME_OUT);
-
-                Date ofcdataTimeStamp = null;
-                Date ofcidTimeStamp = null;
-                try {
-                    ofcdataTimeStamp = DATE_FORMAT.parse(ofcdataTime);
-                    ofcidTimeStamp = DATE_FORMAT.parse(ofcidTime);
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    errorMessage = "SSO time parse error";
-                }
-
-                log.info("ofcdataTimeStamp : {}", ofcdataTimeStamp);
-                log.info("ofcidTimeStamp : {}", ofcidTimeStamp);
-
-                if (errorMessage == null
-                        && (ofcdataTimeStamp.compareTo(now) < 0 || ofcidTimeStamp.compareTo(now) < 0)) {
-                    System.out.println("시간이 유효하지 않습니다.");
-                    errorMessage = "시간이 유효하지 않습니다.";
-                } else if (errorMessage == null) {
-                    for (int i = 0; i < extValue.length; i++) {
-                        int subIndex = extValue[i].indexOf("=");
-                        if (extValue[i].substring(0, subIndex).equals("uid")) {
-                            ssoId = extValue[i].substring(subIndex + 1);
-                        }
-                        if (extValue[i].substring(0, subIndex).equals("employeenumber")) {
-                            ssoEmp = extValue[i].substring(subIndex + 1);
-                        }
-                    }
-                    ssoHeaderId = extValueId[1];
-                }
-
-                if (extValue == null || extValueId == null) {
-                    log.info("SSO에서 사용자 정보가 없습니다.");
-                    errorMessage = "SSO user info not found";
-                }
-
-            } catch (Exception e) {
-                log.error("ERROR", e);
-                errorMessage = "SSO parsing error";
+    @GetMapping("/login")
+    public ResponseEntity<Void> login(HttpServletRequest request) {
+        try {
+            if (ssoBypass) {
+                throw new CustomApiException(BaseErrorCode.UNSUPPORTED_LOGIN_PROCESS);
             }
-        }
-
-        if (errorMessage == null && ssoHeaderId.equals(ssoId)) {
-            log.info("ssoId: {}", ssoId);
-            log.info("ssoEmp: {}", ssoEmp);
-
-            ResponseCookie accessTokenCookie = ResponseCookie.from("accessToken", "test")
-                    .httpOnly(true)
-                    .secure(false)
-                    .path("/")
-                    .sameSite("Lax")
-                    .build();
-
-            ResponseCookie refreshTokenCookie = ResponseCookie.from("refreshToken", "test")
-                    .httpOnly(true)
-                    .secure(false)
-                    .path("/")
-                    .sameSite("Lax")
-                    .build();
-
-            String location = ssoRedirectUrl;
+            LoginResult result = ssoLoginUseCase.login(
+                    request.getParameter("ofcid"), request.getParameter("ofcdata"));
 
             return ResponseEntity.status(302)
-                    .header(HttpHeaders.SET_COOKIE, accessTokenCookie.toString(), refreshTokenCookie.toString())
-                    .header(HttpHeaders.LOCATION, location)
+                    .header(HttpHeaders.SET_COOKIE,
+                            buildCookie(COOKIE_ACCESS_TOKEN, result.accessToken(), jwtProvider.getExpiration() / 1000).toString(),
+                            buildCookie(COOKIE_REFRESH_TOKEN, result.refreshToken(), jwtProvider.getRefreshExpiration() / 1000).toString())
+                    .header(HttpHeaders.LOCATION, result.redirectUrl())
                     .build();
-        } else {
-            log.info("사용자가 동일하지 않습니다.");
-            if (errorMessage == null) {
-                errorMessage = "사용자가 동일하지 않습니다.";
-            }
+        } catch (Exception e) {
+            log.error("Login failed", e);
+            return ResponseEntity.status(302)
+                    .header(HttpHeaders.LOCATION, "/api/be/?error=" + urlEncode(e.getMessage()))
+                    .build();
         }
+    }
 
-        String errorLocation = "/api/be/?error=" + urlEncode(errorMessage);
-        return ResponseEntity.status(302)
-                .header(HttpHeaders.LOCATION, errorLocation)
+    @PostMapping("/login")
+    public ResponseEntity<Void> bypassLogin(@RequestParam String userId) {
+        try {
+            if (!ssoBypass) {
+                throw new CustomApiException(BaseErrorCode.UNSUPPORTED_LOGIN_PROCESS);
+            }
+            LoginResult result = bypassLoginUseCase.login(userId);
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE,
+                            buildCookie(COOKIE_ACCESS_TOKEN, result.accessToken(), jwtProvider.getExpiration() / 1000).toString(),
+                            buildCookie(COOKIE_REFRESH_TOKEN, result.refreshToken(), jwtProvider.getRefreshExpiration() / 1000).toString())
+//                    .header(HttpHeaders.LOCATION, result.redirectUrl())
+                    .build();
+        } catch (Exception e) {
+            log.error("Bypass login failed", e);
+//            return ResponseEntity.status(302)
+//                    .header(HttpHeaders.LOCATION, "/api/be/?error=" + urlEncode(e.getMessage()))
+//                    .build();
+            throw e;
+        }
+    }
+
+    @PostMapping("/token/refresh")
+    public ResponseEntity<Void> refreshToken(
+            @CookieValue(value = COOKIE_ACCESS_TOKEN, required = false) String accessToken) {
+        if (accessToken == null) {
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
+        }
+        TokenResult result = tokenRefreshUseCase.refresh(accessToken);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE,
+                        buildCookie(COOKIE_ACCESS_TOKEN, result.accessToken(), jwtProvider.getExpiration() / 1000).toString(),
+                        buildCookie(COOKIE_REFRESH_TOKEN, result.refreshToken(), jwtProvider.getRefreshExpiration() / 1000).toString())
+                .build();
+    }
+
+    private ResponseCookie buildCookie(String name, String value, long maxAgeSeconds) {
+        return ResponseCookie.from(name, value)
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .sameSite("Lax")
+                .maxAge(maxAgeSeconds)
                 .build();
     }
 
     private String urlEncode(String value) {
-        if (value == null) {
-            return "";
-        }
+        if (value == null) return "";
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

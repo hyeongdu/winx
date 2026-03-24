@@ -96,4 +96,6 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
               and a.roleCode is not null
             """)
     List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(@Param("businessId") Long businessId);
+
+    List<UserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode);
 }
