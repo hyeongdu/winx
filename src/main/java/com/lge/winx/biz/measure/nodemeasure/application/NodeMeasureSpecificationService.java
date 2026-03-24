@@ -68,6 +68,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setAssumptionOfMeasure(measureResponse.getAssumptionOfMeasure());
         response.setTasks(toTaskResponses(measure.getId()));
         response.setFinancialEffects(toFinancialEffects(measure.getId()));
+        response.setCurrency(measure.getCurrencyCode());
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
                         .getApprovalHistoryByMeasureAndLevel(measure.getId(), MeasureLevelCode.IL1.getCode(), lang)

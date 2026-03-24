@@ -29,7 +29,7 @@ public class UserQueryAdapter implements UserQueryPort {
         if (email == null || email.isBlank()) {
             return Optional.empty();
         }
-        return userJpaRepository.findByMailAddr(email.trim());
+        return userJpaRepository.findByEmail(email.trim());
     }
 
     @Override

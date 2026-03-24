@@ -24,8 +24,11 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryU
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureHistoryQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureOwnerInfoUseCase;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureOwnerInfoResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
@@ -69,6 +72,7 @@ public class NodeMeasureQueryController {
     private final PotentialExecutionQueryUseCase potentialExecutionQueryUseCase;
     private final PotentialExecutionHistoryUseCase potentialExecutionHistoryUseCase;
     private final MeasureHistoryQueryUseCase measureHistoryQueryUseCase;
+    private final MeasureOwnerInfoUseCase measureOwnerInfoUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -168,6 +172,12 @@ public class NodeMeasureQueryController {
         return potentialExecutionHistoryUseCase.getPotentialHistory(id, pageable);
     }
 
+    @GetMapping("/{id}/execution/potentials/history/{historyId}")
+    @Operation(summary = "실행 Potential 수정 이력 상세 조회 (historyId)", description = "특정 Potential 이력 ID에 해당하는 Detail 목록 조회")
+    public BaseResDto<List<PotentialDetailHistoryItemResponse>> getExecutionPotentialDetailHistory(@PathVariable Long historyId) {
+        return BaseResDto.success(potentialExecutionHistoryUseCase.getPotentialDetailHistory(historyId));
+    }
+
     @GetMapping("/{id}/history")
     @Operation(summary = "Measure Log 페이징 조회  ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
     public Page<MeasureHistoryItemResponse> getMeasureHistory(
@@ -176,4 +186,12 @@ public class NodeMeasureQueryController {
             Pageable pageable) {
         return measureHistoryQueryUseCase.getMeasureHistory(id, request, pageable);
     }
+
+    @GetMapping("/owner-info")
+    @Operation(summary = "Measure Owner 부서/법인 정보 조회", description = "measureOwnerId로 유저의 department 및 legalEntity 정보 조회")
+    public BaseResDto<MeasureOwnerInfoResponse> getMeasureOwnerInfo(
+            @Parameter(description = "Measure Owner ID", required = true) @RequestParam Long measureOwnerId) {
+        return BaseResDto.success(measureOwnerInfoUseCase.getOwnerInfo(measureOwnerId));
+    }
+
 }

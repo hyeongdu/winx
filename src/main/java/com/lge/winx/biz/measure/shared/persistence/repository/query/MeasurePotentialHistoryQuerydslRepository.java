@@ -1,10 +1,8 @@
 package com.lge.winx.biz.measure.shared.persistence.repository.query;
 
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialHistory.measurePotentialHistory;
-import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetailHistory.measurePotentialDetailHistory;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
-import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.PathBuilder;
@@ -26,14 +24,11 @@ public class MeasurePotentialHistoryQuerydslRepository {
     private final PathBuilder<MeasurePotentialHistory> historyPath = new PathBuilder<>(MeasurePotentialHistory.class,
             "measurePotentialHistory");
 
-    public Page<Tuple> findHistoryWithDetailByMeasurePotentialIds(Collection<Long> measurePotentialIds,
+    public Page<MeasurePotentialHistory> findHistoryByMeasurePotentialIds(Collection<Long> measurePotentialIds,
             Pageable pageable) {
 
-        List<Tuple> content = queryFactory
-                .select(measurePotentialHistory, measurePotentialDetailHistory)
-                .from(measurePotentialHistory)
-                .leftJoin(measurePotentialDetailHistory)
-                .on(measurePotentialDetailHistory.measurePotentialHistoryId.eq(measurePotentialHistory.id))
+        List<MeasurePotentialHistory> content = queryFactory
+                .selectFrom(measurePotentialHistory)
                 .where(measurePotentialHistory.measurePotentialId.in(measurePotentialIds))
                 .orderBy(toOrderSpecifiers(pageable.getSort()))
                 .offset(pageable.getOffset())
@@ -43,8 +38,6 @@ public class MeasurePotentialHistoryQuerydslRepository {
         Long total = queryFactory
                 .select(measurePotentialHistory.count())
                 .from(measurePotentialHistory)
-                .leftJoin(measurePotentialDetailHistory)
-                .on(measurePotentialDetailHistory.measurePotentialHistoryId.eq(measurePotentialHistory.id))
                 .where(measurePotentialHistory.measurePotentialId.in(measurePotentialIds))
                 .fetchOne();
 
