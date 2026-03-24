@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -66,6 +68,15 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                         "NodeMeasure not found: " + measureId));
+
+        MeasureLevelCode levelCode = MeasureLevelCode.fromCode(nodeMeasure.getMeasureLevelCode());
+        if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+        }
+
+        if (!ComMeasureStatusCode.START.getCode().equals(nodeMeasure.getMeasureStatusCode())) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+        }
 
         // 2. AC0000 제외한 active Potential 조회
         List<MeasurePotential> potentials = measurePotentialQueryPort
