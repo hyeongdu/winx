@@ -11,6 +11,7 @@ import com.lge.winx.content.notice.persistence.port.NoticeCommandPort;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionCommandPort;
 import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Collections;
 import java.util.List;
@@ -40,6 +41,9 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         List<String> targetRoles = request.getRoleCodes();
         boolean isAllRole = targetRoles != null && targetRoles.contains("999");
 
+        String userId = ContextInfoUtil.getContextMemberNoToString();
+        log.info("[Notice] create - requester: {}, request: {}", userId, request);
+
         // 유스케이스: 공지사항을 생성하고, 이어서 공지에 대한 역할 권한을 등록한다.
         NoticeSaveCommand noticeCommand = NoticeSaveCommand.builder()
                 .title(request.getTitle())
@@ -49,21 +53,26 @@ public class NoticeCommandService implements NoticeCommandUseCase {
                 .isActive(request.isStatus()) // boolean 상태 적용
                 .isAllRole(isAllRole) // ALL 여부 처리
                 .nodeBusinessId(request.getBusinessId()) // 사업부ID 처리
-                .regId(SYSTEM)
+                .regId(userId)
                 .build();
 
         Long noticeId = noticeCommandPort.save(noticeCommand);
 
         // ALL이면 NoticeRolePermission 에는 데이터를 넣지 않는다.
         if (!isAllRole) {
-            saveRolePermissions(noticeId, targetRoles);
+            saveRolePermissions(userId, noticeId, targetRoles);
         }
     }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'NOTICE_EDIT')")
     public void update(Long noticeId, UpdateNoticeRequest request) {
+
+        String userId = ContextInfoUtil.getContextMemberNoToString();
+        log.info("[Notice] update - requester: {}, noticeId: {}, request: {}", userId, noticeId, request);
+
         validateRoleCodes(request.getRoleCodes());
+
         Notice notice = noticeQueryPort.findById(noticeId)
                 .orElseThrow(
                         () -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Notice not found: " + noticeId));
@@ -80,7 +89,7 @@ public class NoticeCommandService implements NoticeCommandUseCase {
                 .isActive(request.isStatus())
                 .isAllRole(isAllRole)
                 .nodeBusinessId(request.getBusinessId())
-                .updId(SYSTEM)
+                .updId(userId)
                 .build();
 
         Long savedNoticeId = noticeCommandPort.save(noticeCommand);
@@ -88,11 +97,11 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         noticeRolePermissionCommandPort.deleteByNoticeId(savedNoticeId);
 
         if (!isAllRole) {
-            saveRolePermissions(savedNoticeId, targetRoles);
+            saveRolePermissions(userId, savedNoticeId, targetRoles);
         }
     }
 
-    private void saveRolePermissions(Long noticeId, List<String> roleCodes) {
+    private void saveRolePermissions(String userId, Long noticeId, List<String> roleCodes) {
         List<String> sanitizedRoleCodes = sanitizeRoleCodes(roleCodes);
         if (sanitizedRoleCodes.isEmpty()) {
             return;
@@ -100,7 +109,7 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         NoticeRolePermissionSaveCommand command = NoticeRolePermissionSaveCommand.builder()
                 .noticeId(noticeId)
                 .roleCodes(sanitizedRoleCodes)
-                .regId(SYSTEM)
+                .regId(userId)
                 .build();
         noticeRolePermissionCommandPort.saveAll(command);
     }
