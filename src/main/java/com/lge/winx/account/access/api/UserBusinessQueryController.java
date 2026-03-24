@@ -36,20 +36,28 @@ public class UserBusinessQueryController {
     private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
 
-    @Operation(summary = "roleCode 조회", description = "userId와 businessId로 roleCode를 조회합니다.")
+    @Operation(summary = "roleCode 조회", description = "현재 로그인 사용자의 businessId 기준 roleCode를 조회합니다.")
     @GetMapping("/role-code")
     public BaseResDto<UserBusinessRoleResponse> getRoleCode(
-            @Parameter(description = "사용자 ID", example = "1") @RequestParam Long userId,
+            @Parameter(description = "사용자 ID", example = "1") @RequestParam(required = false) Long userId,
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
-        Optional<String> roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId);
+        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
+        if (currentUserId == null) {
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
+        }
+        Optional<String> roleCode = userBusinessRoleQueryUseCase.findRoleCode(currentUserId, businessId);
         return BaseResDto.success(new UserBusinessRoleResponse(roleCode.orElse(null)));
     }
 
-    @Operation(summary = "사용자 사업 권한 컨텍스트 조회", description = "userId와 businessId로 사용자 사업/권한 정보를 조회합니다.")
+    @Operation(summary = "사용자 사업 권한 컨텍스트 조회", description = "현재 로그인 사용자의 businessId 기준 사업/권한 정보를 조회합니다.")
     @GetMapping("/context")
     public BaseResDto<UserBusinessContextResponse> getContext(
-            @Parameter(description = "사용자 ID", example = "1") @RequestParam Long userId,
+            @Parameter(description = "사용자 ID", example = "1") @RequestParam(required = false) Long userId,
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
+        if (currentUserId == null) {
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
+        }
         UserBusinessContextDto context = userBusinessContextQueryUseCase.getContext(userId, businessId);
         return BaseResDto.success(toResponse(context));
     }
