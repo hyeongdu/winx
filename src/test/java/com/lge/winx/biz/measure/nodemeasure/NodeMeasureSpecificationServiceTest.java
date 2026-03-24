@@ -136,8 +136,8 @@ class NodeMeasureSpecificationServiceTest {
 
     private User createUser(Long id, String name) {
         User user = new User();
-        user.setIfUserId(id);
-        user.setUserName(name);
+        user.setId(id);
+        user.setName(name);
         return user;
     }
 

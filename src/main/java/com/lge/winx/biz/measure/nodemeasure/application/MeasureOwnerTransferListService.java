@@ -184,7 +184,7 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
                 .distinct()
                 .toList();
         return userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, User::getUserName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
     }
 
     /** 요청의 page/size/sort를 Spring Pageable로 변환 (기본: page=0, size=20) */

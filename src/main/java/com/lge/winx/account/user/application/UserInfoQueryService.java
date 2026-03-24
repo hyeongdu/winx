@@ -26,6 +26,6 @@ public class UserInfoQueryService implements UserInfoQueryUseCase {
         User user = userQueryPort.findById(ifUserId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.ERROR_ID_INVALID));
 
-        return new UserInfoResponse(user.getUserName(), user.getDepartmentCode());
+        return new UserInfoResponse(user.getName(), user.getDepartmentCode());
     }
 }

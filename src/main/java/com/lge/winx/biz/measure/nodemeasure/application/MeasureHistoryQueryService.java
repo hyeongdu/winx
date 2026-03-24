@@ -89,7 +89,7 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
             String regName = log.getRegId();
             User user = userMap.get(log.getRegId());
             if (user != null) {
-                regName = user.getUserName() != null ? user.getUserName() : ""; // TODO :
+                regName = user.getName() != null ? user.getName() : ""; // TODO :
             }
 
             String comment = extractComment(log, measureHistoryMap, taskHistoryMap, potentialHistoryMap,
@@ -196,7 +196,7 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
             return Collections.emptyMap();
 
         return userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(u -> String.valueOf(u.getIfUserId()), u -> u, (u1, u2) -> u1));
+                .collect(Collectors.toMap(u -> String.valueOf(u.getId()), u -> u, (u1, u2) -> u1));
     }
 
     private List<String> generateDescription(MeasureLog log,

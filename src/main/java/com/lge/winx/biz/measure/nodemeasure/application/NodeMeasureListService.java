@@ -65,7 +65,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .toList();
 
         Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, User::getUserName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
         Map<Long, MeasureListApprovalInfoDto> measureApprovalInfo = measureListApprovalInfoUseCase.getApprovalInfo(
                         page.getContent()).stream()

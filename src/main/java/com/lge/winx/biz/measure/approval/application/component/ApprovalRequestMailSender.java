@@ -71,7 +71,7 @@ public class ApprovalRequestMailSender {
             userIds.add(requesterIdLong);
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, u -> u));
+                .collect(Collectors.toMap(User::getId, u -> u));
         sendInternal(approverUserId, requesterIdLong, measureTitle, requestType, userMap);
     }
 
@@ -97,7 +97,7 @@ public class ApprovalRequestMailSender {
             return;
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getIfUserId, u -> u));
+                .collect(Collectors.toMap(User::getId, u -> u));
 
         for (PendingApprovalItem item : items) {
             Long approverUserId = item.getCurrentApproverUserId();
@@ -138,13 +138,13 @@ public class ApprovalRequestMailSender {
             userIdsForNames.add(requesterIdLong);
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIdsForNames).stream()
-                .collect(Collectors.toMap(User::getIfUserId, u -> u));
+                .collect(Collectors.toMap(User::getId, u -> u));
         User approverUser = userMap.get(currentApproverUserId);
         User requester = requesterIdLong != null ? userMap.get(requesterIdLong) : null;
-        String recipientName = approverUser != null && approverUser.getUserName() != null && !approverUser.getUserName().isBlank()
-                               ? approverUser.getUserName() : LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME;
-        String requesterName = requester != null && requester.getUserName() != null && !requester.getUserName().isBlank()
-                               ? requester.getUserName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+        String recipientName = approverUser != null && approverUser.getName() != null && !approverUser.getName().isBlank()
+                               ? approverUser.getName() : LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME;
+        String requesterName = requester != null && requester.getName() != null && !requester.getName().isBlank()
+                               ? requester.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
         LevelUpApprovalMailDto dto = LevelUpApprovalMailDto.builder()
                 .recipientName(recipientName)
@@ -197,8 +197,8 @@ public class ApprovalRequestMailSender {
         }
 
         User owner = userQueryPort.findById(ownerId).orElse(null);
-        String recipientName = (owner != null && owner.getUserName() != null && !owner.getUserName().isBlank())
-                               ? owner.getUserName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+        String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
+                               ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
         String completedSummary = process.getLevelName() + " 승인 완료";
         String nextStageSummary = switch (approvedLevel) {
@@ -257,8 +257,8 @@ public class ApprovalRequestMailSender {
         }
 
         User owner = userQueryPort.findById(ownerId).orElse(null);
-        String recipientName = (owner != null && owner.getUserName() != null && !owner.getUserName().isBlank())
-                               ? owner.getUserName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+        String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
+                               ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
         String processLink = buildMeasureProcessLink(measure.getId());
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] "
@@ -308,8 +308,8 @@ public class ApprovalRequestMailSender {
             ccIds.add(pmo);
         }
         User owner = userQueryPort.findById(ownerId).orElse(null);
-        String recipientName = (owner != null && owner.getUserName() != null && !owner.getUserName().isBlank())
-                               ? owner.getUserName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
+        String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
+                               ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] "
                 + process.getLevelName() + " 승인 취소";
         String reason = comment != null && !comment.isBlank() ? comment : "";
@@ -367,7 +367,7 @@ public class ApprovalRequestMailSender {
         String targetName = "";
         if (toOwnerUserId != null) {
             targetName = userQueryPort.findById(toOwnerUserId)
-                    .map(u -> u.getUserName() != null && !u.getUserName().isBlank() ? u.getUserName() : "")
+                    .map(u -> u.getName() != null && !u.getName().isBlank() ? u.getName() : "")
                     .orElse("");
         }
         if (targetName.isEmpty() && toOwnerUserId != null) {
@@ -421,7 +421,7 @@ public class ApprovalRequestMailSender {
         String newOwnerName = "";
         if (toOwnerUserId != null) {
             newOwnerName = userQueryPort.findById(toOwnerUserId)
-                    .map(u -> u.getUserName() != null && !u.getUserName().isBlank() ? u.getUserName() : "")
+                    .map(u -> u.getName() != null && !u.getName().isBlank() ? u.getName() : "")
                     .orElse("");
         }
         if (newOwnerName.isEmpty() && toOwnerUserId != null) {
@@ -458,17 +458,17 @@ public class ApprovalRequestMailSender {
             return;
         }
         User approver = userQueryPort.findById(approverUserId).orElse(null);
-        if (approver == null || approver.getMailAddr() == null || approver.getMailAddr().isBlank()) {
+        if (approver == null || approver.getEmail() == null || approver.getEmail().isBlank()) {
             log.warn("[Mail] 승인 독촉 메일 발송 생략: 결재자 미존재 또는 이메일 없음. approverUserId={}", approverUserId);
             return;
         }
-        String approverName = (approver.getUserName() != null && !approver.getUserName().isBlank()) ? approver.getUserName() : "";
+        String approverName = (approver.getName() != null && !approver.getName().isBlank()) ? approver.getName() : "";
         String measureIdListText = measureTrackingIds.stream().collect(Collectors.joining(", "));
         ApprovalReminderMailDto mailData = ApprovalReminderMailDto.builder()
                 .approverName(approverName)
                 .measureIdListText(measureIdListText)
                 .build();
-        sendTemplateMailUseCase.send(approver.getMailAddr(), MailTemplate.APPROVAL_REMINDER, mailData);
+        sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL_REMINDER, mailData);
     }
 
     private void sendInternal(Long approverUserId,
@@ -477,15 +477,15 @@ public class ApprovalRequestMailSender {
                               ComApprovalTypeCode requestType,
                               Map<Long, User> userMap) {
         User approver = userMap.get(approverUserId);
-        if (approver == null || approver.getMailAddr() == null || approver.getMailAddr().isBlank()) {
+        if (approver == null || approver.getEmail() == null || approver.getEmail().isBlank()) {
             log.warn("[Mail] 승인 요청 메일 발송 생략: 결재자 미존재 또는 이메일 없음. approverUserId={}, requestType={}",
                     approverUserId, requestType);
             return;
         }
-        String approverName = (approver.getUserName() != null && !approver.getUserName().isBlank()) ? approver.getUserName() : "";
+        String approverName = (approver.getName() != null && !approver.getName().isBlank()) ? approver.getName() : "";
         User requester = requesterIdLong != null ? userMap.get(requesterIdLong) : null;
-        String requesterName = (requester != null && requester.getUserName() != null && !requester.getUserName().isBlank())
-                               ? requester.getUserName() : "";
+        String requesterName = (requester != null && requester.getName() != null && !requester.getName().isBlank())
+                               ? requester.getName() : "";
         String requestDate = AppClock.nowDateTime().format(REQUEST_DATE_FORMAT);
 
         ApprovalMailDto mailData = ApprovalMailDto.builder()
@@ -495,7 +495,7 @@ public class ApprovalRequestMailSender {
                 .measureTitle(measureTitle)
                 .requestDate(requestDate)
                 .build();
-        sendTemplateMailUseCase.send(approver.getMailAddr(), MailTemplate.APPROVAL, mailData);
+        sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL, mailData);
     }
 }
 

@@ -42,7 +42,7 @@ class UserInfoQueryServiceTest {
     @DisplayName("유저 조회 성공 시 userName, departmentName 반환")
     void getUserInfo_success() {
         User user = new User();
-        user.setUserName("홍길동");
+        user.setName("홍길동");
         user.setDepartmentCode("D001");
         when(userQueryPort.findById(IF_USER_ID)).thenReturn(Optional.of(user));
 

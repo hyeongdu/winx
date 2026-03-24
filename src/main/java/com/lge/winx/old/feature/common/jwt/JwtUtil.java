@@ -67,9 +67,9 @@ public class JwtUtil {
     public String generateToken(User user, String sessionId) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("sessionId", sessionId);
-        claims.put("name", user.getUserName());
-        claims.put("email", user.getMailAddr());
-        return createToken(claims, String.valueOf(user.getIfUserId()));
+        claims.put("name", user.getName());
+        claims.put("email", user.getEmail());
+        return createToken(claims, String.valueOf(user.getId()));
     }
 
     private String createToken(Map<String, Object> claims, String subject) {

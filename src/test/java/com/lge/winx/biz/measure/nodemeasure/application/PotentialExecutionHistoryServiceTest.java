@@ -109,8 +109,8 @@ class PotentialExecutionHistoryServiceTest {
                 .thenReturn(tuplePage);
 
         User mockUser = new User();
-        mockUser.setIfUserId(10L);
-        mockUser.setUserName("MockUserName");
+        mockUser.setId(10L);
+        mockUser.setName("MockUserName");
         when(userExistenceUseCase.findAllById(anyIterable())).thenReturn(List.of(mockUser));
 
         // when

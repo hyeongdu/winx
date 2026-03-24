@@ -317,8 +317,8 @@ public class NodeDeleteHistoryQueryService implements NodeDeleteHistoryQueryUseC
                 return Optional.of(cached);
             }
             Optional<User> user = useCase.findById(id);
-            user.map(User::getUserName).ifPresent(name -> userNames.put(id, name));
-            return user.map(User::getUserName);
+            user.map(User::getName).ifPresent(name -> userNames.put(id, name));
+            return user.map(User::getName);
         }
     }
 }
