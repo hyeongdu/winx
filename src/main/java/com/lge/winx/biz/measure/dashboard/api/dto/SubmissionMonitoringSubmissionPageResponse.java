@@ -20,6 +20,9 @@ public class SubmissionMonitoringSubmissionPageResponse {
     @Schema(description = "조회 스코프")
     private Scope scope;
 
+    @Schema(description = "메일 독촉 발송 가능 여부")
+    private boolean mailReminderAvailable;
+
     @Schema(description = "페이지 정보")
     private Page page;
 
@@ -29,11 +32,13 @@ public class SubmissionMonitoringSubmissionPageResponse {
     public static SubmissionMonitoringSubmissionPageResponse of(
             OffsetDateTime asOf,
             Scope scope,
+            boolean mailReminderAvailable,
             Page page,
             List<Item> items) {
         SubmissionMonitoringSubmissionPageResponse response = new SubmissionMonitoringSubmissionPageResponse();
         response.setAsOf(asOf);
         response.setScope(scope);
+        response.setMailReminderAvailable(mailReminderAvailable);
         response.setPage(page);
         response.setItems(items == null ? new ArrayList<>() : items);
         return response;
@@ -63,8 +68,6 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private Long measureId;
         @Schema(description = "키워드")
         private String keyword;
-        @Schema(description = "메일 독촉 발송 가능 여부")
-        private boolean mailReminderAvailable;
 
         public static Scope of(
                 Long businessId,
@@ -76,8 +79,7 @@ public class SubmissionMonitoringSubmissionPageResponse {
                 Long projectId,
                 Long initiativeId,
                 Long measureId,
-                String keyword,
-                boolean mailReminderAvailable) {
+                String keyword) {
             Scope scope = new Scope();
             scope.setBusinessId(businessId);
             scope.setYear(year);
@@ -89,7 +91,6 @@ public class SubmissionMonitoringSubmissionPageResponse {
             scope.setInitiativeId(initiativeId);
             scope.setMeasureId(measureId);
             scope.setKeyword(keyword);
-            scope.setMailReminderAvailable(mailReminderAvailable);
             return scope;
         }
     }
