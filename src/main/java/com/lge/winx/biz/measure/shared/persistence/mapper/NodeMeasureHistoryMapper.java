@@ -98,8 +98,6 @@ public class NodeMeasureHistoryMapper {
         history.setIsChangedAssumptionOfMeasure(command.getIsChangedAssumptionOfMeasure());
         history.setIsChangedNodeModuleId(command.getIsChangedNodeModuleId());
         history.setIsChangedNodeInitiativeId(command.getIsChangedNodeInitiativeId());
-        history.setCurrencyCode(command.getCurrencyCode());
-        history.setIsChangedCurrencyCode(command.getIsChangedCurrencyCode());
         history.setRegId(regId);
         history.setRegDtm(AppClock.nowDateTime());
         return history;
