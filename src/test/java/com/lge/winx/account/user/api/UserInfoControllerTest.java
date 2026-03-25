@@ -35,7 +35,7 @@ class UserInfoControllerTest {
         @DisplayName("정상 요청 -> 200 OK, userName/departmentName 반환")
         void success_returns200WithBody() throws Exception {
             when(userInfoQueryUseCase.getUserInfo())
-                    .thenReturn(new UserInfoResponse("홍길동", "D001"));
+                    .thenReturn(new UserInfoResponse("홍길동", "D001", true));
 
             mockMvc.perform(get("/v2/users/me"))
                     .andExpect(status().isOk())
