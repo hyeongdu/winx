@@ -116,7 +116,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
 
         // 3. 중복 제출 검증 및 Submission 저장/업데이트
         MeasureSubmission savedSubmission = resolveSubmission(
-                measureId, currentYear, currentMonth, request, now);
+                measureId, currentYear, currentMonth, request, now, nodeMeasure, requesterId);
 
         // 5. Potential ID 목록으로 Detail 한 번에 bulk 조회 (Potential:Detail = 1:N, 연도별 다건)
         List<Long> potentialIds = potentials.stream().map(MeasurePotential::getId).toList();
@@ -136,6 +136,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
             sp.setAccountName(potential.getMeasureAccountName());
             sp.setTrackingId(potential.getTrackingId());
             sp.setRegDtm(now);
+            sp.setRegId(requesterId);
             MeasureSubmissionPotential savedSp = measureSubmissionPotentialSavePort.save(sp);
 
             List<MeasurePotentialDetail> details = detailsByPotentialId.get(potential.getId());
@@ -165,6 +166,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
                         sd.setAmountDec(nullSafe(d.getAmountDec()));
                         sd.setTotalAmount(calcTotal(d));
                         sd.setRegDtm(now);
+                        sd.setRegId(requesterId);
                         return sd;
                     })
                     .toList();
@@ -207,7 +209,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
      * </ul>
      */
     private MeasureSubmission resolveSubmission(
-            Long measureId, int year, int month, SubmitMeasureRequest request, LocalDateTime now) {
+            Long measureId, int year, int month, SubmitMeasureRequest request, LocalDateTime now, NodeMeasure nodeMeasure, String regId) {
 
         MeasureSubmission existing = measureSubmissionQueryPort
                 .findByNodeMeasureIdAndYearAndMonth(measureId, year, month)
@@ -224,9 +226,11 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
             submission.setNodeMeasureId(measureId);
             submission.setYear(year);
             submission.setMonth(month);
+            submission.setMeasureLevelCode(nodeMeasure.getMeasureLevelCode());
             submission.setComment(request.getComment());
             submission.setSubmittedDate(now);
             submission.setRegDtm(now);
+            submission.setRegId(regId);
             return measureSubmissionSavePort.save(submission);
         }
 

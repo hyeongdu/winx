@@ -57,7 +57,8 @@ class MySubmissionMeasureListServiceTest {
     private static final Long BUSINESS_ID = 1L;
     private static final Long MOCK_USER_ID = 123L;
     private static final String STATUS_CODE = ComMeasureStatusCode.START.getCode();
-    private static final String LEVEL_CODE = MeasureLevelCode.IL2.getCode();
+    private static final List<String> LEVEL_CODES = List.of(
+            MeasureLevelCode.IL2.getCode(), MeasureLevelCode.IL3.getCode(), MeasureLevelCode.IL4.getCode());
 
     // 테스트 기준 날짜: 2026-03-12 10:00
     private static final LocalDate FAKE_TODAY = LocalDate.of(2026, 3, 12);
@@ -117,7 +118,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure2 = measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.COMPLETED, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure1, measure2));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, "2월 실적 반영 완료")));
@@ -149,7 +150,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, null)));
@@ -168,7 +169,7 @@ class MySubmissionMeasureListServiceTest {
     void getMySubmissionMeasures_emptyMeasures_returnsEmptyList() {
         // given
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of());
 
         // when
@@ -183,7 +184,7 @@ class MySubmissionMeasureListServiceTest {
     void getMySubmissionMeasures_callsGroupedQueryOnce() {
         // given
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(
                         measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2),
                         measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.START, MeasureLevelCode.IL2),
@@ -211,7 +212,7 @@ class MySubmissionMeasureListServiceTest {
         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
@@ -232,7 +233,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
@@ -260,7 +261,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
@@ -286,7 +287,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
@@ -309,7 +310,7 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), eq(search)))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search)))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
@@ -321,7 +322,7 @@ class MySubmissionMeasureListServiceTest {
         // then
         assertThat(result).hasSize(1);
         verify(nodeMeasureQueryPort).findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), eq(search));
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search));
     }
 
     @Test
@@ -341,7 +342,7 @@ class MySubmissionMeasureListServiceTest {
         measure.setMeasureLevelCode(MeasureLevelCode.IL1.getCode());
 
         when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODE), isNull()))
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
                 .thenReturn(List.of(measure));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());

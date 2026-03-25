@@ -33,6 +33,9 @@ public class MeasureSubmission {
     @Column(name = "month")
     private Integer month;
 
+    @Column(name = "measure_level_code")
+    private String measureLevelCode;
+
     @Lob
     @Column(name = "comment")
     private String comment;
