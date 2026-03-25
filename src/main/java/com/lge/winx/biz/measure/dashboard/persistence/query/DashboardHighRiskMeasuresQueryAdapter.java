@@ -61,6 +61,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.trackingId,
                         nodeModule.name,
                         nodeMeasure.name,
+                        nodeMeasure.measureLevelCode,
                         nodeMeasure.measureOwnerId,
                         user.name,
                         lastUpdate))
@@ -70,6 +71,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.trackingId,
                         nodeModule.name,
                         nodeMeasure.name,
+                        nodeMeasure.measureLevelCode,
                         nodeMeasure.measureOwnerId,
                         user.name)
                 .orderBy(lastUpdate.asc(), nodeMeasure.id.asc())
