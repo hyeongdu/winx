@@ -36,6 +36,8 @@ public class HighRiskIdleResponse {
         private String trackingId;
         private String moduleName;
         private String measureName;
+        @Schema(description = "Measure 레벨 코드")
+        private String measureLevelCode;
         private Long ownerId;
         private String ownerName;
         private OffsetDateTime lastUpdate;

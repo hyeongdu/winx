@@ -20,6 +20,7 @@ public interface DashboardHighRiskMeasuresQueryPort {
         private final String trackingId;
         private final String moduleName;
         private final String measureName;
+        private final String measureLevelCode;
         private final Long ownerId;
         private final String ownerName;
         private final LocalDateTime lastUpdate;
@@ -29,6 +30,7 @@ public interface DashboardHighRiskMeasuresQueryPort {
                 String trackingId,
                 String moduleName,
                 String measureName,
+                String measureLevelCode,
                 Long ownerId,
                 String ownerName,
                 LocalDateTime lastUpdate) {
@@ -36,6 +38,7 @@ public interface DashboardHighRiskMeasuresQueryPort {
             this.trackingId = trackingId;
             this.moduleName = moduleName;
             this.measureName = measureName;
+            this.measureLevelCode = measureLevelCode;
             this.ownerId = ownerId;
             this.ownerName = ownerName;
             this.lastUpdate = lastUpdate;
@@ -45,6 +48,7 @@ public interface DashboardHighRiskMeasuresQueryPort {
         public String getTrackingId() { return trackingId; }
         public String getModuleName() { return moduleName; }
         public String getMeasureName() { return measureName; }
+        public String getMeasureLevelCode() { return measureLevelCode; }
         public Long getOwnerId() { return ownerId; }
         public String getOwnerName() { return ownerName; }
         public LocalDateTime getLastUpdate() { return lastUpdate; }

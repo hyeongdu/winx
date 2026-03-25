@@ -60,7 +60,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
                 .thenReturn(List.of(
                         new DashboardHighRiskMeasuresQueryPort.IdleRow(
-                                1L, "M000001", "M1", "Measure A", 100L, null, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
+                                1L, "M000001", "M1", "Measure A", "01", 100L, null, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
 
         // When
         HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null);
@@ -68,6 +68,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         // Then
         assertThat(response.getScope().getSize()).isEqualTo(7);
         assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getMeasureLevelCode()).isEqualTo("01");
         assertThat(response.getItems().get(0).getOwnerName()).isNull();
         verify(dashboardHighRiskMeasuresQueryPort).findIdleTopMeasures(10L, currentYear, 7);
     }

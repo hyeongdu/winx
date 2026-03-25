@@ -114,6 +114,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setTrackingId(row.getTrackingId());
         item.setModuleName(row.getModuleName());
         item.setMeasureName(row.getMeasureName());
+        item.setMeasureLevelCode(row.getMeasureLevelCode());
         item.setOwnerId(row.getOwnerId());
         item.setOwnerName(row.getOwnerName());
         item.setLastUpdate(toOffsetDateTime(row.getLastUpdate()));
