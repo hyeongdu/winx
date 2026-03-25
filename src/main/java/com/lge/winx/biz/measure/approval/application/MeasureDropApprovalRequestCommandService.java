@@ -46,15 +46,32 @@ public class MeasureDropApprovalRequestCommandService implements MeasureDropAppr
     private final DropRequestAlarmNotifyUseCase dropRequestAlarmNotifyUseCase;
     private final ApprovalRequestMailSender approvalRequestMailSender;
 
+    private String safePreview(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        if (value.length() <= maxLen) {
+            return value;
+        }
+        return value.substring(0, maxLen);
+    }
+
     @Override
     public NodeMeasureResponse execute(CreateMeasureDropApprovalRequest request) {
         Long measureId = request.getMeasureId();
         NodeMeasure measure = measureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
-        validateMeasureDropRequestPermission(measure);
         String requesterId = ContextInfoUtil.getContextUser().id();
+        log.info(
+                "APPROVAL_SERVICE action=MEASURE_DROP stage=START measureId={} requesterId={} dropReasonPreview={}",
+                measureId, requesterId, safePreview(request.getDropReason(), 30));
+        validateMeasureDropRequestPermission(measure);
         String dropReason = request.getDropReason();
-        return executeDropApprovalRequest(measure, dropReason, requesterId);
+        NodeMeasureResponse result = executeDropApprovalRequest(measure, dropReason, requesterId);
+        log.info(
+                "APPROVAL_SERVICE action=MEASURE_DROP stage=END measureId={} nodeMeasureId={} requesterId={}",
+                measureId, result == null ? null : result.getNodeMeasureId(), requesterId);
+        return result;
     }
 
     private NodeMeasureResponse executeDropApprovalRequest(NodeMeasure measure, String dropReason, String requesterId) {

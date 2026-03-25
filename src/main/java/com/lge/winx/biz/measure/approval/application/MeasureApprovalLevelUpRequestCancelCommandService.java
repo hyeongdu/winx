@@ -24,6 +24,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 레벨상향 승인 요청 취소 UseCase 구현.
  * 0번째 승인자(approval_order=1)가 REQUEST 상태일 때만 취소 가능.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -43,10 +45,24 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
     private final ProcessRequestCancelSystemLogUseCase processRequestCancelSystemLogUseCase;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
 
+    private String safePreview(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        if (value.length() <= maxLen) {
+            return value;
+        }
+        return value.substring(0, maxLen);
+    }
+
     @Override
     public void execute(RequestCancelRequest request) {
         Long approvalId = request.getApprovalId();
         String comment = request.getComment();
+        Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
+        log.info(
+                "APPROVAL_CANCEL_SERVICE action=MEASURE_LEVEL_UP_CANCEL stage=START approvalId={} requesterId={} commentPreview={}",
+                approvalId, currentUserId, safePreview(comment, 30));
 
         // 승인 건 조회 및 존재 여부 검증
         MeasureApproval approval = levelUpQueryPort.findApprovalById(approvalId)
@@ -98,6 +114,9 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
                     nodeBusinessId,
                     nodeMeasureId);
         }
+        log.info(
+                "APPROVAL_CANCEL_SERVICE action=MEASURE_LEVEL_UP_CANCEL stage=END approvalId={} nodeMeasureId={} nodeBusinessId={} requesterId={}",
+                approvalId, nodeMeasureId, nodeBusinessId, currentUserId);
     }
 
     /** 요청 취소 권한: approval의 requester_id 또는 해당 measure의 business PMO/Admin만 가능. */

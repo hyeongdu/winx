@@ -1,6 +1,8 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.biz.alarm.application.dto.DropApprovalAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.DropApprovalAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
@@ -11,6 +13,7 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUp
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStatusChangeUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
@@ -48,6 +51,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
     private final MeasureStatusChangeUseCase measureStatusChangeUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
+    private final DropApprovalAlarmNotifyUseCase dropApprovalAlarmNotifyUseCase;
 
     @Override
     public List<ApproverCommandValidationErrorResponse> execute(ApproverCommandRequest request) {
@@ -101,8 +105,30 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
                 MeasureLogTypeCode.DROP_APPROVED.getCode(), null);
         // 4. node_measure.measure_status_code = DROP + node_measure_history 스냅샷 적재
         measureStatusChangeUseCase.changeStatus(nodeMeasureId, ComMeasureStatusCode.DROP.getCode());
-        nodeMeasureQueryPort.findById(nodeMeasureId)
-                .ifPresent(m -> approvalMyApprovalsSystemLogRecorder.recordApproveDrop(m, measureLevelCodeAtLog));
+        nodeMeasureQueryPort.findById(nodeMeasureId).ifPresent(m -> {
+            approvalMyApprovalsSystemLogRecorder.recordApproveDrop(m, measureLevelCodeAtLog);
+            notifyDropApprovalAlarm(m);
+        });
+    }
+
+    /**
+     * DROP 승인 완료 시 Measure Owner에게 알림 적재.
+     * (Measure Owner가 없으면 알림은 생략)
+     */
+    private void notifyDropApprovalAlarm(NodeMeasure measure) {
+        Long ownerId = measure.getMeasureOwnerId();
+        if (ownerId == null) {
+            log.warn("DROP 승인 완료 알림 생략: Measure Owner 없음 measureId={}", measure.getId());
+            return;
+        }
+
+        dropApprovalAlarmNotifyUseCase.notify(DropApprovalAlarmNotifyCommand.builder()
+                .nodeBusinessId(measure.getNodeBusinessId())
+                .nodeMeasureId(measure.getId())
+                .measureTrackingId(measure.getTrackingId())
+                .measureName(measure.getName())
+                .receiverMeasureOwnerId(String.valueOf(ownerId))
+                .build());
     }
 
     /**

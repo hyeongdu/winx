@@ -21,8 +21,11 @@ public class SpecificationTaskResponse {
     @Schema(description = "Tracking ID")
     private String trackingId;
 
-    @Schema(description = "status")
-    private String status;
+    @Schema(description = "status code")
+    private String statusCode;
+
+    @Schema(description = "status name")
+    private String statusName;
 
     @Schema(description = "Action Plan")
     private String actionPlan;

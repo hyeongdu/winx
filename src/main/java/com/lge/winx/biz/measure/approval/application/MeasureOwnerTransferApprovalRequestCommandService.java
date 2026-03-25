@@ -22,7 +22,6 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.LinkedHashSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,14 +47,31 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
     private final AuthorityTransferRequestAlarmNotifyUseCase authorityTransferRequestAlarmNotifyUseCase;
     private final ApprovalRequestMailSender approvalRequestMailSender;
 
+    private String safePreview(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        if (value.length() <= maxLen) {
+            return value;
+        }
+        return value.substring(0, maxLen);
+    }
+
     @Override
     public void execute(CreateMeasureOwnerTransferApprovalRequest request) {
         String requesterId = ContextInfoUtil.getContextUser().id();
         Long toOwnerId = request.getToMeasureOwnerId();
         String comment = request.getComment();
+        int measureCount = request.getMeasureIdList() == null ? 0 : request.getMeasureIdList().size();
+        log.info(
+                "APPROVAL_SERVICE action=MEASURE_OWNER_TRANSFER stage=START requesterId={} toMeasureOwnerId={} measureIdListSize={} commentPreview={}",
+                requesterId, toOwnerId, measureCount, safePreview(comment, 30));
         for (Long measureId : request.getMeasureIdList()) {
             NodeMeasure measure = measureQueryPort.findById(measureId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_MEASURE_NOT_FOUND));
+            log.info(
+                    "APPROVAL_SERVICE action=MEASURE_OWNER_TRANSFER stage=PROCESS measureId={} requesterId={} currentMeasureOwnerId={} nodeBusinessId={}",
+                    measureId, requesterId, measure.getMeasureOwnerId(), measure.getNodeBusinessId());
             validateMeasureOwnerTransferRequestPermission(measure);
             if (measureApprovalLevelUpQueryPort.existsRequestApprovalByMeasureIdAndApprovalTypeCode(measureId, ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode())) {
                 log.warn("이중 요청 차단: 해당 measure에 진행 중인 권한이관 승인 요청 존재 measureId={}", measureId);
@@ -63,6 +79,9 @@ public class MeasureOwnerTransferApprovalRequestCommandService implements Measur
             }
             executeOwnerTransferApprovalRequest(measure, toOwnerId, comment, requesterId);
         }
+        log.info(
+                "APPROVAL_SERVICE action=MEASURE_OWNER_TRANSFER stage=END requesterId={} toMeasureOwnerId={} processedCount={}",
+                requesterId, toOwnerId, measureCount);
     }
 
     /**

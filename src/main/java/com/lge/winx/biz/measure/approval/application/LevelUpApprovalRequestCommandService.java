@@ -49,6 +49,16 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
     private final ApprovalRequestAlarmNotifyUseCase approvalRequestAlarmNotifyUseCase;
     private final ApprovalRequestMailSender approvalRequestMailSender;
 
+    private String safePreview(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        if (value.length() <= maxLen) {
+            return value;
+        }
+        return value.substring(0, maxLen);
+    }
+
     @Override
     public NodeMeasureResponse execute(LevelUpApprovalRequestCommand command) {
         // 요청 파라미터 분해
@@ -73,6 +83,9 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
 
         // 요청자·승인자·승인 요청 엔터티 생성부터 알림·메일까지 일괄 처리
         String userId = ContextInfoUtil.getContextUser().id();
+        log.info(
+                "APPROVAL_SERVICE action=LEVEL_UP stage=START measureId={} requesterId={} fromMeasureLevelCode={} toMeasureLevelCode={} commentPreview={}",
+                measureId, userId, fromCode, toCode, safePreview(comment, 30));
         // measure_approval + level_approval_detail 생성
         Long measureApprovalId = createLevelUpApprovalRequest(userId, measureId, fromCode, toCode, comment);
         // 첫 승인자(다음 결재자) 조회
@@ -89,7 +102,11 @@ public class LevelUpApprovalRequestCommandService implements LevelUpApprovalRequ
         sendLevelUpApprovalMail(measure, userId, process, firstApproverId);
 
         // 승인 요청 처리 결과 반환
-        return NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
+        NodeMeasureResponse result = NodeMeasureResponse.builder().nodeMeasureId(measure.getId()).build();
+        log.info(
+                "APPROVAL_SERVICE action=LEVEL_UP stage=END measureId={} nodeMeasureId={} requesterId={}",
+                measureId, result == null ? null : result.getNodeMeasureId(), userId);
+        return result;
     }
 
     /** measure_approval + level_approval_detail 생성 */
