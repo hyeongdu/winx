@@ -35,11 +35,11 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId, String search) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
-                // 1. START 상태 + IL2 레벨인 Measure 조회
+                // 1. START 상태 + IL2 이상 레벨인 Measure 조회
                 List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
                                 userId, businessId,
                                 ComMeasureStatusCode.START.getCode(),
-                                MeasureLevelCode.IL2.getCode(),
+                                List.of(MeasureLevelCode.IL2.getCode(), MeasureLevelCode.IL3.getCode(), MeasureLevelCode.IL4.getCode()),
                                 search);
 
                 if (myMeasures.isEmpty()) {
