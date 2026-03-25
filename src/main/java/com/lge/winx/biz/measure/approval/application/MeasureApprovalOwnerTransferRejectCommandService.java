@@ -4,6 +4,7 @@ import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalOwnerTransferRejectUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -40,6 +41,7 @@ public class MeasureApprovalOwnerTransferRejectCommandService implements Measure
     private final MeasureApprovalApproverCommandService approverCommandService;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
@@ -89,6 +91,8 @@ public class MeasureApprovalOwnerTransferRejectCommandService implements Measure
                 ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), ComApprovalLogTypeCode.RE_REVIEW.getCode(),
                 measureLevelCodeAtLog, ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.TRANSFER_RE_REVIEW.getCode(), comment);
+        nodeMeasureQueryPort.findById(nodeMeasureId)
+                .ifPresent(approvalMyApprovalsSystemLogRecorder::recordRecheckAuthorityTransfer);
     }
 
     /**

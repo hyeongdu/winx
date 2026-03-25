@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.biz.measure.approval.application.component.ApprovalListItemEnricher;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalListQueryFilterResolver;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListItemDto;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
@@ -27,9 +28,11 @@ public class MeasureApprovalApprovalExportService implements MeasureApprovalAppr
     private final MeasureApprovalListQueryPort measureApprovalListQueryPort;
     private final ApprovalListQueryFilterResolver approvalListQueryFilterResolver;
     private final ApprovalListItemEnricher approvalListItemEnricher;
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
 
     @Override
     public List<ApprovalListItemDto> getAllApprovalsForExport(ApprovalListRequest request) {
+        approvalMyApprovalsSystemLogRecorder.recordExcelDownload(request.getBusinessId());
         ApprovalListQueryFilter filter = approvalListQueryFilterResolver.resolve(request);
         List<ApprovalListRawItem> rawContent = measureApprovalListQueryPort.findAllForExport(filter);
         return approvalListItemEnricher.enrich(rawContent);

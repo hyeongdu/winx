@@ -4,6 +4,7 @@ import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalDropApproveUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
@@ -42,6 +43,7 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
     private final MeasureApprovalApproverCommandService approverCommandService;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureStatusChangeUseCase measureStatusChangeUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
@@ -99,6 +101,8 @@ public class MeasureApprovalDropApproveCommandService implements MeasureApproval
                 MeasureLogTypeCode.DROP_APPROVED.getCode(), null);
         // 4. node_measure.measure_status_code = DROP + node_measure_history 스냅샷 적재
         measureStatusChangeUseCase.changeStatus(nodeMeasureId, ComMeasureStatusCode.DROP.getCode());
+        nodeMeasureQueryPort.findById(nodeMeasureId)
+                .ifPresent(m -> approvalMyApprovalsSystemLogRecorder.recordApproveDrop(m, measureLevelCodeAtLog));
     }
 
     /**
