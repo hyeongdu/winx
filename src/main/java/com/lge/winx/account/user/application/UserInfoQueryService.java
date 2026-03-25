@@ -28,7 +28,7 @@ public class UserInfoQueryService implements UserInfoQueryUseCase {
         Long ifUserId = ContextInfoUtil.getContextMemberNoToLong();
         User user = userQueryPort.findById(ifUserId).orElse(null);
         if (user == null) {
-            return new UserInfoResponse(null, null, false);
+            return new UserInfoResponse(null,null, null, false);
         }
 
         Department department = comCodeQueryPort.findDepartmentByCode(user.getDepartmentCode()).orElse(null);
@@ -38,6 +38,6 @@ public class UserInfoQueryService implements UserInfoQueryUseCase {
         }
 
         boolean isAdmin = userBusinessRoleQueryUseCase.isSystemAdmin(ifUserId);
-        return new UserInfoResponse(user.getName(), departmentName, isAdmin);
+        return new UserInfoResponse(user.getId(), user.getName(), departmentName, isAdmin);
     }
 }
