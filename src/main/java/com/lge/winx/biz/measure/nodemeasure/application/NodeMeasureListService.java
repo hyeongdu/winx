@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -40,6 +41,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserQueryPort userQueryPort;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode");
 
@@ -71,7 +73,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                         page.getContent()).stream()
                 .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
 
-        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo));
+        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo, request.getLang()));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -104,14 +106,14 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto>  approvalInfo) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, String lang) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
 
         response.setStatus(toMeasureStatusName(dto.getMeasureStatusCode()));
-        response.setDepartment(new ComCodeResponse("01", "IT Dept"));
+        response.setDepartment(resolveDepartment(dto.getDepartmentCode(), lang));
         response.setApprovalInfo(toApprovalInfo(dto, approvalInfo.get(dto.getId())));
         response.setMeasureOwner(dto.getMeasureOwnerId() != null
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
@@ -164,6 +166,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setEndDate(dto.getEndDate());
         response.setDays(dto.getDays());
         return response;
+    }
+
+    private ComCodeResponse resolveDepartment(String code, String lang) {
+        return comCodeQueryUseCase.getDepartmentByCode(code, lang);
     }
 
 }

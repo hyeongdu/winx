@@ -35,7 +35,7 @@ public class RegistrationSectionResponse {
     private ComCodeResponse legalEntity;
 
     @Schema(description = "Cost center (code/name)")
-    private ComCodeResponse costCenter;
+    private ComCodeResponse department;
 
     @Schema(description = "Status (code/name)")
     private ComCodeResponse status;

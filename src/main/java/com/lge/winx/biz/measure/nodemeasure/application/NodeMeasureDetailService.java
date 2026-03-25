@@ -87,7 +87,7 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         section.setPeriodStart(measure.getStartYear());
         section.setPeriodEnd(measure.getEndYear());
         section.setLegalEntity(resolveLegalEntity(measure.getMeasureLegalEntityCode(), lang));
-        section.setCostCenter(resolveCostCenter(measure.getMeasureCostCenterCode(), lang));
+        section.setDepartment(resolveDepartment(measure.getDepartmentCode(), lang));
 
         InitiativeContextDto context = findInitiativeContext(measure.getNodeInitiativeId());
         if (context != null) {
@@ -167,8 +167,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         return comCodeQueryUseCase.getLegalEntityByCode(code, lang);
     }
 
-    private ComCodeResponse resolveCostCenter(String code, String lang) {
-        return comCodeQueryUseCase.getCostCenterByCode(code, lang);
+    private ComCodeResponse resolveDepartment(String code, String lang) {
+        return comCodeQueryUseCase.getDepartmentByCode(code, lang);
     }
 
     private NodeRefResponse toNodeRef(Long id, String name) {

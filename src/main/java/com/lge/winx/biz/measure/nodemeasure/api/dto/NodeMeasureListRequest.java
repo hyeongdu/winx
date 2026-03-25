@@ -48,6 +48,6 @@ public class NodeMeasureListRequest {
     @Schema(description = "Owner ID", example = "10001")
     private Long ownerId;
 
-    @Schema(description = "Department ID", example = "501")
-    private Long departmentId;
+    @Schema(description = "Department Code", example = "D001")
+    private String departmentCode;
 }

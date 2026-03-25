@@ -84,6 +84,16 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
     }
 
     @Override
+    public ComCodeResponse getDepartmentByCode(String code, String lang) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return comCodeQueryPort.findDepartmentByCode(code)
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .orElse(null);
+    }
+
+    @Override
     public Optional<String> getCodeByGroupCodeAndNameEn(String groupCode, String nameEn) {
         return comCodeQueryPort.findCodeByGroupCodeAndNameEn(groupCode, nameEn)
                 .map(ComCode::getCode);
