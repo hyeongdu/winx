@@ -157,9 +157,13 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     private void validateTemporarySavePermissionByLevel(NodeMeasure measure) {
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         boolean isIL0 = MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode());
+        log.debug(
+                "validateTemporarySavePermissionByLevel start. isIL0={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",
+                isIL0, currentUserId, measure.getMeasureOwnerId(), measure.getNodeBusinessId());
         // IL0이고 현재 사용자가 measure owner면 통과
         if (isIL0 && currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
+            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
             return;
         }
         // 해당 사업의 PMO 또는 Admin이면 통과
@@ -169,9 +173,13 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
                     .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
                     .isPresent();
             if (isPmoOrAdmin) {
+                log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
                 return;
             }
         }
+        log.warn(
+                "validateTemporarySavePermissionByLevel unauthorized. isIL0={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",
+                isIL0, currentUserId, measure.getMeasureOwnerId(), measure.getNodeBusinessId());
         throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
     }
 

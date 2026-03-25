@@ -10,7 +10,6 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateC
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateSnapshot;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureIL1TemporarySaveHistoryLogUseCase;
-import com.lge.winx.biz.measure.potential.application.port.PotentialCurrencyChangeUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
@@ -75,7 +74,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
     private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
     private final MeasureIL1TemporarySaveHistoryLogUseCase measureIL1TemporarySaveHistoryLogUseCase;
-    private final PotentialCurrencyChangeUseCase potentialCurrencyChangeUseCase;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
@@ -480,23 +478,34 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
     /**
      * 임시저장 접근 권한 검증.
-     * IL0 = measureOwner 또는 해당 사업 PMO/Admin. IL1 이상 = PMO/Admin만.
+     * IL1 = measureOwner 또는 해당 사업 PMO/Admin.
+     * IL2 이상 = 해당 사업 PMO/Admin만.
      */
     private void validateTemporarySavePermissionByLevel(NodeMeasure measure) {
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
-        boolean isIL0 = MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode());
-        if (isIL0 && currentUserId != null && measure.getMeasureOwnerId() != null
+        boolean isIL1 = MeasureLevelCode.IL1.getCode().equals(measure.getMeasureLevelCode());
+        log.debug(
+                "validateTemporarySavePermissionByLevel start. isIL1={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",
+                isIL1, currentUserId, measure.getMeasureOwnerId(), measure.getNodeBusinessId());
+        // IL1: owner면 통과
+        if (isIL1 && currentUserId != null && measure.getMeasureOwnerId() != null
                 && currentUserId.equals(measure.getMeasureOwnerId())) {
+            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
             return;
         }
+        // IL2 이상(또는 IL1이더라도 owner가 아닌 경우): PMO/Admin만 통과
         if (currentUserId != null && measure.getNodeBusinessId() != null) {
             boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
                     .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
                     .isPresent();
             if (isPmoOrAdmin) {
+                log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
                 return;
             }
         }
+        log.warn(
+                "validateTemporarySavePermissionByLevel unauthorized. isIL1={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",
+                isIL1, currentUserId, measure.getMeasureOwnerId(), measure.getNodeBusinessId());
         throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
     }
 

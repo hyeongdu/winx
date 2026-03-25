@@ -121,7 +121,6 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setMeasureId(task.getNodeMeasureId());
         response.setTrackingId(String.valueOf(task.getTrackingId()));
         response.setActionPlan(task.getAction());
-        response.setStatus(ComTaskStatusCode.fromCode(task.getTaskStatusCode()).getName());
         response.setIssuesRemark(task.getRemarks());
         response.setStartDate(task.getStartDate());
         response.setEndDate(task.getEndDate());

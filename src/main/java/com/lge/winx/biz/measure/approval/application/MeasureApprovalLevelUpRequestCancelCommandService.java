@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.approval.application;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.util.UserIdParseUtil;
 import com.lge.winx.biz.measure.approval.api.dto.RequestCancelRequest;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRequestCancelUseCase;
@@ -61,7 +62,7 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
 
         // 0번째 승인자(approval_order=1)가 REQUEST 상태인지 검증 — 조건 충족 시 해당 approver 반환
         MeasureApprover firstApprover = getFirstApproverInRequest(approvalId);
-        validateRequestCancelPermission(approval, firstApprover);
+        validateRequestCancelPermission(approval);
 
         // measure_approval을 요청 취소(02) 상태로 갱신, request_cancelled_date 설정
         measureApprovalCommandPort.updateApprovalAsRequestCancelled(approvalId);
@@ -99,14 +100,17 @@ public class MeasureApprovalLevelUpRequestCancelCommandService implements Measur
         }
     }
 
-    /** 요청 취소 권한: 요청자(0번째 승인자) 또는 해당 measure의 business PMO/Admin만 가능. */
-    private void validateRequestCancelPermission(MeasureApproval approval, MeasureApprover firstApprover) {
+    /** 요청 취소 권한: approval의 requester_id 또는 해당 measure의 business PMO/Admin만 가능. */
+    private void validateRequestCancelPermission(MeasureApproval approval) {
         Long currentUserId = ContextInfoUtil.getContextMemberNoToLong();
         Long nodeMeasureId = approval.getNodeMeasureId();
         Long nodeBusinessId = nodeMeasureId != null
                 ? nodeMeasureQueryPort.findById(nodeMeasureId).map(m -> m.getNodeBusinessId()).orElse(null)
                 : null;
-        boolean isRequester = currentUserId != null && currentUserId.equals(firstApprover.getApproverId());
+        Long approvalRequesterId = UserIdParseUtil.parseLongOrNull(approval.getRequesterId());
+        boolean isRequester = currentUserId != null
+                && approvalRequesterId != null
+                && currentUserId.equals(approvalRequesterId);
         boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(currentUserId, nodeBusinessId);
         if (!isRequester && !isPmoOrAdmin) {
             throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER);
