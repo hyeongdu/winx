@@ -35,7 +35,7 @@ public class MyApprovalsApprovalCancelSystemLogService implements MyApprovalsApp
         saveSystemLogUseCase.save(command);
     }
 
-    /** 상세 내용만: "IL1 레벨상향 승인 취소" 등 */
+    /** 상세 내용만: "IL1 레벨 상향 승인 취소" 등 */
     private static String buildLogDetail(MeasureLevelCode level, ApprovalRequestTypeCode requestType, boolean forEn) {
         String requestTypeLabel = forEn ? requestType.getDisplayNameEn() : requestType.getDisplayName();
         String cancelSuffix = forEn ? SystemLogActionTypeCode.APPROVAL_CANCEL.getNameEn() : SystemLogActionTypeCode.APPROVAL_CANCEL.getName();
