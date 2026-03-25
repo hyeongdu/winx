@@ -31,8 +31,12 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
             return resolvedRoleCode;
         }
         if (isSystemAdmin(userId)) {
+            log.debug("===> [UserBusinessQueryAdapter] business role not found. fallback to system admin. userId={}, businessId={}",
+                    userId, businessId);
             return Optional.of("06");
         }
+        log.debug("===> [UserBusinessQueryAdapter] role not found. check user(id/userCode/isActive), business(id/code/isActive), USER_AUTHORITY(userCode/responsibilityOptionCode/responsibilityCode/useFlag), AUTHORITY(responsibilityCode/roleCode/useFlag). userId={}, businessId={}",
+                userId, businessId);
         return Optional.empty();
     }
 
@@ -41,8 +45,12 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         if (userId == null) {
             return false;
         }
-        //and ua.useFlag = 'Y' and ua.responsibilityOptionCode = 'S0000' and a.roleCode = '06'
-        return userAuthorityAccessRepository.existsSystemAdminByUserId(userId);
+        boolean systemAdmin = userAuthorityAccessRepository.existsSystemAdminByUserId(userId);
+        if (!systemAdmin) {
+            log.debug("===> [UserBusinessQueryAdapter] system admin not found. check USER_AUTHORITY(responsibilityOptionCode='S0000', useFlag='Y') and AUTHORITY(roleCode='06', useFlag='Y'). userId={}",
+                    userId);
+        }
+        return systemAdmin;
     }
 
     @Override
