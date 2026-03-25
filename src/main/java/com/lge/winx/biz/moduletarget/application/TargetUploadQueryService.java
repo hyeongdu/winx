@@ -4,6 +4,8 @@ import com.lge.winx.biz.moduletarget.api.dto.TargetUploadItemResponse;
 import com.lge.winx.biz.moduletarget.api.dto.TargetUploadSearchRequest;
 import com.lge.winx.biz.moduletarget.application.port.TargetUploadQueryUseCase;
 import com.lge.winx.biz.moduletarget.persistence.port.ModuleTargetQueryPort;
+import com.lge.winx.biz.syslog.application.port.TargetUploadSystemLogUseCase;
+import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TargetUploadQueryService implements TargetUploadQueryUseCase {
 
     private final ModuleTargetQueryPort moduleTargetQueryPort;
+    private final TargetUploadSystemLogUseCase targetUploadSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_VIEW')")
@@ -28,7 +31,9 @@ public class TargetUploadQueryService implements TargetUploadQueryUseCase {
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_EXCEL_DOWNLOAD')")
     public List<TargetUploadItemResponse> getTargetUploadExcel(TargetUploadSearchRequest request) {
-        return queryTargetUpload(request);
+        List<TargetUploadItemResponse> items = queryTargetUpload(request);
+        targetUploadSystemLogUseCase.save(request.businessId(), SystemLogActionTypeCode.EXCEL_DOWNLOAD);
+        return items;
     }
 
     @Override

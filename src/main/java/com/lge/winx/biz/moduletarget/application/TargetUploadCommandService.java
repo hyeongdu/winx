@@ -5,6 +5,8 @@ import com.lge.winx.biz.moduletarget.api.dto.TargetUploadUpdateRequest;
 import com.lge.winx.biz.moduletarget.application.port.TargetUploadCommandUseCase;
 import com.lge.winx.biz.moduletarget.persistence.entity.ModuleTarget;
 import com.lge.winx.biz.moduletarget.persistence.port.ModuleTargetCommandPort;
+import com.lge.winx.biz.syslog.application.port.TargetUploadSystemLogUseCase;
+import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TargetUploadCommandService implements TargetUploadCommandUseCase {
 
     private final ModuleTargetCommandPort moduleTargetCommandPort;
+    private final TargetUploadSystemLogUseCase targetUploadSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId(), 'TARGET_UPLOAD_EDIT')")
@@ -53,7 +56,9 @@ public class TargetUploadCommandService implements TargetUploadCommandUseCase {
                 ContextInfoUtil.getContextMemberNoToString(),
                 AppClock.nowDateTime());
 
-        return moduleTargetCommandPort.save(target).getId();
+        ModuleTarget saved = moduleTargetCommandPort.save(target);
+        targetUploadSystemLogUseCase.save(request.businessId(), SystemLogActionTypeCode.CREATE);
+        return saved.getId();
     }
 
     @Override
@@ -81,5 +86,6 @@ public class TargetUploadCommandService implements TargetUploadCommandUseCase {
                 AppClock.nowDateTime());
 
         moduleTargetCommandPort.save(target);
+        targetUploadSystemLogUseCase.save(request.businessId(), SystemLogActionTypeCode.UPDATE);
     }
 }
