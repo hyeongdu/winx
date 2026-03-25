@@ -212,6 +212,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .comment(a.getComment())
                 .approverComment(displayApprover != null ? displayApprover.getComment() : null)
                 .measureOwnerId(m != null ? m.getMeasureOwnerId() : null)
+                .measureDepartmentCode(m != null ? m.getDepartmentCode() : null)
                 .fromMeasureLevelCode(a.getMeasureLevelCode())
                 .toMeasureLevelCode(la != null ? la.getToMeasureLevelCode() : null)
                 .approvalTypeCode(a.getApprovalTypeCode())

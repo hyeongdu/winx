@@ -26,10 +26,15 @@ public final class ApprovalListItemMapper {
      * @param raw     Adapter에서 조회한 원시 행 데이터
      * @param userMap 사용자 ID → User (이름·직급·부서 보강용)
      */
-    public static ApprovalListItemDto toDto(ApprovalListRawItem raw, Map<Long, User> userMap) {
+    public static ApprovalListItemDto toDto(
+            ApprovalListRawItem raw,
+            Map<Long, User> userMap,
+            String lang) {
+        boolean forEn = lang != null && lang.toLowerCase().startsWith("en");
+
         String approvalTypeName = Optional.ofNullable(raw.getApprovalTypeCode())
                 .flatMap(ApprovalListItemMapper::safeFromApprovalTypeCode)
-                .map(ComApprovalTypeCode::getName)
+                .map(forEn ? ComApprovalTypeCode::getNameEn : ComApprovalTypeCode::getName)
                 .orElse(raw.getApprovalTypeCode());
         String approvalStatusName = Optional.ofNullable(raw.getApprovalStatusCode())
                 .flatMap(ApprovalListItemMapper::safeFromApprovalStatusCode)
@@ -57,6 +62,8 @@ public final class ApprovalListItemMapper {
                 .comment(raw.getComment())
                 .approverComment(raw.getApproverComment())
                 .departmentName(null)
+                .measureDepartmentCode(raw.getMeasureDepartmentCode())
+                .measureDepartmentName(null)
                 .measureOwnerDepartment(ownerUser != null ? ownerUser.getDepartmentCode() : null)
                 .measureOwnerId(raw.getMeasureOwnerId())
                 .measureOwnerName(ownerUser != null ? ownerUser.getName() : null)

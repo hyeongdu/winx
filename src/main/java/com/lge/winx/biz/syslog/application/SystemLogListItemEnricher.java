@@ -75,13 +75,13 @@ public class SystemLogListItemEnricher {
         Map<Long, NodeMeasure> measureById = measureIds.isEmpty() ? Map.of() : nodeMeasureQueryPort.findAllById(measureIds).stream()
                 .collect(Collectors.toMap(NodeMeasure::getId, m -> m, (a, b) -> a));
 
-        // 직급/부서 코드 → 명칭 (com_code, lang 기준)
+        // 직급/부서 코드 → 명칭 (position/department 테이블, lang 기준)
         Map<String, String> positionCodeToName = new HashMap<>();
-        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.POSITION_CODE.getGroupCode(), langParam)
-                .forEach(c -> positionCodeToName.put(c.getCode(), c.getName() != null ? c.getName() : ""));
+        comCodeQueryUseCase.getPositions(langParam)
+                .forEach(p -> positionCodeToName.put(p.getCode(), p.getName() != null ? p.getName() : ""));
         Map<String, String> departmentCodeToName = new HashMap<>();
-        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.DEPARTMENT_CODE.getGroupCode(), langParam)
-                .forEach(c -> departmentCodeToName.put(c.getCode(), c.getName() != null ? c.getName() : ""));
+        comCodeQueryUseCase.getDepartment(langParam)
+                .forEach(d -> departmentCodeToName.put(d.getCode(), d.getName() != null ? d.getName() : ""));
 
         // 엔티티별로 사용자/Measure/코드명 보강 후 DTO 생성
         return content.stream()

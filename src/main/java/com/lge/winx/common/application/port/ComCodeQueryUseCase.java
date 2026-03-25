@@ -18,6 +18,9 @@ public interface ComCodeQueryUseCase {
 
     List<ComCodeResponse> getDepartment(String lang);
 
+    /** position: position.name / position.name_en (언어별). */
+    List<ComCodeResponse> getPositions(String lang);
+
     ComCodeResponse getLegalEntityByCode(String code, String lang);
 
     ComCodeResponse getCostCenterByCode(String code, String lang);

@@ -40,8 +40,12 @@ public class ApprovalListItemResponse {
     private String comment;
     @Schema(description = "승인자 코멘트 (measure_approver.comment). 미완료 시 현재 승인대기자, 최종 승인 시 실제 승인자 코멘트")
     private String approverComment;
-    @Schema(description = "Measure Owner 부서 (user.department_code, com_code.department_code 명)")
+    @Schema(description = "Measure 부서 (department_code 명칭)")
+    private String measureDepartment;
+    @Schema(description = "Measure Owner 부서명 (user.department_code -> department.name)")
     private String measureOwnerDepartment;
+    @Schema(description = "Measure Owner 부서 코드 (user.department_code)")
+    private String measureOwnerDepartmentCode;
     @Schema(description = "Measure Owner 사용자 ID", example = "1000")
     private Long measureOwnerId;
     @Schema(description = "Measure Owner 이름")
@@ -111,7 +115,10 @@ public class ApprovalListItemResponse {
                 .measureName(dto.getMeasureName())
                 .comment(dto.getComment())
                 .approverComment(dto.getApproverComment())
-                .measureOwnerDepartment(dto.getMeasureOwnerDepartment())
+                .measureDepartment(dto.getMeasureDepartmentName() != null ? dto.getMeasureDepartmentName() : dto.getMeasureDepartmentCode())
+                // 기존 필드(`measureOwnerDepartment`)는 프론트 호환을 위해 "명칭"으로 내보낸다.
+                .measureOwnerDepartment(dto.getDepartmentName() != null ? dto.getDepartmentName() : dto.getMeasureOwnerDepartment())
+                .measureOwnerDepartmentCode(dto.getMeasureOwnerDepartment())
                 .measureOwnerId(dto.getMeasureOwnerId())
                 .measureOwnerName(dto.getMeasureOwnerName())
                 .measureOwnerTitleCode(dto.getMeasureOwnerTitleCode())

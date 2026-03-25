@@ -50,7 +50,7 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
         if (rawContent.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, 0L);
         }
-        List<ApprovalListItemDto> content = approvalListItemEnricher.enrich(rawContent);
+        List<ApprovalListItemDto> content = approvalListItemEnricher.enrich(rawContent, request.getLang());
         return new PageImpl<>(content, pageable, rawPage.getTotalElements());
     }
 }

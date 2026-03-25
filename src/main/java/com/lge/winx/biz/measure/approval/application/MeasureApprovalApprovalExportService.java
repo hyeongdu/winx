@@ -35,6 +35,6 @@ public class MeasureApprovalApprovalExportService implements MeasureApprovalAppr
         approvalMyApprovalsSystemLogRecorder.recordExcelDownload(request.getBusinessId());
         ApprovalListQueryFilter filter = approvalListQueryFilterResolver.resolve(request);
         List<ApprovalListRawItem> rawContent = measureApprovalListQueryPort.findAllForExport(filter);
-        return approvalListItemEnricher.enrich(rawContent);
+        return approvalListItemEnricher.enrich(rawContent, request.getLang());
     }
 }
