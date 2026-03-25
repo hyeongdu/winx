@@ -11,6 +11,8 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotentialDetail;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionTask;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
@@ -18,6 +20,8 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotenti
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialSavePort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionSavePort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionTaskSavePort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.request.SubmitMeasureRequest;
 import com.lge.winx.biz.measure.submission.application.port.MeasureSubmissionUseCase;
@@ -55,6 +59,8 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
     private final MeasureSubmissionPotentialQueryPort measureSubmissionPotentialQueryPort;
     private final MeasureSubmissionSavePort measureSubmissionSavePort;
     private final MeasureSubmissionPotentialSavePort measureSubmissionPotentialSavePort;
+    private final MeasureSubmissionTaskSavePort measureSubmissionTaskSavePort;
+    private final MeasureTaskQueryPort measureTaskQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
     private final FreezingActiveCheckUseCase freezingActiveCheckUseCase;
@@ -173,7 +179,28 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
             measureSubmissionPotentialSavePort.saveAllDetails(sdList);
         }
 
-        // 4. Submission 로그 저장
+        // 7. Task 스냅샷 저장
+        List<MeasureTask> tasks = measureTaskQueryPort.findActiveByNodeMeasureId(measureId);
+        List<MeasureSubmissionTask> submissionTasks = tasks.stream()
+                .map(t -> {
+                    MeasureSubmissionTask st = new MeasureSubmissionTask();
+                    st.setMeasureSubmissionId(savedSubmission.getId());
+                    st.setMeasureTaskId(t.getId());
+                    st.setName(t.getAction());
+                    st.setTaskStatusCode(t.getTaskStatusCode());
+                    st.setStartDate(t.getStartDate());
+                    st.setEndDate(t.getEndDate());
+                    st.setDiffEndDay(t.getDiffEndDay());
+                    st.setComment(t.getRemarks());
+                    st.setTrackingId(t.getTrackingId());
+                    st.setRegDtm(now);
+                    st.setRegId(requesterId);
+                    return st;
+                })
+                .toList();
+        measureSubmissionTaskSavePort.saveAll(submissionTasks);
+
+        // 8. Submission 로그 저장
         measureHistoryLogSaveUseCase.saveSubmissionLog(nodeMeasure, savedSubmission.getId(), requesterId);
 
     }
@@ -246,6 +273,9 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
                 .stream().map(MeasureSubmissionPotential::getId).toList();
         measureSubmissionPotentialSavePort.deleteDetailsByMeasureSubmissionPotentialIdIn(existingPotentialIds);
         measureSubmissionPotentialSavePort.deleteByMeasureSubmissionId(existing.getId());
+
+        // 기존 Task 삭제
+        measureSubmissionTaskSavePort.deleteByMeasureSubmissionId(existing.getId());
 
         // MeasureSubmission 업데이트 후 저장
         existing.setComment(request.getComment());
