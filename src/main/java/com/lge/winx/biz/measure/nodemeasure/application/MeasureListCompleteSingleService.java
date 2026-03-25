@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.alarm.application.dto.MeasureEndStatusChangeAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.MeasureEndStatusChangeAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListCompleteSingleUseCase;
@@ -32,6 +34,7 @@ public class MeasureListCompleteSingleService implements MeasureListCompleteSing
     private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
     private final MeasureLogCommandPort measureLogCommandPort;
     private final MeasureListCompleteSystemLogUseCase measureListCompleteSystemLogUseCase;
+    private final MeasureEndStatusChangeAlarmNotifyUseCase measureEndStatusChangeAlarmNotifyUseCase;
 
     @Override
     public void process(NodeMeasure measure) {
@@ -41,6 +44,18 @@ public class MeasureListCompleteSingleService implements MeasureListCompleteSing
 
         // 1. measure 상태 변경
         measureStatusPort.updateMeasureStatusCode(measure.getId(), ComMeasureStatusCode.COMPLETED.getCode());
+
+        // 1-1. Measure 종료 알림 적재 (상태 변경 후)
+        measureEndStatusChangeAlarmNotifyUseCase.notify(
+                MeasureEndStatusChangeAlarmNotifyCommand.builder()
+                        .nodeBusinessId(measure.getNodeBusinessId())
+                        .nodeMeasureId(measure.getId())
+                        .measureTrackingId(measure.getTrackingId())
+                        .measureName(measure.getName())
+                        // Controller 수신자: module controller
+                        .controllerId(measure.getModuleControllerId() == null ? null : String.valueOf(measure.getModuleControllerId()))
+                        .measureOwnerId(measure.getMeasureOwnerId() == null ? null : String.valueOf(measure.getMeasureOwnerId()))
+                        .build());
 
         // 2. measure_history (CHANGE_STATUS)
         NodeMeasureHistoryChangeCommand historyCommand = nodeMeasureHistoryChangeCommandFactory.fromWithContext(measure);

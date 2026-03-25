@@ -1,10 +1,13 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.alarm.application.dto.MeasureCreatedStatusChangeAlarmNotifyCommand;
+import com.lge.winx.biz.alarm.application.port.MeasureCreatedStatusChangeAlarmNotifyUseCase;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeOwnerContextDto;
 import com.lge.winx.biz.biznodes.application.port.shared.InitiativeOwnerContextQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodePathQueryPort;
 import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
@@ -49,6 +52,8 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     private final TrackingIdGenerator trackingIdGenerator;
     private final TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
     private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
+    private final NodePathQueryPort nodePathQueryPort;
+    private final MeasureCreatedStatusChangeAlarmNotifyUseCase measureCreatedStatusChangeAlarmNotifyUseCase;
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
@@ -105,6 +110,17 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_LOG_TARGET_CODE.getCode(),
                 INIT_MEASURE_LOG_TYPE_CODE.getCode(),
                 historyId);
+
+        // Measure 생성(IL0/Ready) 직후: Measure Owner에게 상태 변경 알림 적재
+        measureCreatedStatusChangeAlarmNotifyUseCase.notify(
+                MeasureCreatedStatusChangeAlarmNotifyCommand.builder()
+                        .nodeBusinessId(request.getBusinessId())
+                        .nodeMeasureId(nodeMeasureId)
+                        .measureTrackingId(trackingId)
+                        .measureName(request.getName())
+                        .measureOwnerId(String.valueOf(request.getMeasureOwnerId()))
+                        .nodePathContext(nodePathQueryPort.findMeasurePath(nodeMeasureId).orElse(null))
+                        .build());
 
         return nodeMeasureId;
     }
