@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 public interface UserBusinessQueryUseCase {
-    boolean isSystemAdmin(Long userId);
-
     List<Long> getActiveBusinessIdsByUserId(Long userId);
 
     Map<Long, UserBusinessRoleDto> getActiveUserBusinessRoleMapByUserId(Long userId);

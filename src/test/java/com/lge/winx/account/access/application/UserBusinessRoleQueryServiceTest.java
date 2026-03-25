@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.persistence.port.UserBusinessEligibilityQueryPort;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,9 @@ class UserBusinessRoleQueryServiceTest {
 
     @Mock
     private UserBusinessQueryPort userBusinessQueryPort;
+
+    @Mock
+    private UserBusinessEligibilityQueryPort userBusinessEligibilityQueryPort;
 
     @Mock
     private UserBusinessRoleResolver userBusinessRoleResolver;

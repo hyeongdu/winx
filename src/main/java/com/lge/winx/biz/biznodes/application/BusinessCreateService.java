@@ -2,6 +2,7 @@ package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
@@ -38,6 +39,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
     private final BusinessCreatePort businessCreatePort;
     private final AuthorityCommandUseCase authorityCommandUseCase;
     private final UserBusinessQueryUseCase userBusinessQueryUseCase;
+    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final BusinessCardCreateSystemLogUseCase businessCardCreateSystemLogUseCase;
@@ -95,7 +97,7 @@ public class BusinessCreateService implements BusinessCreateUseCase {
     }
 
     private void validateCreatePermission(Long userId) {
-        if (!userBusinessQueryUseCase.isSystemAdmin(userId)) {
+        if (!userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
             throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
         }
     }

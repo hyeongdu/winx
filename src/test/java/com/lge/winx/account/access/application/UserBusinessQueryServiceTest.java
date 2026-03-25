@@ -5,6 +5,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.persistence.port.UserBusinessAssignmentQueryPort;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import java.util.Arrays;
@@ -21,6 +22,9 @@ class UserBusinessQueryServiceTest {
     @Mock
     private UserBusinessQueryPort userBusinessQueryPort;
 
+    @Mock
+    private UserBusinessAssignmentQueryPort userBusinessAssignmentQueryPort;
+
     @InjectMocks
     private UserBusinessQueryService userBusinessQueryService;
 
@@ -29,7 +33,7 @@ class UserBusinessQueryServiceTest {
         List<Long> result = userBusinessQueryService.findActiveUserIdsByBusinessIdAndRoles(null, List.of(Role.PMO));
 
         assertThat(result).isEmpty();
-        verify(userBusinessQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
+        verify(userBusinessAssignmentQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyList());
     }
 
@@ -40,7 +44,7 @@ class UserBusinessQueryServiceTest {
 
         assertThat(nullRolesResult).isEmpty();
         assertThat(emptyRolesResult).isEmpty();
-        verify(userBusinessQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
+        verify(userBusinessAssignmentQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyList());
     }
 
@@ -50,20 +54,20 @@ class UserBusinessQueryServiceTest {
                 userBusinessQueryService.findActiveUserIdsByBusinessIdAndRoles(10L, Arrays.asList((Role) null));
 
         assertThat(result).isEmpty();
-        verify(userBusinessQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
+        verify(userBusinessAssignmentQueryPort, never()).findActiveUserIdsByBusinessIdAndRoleCodes(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyList());
     }
 
     @Test
     void findActiveUserIdsByBusinessIdAndRoles_mapsDistinctRoleCodesAndDelegates() {
-        when(userBusinessQueryPort.findActiveUserIdsByBusinessIdAndRoleCodes(20L, List.of("05", "06")))
+        when(userBusinessAssignmentQueryPort.findActiveUserIdsByBusinessIdAndRoleCodes(20L, List.of("05", "06")))
                 .thenReturn(List.of(101L, 202L));
 
         List<Long> result = userBusinessQueryService.findActiveUserIdsByBusinessIdAndRoles(
                 20L, Arrays.asList(Role.PMO, null, Role.ADMIN, Role.PMO));
 
         assertThat(result).containsExactly(101L, 202L);
-        verify(userBusinessQueryPort).findActiveUserIdsByBusinessIdAndRoleCodes(20L, List.of("05", "06"));
+        verify(userBusinessAssignmentQueryPort).findActiveUserIdsByBusinessIdAndRoleCodes(20L, List.of("05", "06"));
     }
 
     @Test
@@ -71,17 +75,17 @@ class UserBusinessQueryServiceTest {
         List<Long> result = userBusinessQueryService.findActiveUserIdsByBusinessIdWithAssignedRole(null);
 
         assertThat(result).isEmpty();
-        verify(userBusinessQueryPort, never()).findActiveUserIdsByBusinessIdWithAssignedRole(org.mockito.ArgumentMatchers.anyLong());
+        verify(userBusinessAssignmentQueryPort, never()).findActiveUserIdsByBusinessIdWithAssignedRole(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
     void findActiveUserIdsByBusinessIdWithAssignedRole_delegatesToPort() {
-        when(userBusinessQueryPort.findActiveUserIdsByBusinessIdWithAssignedRole(30L))
+        when(userBusinessAssignmentQueryPort.findActiveUserIdsByBusinessIdWithAssignedRole(30L))
                 .thenReturn(List.of(3001L, 3002L));
 
         List<Long> result = userBusinessQueryService.findActiveUserIdsByBusinessIdWithAssignedRole(30L);
 
         assertThat(result).containsExactly(3001L, 3002L);
-        verify(userBusinessQueryPort).findActiveUserIdsByBusinessIdWithAssignedRole(30L);
+        verify(userBusinessAssignmentQueryPort).findActiveUserIdsByBusinessIdWithAssignedRole(30L);
     }
 }

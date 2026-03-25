@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
@@ -42,6 +43,8 @@ class BusinessCardQueryServiceTest {
 
     @Mock
     private UserBusinessQueryUseCase userBusinessQueryUseCase;
+    @Mock
+    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
@@ -68,7 +71,7 @@ class BusinessCardQueryServiceTest {
         NodeBusiness business = createBusiness(1L, "Alpha", false, "desc");
 
         when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(admin));
-        when(userBusinessQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(true);
+        when(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(true);
         when(userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(USER_ID)).thenReturn(Map.of());
         when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(business));
         when(attachmentQueryUseCase.findActiveRefIds(
@@ -101,7 +104,7 @@ class BusinessCardQueryServiceTest {
         NodeBusiness visibleBusiness = createBusiness(2L, "Visible", false, null);
 
         when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(user));
-        when(userBusinessQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(false);
+        when(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(false);
         when(userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(USER_ID)).thenReturn(Map.of());
         when(businessCardQueryPort.findActiveVisibleBusinessesOrderByName()).thenReturn(List.of(visibleBusiness));
         when(attachmentQueryUseCase.findActiveRefIds(
@@ -135,7 +138,7 @@ class BusinessCardQueryServiceTest {
                 20L, new UserBusinessRoleDto(20L, Role.MEASURE_OWNER.getCode()));
 
         when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(user));
-        when(userBusinessQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(false);
+        when(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).thenReturn(false);
         when(userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(USER_ID)).thenReturn(roleMap);
         when(businessCardQueryPort.findActiveVisibleBusinessesOrderByName())
                 .thenReturn(List.of(pmoBusiness, ownerBusiness));

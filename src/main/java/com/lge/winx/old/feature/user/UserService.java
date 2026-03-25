@@ -1,6 +1,6 @@
 package com.lge.winx.old.feature.user;
 
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.persistence.port.UserBusinessAssignmentQueryPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.old.domain.common.CommonUserPermission;
 import com.lge.winx.old.domain.user.User;
@@ -33,7 +33,7 @@ public class UserService {
 
     private final UserQueryPort userQueryPort;
 
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessAssignmentQueryPort userBusinessQueryPort;
 
     public UserDto login(LoginRequest request) {
         return login(request, false);

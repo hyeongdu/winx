@@ -16,6 +16,23 @@ public class UserBusinessEligibilityQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
+    /*
+     * staffing 가능 여부 판단 기준
+     * - user.id -> user.user_code
+     * - USER_AUTHORITY.user_code + responsibility_option_code(사업코드)
+     * - USER_AUTHORITY.use_flag = 'Y'
+     * - USER_AUTHORITY.responsibility_code -> AUTHORITY.responsibility_code
+     * - AUTHORITY.use_flag = 'Y'
+     * - AUTHORITY.role_code -> role.code
+     * - role.level >= minRoleLevel
+     *
+     * 조회 결과가 없으면 아래 순서로 데이터 확인
+     * 1. user.id / user_code / is_active
+     * 2. node_business.id / code / is_active
+     * 3. USER_AUTHORITY.user_code / responsibility_option_code / responsibility_code / use_flag
+     * 4. AUTHORITY.responsibility_code / role_code / use_flag
+     * 5. role.code / level / is_active
+     */
     public boolean existsEligibleStaffingUser(Long userId, Long businessId, int minRoleLevel) {
         Integer fetchOne = queryFactory
                 .selectOne()
@@ -24,7 +41,6 @@ public class UserBusinessEligibilityQuerydslRepository {
                 .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))
                 .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
-                        .and(authority.responsibilityOptionCode.eq(nodeBusiness.code))
                         .and(authority.useFlag.eq("Y")))
                 .join(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
                 .where(user.id.eq(userId)
