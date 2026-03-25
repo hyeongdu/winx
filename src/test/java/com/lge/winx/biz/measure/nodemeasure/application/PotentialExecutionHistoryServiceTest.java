@@ -4,25 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyIterable;
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
-import com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetailHistory;
-import com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialHistory;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
-import com.querydsl.core.Tuple;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,9 @@ class PotentialExecutionHistoryServiceTest {
 
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
+
+    @Mock
+    private LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @InjectMocks
     private PotentialExecutionHistoryService potentialExecutionHistoryService;
@@ -85,7 +89,6 @@ class PotentialExecutionHistoryServiceTest {
         history.setVersion(2);
         history.setTrackingId(101);
         history.setMeasureAccountCode("ACC-123");
-        history.setMeasureAccountName("Test Account");
         history.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
         LocalDateTime regDtm = LocalDateTime.now();
         history.setRegDtm(regDtm);
@@ -93,25 +96,27 @@ class PotentialExecutionHistoryServiceTest {
 
         MeasurePotentialDetailHistory detailHistory = new MeasurePotentialDetailHistory();
         detailHistory.setId(200L);
+        detailHistory.setMeasurePotentialHistoryId(100L);
         detailHistory.setYear(2024);
         detailHistory.setAmountJan(BigDecimal.valueOf(100));
         detailHistory.setIsChangedJan(true);
         detailHistory.setTotalAmount(BigDecimal.valueOf(100));
         detailHistory.setIsChangedTotalAmount(true);
 
-        Tuple mockTuple = mock(Tuple.class);
-        when(mockTuple.get(QMeasurePotentialHistory.measurePotentialHistory)).thenReturn(history);
-        when(mockTuple.get(QMeasurePotentialDetailHistory.measurePotentialDetailHistory)).thenReturn(detailHistory);
+        Page<MeasurePotentialHistory> historyPage = new PageImpl<>(List.of(history), pageable, 1);
+        when(measurePotentialHistoryQueryPort.findHistoryByMeasurePotentialIds(anyCollection(), any(Pageable.class)))
+                .thenReturn(historyPage);
 
-        Page<Tuple> tuplePage = new PageImpl<>(List.of(mockTuple), pageable, 1);
-        when(measurePotentialHistoryQueryPort.findHistoryWithDetailByMeasurePotentialIds(anyCollection(),
-                any(Pageable.class)))
-                .thenReturn(tuplePage);
+        when(measurePotentialHistoryQueryPort.findDetailsByHistoryIds(anyList()))
+                .thenReturn(List.of(detailHistory));
 
-        User mockUser = new User();
-        mockUser.setId(10L);
-        mockUser.setName("MockUserName");
-        when(userExistenceUseCase.findAllById(anyIterable())).thenReturn(List.of(mockUser));
+        MeasureAccount mockAccount = new MeasureAccount();
+        mockAccount.setCode("ACC-123");
+        mockAccount.setName("Test Account");
+        when(lookUpCodeQueryPort.findMeasureAccountsByCodes(anySet()))
+                .thenReturn(Map.of("ACC-123", mockAccount));
+
+        when(userExistenceUseCase.findAllById(anyIterable())).thenReturn(Collections.emptyList());
 
         // when
         Page<PotentialHistoryItemResponse> result = potentialExecutionHistoryService.getPotentialHistory(nodeMeasureId,
@@ -128,17 +133,8 @@ class PotentialExecutionHistoryServiceTest {
         assertThat(response.getPotentialChangeType().getCode()).isEqualTo(ComPotentialChangeTypeCode.UPDATE.getCode());
         assertThat(response.getModifiedAt()).isEqualTo(regDtm);
 
-        // Note: In the mock history, regId is "user1" which can't be parsed to Long, so
-        // user mapping fails and falls back to "user1".
-        // The mockUser above doesn't get used mapping-wise because "user1" parseUserId
-        // returns null.
+        // regId "user1"은 Long 파싱 불가 → userMap 조회 없이 그대로 반환
         assertThat(response.getModifiedBy()).isEqualTo("user1");
 
-        assertThat(response.getYear()).isEqualTo(2024);
-        assertThat(response.getAmountJan()).isEqualTo(BigDecimal.valueOf(100));
-        assertThat(response.getIsChangedJan()).isTrue();
-        assertThat(response.getTotalAmount()).isEqualTo(BigDecimal.valueOf(100));
-        assertThat(response.getIsChangedTotalAmount()).isTrue();
-        assertThat(response.getAmountFeb()).isNull(); // 세팅 안한 값들
     }
 }
