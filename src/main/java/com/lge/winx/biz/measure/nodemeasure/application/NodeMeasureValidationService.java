@@ -71,7 +71,7 @@ public class NodeMeasureValidationService implements NodeMeasureValidationUseCas
 
             // Organization / Status fields
             validateField(missingFields, "Legal Entity", nodeMeasure.getMeasureLegalEntityCode());
-            validateField(missingFields, "Cost Center", nodeMeasure.getMeasureCostCenterCode());
+            validateField(missingFields, "Department", nodeMeasure.getDepartmentCode());
             validateField(missingFields, "Status", nodeMeasure.getMeasureStatusCode());
 
             if (nodeMeasure.getMeasureOwnerId() == null) {
