@@ -1,6 +1,8 @@
 package com.lge.winx.account.access.persistence.adapter;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
+import com.lge.winx.account.access.persistence.port.UserBusinessAssignmentQueryPort;
+import com.lge.winx.account.access.persistence.port.UserBusinessEligibilityQueryPort;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import com.lge.winx.account.access.persistence.query.UserBusinessEligibilityQuerydslRepository;
 import com.lge.winx.account.access.persistence.repository.projection.UserBusinessRoleCodeProjection;
@@ -18,11 +20,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 @Slf4j
-public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
+public class UserBusinessQueryAdapter
+        implements UserBusinessQueryPort, UserBusinessAssignmentQueryPort, UserBusinessEligibilityQueryPort {
+
+    private static final String SYSTEM_ADMIN_ROLE_CODE = "06";
 
     private final UserAuthorityAccessRepository userAuthorityAccessRepository;
     private final UserBusinessEligibilityQuerydslRepository userBusinessEligibilityQuerydslRepository;
 
+    /*
+     * roleCode 조회 -> system admin 조회 (fallback)
+     */
     @Override
     public Optional<String> findRoleCode(Long userId, Long businessId) {
         List<String> roleCodes = userAuthorityAccessRepository.findActiveRoleCodesByUserIdAndBusinessId(userId, businessId);
@@ -33,7 +41,7 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         if (isSystemAdmin(userId)) {
             log.debug("===> [UserBusinessQueryAdapter] business role not found. fallback to system admin. userId={}, businessId={}",
                     userId, businessId);
-            return Optional.of("06");
+            return Optional.of(SYSTEM_ADMIN_ROLE_CODE);
         }
         log.debug("===> [UserBusinessQueryAdapter] role not found. check user(id/userCode/isActive), business(id/code/isActive), USER_AUTHORITY(userCode/responsibilityOptionCode/responsibilityCode/useFlag), AUTHORITY(responsibilityCode/roleCode/useFlag). userId={}, businessId={}",
                 userId, businessId);
@@ -53,6 +61,9 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         return systemAdmin;
     }
 
+    /*
+     * user-business role map / business 목록 조회
+     */
     @Override
     public Map<Long, String> findActiveRoleCodeMapByUserId(Long userId) {
         Map<Long, String> result = new LinkedHashMap<>();
@@ -86,6 +97,9 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         return userAuthorityAccessRepository.findActiveBusinessIdsByUserId(userId);
     }
 
+    /*
+     * business별 사용자 조회
+     */
     @Override
     public List<Long> findActiveUserIdsByBusinessIdAndRoleCodes(Long nodeBusinessId, List<String> roleCodes) {
         return userAuthorityAccessRepository.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
@@ -96,6 +110,9 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         return userAuthorityAccessRepository.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
     }
 
+    /*
+     * staffing eligibility 조회
+     */
     @Override
     public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
         return userBusinessEligibilityQuerydslRepository

@@ -2,7 +2,7 @@ package com.lge.winx.account.access.application;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
+import com.lge.winx.account.access.persistence.port.UserBusinessAssignmentQueryPort;
 import com.lge.winx.account.user.enums.Role;
 import java.util.List;
 import java.util.Map;
@@ -16,19 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserBusinessQueryService implements UserBusinessQueryUseCase {
 
-    private final UserBusinessQueryPort userBusinessQueryPort;
-
-    @Override
-    public boolean isSystemAdmin(Long userId) {
-        if (userId == null) {
-            return false;
-        }
-        return userBusinessQueryPort.isSystemAdmin(userId);
-    }
+    private final UserBusinessAssignmentQueryPort userBusinessAssignmentQueryPort;
 
     @Override
     public List<Long> getActiveBusinessIdsByUserId(Long userId) {
-        return userBusinessQueryPort.findActiveBusinessIdsByUserId(userId);
+        return userBusinessAssignmentQueryPort.findActiveBusinessIdsByUserId(userId);
     }
 
     @Override
@@ -36,7 +28,7 @@ public class UserBusinessQueryService implements UserBusinessQueryUseCase {
         if (userId == null) {
             return Map.of();
         }
-        return userBusinessQueryPort.findActiveUserBusinessRoleMapByUserId(userId);
+        return userBusinessAssignmentQueryPort.findActiveUserBusinessRoleMapByUserId(userId);
     }
 
     @Override
@@ -53,7 +45,7 @@ public class UserBusinessQueryService implements UserBusinessQueryUseCase {
         if (roleCodes.isEmpty()) {
             return List.of();
         }
-        return userBusinessQueryPort.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
+        return userBusinessAssignmentQueryPort.findActiveUserIdsByBusinessIdAndRoleCodes(nodeBusinessId, roleCodes);
     }
 
     @Override
@@ -61,6 +53,6 @@ public class UserBusinessQueryService implements UserBusinessQueryUseCase {
         if (nodeBusinessId == null) {
             return List.of();
         }
-        return userBusinessQueryPort.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
+        return userBusinessAssignmentQueryPort.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
     }
 }

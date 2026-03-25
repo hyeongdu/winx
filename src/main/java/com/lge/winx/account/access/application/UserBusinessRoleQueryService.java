@@ -1,6 +1,7 @@
 package com.lge.winx.account.access.application;
 
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.access.persistence.port.UserBusinessEligibilityQueryPort;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCase {
 
     private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessEligibilityQueryPort userBusinessEligibilityQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
@@ -30,6 +32,6 @@ public class UserBusinessRoleQueryService implements UserBusinessRoleQueryUseCas
 
     @Override
     public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
-        return userBusinessQueryPort.isEligibleForStaffing(userId, businessId, minRoleLevel);
+        return userBusinessEligibilityQueryPort.isEligibleForStaffing(userId, businessId, minRoleLevel);
     }
 }
