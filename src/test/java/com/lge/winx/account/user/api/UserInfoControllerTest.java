@@ -1,5 +1,6 @@
 package com.lge.winx.account.user.api;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,13 +35,14 @@ class UserInfoControllerTest {
         @Test
         @DisplayName("정상 요청 -> 200 OK, userName/departmentName 반환")
         void success_returns200WithBody() throws Exception {
-            when(userInfoQueryUseCase.getUserInfo())
-                    .thenReturn(new UserInfoResponse("홍길동", "D001", true));
+            when(userInfoQueryUseCase.getUserInfo(anyString()))
+                    .thenReturn(new UserInfoResponse("홍길동", "개발부", true));
 
             mockMvc.perform(get("/v2/users/me"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.userName").value("홍길동"))
-                    .andExpect(jsonPath("$.data.departmentName").value("D001"));
+                    .andExpect(jsonPath("$.data.departmentName").value("개발부"))
+                    .andExpect(jsonPath("$.data.isAdmin").value(true));
         }
     }
 

@@ -4,5 +4,5 @@ import com.lge.winx.account.user.api.dto.UserInfoResponse;
 
 public interface UserInfoQueryUseCase {
 
-    UserInfoResponse getUserInfo();
+    UserInfoResponse getUserInfo(String lang);
 }

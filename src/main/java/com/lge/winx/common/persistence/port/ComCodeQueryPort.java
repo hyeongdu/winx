@@ -24,6 +24,8 @@ public interface ComCodeQueryPort {
 
     List<Department> findActiveDepartments();
 
+    Optional<Department> findDepartmentByCode(String code);
+
     Optional<LegalEntity> findLegalEntityByNameEn(String nameEn);
 
     Optional<CostCenter> findCostCenterByNameEn(String nameEn);
