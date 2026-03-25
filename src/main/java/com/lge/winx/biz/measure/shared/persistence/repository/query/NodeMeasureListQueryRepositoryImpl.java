@@ -39,7 +39,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:workstreamId is null or nw.id = :workstreamId)" +
                                 " and (:projectId is null or np.id = :projectId)" +
                                 " and (:initiativeId is null or ni.id = :initiativeId)" +
-                                " and (:ownerId is null or n.measureOwnerId = :ownerId)";
+                                " and (:ownerId is null or n.measureOwnerId = :ownerId)" +
+                                " and (:departmentCode is null or n.departmentCode = :departmentCode)";
                 String orderBy = buildOrderBy(pageable);
 
                 List<NodeMeasure> measures = entityManager.createQuery(
@@ -50,6 +51,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("projectId", request.getProjectId())
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
+                                .setParameter("departmentCode", request.getDepartmentCode())
                                 .setFirstResult((int) pageable.getOffset())
                                 .setMaxResults(pageable.getPageSize())
                                 .getResultList();
@@ -62,6 +64,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("projectId", request.getProjectId())
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
+                                .setParameter("departmentCode", request.getDepartmentCode())
                                 .getSingleResult();
 
                 List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
@@ -143,6 +146,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 dto.setMeasureLevelCode(measure.getMeasureLevelCode());
                 dto.setMeasureStatusCode(measure.getMeasureStatusCode());
                 dto.setMeasureOwnerId(measure.getMeasureOwnerId());
+                dto.setDepartmentCode(measure.getDepartmentCode());
                 dto.setRegDtm(measure.getRegDtm());
                 dto.setUpdDtm(measure.getUpdDtm());
                 dto.setSubmission(submission);

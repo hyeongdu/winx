@@ -17,6 +17,7 @@ public class NodeMeasureListItemDto {
     private String measureLevelCode;
     private String measureStatusCode;
     private Long measureOwnerId;
+    private String departmentCode;
     private MeasureSubmissionBriefDto submission;
     private List<MeasureTaskBriefDto> tasks;
     private LocalDateTime regDtm;

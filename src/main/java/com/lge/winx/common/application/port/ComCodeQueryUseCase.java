@@ -22,6 +22,8 @@ public interface ComCodeQueryUseCase {
 
     ComCodeResponse getCostCenterByCode(String code, String lang);
 
+    ComCodeResponse getDepartmentByCode(String code, String lang);
+
     /** com_code: group_code + name_en으로 code 조회 (Mass Upload 영문 → code). */
     Optional<String> getCodeByGroupCodeAndNameEn(String groupCode, String nameEn);
 
