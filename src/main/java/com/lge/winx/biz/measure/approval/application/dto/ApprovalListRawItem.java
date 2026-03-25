@@ -29,6 +29,8 @@ public class ApprovalListRawItem {
     private String comment;
     private String approverComment;
     private Long measureOwnerId;
+    /** Measure 부서 코드 (node_measure.department_code) */
+    private String measureDepartmentCode;
     /** 레벨상향 시 from 레벨 코드 (요청 레벨 표시용) */
     private String fromMeasureLevelCode;
     /** 레벨상향 시 to 레벨 코드 (요청 레벨 표시용) */

@@ -6,7 +6,6 @@ import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRawItem;
 import com.lge.winx.biz.measure.approval.application.mapper.ApprovalListItemMapper;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
-import com.lge.winx.common.enums.ComCodeGroup;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +26,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ApprovalListItemEnricher {
 
-    private static final String LANG_KO = "ko";
-
     private final UserQueryPort userQueryPort;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
 
@@ -36,12 +33,14 @@ public class ApprovalListItemEnricher {
      * RawItem 목록을 사용자·ComCode 보강이 적용된 DTO 목록으로 변환.
      *
      * @param rawContent Port에서 조회한 원시 행 목록
+     * @param lang       ko/en (null/공백이면 ko 기본)
      * @return 보강된 ApprovalListItemDto 목록
      */
-    public List<ApprovalListItemDto> enrich(List<ApprovalListRawItem> rawContent) {
+    public List<ApprovalListItemDto> enrich(List<ApprovalListRawItem> rawContent, String lang) {
         if (rawContent == null || rawContent.isEmpty()) {
             return List.of();
         }
+        String resolvedLang = resolveLangOrDefault(lang);
         Set<Long> userIds = rawContent.stream()
                 .flatMap(r -> Stream.of(r.getMeasureOwnerId(), r.getDisplayApproverUserId()))
                 .filter(id -> id != null)
@@ -49,24 +48,33 @@ public class ApprovalListItemEnricher {
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
                 .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
         List<ApprovalListItemDto> content = rawContent.stream()
-                .map(raw -> ApprovalListItemMapper.toDto(raw, userMap))
+                .map(raw -> ApprovalListItemMapper.toDto(raw, userMap, resolvedLang))
                 .toList();
-        fillCodeNamesFromComCode(content);
+        fillCodeNamesFromComCode(content, resolvedLang);
         return content;
     }
 
-    /** DTO에 채워진 부서/직급 코드를 com_code 명칭으로 치환. */
-    private void fillCodeNamesFromComCode(List<ApprovalListItemDto> content) {
+    /** DTO에 채워진 부서/직급 코드를 명칭으로 치환.
+     *  - 부서명: department.name / department.name_en
+     *  - 직급명: position.name / position.name_en
+     */
+    private void fillCodeNamesFromComCode(List<ApprovalListItemDto> content, String lang) {
         Map<String, String> deptCodeToName = new HashMap<>();
-        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.DEPARTMENT_CODE.getGroupCode(), LANG_KO)
-                .forEach(c -> deptCodeToName.put(c.getCode(), c.getName()));
+        comCodeQueryUseCase.getDepartment(lang)
+                .forEach(d -> deptCodeToName.put(d.getCode(), d.getName()));
         Map<String, String> positionCodeToName = new HashMap<>();
-        comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.POSITION_CODE.getGroupCode(), LANG_KO)
-                .forEach(c -> positionCodeToName.put(c.getCode(), c.getName()));
+        comCodeQueryUseCase.getPositions(lang)
+                .forEach(p -> positionCodeToName.put(p.getCode(), p.getName()));
 
         for (ApprovalListItemDto dto : content) {
+            // measureDepartmentCode는 "코드"로 유지하고, measureDepartmentName에 언어별 명칭을 주입
+            if (dto.getMeasureDepartmentCode() != null) {
+                dto.setMeasureDepartmentName(
+                        deptCodeToName.getOrDefault(dto.getMeasureDepartmentCode(), dto.getMeasureDepartmentCode()));
+            }
+            // measureOwnerDepartment는 "코드"로 유지하고, departmentName에 언어별 명칭을 주입
             if (dto.getMeasureOwnerDepartment() != null) {
-                dto.setMeasureOwnerDepartment(
+                dto.setDepartmentName(
                         deptCodeToName.getOrDefault(dto.getMeasureOwnerDepartment(), dto.getMeasureOwnerDepartment()));
             }
             if (dto.getMeasureOwnerTitleCode() != null) {
@@ -78,5 +86,12 @@ public class ApprovalListItemEnricher {
                         positionCodeToName.getOrDefault(dto.getCurrentApproverTitleCode(), null));
             }
         }
+    }
+
+    private static String resolveLangOrDefault(String lang) {
+        if (lang == null || lang.isBlank()) {
+            return "ko";
+        }
+        return lang;
     }
 }

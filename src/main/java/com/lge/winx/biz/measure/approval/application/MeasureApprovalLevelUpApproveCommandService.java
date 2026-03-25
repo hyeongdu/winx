@@ -5,6 +5,7 @@ import com.lge.winx.biz.alarm.application.port.ApprovalCompleteAlarmNotifyUseCas
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -68,6 +69,8 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     private final UserBusinessRoleResolver userBusinessRoleResolver;
     /** 승인 이력·시스템 로그 기록 */
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
+    /** My Approvals(05) system_log */
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
     /** 순차 승인 중간 단계에서 Measure 수정 시각 갱신 */
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
     /** 승인 완료 후 Measure 레벨 코드 실제 반영 */
@@ -314,6 +317,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
+        approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
         completeApprovalAndRequestLevelUp(approval.getId(), measure, levelApproval.getToMeasureLevelCode());
     }
 
@@ -340,10 +344,12 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
             // 중간 단계: 다음 승인자에게 넘김
             measureApprovalCommandPort.saveApproverForRequest(approvalId, nextApproverId.get(), order + 1);
             recordApprovalHistoryAndLog(approvalId, currentApprover, nodeMeasureId, levelApproval, comment);
+            approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
             nodeMeasureUpdateTimePort.updateTime(nodeMeasureId);
         } else {
             // 최종 단계: 승인 건 완료 + 실제 레벨 상승
             recordApprovalHistoryAndLog(approvalId, currentApprover, nodeMeasureId, levelApproval, comment);
+            approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
             completeApprovalAndRequestLevelUp(approvalId, measure, levelApproval.getToMeasureLevelCode());
         }
     }
@@ -356,6 +362,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
+        approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
         completeApprovalAndRequestLevelUp(approval.getId(), measure, levelApproval.getToMeasureLevelCode());
     }
 
@@ -367,6 +374,7 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
         recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
+        approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
         completeApprovalAndRequestLevelUp(approval.getId(), measure, levelApproval.getToMeasureLevelCode());
     }
 

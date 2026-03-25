@@ -5,12 +5,16 @@ import com.lge.winx.fx.domain.enums.CurrencyCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 기존 measure 임시저장(업데이트) 시 사용하는 커맨드. initiative 변경 시 해당 initiative staffing을 함께 반영할 수 있음. */
 @Getter
 @Setter
 @NoArgsConstructor
 public class NodeMeasureTemporarySaveCommand {
+
+    private static final Logger log = LoggerFactory.getLogger(NodeMeasureTemporarySaveCommand.class);
 
     private Long initiativeId;
     private String name;
@@ -49,6 +53,7 @@ public class NodeMeasureTemporarySaveCommand {
         try {
             return CurrencyCode.fromCode(currency.trim()).getCode();
         } catch (IllegalArgumentException e) {
+            log.warn("Lookup FX currency code: not a known CurrencyCode; ignored. raw={}", currency.trim());
             return null;
         }
     }

@@ -35,8 +35,8 @@ public class ProcessRequestSystemLogService implements ProcessRequestSystemLogUs
         saveSystemLogUseCase.save(command);
     }
 
-    /** Process 요청 로그 상세. 상세 내용만: "IL2 Drop", "IL3 레벨상향" 등 */
+    /** Process 요청 로그 상세. 상세 내용만: "IL2 Drop", "IL3 레벨 상향" 등 */
     private static String buildRequestLogDetail(MeasureLevelCode level, ApprovalRequestTypeCode requestType, boolean forEn) {
-        return level.getGateLevelName() + (forEn ? requestType.getDisplayNameEn() : requestType.getDisplayName());
+        return level.getGateLevelName() + " " + (forEn ? requestType.getDisplayNameEn() : requestType.getDisplayName());
     }
 }

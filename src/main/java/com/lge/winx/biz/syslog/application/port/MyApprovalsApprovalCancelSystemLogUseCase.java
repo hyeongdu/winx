@@ -5,7 +5,7 @@ import com.lge.winx.common.enums.MeasureLevelCode;
 
 /**
  * My Approvals 승인 취소 시스템 로그 저장 UseCase.
- * 상세: "IL1 레벨상향 승인 취소" 등
+ * 상세: "IL1 레벨 상향 승인 취소" 등
  */
 public interface MyApprovalsApprovalCancelSystemLogUseCase {
 

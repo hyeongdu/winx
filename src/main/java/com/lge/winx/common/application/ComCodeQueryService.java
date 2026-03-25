@@ -62,6 +62,13 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
     }
 
     @Override
+    public List<ComCodeResponse> getPositions(String lang) {
+        return comCodeQueryPort.findActivePositions().stream()
+                .map(e -> toComCodeResponse(e.getCode(), e.getName(), e.getNameEn(), lang))
+                .toList();
+    }
+
+    @Override
     public ComCodeResponse getLegalEntityByCode(String code, String lang) {
         if (code == null || code.isBlank()) {
             return null;

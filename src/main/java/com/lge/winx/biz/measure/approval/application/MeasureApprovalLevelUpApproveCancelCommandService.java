@@ -6,6 +6,7 @@ import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.enums.LevelApprovalProcess;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpApproveCancelUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
@@ -49,6 +50,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureUpdateTimePort nodeMeasureUpdateTimePort;
     /** 승인 취소 알림(기존 UseCase·메시지 그대로) */
@@ -178,6 +180,12 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
                 MeasureLogTypeCode.LEVEL_UP_APPROVED_CANCELLED.getCode(),
                 comment);
 
+        MeasureLevelApproval levelApprovalForSysLog =
+                levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId).orElse(null);
+        if (nodeMeasureId != null) {
+            nodeMeasureQueryPort.findById(nodeMeasureId).ifPresent(measure ->
+                    approvalMyApprovalsSystemLogRecorder.recordLevelUpApprovalCancel(measure, levelApprovalForSysLog));
+        }
 
         // node_measure 갱신 시각 갱신
         if (nodeMeasureId != null) {

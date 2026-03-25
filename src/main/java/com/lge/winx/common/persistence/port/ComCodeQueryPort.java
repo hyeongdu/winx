@@ -26,6 +26,9 @@ public interface ComCodeQueryPort {
 
     Optional<Department> findDepartmentByCode(String code);
 
+    /** position: position.name / position.name_en (언어별) */
+    List<com.lge.winx.common.persistence.entity.Position> findActivePositions();
+
     Optional<LegalEntity> findLegalEntityByNameEn(String nameEn);
 
     Optional<CostCenter> findCostCenterByNameEn(String nameEn);

@@ -5,6 +5,7 @@ import com.lge.winx.biz.alarm.application.port.RecheckRequestAlarmNotifyUseCase;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandRequest;
 import com.lge.winx.biz.measure.approval.api.dto.ApproverCommandValidationErrorResponse;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLogRecorder;
+import com.lge.winx.biz.measure.approval.application.component.ApprovalMyApprovalsSystemLogRecorder;
 import com.lge.winx.biz.measure.approval.application.component.ApprovalRequestMailSender;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalLevelUpRejectUseCase;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
@@ -42,6 +43,7 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
     private final ApprovalHistoryLogRecorder approvalHistoryLogRecorder;
+    private final ApprovalMyApprovalsSystemLogRecorder approvalMyApprovalsSystemLogRecorder;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
     /** 반려 = 재검토: Owner에게 재검토 요청 알림만 ({@link RecheckRequestAlarmNotifyUseCase}) */
@@ -146,6 +148,15 @@ public class MeasureApprovalLevelUpRejectCommandService implements MeasureApprov
                 ComMeasureLogTargetCode.APPROVAL.getCode(),
                 MeasureLogTypeCode.LEVEL_UP_RE_REVIEW.getCode(),
                 comment);
+
+        Long nmId = approval.getNodeMeasureId();
+        if (nmId != null) {
+            String toMeasureLevelCode = levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId)
+                    .map(MeasureLevelApproval::getToMeasureLevelCode)
+                    .orElse(null);
+            nodeMeasureQueryPort.findById(nmId).ifPresent(measure ->
+                    approvalMyApprovalsSystemLogRecorder.recordRecheckLevelUp(measure, toMeasureLevelCode));
+        }
 
         notifyOwnerReReviewAndSendMail(approvalId, approval, comment);
     }

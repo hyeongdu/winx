@@ -5,12 +5,14 @@ import com.lge.winx.common.persistence.entity.ComGroupCode;
 import com.lge.winx.common.persistence.entity.CostCenter;
 import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.entity.LegalEntity;
+import com.lge.winx.common.persistence.entity.Position;
 import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import com.lge.winx.common.persistence.repository.ComCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.ComGroupCodeJpaRepository;
 import com.lge.winx.common.persistence.repository.CostCenterJpaRepository;
 import com.lge.winx.common.persistence.repository.DepartmentJpaRepository;
 import com.lge.winx.common.persistence.repository.LegalEntityJpaRepository;
+import com.lge.winx.common.persistence.repository.PositionJpaRepository;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     private final LegalEntityJpaRepository legalEntityJpaRepository;
     private final CostCenterJpaRepository costCenterJpaRepository;
     private final DepartmentJpaRepository departmentJpaRepository;
+    private final PositionJpaRepository positionJpaRepository;
 
     @Override
     public List<ComCode> findActiveCodesByGroupCode(String groupCode) {
@@ -68,13 +71,17 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     }
 
     @Override
+    public List<Position> findActivePositions() {
+        return positionJpaRepository.findByIsActiveTrueOrderBySortOrderAsc();
+    }
+
+    @Override
     public Optional<Department> findDepartmentByCode(String code) {
         if (code == null || code.isBlank()) {
             return Optional.empty();
         }
         return departmentJpaRepository.findById(code);
     }
-
     @Override
     public Optional<LegalEntity> findLegalEntityByNameEn(String nameEn) {
         if (nameEn == null || nameEn.isBlank()) {

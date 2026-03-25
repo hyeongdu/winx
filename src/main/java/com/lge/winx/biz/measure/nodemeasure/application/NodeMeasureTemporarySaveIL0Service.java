@@ -35,6 +35,7 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>레벨별 분기: IL0/IL1 = period 요청값 반영, IL2 이상 = startYear 고정 + endYear 확장만 허용(축소 불가) + PMO/Admin만.
  * 메저 히스토리(node_measure_history)는 initiative 변경 시 적재. measure_log는 적재하지 않음.</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -76,17 +78,24 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     public Long saveTemporary(SaveNodeMeasureTemporaryRequest request) {
         // 요청자 식별자(수정자 ID)
         String updId = ContextInfoUtil.getContextMemberNoToString();
+        log.info("NodeMeasure IL0 API temporary save start. measureId={}, updId={}", request.getMeasureId(), updId);
+
         // measure 존재 여부 조회, 없으면 예외
         NodeMeasure measure = getMeasureOrThrow(request.getMeasureId());
         // 레벨별 접근 권한 검증(IL0=owner/PMO/Admin, IL1+=PMO/Admin만)
         validateTemporarySavePermissionByLevel(measure);
 
+        MeasureLevelCode level = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
+
         // 레벨에 따라 분기: IL0 / IL1 / IL2 이상
-        return switch (MeasureLevelCode.fromCode(measure.getMeasureLevelCode())) {
+        Long result = switch (level) {
             case IL0 -> executeForIL0(request, measure, updId);
             case IL1 -> executeForIL1(request, measure, updId);
             default -> executeForIL2OrAbove(request, measure, updId);
         };
+        log.info("NodeMeasure IL0 API temporary save done. measureId={}, returnedMeasureId={}, branch={}, updId={}",
+                request.getMeasureId(), result, level, updId);
+        return result;
     }
 
     /** IL0 전용: 필수값 검증 없음, period 요청값 반영. 공통 저장 후 SysLog 미저장. */
@@ -155,6 +164,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         }
         // 해당 사업의 PMO 또는 Admin이면 통과
         if (currentUserId != null && measure.getNodeBusinessId() != null) {
+            // TODO : ROLE 변경
             boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
                     .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
                     .isPresent();
@@ -225,6 +235,9 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         if (command.getCurrencyCode() == null && measure.getCurrencyCode() != null) {
             command.setCurrencyCode(measure.getCurrencyCode());
         }
+        log.info(
+                "IL0 temp save lookup/fx fields. measureId={}, measureTypeCode={}, requestCurrencyRaw={}, commandCurrencyCode={}",
+                measure.getId(), command.getMeasureTypeCode(), request.getCurrency(), command.getCurrencyCode());
         if (command.getDepartmentCode() == null) {
             command.setDepartmentCode(measure.getDepartmentCode());
         }

@@ -26,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @LogTraceAop(printParam = true)
 public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
 
-    private static final String LANG_EN = "ko";
+    // lang 파라미터가 "en" 또는 "en-*" 형태일 때 영문(name_en/nameEn)을 사용
+    private static final String LANG_EN = "en";
 
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 

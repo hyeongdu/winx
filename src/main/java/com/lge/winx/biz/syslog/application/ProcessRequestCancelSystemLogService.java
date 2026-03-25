@@ -35,10 +35,10 @@ public class ProcessRequestCancelSystemLogService implements ProcessRequestCance
         saveSystemLogUseCase.save(command);
     }
 
-    /** Process 요청 취소 로그 상세. 상세 내용만: "IL2 레벨상향 요청 취소" 등 */
+    /** Process 요청 취소 로그 상세. 상세 내용만: "IL2 레벨 상향 요청 취소" 등 */
     private static String buildRequestCancelLogDetail(MeasureLevelCode level, ApprovalRequestTypeCode requestType, boolean forEn) {
         String requestTypeLabel = forEn ? requestType.getDisplayNameEn() : requestType.getDisplayName();
         String cancelSuffix = forEn ? SystemLogActionTypeCode.REQUEST_CANCEL.getNameEn() : SystemLogActionTypeCode.REQUEST_CANCEL.getName();
-        return level.getGateLevelName() + requestTypeLabel + " " + cancelSuffix;
+        return level.getGateLevelName() + " " + requestTypeLabel + " " + cancelSuffix;
     }
 }

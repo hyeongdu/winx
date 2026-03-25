@@ -42,6 +42,10 @@ public class ApprovalListItemDto {
     private String approverComment;
     /** (예약) 부서명. 현재는 null로 내려줌 */
     private String departmentName;
+    /** Measure 부서 코드 (node_measure.department_code) */
+    private String measureDepartmentCode;
+    /** Measure 부서 명 (com_code.department_code 명) */
+    private String measureDepartmentName;
     /** Measure Owner 부서 코드 (user.department_code) */
     private String measureOwnerDepartment;
     /** Measure Owner 사용자 ID */
