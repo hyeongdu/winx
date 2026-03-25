@@ -68,6 +68,14 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
     }
 
     @Override
+    public Optional<Department> findDepartmentByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return departmentJpaRepository.findById(code);
+    }
+
+    @Override
     public Optional<LegalEntity> findLegalEntityByNameEn(String nameEn) {
         if (nameEn == null || nameEn.isBlank()) {
             return Optional.empty();
