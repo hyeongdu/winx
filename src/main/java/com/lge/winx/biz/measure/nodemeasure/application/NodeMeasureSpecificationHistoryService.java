@@ -9,6 +9,7 @@ import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureReposit
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureSpecificationHistoryQueryRepository;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -55,9 +56,22 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
         Map<Long, String> userNameMap = userQueryPort.findAllById(userIds).stream()
                 .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
+        List<Long> updatedByIds = page.getContent().stream()
+                .map(SpecificationHistoryItemResponse::getUpdatedBy)
+                .filter(Objects::nonNull)
+                .map(Long::parseLong)
+                .distinct()
+                .toList();
+
+        Map<Long, String> updatedByNameMap = userQueryPort.findAllById(updatedByIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+
         page.getContent().forEach(item -> {
             item.setModuleLeader(toUserRef(item.getModuleLeaderId(), userNameMap));
             item.setModuleController(toUserRef(item.getModuleControllerId(), userNameMap));
+            if (item.getUpdatedBy() != null) {
+                item.setUpdatedBy(updatedByNameMap.getOrDefault(Long.parseLong(item.getUpdatedBy()), item.getUpdatedBy()));
+            }
         });
 
         log.debug("Result: {}", page.getContent());
