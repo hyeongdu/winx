@@ -235,6 +235,9 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         if (command.getCurrencyCode() == null && measure.getCurrencyCode() != null) {
             command.setCurrencyCode(measure.getCurrencyCode());
         }
+        log.info(
+                "IL0 temp save lookup/fx fields. measureId={}, measureTypeCode={}, requestCurrencyRaw={}, commandCurrencyCode={}",
+                measure.getId(), command.getMeasureTypeCode(), request.getCurrency(), command.getCurrencyCode());
         if (command.getDepartmentCode() == null) {
             command.setDepartmentCode(measure.getDepartmentCode());
         }

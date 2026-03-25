@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
@@ -37,12 +39,16 @@ public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
         Comparator<ExchangeRate> businessFirst = Comparator.comparing(
                 e -> e.getNodeBusinessId() != null,
                 Comparator.reverseOrder());
-        return list.stream()
+        List<ExchangeRate> resolved = list.stream()
                 .sorted(Comparator.comparing(ExchangeRate::getYear).thenComparing(businessFirst))
                 .collect(Collectors.groupingBy(ExchangeRate::getYear, Collectors.toList()))
                 .entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getValue().get(0))
                 .toList();
+        log.info(
+                "FX rate findRatesWithFallback. nodeBusinessId={}, years={}-{}, from={}, to={}, exchangeType={}, rawRowCount={}, pickedYearCount={}",
+                nodeBusinessId, startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedExchangeType, list.size(), resolved.size());
+        return resolved;
     }
 }

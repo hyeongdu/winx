@@ -23,9 +23,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
@@ -204,22 +206,30 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
 
     @Override
     public Optional<MeasureType> findMeasureTypeByCode(String code) {
-        return measureTypeJpaRepository.findById(code);
+        Optional<MeasureType> r = measureTypeJpaRepository.findById(code);
+        log.info("LookupTable byCode. kind=MeasureType, code={}, hit={}", code, r.isPresent());
+        return r;
     }
 
     @Override
     public Optional<MeasureFrequency> findMeasureFrequencyByCode(String code) {
-        return measureFrequencyJpaRepository.findById(code);
+        Optional<MeasureFrequency> r = measureFrequencyJpaRepository.findById(code);
+        log.info("LookupTable byCode. kind=MeasureFrequency, code={}, hit={}", code, r.isPresent());
+        return r;
     }
 
     @Override
     public Optional<MeasureCustomized> findMeasureCustomizedByCode(String code) {
-        return measureCustomizedJpaRepository.findById(code);
+        Optional<MeasureCustomized> r = measureCustomizedJpaRepository.findById(code);
+        log.info("LookupTable byCode. kind=MeasureCustomized, code={}, hit={}", code, r.isPresent());
+        return r;
     }
 
     @Override
     public Optional<MeasureAccount> findMeasureAccountByCode(String code) {
-        return measureAccountJpaRepository.findById(code);
+        Optional<MeasureAccount> r = measureAccountJpaRepository.findById(code);
+        log.info("LookupTable byCode. kind=MeasureAccount, code={}, hit={}", code, r.isPresent());
+        return r;
     }
 
     @Override
@@ -248,8 +258,12 @@ public class LookUpCodeQueryAdapter implements LookUpCodeQueryPort {
 
     @Override
     public Map<String, MeasureAccount> findMeasureAccountsByCodes(Set<String> codes) {
-        if (codes == null || codes.isEmpty()) return Map.of();
-        return measureAccountJpaRepository.findAllById(codes).stream()
+        if (codes == null || codes.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, MeasureAccount> map = measureAccountJpaRepository.findAllById(codes).stream()
                 .collect(Collectors.toMap(MeasureAccount::getCode, a -> a));
+        log.info("LookupTable byCodes. kind=MeasureAccount, requestedCount={}, resolvedCount={}", codes.size(), map.size());
+        return map;
     }
 }

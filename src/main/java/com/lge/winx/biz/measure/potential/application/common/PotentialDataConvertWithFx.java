@@ -9,16 +9,20 @@ import com.lge.winx.fx.persistence.port.ExchangeRateQueryPort;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * potential/plan potential detail 금액에 환율을 적용해 변환하는 공통 컴포넌트.
  * plan_potential_detail, potential_detail 모두 동일한 월별 금액 구조로 입출력 가능.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class PotentialDataConvertWithFx {
@@ -126,18 +130,31 @@ public class PotentialDataConvertWithFx {
         // 입력 목록에서 연도 구간 산출
         int startYear = inputList.stream().map(PotentialDetailAmounts::getYear).filter(y -> y != null).min(Integer::compareTo).orElse(0);
         int endYear = inputList.stream().map(PotentialDetailAmounts::getYear).filter(y -> y != null).max(Integer::compareTo).orElse(0);
+        log.info(
+                "FX convertList start. nodeBusinessId={}, yearRange={}-{}, fromCurrency={}, toCurrency={}, inputRows={}",
+                nodeBusinessId, startYear, endYear, fromCurrencyCode, toCurrencyCode, inputList.size());
         // 연도·통화쌍별 환율 조회 (exchangeType null → fx adapter 기본값)
         List<ExchangeRate> rates = exchangeRateQueryPort.findRatesWithFallback(
                 nodeBusinessId, startYear, endYear,
                 fromCurrencyCode, toCurrencyCode, null);
         Map<Integer, ExchangeRate> yearToRate = rates.stream().collect(Collectors.toMap(ExchangeRate::getYear, r -> r));
+        log.info(
+                "FX convertList rates resolved. nodeBusinessId={}, fromCurrency={}, toCurrency={}, dbRows={}, distinctYearsWithRate={}",
+                nodeBusinessId, fromCurrencyCode, toCurrencyCode, rates.size(), yearToRate.size());
 
         List<PotentialDetailAmounts> result = new ArrayList<>();
+        Set<Integer> missingYearLogged = new HashSet<>();
         for (PotentialDetailAmounts in : inputList) {
             ExchangeRate rate = in.getYear() != null ? yearToRate.get(in.getYear()) : null;
+            if (in.getYear() != null && rate == null && missingYearLogged.add(in.getYear())) {
+                log.warn(
+                        "FX convertList: no exchange_rate row for year {} (from={}, to={}, nodeBusinessId={}). Monthly factors default to 1.0.",
+                        in.getYear(), fromCurrencyCode, toCurrencyCode, nodeBusinessId);
+            }
             // 단건 환율 적용 (id 유지)
             result.add(convert(in, rate));
         }
+        log.info("FX convertList done. outputRows={}", result.size());
         return result;
     }
 
