@@ -41,6 +41,7 @@ public class UserBusinessQueryAdapter implements UserBusinessQueryPort {
         if (userId == null) {
             return false;
         }
+        //and ua.useFlag = 'Y' and ua.responsibilityOptionCode = 'S0000' and a.roleCode = '06'
         return userAuthorityAccessRepository.existsSystemAdminByUserId(userId);
     }
 

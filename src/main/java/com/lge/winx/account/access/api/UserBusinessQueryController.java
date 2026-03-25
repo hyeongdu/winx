@@ -1,12 +1,15 @@
 package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.AccessibleMenuResponse;
+import com.lge.winx.account.access.api.dto.UserBusinessAccessContextResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessContextResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
 import com.lge.winx.account.access.application.dto.AccessibleMenuTreeDto;
+import com.lge.winx.account.access.application.dto.UserBusinessAccessContextDto;
 import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
 import com.lge.winx.account.access.application.port.AccessibleMenuQueryUseCase;
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
+import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -32,6 +35,7 @@ public class UserBusinessQueryController {
 
     private final AccessibleMenuQueryUseCase accessibleMenuQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final UserBusinessContextQueryUseCase userBusinessContextQueryUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
 
     @Operation(summary = "roleCode 조회", description = "현재 로그인 사용자의 businessId 기준 roleCode를 조회합니다.")
@@ -47,6 +51,18 @@ public class UserBusinessQueryController {
         return BaseResDto.success(new UserBusinessRoleResponse(roleCode.orElse(null)));
     }
 
+    @Operation(summary = "로그인한 사용자의 사업 context 조회", description = "현재 로그인 사용자의 특정 사업 context를 조회합니다.")
+    @GetMapping("/context")
+    public BaseResDto<UserBusinessAccessContextResponse> getContext(
+            @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+        if (userId == null) {
+            throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
+        }
+        UserBusinessAccessContextDto context = userBusinessContextQueryUseCase.getContext(userId, businessId);
+        return BaseResDto.success(toResponse(context));
+    }
+
     @Operation(summary = "Measure Owner 후보 조회", description = "businessId로 Measure Owner 후보 목록을 조회합니다.")
     @GetMapping("/measure-owner-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
@@ -57,7 +73,7 @@ public class UserBusinessQueryController {
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
 
-    @Operation(summary = "승인자 후보 조회", description = "businessId로 승인자 후보 목록을 조회합니다.")
+    @Operation(summary = "확인자 후보 조회", description = "businessId로 확인자 후보 목록을 조회합니다.")
     @GetMapping("/approver-candidates")
     public BaseResDto<List<UserBusinessContextResponse>> getApproverCandidates(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
@@ -89,6 +105,14 @@ public class UserBusinessQueryController {
                 dto.getRoleName(),
                 dto.getDepartmentCode(),
                 dto.getDepartmentName());
+    }
+
+    private UserBusinessAccessContextResponse toResponse(UserBusinessAccessContextDto dto) {
+        return new UserBusinessAccessContextResponse(
+                dto.getBusinessId(),
+                dto.getBusinessName(),
+                dto.getRoleCode(),
+                dto.getRoleName());
     }
 
     private AccessibleMenuResponse toResponse(AccessibleMenuTreeDto dto) {
