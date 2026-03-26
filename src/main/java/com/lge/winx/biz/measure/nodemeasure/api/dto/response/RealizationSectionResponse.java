@@ -25,7 +25,7 @@ public class RealizationSectionResponse {
     private String currency;
 
     @Schema(description = "Plan vs realization rows")
-    private List<RealizationRowResponse> rows;
+    private List<RealizationAggregateRowResponse> rows;
 
     @Schema(description = "Approval histories")
     private List<ApprovalHistoryDto> approvalHistories;

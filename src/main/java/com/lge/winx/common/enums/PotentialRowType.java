@@ -12,13 +12,13 @@ import lombok.RequiredArgsConstructor;
 public enum PotentialRowType {
 
     PLAN("PLAN"),
-    ACTFC("ACTFC"),
-    ACT_FC("ACT/Fc"),
+    ACT_FC("ACT/FC"),
     REALIZATION("REALIZATION"),
     PREVIOUS_MONTH("Previous Month"),
     VS_PLAN("vs Plan"),
     VS_PM("vs PM"),
     GAP("GAP"),
+    OPERATION_INCOME("Operation Income"),
     ;
 
     private final String value;

@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.api.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -8,48 +9,63 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-@Schema(description = "Realization row")
+@Schema(description = "실행 섹션 Financial Effect 정보")
 public class RealizationRowResponse {
 
-    @Schema(description = "Row type", example = "PLAN")
-    private String type;
+    @Schema(description = "Potential ID")
+    private Long id;
 
-    @Schema(description = "Year total", example = "1.5")
-    private String yearTotal;
+    @Schema(description = "Potential Detail ID")
+    private Long detailId;
 
-    @Schema(description = "January", example = "0.1")
-    private String jan;
+    @Schema(description = "Measure ID")
+    private Long measureId;
 
-    @Schema(description = "February", example = "0.1")
-    private String feb;
+    @Schema(description = "Tracking ID")
+    private String trackingId;
 
-    @Schema(description = "March", example = "0.1")
-    private String mar;
+    @Schema(description = "계정 코드")
+    private String accountCode;
 
-    @Schema(description = "April", example = "0.1")
-    private String apr;
+    @Schema(description = "계정명")
+    private String accountName;
 
-    @Schema(description = "May", example = "0.1")
-    private String may;
+    @Schema(description = "연도")
+    private Integer year;
 
-    @Schema(description = "June", example = "0.1")
-    private String jun;
+    @Schema(description = "1월")
+    private BigDecimal jan;
 
-    @Schema(description = "July", example = "0.1")
-    private String jul;
+    @Schema(description = "2월")
+    private BigDecimal feb;
 
-    @Schema(description = "August", example = "0.1")
-    private String aug;
+    @Schema(description = "3월")
+    private BigDecimal mar;
 
-    @Schema(description = "September", example = "0.1")
-    private String sep;
+    @Schema(description = "4월")
+    private BigDecimal apr;
 
-    @Schema(description = "October", example = "0.1")
-    private String oct;
+    @Schema(description = "5월")
+    private BigDecimal may;
 
-    @Schema(description = "November", example = "0.1")
-    private String nov;
+    @Schema(description = "6월")
+    private BigDecimal jun;
 
-    @Schema(description = "December", example = "0.1")
-    private String dec;
+    @Schema(description = "7월")
+    private BigDecimal jul;
+
+    @Schema(description = "8월")
+    private BigDecimal aug;
+
+    @Schema(description = "9월")
+    private BigDecimal sep;
+
+    @Schema(description = "10월")
+    private BigDecimal oct;
+
+    @Schema(description = "11월")
+    private BigDecimal nov;
+
+    @Schema(description = "12월")
+    private BigDecimal dec;
 }

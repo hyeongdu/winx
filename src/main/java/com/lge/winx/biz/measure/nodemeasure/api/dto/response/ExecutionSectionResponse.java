@@ -26,4 +26,10 @@ public class ExecutionSectionResponse {
 
     @Schema(description = "Currency 코드 (KRW, USD, EUR). 미입력 시 기존값 유지")
     private String currency;
+
+    @Schema(description = "Operation Income 월별 목록 (Potential 월별 합, AC0052 제외)")
+    private List<ExecutionMonthlyAmountResponse> operationIncome;
+
+    @Schema(description = "GAP 월별 목록 (PotentialPlan 월별 합 - Potential 월별 합, AC0052 제외)")
+    private List<ExecutionMonthlyAmountResponse> gap;
 }

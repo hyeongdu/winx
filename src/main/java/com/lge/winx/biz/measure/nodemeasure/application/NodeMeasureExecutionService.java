@@ -2,11 +2,13 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmountResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
@@ -18,10 +20,11 @@ import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-
-import com.lge.winx.common.enums.PotentialRowType;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -52,6 +55,9 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 .map(ApprovalHistoryDto::from)
                 .toList());
         response.setCurrency(nodeMeasure.getCurrencyCode());
+        OperationIncomeResult result = calculateOperationIncomeAndGap(id);
+        response.setOperationIncome(result.operationIncome());
+        response.setGap(result.gap());
         return response;
     }
 
@@ -80,105 +86,150 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
     }
 
     private List<RealizationRowResponse> toFinancialEffects(Long nodeMeasureId) {
-        return List.of(
-                buildPlanRow(nodeMeasureId),
-                buildActFcRow(nodeMeasureId)
-        );
-    }
-
-    /** PLAN 행: measure_potential_plan_detail 전체 월별 합산 */
-    private RealizationRowResponse buildPlanRow(Long nodeMeasureId) {
-        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        List<Long> planIds = plans.stream().map(MeasurePotentialPlan::getId).toList();
-        List<MeasurePotentialPlanDetail> details = planIds.isEmpty()
-                ? Collections.emptyList()
-                : measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(planIds);
-        return toRow(PotentialRowType.PLAN, sumPlanDetails(details));
-
-    }
-
-    /** ACTFC 행: measure_potential_detail 전체 월별 합산 */
-    private RealizationRowResponse buildActFcRow(Long nodeMeasureId) {
         List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        List<Long> potentialIds = potentials.stream().map(MeasurePotential::getId).toList();
-        List<MeasurePotentialDetail> details = potentialIds.isEmpty()
+        if (potentials == null || potentials.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<RealizationRowResponse> results = new ArrayList<>();
+        for (MeasurePotential potential : potentials) {
+            List<MeasurePotentialDetail> details =
+                    measurePotentialDetailQueryPort.findByMeasurePotentialId(potential.getId());
+            if (details == null || details.isEmpty()) {
+                continue;
+            }
+            for (MeasurePotentialDetail detail : details) {
+                results.add(toFinancialEffect(potential, detail));
+            }
+        }
+        return results;
+    }
+
+    private OperationIncomeResult calculateOperationIncomeAndGap(Long nodeMeasureId) {
+        String excludedCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+
+        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        List<Long> potentialIds = potentials.stream()
+                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
+                .map(MeasurePotential::getId)
+                .toList();
+        List<MeasurePotentialDetail> potentialDetails = potentialIds.isEmpty()
                 ? Collections.emptyList()
                 : measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(potentialIds);
-        return toRow(PotentialRowType.ACTFC, sumDetails(details));
+        Map<Integer, BigDecimal[]> potentialByYear = sumByYear(potentialDetails);
+
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        List<Long> planIds = plans.stream()
+                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
+                .map(MeasurePotentialPlan::getId)
+                .toList();
+        List<MeasurePotentialPlanDetail> planDetails = planIds.isEmpty()
+                ? Collections.emptyList()
+                : measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(planIds);
+        Map<Integer, BigDecimal[]> planByYear = sumPlanByYear(planDetails);
+
+        List<ExecutionMonthlyAmountResponse> operationIncome = toMonthlyList(potentialByYear);
+        List<ExecutionMonthlyAmountResponse> gap = calculateGapByYear(planByYear, potentialByYear);
+
+        return new OperationIncomeResult(operationIncome, gap);
     }
 
-    private RealizationRowResponse toRow(PotentialRowType type, BigDecimal[] monthly) {
-        RealizationRowResponse row = new RealizationRowResponse();
-        row.setType(type.getValue());
-        row.setJan(str(monthly[0]));
-        row.setFeb(str(monthly[1]));
-        row.setMar(str(monthly[2]));
-        row.setApr(str(monthly[3]));
-        row.setMay(str(monthly[4]));
-        row.setJun(str(monthly[5]));
-        row.setJul(str(monthly[6]));
-        row.setAug(str(monthly[7]));
-        row.setSep(str(monthly[8]));
-        row.setOct(str(monthly[9]));
-        row.setNov(str(monthly[10]));
-        row.setDec(str(monthly[11]));
-        row.setYearTotal(str(sumArray(monthly)));
-        return row;
-    }
-
-    /** measure_potential_plan_detail 목록 → 월별 합산 배열 [jan..dec] */
-    private BigDecimal[] sumPlanDetails(List<MeasurePotentialPlanDetail> details) {
-        BigDecimal[] m = new BigDecimal[12];
-        for (int i = 0; i < 12; i++) m[i] = BigDecimal.ZERO;
-        for (MeasurePotentialPlanDetail d : details) {
-            m[0]  = m[0].add(nullToZero(d.getAmountJan()));
-            m[1]  = m[1].add(nullToZero(d.getAmountFeb()));
-            m[2]  = m[2].add(nullToZero(d.getAmountMar()));
-            m[3]  = m[3].add(nullToZero(d.getAmountApr()));
-            m[4]  = m[4].add(nullToZero(d.getAmountMay()));
-            m[5]  = m[5].add(nullToZero(d.getAmountJun()));
-            m[6]  = m[6].add(nullToZero(d.getAmountJul()));
-            m[7]  = m[7].add(nullToZero(d.getAmountAug()));
-            m[8]  = m[8].add(nullToZero(d.getAmountSep()));
-            m[9]  = m[9].add(nullToZero(d.getAmountOct()));
-            m[10] = m[10].add(nullToZero(d.getAmountNov()));
-            m[11] = m[11].add(nullToZero(d.getAmountDec()));
-        }
-        return m;
-    }
-
-    /** measure_potential_detail 목록 → 월별 합산 배열 [jan..dec] */
-    private BigDecimal[] sumDetails(List<MeasurePotentialDetail> details) {
-        BigDecimal[] m = new BigDecimal[12];
-        for (int i = 0; i < 12; i++) m[i] = BigDecimal.ZERO;
+    private Map<Integer, BigDecimal[]> sumByYear(List<MeasurePotentialDetail> details) {
+        Map<Integer, BigDecimal[]> map = new LinkedHashMap<>();
         for (MeasurePotentialDetail d : details) {
-            m[0]  = m[0].add(nullToZero(d.getAmountJan()));
-            m[1]  = m[1].add(nullToZero(d.getAmountFeb()));
-            m[2]  = m[2].add(nullToZero(d.getAmountMar()));
-            m[3]  = m[3].add(nullToZero(d.getAmountApr()));
-            m[4]  = m[4].add(nullToZero(d.getAmountMay()));
-            m[5]  = m[5].add(nullToZero(d.getAmountJun()));
-            m[6]  = m[6].add(nullToZero(d.getAmountJul()));
-            m[7]  = m[7].add(nullToZero(d.getAmountAug()));
-            m[8]  = m[8].add(nullToZero(d.getAmountSep()));
-            m[9]  = m[9].add(nullToZero(d.getAmountOct()));
-            m[10] = m[10].add(nullToZero(d.getAmountNov()));
-            m[11] = m[11].add(nullToZero(d.getAmountDec()));
+            if (d.getYear() == null) continue;
+            BigDecimal[] m = map.computeIfAbsent(d.getYear(), y -> newZeroArray());
+            addToArray(m, d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
+                    d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
+                    d.getAmountSep(), d.getAmountOct(), d.getAmountNov(), d.getAmountDec());
         }
+        return map;
+    }
+
+    private Map<Integer, BigDecimal[]> sumPlanByYear(List<MeasurePotentialPlanDetail> details) {
+        Map<Integer, BigDecimal[]> map = new LinkedHashMap<>();
+        for (MeasurePotentialPlanDetail d : details) {
+            if (d.getYear() == null) continue;
+            BigDecimal[] m = map.computeIfAbsent(d.getYear(), y -> newZeroArray());
+            addToArray(m, d.getAmountJan(), d.getAmountFeb(), d.getAmountMar(), d.getAmountApr(),
+                    d.getAmountMay(), d.getAmountJun(), d.getAmountJul(), d.getAmountAug(),
+                    d.getAmountSep(), d.getAmountOct(), d.getAmountNov(), d.getAmountDec());
+        }
+        return map;
+    }
+
+    private List<ExecutionMonthlyAmountResponse> toMonthlyList(Map<Integer, BigDecimal[]> byYear) {
+        List<ExecutionMonthlyAmountResponse> list = new ArrayList<>();
+        byYear.forEach((year, m) -> list.add(toResponse(year, m)));
+        return list;
+    }
+
+    private List<ExecutionMonthlyAmountResponse> calculateGapByYear(
+            Map<Integer, BigDecimal[]> planByYear, Map<Integer, BigDecimal[]> potentialByYear) {
+        Map<Integer, BigDecimal[]> gapMap = new LinkedHashMap<>();
+        planByYear.forEach((year, m) -> gapMap.put(year, m.clone()));
+        potentialByYear.forEach((year, potM) -> {
+            BigDecimal[] gapM = gapMap.computeIfAbsent(year, y -> newZeroArray());
+            for (int i = 0; i < 12; i++) {
+                gapM[i] = gapM[i].subtract(potM[i]);
+            }
+        });
+        return toMonthlyList(gapMap);
+    }
+
+    private ExecutionMonthlyAmountResponse toResponse(Integer year, BigDecimal[] m) {
+        ExecutionMonthlyAmountResponse r = new ExecutionMonthlyAmountResponse();
+        r.setYear(year);
+        r.setJan(m[0]); r.setFeb(m[1]); r.setMar(m[2]); r.setApr(m[3]);
+        r.setMay(m[4]); r.setJun(m[5]); r.setJul(m[6]); r.setAug(m[7]);
+        r.setSep(m[8]); r.setOct(m[9]); r.setNov(m[10]); r.setDec(m[11]);
+        return r;
+    }
+
+    private BigDecimal[] newZeroArray() {
+        BigDecimal[] m = new BigDecimal[12];
+        for (int i = 0; i < 12; i++) m[i] = BigDecimal.ZERO;
         return m;
     }
 
-    private BigDecimal sumArray(BigDecimal[] m) {
-        BigDecimal sum = BigDecimal.ZERO;
-        for (BigDecimal v : m) sum = sum.add(v);
-        return sum;
+    private void addToArray(BigDecimal[] m, BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
+            BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
+            BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
+        m[0] = m[0].add(nullToZero(jan)); m[1] = m[1].add(nullToZero(feb));
+        m[2] = m[2].add(nullToZero(mar)); m[3] = m[3].add(nullToZero(apr));
+        m[4] = m[4].add(nullToZero(may)); m[5] = m[5].add(nullToZero(jun));
+        m[6] = m[6].add(nullToZero(jul)); m[7] = m[7].add(nullToZero(aug));
+        m[8] = m[8].add(nullToZero(sep)); m[9] = m[9].add(nullToZero(oct));
+        m[10] = m[10].add(nullToZero(nov)); m[11] = m[11].add(nullToZero(dec));
     }
+
+    private record OperationIncomeResult(List<ExecutionMonthlyAmountResponse> operationIncome,
+                                         List<ExecutionMonthlyAmountResponse> gap) {}
 
     private BigDecimal nullToZero(BigDecimal v) {
         return v != null ? v : BigDecimal.ZERO;
     }
 
-    private String str(BigDecimal v) {
-        return v != null ? v.toPlainString() : null;
+    private RealizationRowResponse toFinancialEffect(MeasurePotential potential, MeasurePotentialDetail detail) {
+        RealizationRowResponse response = new RealizationRowResponse();
+        response.setId(potential.getId());
+        response.setDetailId(detail.getId());
+        response.setMeasureId(potential.getNodeMeasureId());
+        response.setTrackingId(String.valueOf(potential.getTrackingId()));
+        response.setAccountCode(potential.getMeasureAccountCode());
+        response.setAccountName(potential.getMeasureAccountName());
+        response.setYear(detail.getYear());
+        response.setJan(detail.getAmountJan());
+        response.setFeb(detail.getAmountFeb());
+        response.setMar(detail.getAmountMar());
+        response.setApr(detail.getAmountApr());
+        response.setMay(detail.getAmountMay());
+        response.setJun(detail.getAmountJun());
+        response.setJul(detail.getAmountJul());
+        response.setAug(detail.getAmountAug());
+        response.setSep(detail.getAmountSep());
+        response.setOct(detail.getAmountOct());
+        response.setNov(detail.getAmountNov());
+        response.setDec(detail.getAmountDec());
+        return response;
     }
 }

@@ -2,7 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -223,8 +223,8 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
                 .add(nvl(detail.getAmountDec()));
     }
 
-    private RealizationRowResponse toRow(PotentialRowType type, MonthlyValues values) {
-        RealizationRowResponse row = new RealizationRowResponse();
+    private RealizationAggregateRowResponse toRow(PotentialRowType type, MonthlyValues values) {
+        RealizationAggregateRowResponse row = new RealizationAggregateRowResponse();
         row.setType(type.getValue());
         row.setYearTotal(formatMoney(values.total()));
         row.setJan(formatMoney(values.jan));
@@ -242,8 +242,8 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         return row;
     }
 
-    private RealizationRowResponse toRateRow(PotentialRowType type, MonthlyValues values, BigDecimal yearTotalRate) {
-        RealizationRowResponse row = new RealizationRowResponse();
+    private RealizationAggregateRowResponse toRateRow(PotentialRowType type, MonthlyValues values, BigDecimal yearTotalRate) {
+        RealizationAggregateRowResponse row = new RealizationAggregateRowResponse();
         row.setType(type.getValue());
         row.setYearTotal(formatRate(yearTotalRate));
         row.setJan(formatRate(values.jan));
