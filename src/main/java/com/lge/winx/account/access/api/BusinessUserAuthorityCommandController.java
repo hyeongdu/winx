@@ -2,21 +2,26 @@ package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.CreateUserAuthorityRequest;
 import com.lge.winx.account.access.api.dto.UserAuthorityDetailResponse;
+import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
+import com.lge.winx.config.multipart.FileUpload;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "V2 Business User Information Command", description = "Business User Information 등록 API")
 @RestController
@@ -43,5 +48,22 @@ public class BusinessUserAuthorityCommandController {
                 businessId,
                 new CreateUserAuthorityCommand(request.email(), request.roleCode(), request.remarks()));
         return BaseResDto.success(UserAuthorityDetailResponse.from(result));
+    }
+
+    @Operation(
+            summary = "Business User Information 엑셀 업로드",
+            description = "지정한 사업 기준 User Information 엑셀 업로드 API입니다. "
+                    + "엑셀 첫 번째 시트의 사업명, 이메일, 역할, 비고 컬럼을 읽어 row 단위로 처리합니다. "
+                    + "사업명은 path businessId의 활성 사업명과 exact match 해야 하며, 일치하지 않으면 excludedRows에 누적됩니다. "
+                    + "일치하는 row는 기존 단건 등록 로직을 그대로 재사용하며, 결과는 requested/eligible/processed/excluded 건수와 제외 row 목록으로 반환합니다. "
+                    + "권한 검증은 USER_INFORMATION_EXCEL_UPLOAD 기능 권한 기준으로 처리합니다. "
+                    + "파일 업로드는 multipart/form-data와 application/octet-stream을 모두 지원합니다.")
+    @PostMapping(value = "/excel-upload",
+            consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE})
+    public BaseResDto<UserAuthorityExcelUploadResponse> uploadExcel(
+            @PathVariable @Positive Long businessId,
+            @Parameter(description = "Excel 파일 (xlsx)", required = true) @FileUpload MultipartFile file
+    ) {
+        return BaseResDto.success(userAuthorityCommandUseCase.uploadBusinessUserAuthoritiesExcel(businessId, file));
     }
 }

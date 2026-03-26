@@ -3,12 +3,16 @@ package com.lge.winx.account.access.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
+import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
+import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.persistence.entity.UserAuthority;
 import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
@@ -17,8 +21,10 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
+import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.entity.IamOrganization;
@@ -52,12 +58,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.multipart.MultipartFile;
 
 @ExtendWith(MockitoExtension.class)
 class UserAuthorityCommandServiceTest {
 
     @Mock
     private NodeTreeQueryPort nodeTreeQueryPort;
+
+    @Mock
+    private BusinessCardQueryPort businessCardQueryPort;
 
     @Mock
     private UserQueryPort userQueryPort;
@@ -70,6 +80,9 @@ class UserAuthorityCommandServiceTest {
 
     @Mock
     private UserAuthorityCommandPort userAuthorityCommandPort;
+
+    @Mock
+    private UserAuthorityExcelParser userAuthorityExcelParser;
 
     @Mock
     private IamUserQueryPort iamUserQueryPort;
@@ -103,6 +116,9 @@ class UserAuthorityCommandServiceTest {
 
     @Mock
     private UserInformationCrudSystemLogUseCase userInformationCrudSystemLogUseCase;
+
+    @Mock
+    private UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
 
     @InjectMocks
     private UserAuthorityCommandService userAuthorityCommandService;
@@ -400,6 +416,132 @@ class UserAuthorityCommandServiceTest {
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_IAM_ORGANIZATION_ID_INVALID);
         verify(lgUserCommandPort, never()).save(any());
         verify(userCommandPort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Admin 엑셀 업로드는 사업명을 활성 사업과 매핑해 row별 등록하고 업로드 로그를 남긴다")
+    void uploadAdminUserAuthoritiesExcel_processesRowsAndWritesExcelUploadLog() {
+        // Given
+        mockCurrentUser();
+        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        List<UserAuthorityExcelUploadRow> rows = List.of(
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark"),
+                new UserAuthorityExcelUploadRow(3, "Business A", "user2@lge.com", "04", "remark2")
+        );
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        User user1 = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+        User user2 = createUser(102L, "user2", "User Two", "user2@lge.com", "D001", "LE001", "P001");
+
+        when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
+        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(business));
+        when(nodeTreeQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
+        when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user1));
+        when(userQueryPort.findByUserCode("user2")).thenReturn(Optional.of(user2));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user2", "B001")).thenReturn(List.of());
+        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
+                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
+        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+
+        // When
+        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
+
+        // Then
+        assertThat(response.getRequestedRowCount()).isEqualTo(2);
+        assertThat(response.getEligibleRowCount()).isEqualTo(2);
+        assertThat(response.getProcessedRowCount()).isEqualTo(2);
+        assertThat(response.getExcludedRowCount()).isEqualTo(0);
+        verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
+    }
+
+    @Test
+    @DisplayName("Admin 엑셀 업로드는 사업명 매핑에 실패한 row를 제외 목록에 담는다")
+    void uploadAdminUserAuthoritiesExcel_excludesRowWhenBusinessNameCannotBeResolved() {
+        // Given
+        mockCurrentUser();
+        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        List<UserAuthorityExcelUploadRow> rows = List.of(
+                new UserAuthorityExcelUploadRow(2, "Unknown Business", "user1@lge.com", "05", "remark")
+        );
+
+        when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
+        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(createBusiness(1L, "B001", "Business A")));
+
+        // When
+        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
+
+        // Then
+        assertThat(response.getRequestedRowCount()).isEqualTo(1);
+        assertThat(response.getEligibleRowCount()).isEqualTo(0);
+        assertThat(response.getProcessedRowCount()).isEqualTo(0);
+        assertThat(response.getExcludedRowCount()).isEqualTo(1);
+        assertThat(response.getExcludedRows().get(0).getReasonCode()).isEqualTo("BUSINESS_NOT_FOUND");
+        verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
+        verify(userAuthorityCommandPort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Business 엑셀 업로드는 path 사업과 같은 사업명 row만 등록하고 업로드 로그를 남긴다")
+    void uploadBusinessUserAuthoritiesExcel_processesOnlyMatchingBusinessRows() {
+        // Given
+        mockCurrentUser();
+        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        Long businessId = 1L;
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+        List<UserAuthorityExcelUploadRow> rows = List.of(
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark")
+        );
+
+        when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
+        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
+                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
+        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+
+        // When
+        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
+
+        // Then
+        assertThat(response.getRequestedRowCount()).isEqualTo(1);
+        assertThat(response.getEligibleRowCount()).isEqualTo(1);
+        assertThat(response.getProcessedRowCount()).isEqualTo(1);
+        assertThat(response.getExcludedRowCount()).isEqualTo(0);
+        verify(userInformationExcelSystemLogUseCase).save(1L, SystemLogActionTypeCode.EXCEL_UPLOAD);
+    }
+
+    @Test
+    @DisplayName("Business 엑셀 업로드는 path 사업과 다른 사업명 row를 제외 목록에 담는다")
+    void uploadBusinessUserAuthoritiesExcel_excludesRowWhenBusinessNameMismatches() {
+        // Given
+        mockCurrentUser();
+        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        Long businessId = 1L;
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        List<UserAuthorityExcelUploadRow> rows = List.of(
+                new UserAuthorityExcelUploadRow(2, "Business B", "user1@lge.com", "05", "remark")
+        );
+
+        when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+
+        // When
+        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
+
+        // Then
+        assertThat(response.getRequestedRowCount()).isEqualTo(1);
+        assertThat(response.getEligibleRowCount()).isEqualTo(0);
+        assertThat(response.getProcessedRowCount()).isEqualTo(0);
+        assertThat(response.getExcludedRowCount()).isEqualTo(1);
+        assertThat(response.getExcludedRows().get(0).getReasonCode()).isEqualTo("BUSINESS_MISMATCH");
+        verify(userInformationExcelSystemLogUseCase).save(1L, SystemLogActionTypeCode.EXCEL_UPLOAD);
+        verify(userAuthorityCommandPort, never()).save(any());
     }
 
     private void mockCurrentUser() {
