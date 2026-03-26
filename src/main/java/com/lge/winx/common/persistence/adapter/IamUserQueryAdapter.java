@@ -1,0 +1,23 @@
+package com.lge.winx.common.persistence.adapter;
+
+import com.lge.winx.common.persistence.entity.IamUser;
+import com.lge.winx.common.persistence.port.IamUserQueryPort;
+import com.lge.winx.common.persistence.repository.IamUserJpaRepository;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class IamUserQueryAdapter implements IamUserQueryPort {
+
+    private final IamUserJpaRepository iamUserJpaRepository;
+
+    @Override
+    public Optional<IamUser> findBySsoId(String ssoId) {
+        if (ssoId == null || ssoId.isBlank()) {
+            return Optional.empty();
+        }
+        return iamUserJpaRepository.findBySsoId(ssoId.trim());
+    }
+}
