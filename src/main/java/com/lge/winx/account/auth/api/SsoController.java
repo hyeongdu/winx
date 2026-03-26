@@ -41,7 +41,7 @@ public class SsoController {
     private final TokenRefreshUseCase tokenRefreshUseCase;
     private final JwtProvider jwtProvider;
 
-    @GetMapping("/login")
+    @PostMapping("/login")
     public ResponseEntity<Void> login(HttpServletRequest request) {
         try {
             if (ssoBypass) {
@@ -64,7 +64,7 @@ public class SsoController {
         }
     }
 
-    @PostMapping("/login")
+    @PostMapping("/login/dev")
     public ResponseEntity<Void> bypassLogin(@RequestParam String userId) {
         try {
             if (!ssoBypass) {
