@@ -1,7 +1,10 @@
 package com.lge.winx.account.access.application;
 
+import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
+import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
+import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.UserAuthority;
 import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
@@ -11,8 +14,10 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
+import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
+import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.entity.IamOrganization;
@@ -25,24 +30,29 @@ import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
 import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
 import com.lge.winx.common.persistence.port.IamUserQueryPort;
+import com.lge.winx.common.persistence.port.LGUserCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityQueryPort;
-import com.lge.winx.common.persistence.port.LGUserCommandPort;
 import com.lge.winx.common.persistence.port.PositionCommandPort;
 import com.lge.winx.common.persistence.port.PositionQueryPort;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -62,10 +72,12 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private static final int POSITION_CODE_DIGITS = 6;
 
     private final NodeTreeQueryPort nodeTreeQueryPort;
+    private final BusinessCardQueryPort businessCardQueryPort;
     private final UserQueryPort userQueryPort;
     private final UserCommandPort userCommandPort;
     private final UserAuthorityQueryPort userAuthorityQueryPort;
     private final UserAuthorityCommandPort userAuthorityCommandPort;
+    private final UserAuthorityExcelParser userAuthorityExcelParser;
     private final IamUserQueryPort iamUserQueryPort;
     private final IamOrganizationQueryPort iamOrganizationQueryPort;
     private final LGUserCommandPort lgUserCommandPort;
@@ -77,11 +89,76 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private final PositionQueryPort positionQueryPort;
     private final PositionCommandPort positionCommandPort;
     private final UserInformationCrudSystemLogUseCase userInformationCrudSystemLogUseCase;
+    private final UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_ADD')")
     public UserAuthorityDetailDto createUserAuthority(Long businessId, CreateUserAuthorityCommand command) {
-        // 입력값 정규화 및 사업/역할 검증
+        return createUserAuthorityInternal(businessId, command);
+    }
+
+    @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
+    public UserAuthorityExcelUploadResponse uploadAdminUserAuthoritiesExcel(MultipartFile file) {
+        // admin 업로드는 row의 사업명을 활성 사업명과 매핑해서 row별로 처리한다.
+        List<UserAuthorityExcelUploadRow> rows = parseExcelRows(file);
+        Map<String, NodeBusiness> activeBusinessMap = buildActiveBusinessMap();
+        List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows = new ArrayList<>();
+        int processedRowCount = 0;
+
+        for (UserAuthorityExcelUploadRow row : rows) {
+            NodeBusiness business = resolveBusinessForAdminUpload(row, activeBusinessMap, excludedRows);
+            if (business == null) {
+                continue;
+            }
+            if (tryCreateFromExcelRow(business.getId(), row, excludedRows)) {
+                processedRowCount++;
+            }
+        }
+
+        userInformationExcelSystemLogUseCase.save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
+        return UserAuthorityExcelUploadResponse.of(
+                rows.size(),
+                processedRowCount,
+                processedRowCount,
+                excludedRows
+        );
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_EXCEL_UPLOAD')")
+    public UserAuthorityExcelUploadResponse uploadBusinessUserAuthoritiesExcel(Long businessId, MultipartFile file) {
+        // business 업로드는 path 사업과 엑셀의 사업명이 일치하는 row만 처리한다.
+        NodeBusiness targetBusiness = findBusinessOrThrow(businessId);
+        List<UserAuthorityExcelUploadRow> rows = parseExcelRows(file);
+        List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows = new ArrayList<>();
+        int processedRowCount = 0;
+
+        for (UserAuthorityExcelUploadRow row : rows) {
+            if (!isSameBusinessName(targetBusiness.getName(), row.businessName())) {
+                excludedRows.add(excludedRow(
+                        row,
+                        "BUSINESS_MISMATCH",
+                        "요청 사업과 엑셀 사업명이 일치하지 않습니다."
+                ));
+                continue;
+            }
+            if (tryCreateFromExcelRow(businessId, row, excludedRows)) {
+                processedRowCount++;
+            }
+        }
+
+        userInformationExcelSystemLogUseCase.save(businessId, SystemLogActionTypeCode.EXCEL_UPLOAD);
+        return UserAuthorityExcelUploadResponse.of(
+                rows.size(),
+                processedRowCount,
+                processedRowCount,
+                excludedRows
+        );
+    }
+
+    private UserAuthorityDetailDto createUserAuthorityInternal(Long businessId, CreateUserAuthorityCommand command) {
+        // 입력값 정규화 후 사업/역할 검증을 먼저 수행한다.
         NormalizedRequest normalized = normalizeAndValidate(command);
         NodeBusiness business = findBusinessOrThrow(businessId);
         Role role = validateRoleCode(normalized.roleCode());
@@ -91,11 +168,11 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                     businessId, normalized.userCode(), normalized.roleCode());
         }
 
-        // 기존 system_user가 없으면 IAM 기준으로 LGUser와 system_user 생성
+        // 기존 system_user가 없으면 IAM 기준으로 LGUser와 system_user를 함께 생성한다.
         User user = userQueryPort.findByUserCode(normalized.userCode())
                 .orElseGet(() -> createSystemUserFromIam(normalized.userCode(), normalized.email()));
 
-        // USER_AUTHORITY 생성/재활성화/수정 공통 처리
+        // USER_AUTHORITY는 생성/재활성화/수정을 하나의 upsert 흐름으로 처리한다.
         UpsertUserAuthorityResult upsertResult = upsertUserAuthority(user, business, role, normalized.remarks());
         UserAuthority authority = upsertResult.authority();
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
@@ -109,13 +186,108 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 actionType,
                 result.getUserName(),
                 result.getPositionName(),
-                resolvePositionNameEn(user.getPositionCode()));
+                resolvePositionNameEn(user.getPositionCode())
+        );
 
         if (log.isInfoEnabled()) {
             log.info("===> [UserAuthorityCommandService] create done. businessId={}, userId={}, userCode={}, roleCode={}",
                     businessId, result.getUserId(), normalized.userCode(), role.getCode());
         }
         return result;
+    }
+
+    private List<UserAuthorityExcelUploadRow> parseExcelRows(MultipartFile file) {
+        // 업로드는 전용 parser로 첫 시트의 row 정보를 읽는다.
+        if (file == null || file.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Excel file is required.");
+        }
+        try (var inputStream = file.getInputStream()) {
+            return userAuthorityExcelParser.parse(inputStream);
+        } catch (IOException e) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "Excel file open failed.");
+        }
+    }
+
+    private Map<String, NodeBusiness> buildActiveBusinessMap() {
+        // 활성 사업명은 유니크하다고 보고 exact match용 맵을 구성한다.
+        Map<String, NodeBusiness> result = new LinkedHashMap<>();
+        for (NodeBusiness business : businessCardQueryPort.findActiveBusinessesOrderByName()) {
+            String normalizedName = normalizeBusinessName(business.getName());
+            if (normalizedName != null) {
+                result.putIfAbsent(normalizedName, business);
+            }
+        }
+        return result;
+    }
+
+    private NodeBusiness resolveBusinessForAdminUpload(
+            UserAuthorityExcelUploadRow row,
+            Map<String, NodeBusiness> activeBusinessMap,
+            List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows
+    ) {
+        String businessName = normalizeBusinessName(row.businessName());
+        if (businessName == null) {
+            excludedRows.add(excludedRow(row, "BUSINESS_NAME_REQUIRED", "사업명은 필수입니다."));
+            return null;
+        }
+        NodeBusiness business = activeBusinessMap.get(businessName);
+        if (business == null) {
+            excludedRows.add(excludedRow(row, "BUSINESS_NOT_FOUND", "활성 사업명을 찾을 수 없습니다."));
+            return null;
+        }
+        return business;
+    }
+
+    private boolean tryCreateFromExcelRow(
+            Long businessId,
+            UserAuthorityExcelUploadRow row,
+            List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows
+    ) {
+        // row별 등록은 기존 단건 등록 내부 로직을 그대로 재사용한다.
+        try {
+            createUserAuthorityInternal(
+                    businessId,
+                    new CreateUserAuthorityCommand(row.email(), row.roleCode(), row.remarks())
+            );
+            return true;
+        } catch (CustomApiException e) {
+            excludedRows.add(excludedRow(
+                    row,
+                    e.getErrorCode() != null ? e.getErrorCode().name() : "INVALID_REQUEST",
+                    resolveErrorMessage(e)
+            ));
+            return false;
+        } catch (Exception e) {
+            log.error("===> [UserAuthorityCommandService] excel upload row failed. rowNo={}, businessName={}, email={}",
+                    row.rowNo(), row.businessName(), row.email(), e);
+            excludedRows.add(excludedRow(row, "UNEXPECTED_ERROR", "등록 처리 중 오류가 발생했습니다."));
+            return false;
+        }
+    }
+
+    private UserAuthorityExcelUploadResponse.ExcludedRow excludedRow(
+            UserAuthorityExcelUploadRow row,
+            String reasonCode,
+            String reasonMessage
+    ) {
+        return UserAuthorityExcelUploadResponse.ExcludedRow.of(
+                row.rowNo(),
+                row.businessName(),
+                row.email(),
+                row.roleCode(),
+                reasonCode,
+                reasonMessage
+        );
+    }
+
+    private String resolveErrorMessage(CustomApiException e) {
+        if (e.getMessage() != null && !e.getMessage().isBlank()) {
+            return e.getMessage();
+        }
+        if (e.getErrorCode() != null) {
+            return e.getErrorCode().getValue();
+        }
+        return "등록 처리 중 오류가 발생했습니다.";
     }
 
     private NormalizedRequest normalizeAndValidate(CreateUserAuthorityCommand command) {
@@ -164,7 +336,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     }
 
     private User createSystemUserFromIam(String userCode, String email) {
-        // 최신 IAM 사용자/조직 정보를 기준으로 LGUser와 system_user 생성
+        // 최신 IAM 사용자/조직 정보를 기준으로 LGUser와 system_user를 생성한다.
         IamUser iamUser = iamUserQueryPort.findLatestBySsoId(userCode)
                 .orElseThrow(() -> {
                     log.warn("===> [UserAuthorityCommandService] IAM user not found. userCode={}", userCode);
@@ -186,16 +358,19 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 organization.getOrganizationName(),
                 organization.getOrganizationNameEng(),
                 now,
-                actorId);
+                actorId
+        );
         LegalEntity legalEntity = findOrSyncLegalEntity(
                 organization.getSubsidiary(),
                 now,
-                actorId);
+                actorId
+        );
         Position position = findOrSyncPosition(
                 iamUser.getDisplayTitleKr(),
                 iamUser.getDisplayTitleEn(),
                 now,
-                actorId);
+                actorId
+        );
 
         LGUser lgUser = new LGUser();
         lgUser.setSystemCode(SYSTEM_CODE);
@@ -238,8 +413,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     }
 
     private UpsertUserAuthorityResult upsertUserAuthority(User user, NodeBusiness business, Role role, String remarks) {
-        // userCode + businessCode 기준으로 USER_AUTHORITY upsert 처리
-        // 없으면 생성하고, 있으면 역할/비고/활성값을 갱신한다.
+        // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
         List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
                 user.getUserCode(), business.getCode());
 
@@ -303,8 +477,13 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 authority.getLastUpdateDate());
     }
 
-    private Department findOrSyncDepartment(String departmentName, String departmentNameEn,
-                                            LocalDateTime now, String actorId) {
+    private Department findOrSyncDepartment(
+            String departmentName,
+            String departmentNameEn,
+            LocalDateTime now,
+            String actorId
+    ) {
+        // department는 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
         String normalizedName = trimToNull(departmentName);
         if (normalizedName == null) {
             log.warn("===> [UserAuthorityCommandService] department name is blank.");
@@ -339,8 +518,12 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         return departmentCommandPort.save(department);
     }
 
-    private LegalEntity findOrSyncLegalEntity(String legalEntityName,
-                                              LocalDateTime now, String actorId) {
+    private LegalEntity findOrSyncLegalEntity(
+            String legalEntityName,
+            LocalDateTime now,
+            String actorId
+    ) {
+        // legal entity는 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
         String normalizedName = trimToNull(legalEntityName);
         if (normalizedName == null) {
             log.warn("===> [UserAuthorityCommandService] legal entity name is blank.");
@@ -375,8 +558,13 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         return legalEntityCommandPort.save(legalEntity);
     }
 
-    private Position findOrSyncPosition(String positionName, String positionNameEn,
-                                        LocalDateTime now, String actorId) {
+    private Position findOrSyncPosition(
+            String positionName,
+            String positionNameEn,
+            LocalDateTime now,
+            String actorId
+    ) {
+        // position은 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
         String normalizedName = trimToNull(positionName);
         if (normalizedName == null) {
             log.warn("===> [UserAuthorityCommandService] position name is blank.");
@@ -494,6 +682,16 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         return String.valueOf(userId);
+    }
+
+    private boolean isSameBusinessName(String left, String right) {
+        String normalizedLeft = normalizeBusinessName(left);
+        String normalizedRight = normalizeBusinessName(right);
+        return normalizedLeft != null && normalizedLeft.equals(normalizedRight);
+    }
+
+    private String normalizeBusinessName(String value) {
+        return trimToNull(value);
     }
 
     private String trimToNull(String value) {
