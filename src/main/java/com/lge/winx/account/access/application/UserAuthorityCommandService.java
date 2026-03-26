@@ -2,6 +2,7 @@ package com.lge.winx.account.access.application;
 
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
+import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
@@ -194,6 +195,96 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                     businessId, result.getUserId(), normalized.userCode(), role.getCode());
         }
         return result;
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_EDIT')")
+    public UserAuthorityDetailDto updateUserAuthority(Long businessId, Long userId, UpdateUserAuthorityCommand command) {
+        NodeBusiness business = findBusinessOrThrow(businessId);
+        User user = userQueryPort.findById(userId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 정보를 찾을 수 없습니다."));
+
+        Role role = validateRoleCode(command.roleCode());
+        String remarks = trimToNull(command.remarks());
+
+        List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+                user.getUserCode(), business.getCode());
+
+        if (authorities.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
+        }
+        if (authorities.size() > 1) {
+            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
+                    user.getUserCode(), business.getCode(), authorities.size());
+            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
+        }
+
+        UserAuthority authority = authorities.get(0);
+        String responsibilityCode = business.getCode() + role.getCode();
+
+        authority.setResponsibilityCode(responsibilityCode);
+        authority.setRemarks(remarks);
+        authority.setUseFlag(FLAG_Y);
+        authority.setApigwTransferFlag(FLAG_N);
+        authority.setLastUpdateDate(AppClock.nowDateTime());
+        authority.setLastUpdatedByCode(resolveActorId());
+
+        userAuthorityCommandPort.save(authority);
+
+        UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
+
+        userInformationCrudSystemLogUseCase.save(
+                businessId,
+                SystemLogActionTypeCode.UPDATE,
+                result.getUserName(),
+                result.getPositionName(),
+                resolvePositionNameEn(user.getPositionCode())
+        );
+
+        log.info("===> [UserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}",
+                businessId, userId, role.getCode());
+
+        return result;
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_EDIT')")
+    public void deleteUserAuthority(Long businessId, Long userId) {
+        NodeBusiness business = findBusinessOrThrow(businessId);
+        User user = userQueryPort.findById(userId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 정보를 찾을 수 없습니다."));
+
+        List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+                user.getUserCode(), business.getCode());
+
+        if (authorities.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
+        }
+        if (authorities.size() > 1) {
+            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
+                    user.getUserCode(), business.getCode(), authorities.size());
+            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
+        }
+
+        UserAuthority authority = authorities.get(0);
+
+        authority.setUseFlag(FLAG_N);
+        authority.setApigwTransferFlag(FLAG_N);
+        authority.setLastUpdateDate(AppClock.nowDateTime());
+        authority.setLastUpdatedByCode(resolveActorId());
+
+        userAuthorityCommandPort.save(authority);
+
+        userInformationCrudSystemLogUseCase.save(
+                businessId,
+                SystemLogActionTypeCode.DELETE,
+                user.getName(),
+                resolvePositionName(user.getPositionCode()),
+                resolvePositionNameEn(user.getPositionCode())
+        );
+
+        log.info("===> [UserAuthorityCommandService] delete done. businessId={}, userId={}",
+                businessId, userId);
     }
 
     private List<UserAuthorityExcelUploadRow> parseExcelRows(MultipartFile file) {

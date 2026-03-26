@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
+import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
@@ -454,6 +455,86 @@ class UserAuthorityCommandServiceTest {
         assertThat(response.getProcessedRowCount()).isEqualTo(2);
         assertThat(response.getExcludedRowCount()).isEqualTo(0);
         verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
+    }
+
+    @Test
+    @DisplayName("updateUserAuthority 정상 동작: 역할과 비고를 수정하고 시스템 로그를 남긴다")
+    void updateUserAuthority_updatesRoleAndRemarksAndWritesSystemLog() {
+        // Given
+        mockCurrentUser();
+        Long businessId = 1L;
+        Long userId = 101L;
+        UpdateUserAuthorityCommand command = new UpdateUserAuthorityCommand("02", "updated remark");
+        NodeBusiness business = createBusiness(businessId, "B001", "Business A");
+        User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
+        UserAuthority authority = new UserAuthority();
+        authority.setSystemCode("WINX");
+        authority.setUserCode("user1");
+        authority.setResponsibilityOptionCode("B001");
+        authority.setResponsibilityCode("B00105");
+
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of(authority));
+        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
+                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
+        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+
+        // When
+        UserAuthorityDetailDto result = userAuthorityCommandService.updateUserAuthority(businessId, userId, command);
+
+        // Then
+        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        verify(userAuthorityCommandPort).save(authorityCaptor.capture());
+        UserAuthority savedAuthority = authorityCaptor.getValue();
+        assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
+        assertThat(savedAuthority.getRemarks()).isEqualTo("updated remark");
+        assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
+        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
+        assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
+        assertThat(result.getRoleCode()).isEqualTo("02");
+        assertThat(result.getRemarks()).isEqualTo("updated remark");
+        verify(userInformationCrudSystemLogUseCase)
+                .save(1L, SystemLogActionTypeCode.UPDATE, "User One", "Manager", "Manager");
+    }
+
+    @Test
+    @DisplayName("deleteUserAuthority 정상 동작: useFlag를 N으로 변경하고 시스템 로그를 남긴다")
+    void deleteUserAuthority_updatesUseFlagAndWritesSystemLog() {
+        // Given
+        mockCurrentUser();
+        Long businessId = 1L;
+        Long userId = 101L;
+        NodeBusiness business = createBusiness(businessId, "B001", "Business A");
+        User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
+        UserAuthority authority = new UserAuthority();
+        authority.setSystemCode("WINX");
+        authority.setUserCode("user1");
+        authority.setResponsibilityOptionCode("B001");
+        authority.setUseFlag("Y");
+
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of(authority));
+        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+
+        // When
+        userAuthorityCommandService.deleteUserAuthority(businessId, userId);
+
+        // Then
+        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        verify(userAuthorityCommandPort).save(authorityCaptor.capture());
+        UserAuthority savedAuthority = authorityCaptor.getValue();
+        assertThat(savedAuthority.getUseFlag()).isEqualTo("N");
+        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
+        assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
+        verify(userInformationCrudSystemLogUseCase)
+                .save(1L, SystemLogActionTypeCode.DELETE, "User One", "Manager", "Manager");
     }
 
     @Test
