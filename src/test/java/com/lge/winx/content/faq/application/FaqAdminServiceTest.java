@@ -7,8 +7,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.syslog.application.port.FaqSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.content.faq.api.dto.CreateFaqCategoryRequest;
@@ -41,9 +39,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 class FaqAdminServiceTest {
 
     @Mock
-    private UserExistenceUseCase userExistenceUseCase;
-
-    @Mock
     private FaqCategoryQueryPort faqCategoryQueryPort;
 
     @Mock
@@ -70,7 +65,7 @@ class FaqAdminServiceTest {
     @DisplayName("FAQ 카테고리 등록 시 중복 이름이면 예외를 던진다")
     void createCategory_throwsExceptionWhenCategoryNameIsDuplicated() {
         // Given
-        mockAdminUser();
+        mockCurrentUser();
         CreateFaqCategoryRequest request = new CreateFaqCategoryRequest();
         request.setName("계정");
         when(faqCategoryQueryPort.existsByName("계정")).thenReturn(true);
@@ -87,7 +82,7 @@ class FaqAdminServiceTest {
     @DisplayName("FAQ 등록 시 신규 FAQ를 저장하고 생성 로그를 남긴다")
     void createFaq_savesFaqAndWritesCreateLog() throws Exception {
         // Given
-        mockAdminUser();
+        mockCurrentUser();
         CreateFaqRequest request = new CreateFaqRequest();
         request.setFaqCategoryCode("C0001");
         request.setQuestion("  비밀번호를 변경하려면?  ");
@@ -116,7 +111,7 @@ class FaqAdminServiceTest {
     @DisplayName("FAQ 수정 시 FAQ 내용을 갱신하고 수정 로그를 남긴다")
     void updateFaq_updatesFaqAndWritesUpdateLog() {
         // Given
-        mockAdminUser();
+        mockCurrentUser();
         Faq faq = Faq.create("C0001", "기존 질문", "기존 답변", "100", LocalDateTime.now());
         UpdateFaqRequest request = new UpdateFaqRequest();
         request.setFaqCategoryCode("C0002");
@@ -141,7 +136,7 @@ class FaqAdminServiceTest {
     @DisplayName("FAQ 카테고리 삭제 시 하위 FAQ 삭제 로그를 남긴다")
     void deleteCategory_deletesCategoryAndWritesDeleteLogsForChildFaqs() {
         // Given
-        mockAdminUser();
+        mockCurrentUser();
         FaqCategory category = FaqCategory.create("C0001", "계정", "100", LocalDateTime.now());
         Faq faq1 = Faq.create("C0001", "질문1", "답변1", "100", LocalDateTime.now());
         Faq faq2 = Faq.create("C0001", "질문2", "답변2", "100", LocalDateTime.now());
@@ -157,12 +152,8 @@ class FaqAdminServiceTest {
         verify(faqSystemLogUseCase).save(SystemLogActionTypeCode.DELETE, "질문2");
     }
 
-    private void mockAdminUser() {
+    private void mockCurrentUser() {
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken("100", "N/A"));
-        User user = new User();
-        user.setId(100L);
-        user.setIsAdmin(true);
-        when(userExistenceUseCase.findById(100L)).thenReturn(Optional.of(user));
     }
 }

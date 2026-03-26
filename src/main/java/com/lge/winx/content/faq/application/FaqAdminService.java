@@ -1,6 +1,5 @@
 package com.lge.winx.content.faq.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.syslog.application.port.FaqSystemLogUseCase;
@@ -26,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +39,6 @@ public class FaqAdminService implements FaqAdminUseCase {
     private static final int QUESTION_MAX_LENGTH = 500;
     private static final int ANSWER_MAX_LENGTH = 5000;
 
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
     private final FaqCategoryQueryPort faqCategoryQueryPort;
     private final FaqCategoryCommandPort faqCategoryCommandPort;
@@ -49,8 +48,9 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public FaqCategoryCommandResponse createCategory(CreateFaqCategoryRequest request) {
-        Long userId = validateAdminAndGetUserId();
+        Long userId = getCurrentUserIdOrThrow();
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = String.valueOf(userId);
         String normalizedName = normalizeAndValidateCategoryName(request.getName());
@@ -69,8 +69,9 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public FaqCategoryCommandResponse updateCategory(String categoryCode, UpdateFaqCategoryRequest request) {
-        Long userId = validateAdminAndGetUserId();
+        Long userId = getCurrentUserIdOrThrow();
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = String.valueOf(userId);
         String normalizedName = normalizeAndValidateCategoryName(request.getName());
@@ -98,9 +99,8 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public void deleteCategory(String categoryCode) {
-        validateAdminAndGetUserId();
-
         FaqCategory category = faqCategoryQueryPort.findById(categoryCode)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.FAQ_CATEGORY_NOT_FOUND));
 
@@ -113,8 +113,9 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public FaqCommandResponse createFaq(CreateFaqRequest request) {
-        Long userId = validateAdminAndGetUserId();
+        Long userId = getCurrentUserIdOrThrow();
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = String.valueOf(userId);
         String categoryCode = validateCategoryCode(request.getFaqCategoryCode());
@@ -135,8 +136,9 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public FaqCommandResponse updateFaq(Long faqId, UpdateFaqRequest request) {
-        Long userId = validateAdminAndGetUserId();
+        Long userId = getCurrentUserIdOrThrow();
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = String.valueOf(userId);
         Faq faq = faqQueryPort.findById(faqId)
@@ -160,9 +162,8 @@ public class FaqAdminService implements FaqAdminUseCase {
 
     @Transactional
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public void deleteFaq(Long faqId) {
-        validateAdminAndGetUserId();
-
         Faq faq = faqQueryPort.findById(faqId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.FAQ_NOT_FOUND));
 
@@ -245,18 +246,11 @@ public class FaqAdminService implements FaqAdminUseCase {
         }
     }
 
-    private Long validateAdminAndGetUserId() {
+    private Long getCurrentUserIdOrThrow() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
-
-        User user = userExistenceUseCase.findById(userId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.FAQ_ADMIN_USER_NOT_FOUND));
-        if (!userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
-        }
-
         return userId;
     }
 }

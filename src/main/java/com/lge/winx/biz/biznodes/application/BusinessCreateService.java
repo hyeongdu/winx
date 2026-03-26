@@ -1,10 +1,7 @@
 package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
 import com.lge.winx.biz.biznodes.api.dto.BusinessCreateResponse;
@@ -25,6 +22,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -38,22 +36,16 @@ public class BusinessCreateService implements BusinessCreateUseCase {
 
     private final BusinessCreatePort businessCreatePort;
     private final AuthorityCommandUseCase authorityCommandUseCase;
-    private final UserBusinessQueryUseCase userBusinessQueryUseCase;
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-    private final UserExistenceUseCase userExistenceUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final BusinessCardCreateSystemLogUseCase businessCardCreateSystemLogUseCase;
 
     @Override
+    @PreAuthorize("@authzService.isSystemAdmin()")
     public BusinessCreateResponse create(BusinessCreateCommand command, MultipartFile image) {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
-
-        User user = userExistenceUseCase.findById(userId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND));
-        validateCreatePermission(userId);
 
         String normalizedBusinessName = normalize(command.businessName());
         if (normalizedBusinessName.isBlank()) {
@@ -94,12 +86,6 @@ public class BusinessCreateService implements BusinessCreateUseCase {
                 savedBusiness.getIsHidden(),
                 fileUrl,
                 savedBusiness.getRegDtm());
-    }
-
-    private void validateCreatePermission(Long userId) {
-        if (!userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
-        }
     }
 
     private void createTempPath(Long businessId, String actorId, LocalDateTime now) {

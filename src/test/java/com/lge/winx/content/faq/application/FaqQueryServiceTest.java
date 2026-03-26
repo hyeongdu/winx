@@ -72,10 +72,10 @@ class FaqQueryServiceTest {
 
         // Then
         assertThat(result.getCategories()).hasSize(2);
-        assertThat(result.getCategories().get(0).getCode()).isEqualTo("C0001");
-        assertThat(result.getCategories().get(0).getName()).isEqualTo("계정");
-        assertThat(result.getCategories().get(1).getCode()).isEqualTo("C0002");
-        assertThat(result.getCategories().get(1).getName()).isEqualTo("리포트");
+        assertThat(result.getCategories().get(0).getCategoryCode()).isEqualTo("C0001");
+        assertThat(result.getCategories().get(0).getCategoryName()).isEqualTo("계정");
+        assertThat(result.getCategories().get(1).getCategoryCode()).isEqualTo("C0002");
+        assertThat(result.getCategories().get(1).getCategoryName()).isEqualTo("리포트");
         verify(faqCategoryQueryPort).findAllOrdered();
     }
 
