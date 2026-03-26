@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryIL1Request;
@@ -9,15 +10,15 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeS
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateSnapshot;
-import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureIL1TemporarySaveHistoryLogUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveChangeFlags;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveHistoryLogCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialPlanUpdateUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureUnifiedLogUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;
@@ -70,15 +71,16 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasurePotentialPlanCommandPort measurePotentialPlanCommandPort;
     private final ProcessTemporarySaveSystemLogUseCase processTemporarySaveSystemLogUseCase;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
     private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
-    private final MeasureIL1TemporarySaveHistoryLogUseCase measureIL1TemporarySaveHistoryLogUseCase;
+    private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
         // 수정자 ID
         String regId = ContextInfoUtil.getContextMemberNoToString();
+        log.info("saveTemporary start: measureId={}, requesterId={}", request.getMeasureId(), regId);
         // measure 존재 여부 조회, 없으면 예외
         NodeMeasure measure = getMeasureOrThrow(request.getMeasureId());
         // 레벨별 접근 권한 검증(IL1=measureOwner 또는 PMO/Admin, IL2 이상=PMO/Admin만)
@@ -87,15 +89,17 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         validateNotIL0(measure);
 
         // IL2를 기점으로 분기: IL1 플로우 vs IL2 이상 플로우 (IL0은 위 validateNotIL0에서 이미 차단됨)
-        boolean isIL2OrAbove = !MeasureLevelCode.IL1.getCode().equals(measure.getMeasureLevelCode());
-        if (isIL2OrAbove) {
-            return executeForIL2OrAbove(request, measure, regId);
-        }
-        return executeForIL1(request, measure, regId);
+        MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
+        log.info("saveTemporary level routing: measureId={}, levelCode={}", measure.getId(), levelCode);
+        return switch (levelCode) {
+            case IL1 -> executeForIL1(request, measure, regId);
+            default -> executeForIL2OrAbove(request, measure, regId);
+        };
     }
 
     /** IL1 전용: 필수값 검증 없음. 공통 저장만 수행, SysLog 미저장. */
     private Long executeForIL1(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
+        log.info("executeForIL1: measureId={}, requesterId={}", measure.getId(), regId);
         // 공통: IL1 스키마 update + task plan + potential plan 저장
         applyCommonTemporarySave(request, measure.getId(), regId);
         return measure.getId();
@@ -103,6 +107,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
     /** IL2 이상 전용: 전체 필수값 검증. 공통 저장 후 Process(02) 임시저장 SysLog(DETAILING_PLAN) 저장. measure 필드 변경 시 이력 UseCase 호출. */
     private Long executeForIL2OrAbove(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
+        log.info("executeForIL2OrAbove start: measureId={}, levelCode={}, requesterId={}",
+                measure.getId(), measure.getMeasureLevelCode(), regId);
         // IL2+ 호출 시 요청 필드 전체 필수(customized, frequency, account, description, assumption, taskPlanList, potentialPlanList)
         validateAllDataRequiredForIL1(request);
         String toCurrencyCode = resolveCurrencyCode(request.getCurrency());
@@ -117,13 +123,16 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 measurePotentialPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
                         ? measurePotentialPlanQueryPort.findByNodeMeasureId(measure.getId())
                         : Collections.emptyList();
+        log.info("executeForIL2OrAbove snapshots: measureId={}, taskPlanBeforeCount={}, potentialPlanBeforeCount={}",
+                measure.getId(), existingPlansBeforeSave.size(), existingPotentialPlansBeforeSave.size());
 
         // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
         applyCommonTemporarySave(request, measure.getId(), regId);
 
-        // MEASURE - UPDATE[ACT/FC]  연동
+        // MEASURE - UPDATE[ACT/FC] 연동
         // frequency/customized/description/assumption 4개 필드 변경 시에만 이력·로그 UseCase 호출
-        recordTemporarySaveHistoryLogIfNeeded(measure, request, regId, changeFlags);
+        boolean isVersionManaged = resolveVersionManagedForTemporarySave(measure, changeFlags);
+        recordTemporarySaveHistoryLogIfNeeded(measure, request, regId, changeFlags, isVersionManaged);
 
         // TASK - UPDATE[ACT/FC] 연동: 수정·추가 건만 Map<taskPlanId, prev/current>로 UseCase 호출 (action·startDate·endDate 변경 건만)
         updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList(), existingPlansBeforeSave);
@@ -133,8 +142,9 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         updatePotentialPlansForIL2(measure.getId(), fromCurrencyCode, toCurrencyCode,
                 request.getPotentialPlanList(), existingPotentialPlansBeforeSave);
 
-        // IL2 이상일 때만 Process(02) 임시저장 SysLog 저장(detail=DETAILING_PLAN)
+        // IL2 이상일 때만 Process(02) 임시저장 시스템로그 저장(detail=DETAILING_PLAN)
         saveTemporarySaveSysLogIfNeeded(measure.getMeasureLevelCode(), measure.getNodeBusinessId(), measure.getId());
+        log.info("executeForIL2OrAbove done: measureId={}", measure.getId());
         return measure.getId();
     }
 
@@ -162,6 +172,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         if (changes.isEmpty()) {
             return;
         }
+        log.info("updateTaskPlanDatesForIL2: measureId={}, changeCount={}", measureId, changes.size());
         taskPlanDateUpdateUseCase.updateTaskPlanDate(measureId, changes);
     }
 
@@ -195,12 +206,10 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 MeasureTaskPlan prevPlan = existingById.get(taskPlanId);
                 TaskPlanDateSnapshot prev = snapshotFromPlan(prevPlan);
                 TaskPlanDateSnapshot current = snapshotFromRequest(item, taskPlanId);
-                if (isActionOrDatesChanged(prev, current)) {
-                    TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
-                    dto.setPrev(prev);
-                    dto.setCurrent(current);
-                    result.put(taskPlanId, dto);
-                }
+                TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
+                dto.setPrev(prev);
+                dto.setCurrent(current);
+                result.put(taskPlanId, dto);
             } else {
                 MeasureTaskPlan newPlan = findAndRemoveNewPlanByTrackingId(newPlans, item.getTrackingId());
                 if (newPlan != null) {
@@ -234,12 +243,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return s;
     }
 
-    private boolean isActionOrDatesChanged(TaskPlanDateSnapshot prev, TaskPlanDateSnapshot current) {
-        return !Objects.equals(prev.getAction(), current.getAction())
-                || !Objects.equals(prev.getStartDate(), current.getStartDate())
-                || !Objects.equals(prev.getEndDate(), current.getEndDate());
-    }
-
     private MeasureTaskPlan findAndRemoveNewPlanByTrackingId(List<MeasureTaskPlan> newPlans, Integer trackingId) {
         for (int i = 0; i < newPlans.size(); i++) {
             if (Objects.equals(newPlans.get(i).getTrackingId(), trackingId)) {
@@ -260,6 +263,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         if (changes.isEmpty()) {
             return;
         }
+        log.info("updatePotentialPlansForIL2: measureId={}, fromCurrencyCode={}, toCurrencyCode={}, changeCount={}",
+                measureId, fromCurrencyCode, toCurrencyCode, changes.size());
         PotentialPlanUpdateCommand command = new PotentialPlanUpdateCommand();
         command.setMeasureId(measureId);
         command.setFromCurrencyCode(fromCurrencyCode);
@@ -296,13 +301,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             if (isModified) {
                 MeasurePotentialPlan prevPlan = existingById.get(potentialPlanId);
                 PotentialPlanChangeSnapshot prev = snapshotFromPotentialPlan(prevPlan);
-                PotentialPlanChangeSnapshot current = snapshotFromPotentialRequest(item, potentialPlanId, false);
-                if (isAccountCodeOrNameChanged(prev, current)) {
-                    PotentialPlanChangeDto dto = new PotentialPlanChangeDto();
-                    dto.setPrev(prev);
-                    dto.setCurrent(current);
-                    result.put(potentialPlanId, dto);
-                }
+                PotentialPlanChangeSnapshot current = snapshotFromPotentialRequest(item, potentialPlanId, true);
+                PotentialPlanChangeDto dto = new PotentialPlanChangeDto();
+                dto.setPrev(prev);
+                dto.setCurrent(current);
+                result.put(potentialPlanId, dto);
             } else {
                 MeasurePotentialPlan newPlan = findAndRemoveNewPotentialPlanByAccount(newPlans, item.getAccountCode(), item.getAccountName());
                 if (newPlan != null) {
@@ -336,11 +339,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return s;
     }
 
-    private boolean isAccountCodeOrNameChanged(PotentialPlanChangeSnapshot prev, PotentialPlanChangeSnapshot current) {
-        return !Objects.equals(prev.getAccountCode(), current.getAccountCode())
-                || !Objects.equals(prev.getAccountName(), current.getAccountName());
-    }
-
     /** accountCode로 매칭. accountName이 null이면 accountCode만 보고, null이 아니면 accountCode+accountName 둘 다 일치할 때만 매칭. */
     private MeasurePotentialPlan findAndRemoveNewPotentialPlanByAccount(List<MeasurePotentialPlan> newPlans,
             String accountCode, String accountName) {
@@ -359,17 +357,52 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
     /** frequency/customized/description/assumption 4개 필드 중 변경된 경우에만 이력·로그 UseCase 호출 */
     private void recordTemporarySaveHistoryLogIfNeeded(NodeMeasure measure, SaveNodeMeasureTemporaryIL1Request request,
-            String regId, MeasureTemporarySaveChangeFlags changeFlags) {
+            String regId, MeasureTemporarySaveChangeFlags changeFlags, boolean isVersionManaged) {
+        /** frequency, customized, measure description, Assumption of Measure 4개 중 하나라도 변경되었는지 */
         if (!changeFlags.isAnyOfFourFieldsForHistoryChanged()) {
+            log.info("recordTemporarySaveHistoryLogIfNeeded skipped: measureId={}", measure.getId());
             return;
         }
+        log.info("recordTemporarySaveHistoryLogIfNeeded: measureId={}, isVersionManaged={}, changedFrequency={}, changedCustomized={}, changedDescription={}, changedAssumption={}",
+                measure.getId(),
+                isVersionManaged,
+                changeFlags.isChangedFrequency(),
+                changeFlags.isChangedCustomized(),
+                changeFlags.isChangedDescription(),
+                changeFlags.isChangedAssumption());
+
         MeasureTemporarySaveHistoryLogCommand historyLogCommand = buildTemporarySaveHistoryLogCommand(
                 measure.getId(), measure.getNodeBusinessId(), measure.getMeasureLevelCode(), regId,
                 request.getMeasureFrequencyCode(), request.getMeasureCustomizedCode(), request.getDescription(),
                 request.getAssumptionOfMeasure(),
                 changeFlags.isChangedFrequency(), changeFlags.isChangedCustomized(), changeFlags.isChangedDescription(),
                 changeFlags.isChangedAssumption());
-        measureIL1TemporarySaveHistoryLogUseCase.recordTemporarySaveChange(historyLogCommand);
+
+        NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper
+                .fromIL1TemporarySave(measure, historyLogCommand);
+
+        if (isVersionManaged) {
+            measureUnifiedLogUseCase.updateMeasureInfoLogWithVersion(
+                    measure.getId(),
+                    historyCommand,
+                    regId);
+            return;
+        }
+
+        measureUnifiedLogUseCase.updateMeasureInfoLogWithoutVersion(
+                measure.getId(),
+                historyCommand,
+                regId);
+    }
+
+    /**
+     * IL2+ 이고 version 트리거 4개 필드 변경이 있을 때만 version 관리 경로를 사용한다.
+     */
+    private boolean resolveVersionManagedForTemporarySave(NodeMeasure measure, MeasureTemporarySaveChangeFlags changeFlags) {
+        boolean isIL2OrAbove = measure != null
+                && measure.getMeasureLevelCode() != null
+                && measure.getMeasureLevelCode().compareTo(MeasureLevelCode.IL2.getCode()) >= 0;
+        return isIL2OrAbove && changeFlags != null && changeFlags.isAnyOfFourFieldsForHistoryChanged();
     }
 
     /** IL2 임시저장 이력·로그용 Command 생성 (4개 필드 적용값 + 변경 플래그) */
@@ -399,10 +432,22 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
      * 공통 임시저장 처리: IL1 measure 컬럼 update → task plan 삭제/수정/추가 → potential plan(및 detail) 삭제/수정/추가.
      */
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
+        log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
+        // TASK 목록 trackingId 중복 검증(같은 measure 내 중복 불가)
         validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
+        // 1) MEASURE 임시저장 컬럼 업데이트
+        applyMeasureTemporarySave(request, measureId, regId);
+        // 2) TASK 계획 저장(기존 있으면 diff 저장, 없으면 일괄 insert)
+        applyTaskTemporarySave(request, measureId, regId);
+        // 3) POTENTIAL 계획/상세 저장(기존 있으면 diff 저장, 없으면 일괄 insert)
+        applyPotentialTemporarySave(request, measureId, regId);
+        log.info("applyCommonTemporarySave done: measureId={}", measureId);
+    }
+
+    /** MEASURE 임시저장: IL1 스키마 기준 measure 컬럼 업데이트 */
+    private void applyMeasureTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
         // 통화 코드: 미입력 시 KRW
         String currencyCode = resolveCurrencyCode(request.getCurrency());
-        // IL1 스키마 기준 임시저장 컬럼 update
         nodeMeasureCommandPort.updateTemporaryForIL1(
                 measureId,
                 request.getMeasureCustomizedCode(),
@@ -413,22 +458,26 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 currencyCode,
                 regId
         );
+    }
 
-        // task plan: 기존 있으면 삭제/수정/추가, 없으면 일괄 insert
+    /** TASK 임시저장: 기존 유무에 따라 diff 저장 또는 일괄 insert */
+    private void applyTaskTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
         List<TaskPlanSaveCommand> taskCommands = toTaskPlanSaveCommands(request.getTaskPlanList());
         if (measureTaskPlanCommandPort.hasAnyByNodeMeasureId(measureId)) {
             saveTaskPlans(measureId, taskCommands, regId);
-        } else {
-            measureTaskPlanCommandPort.insertAll(measureId, taskCommands, regId);
+            return;
         }
+        measureTaskPlanCommandPort.insertAll(measureId, taskCommands, regId);
+    }
 
-        // potential plan(및 detail): 기존 있으면 삭제/수정/추가, 없으면 일괄 insert
+    /** POTENTIAL 임시저장: 기존 유무에 따라 diff 저장 또는 일괄 insert */
+    private void applyPotentialTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
         List<PotentialPlanSaveCommand> potentialCommands = toPotentialPlanSaveCommands(request.getPotentialPlanList());
         if (measurePotentialPlanCommandPort.hasAnyByNodeMeasureId(measureId)) {
             savePotentialPlans(measureId, potentialCommands, regId);
-        } else {
-            measurePotentialPlanCommandPort.insertAll(measureId, potentialCommands, regId);
+            return;
         }
+        measurePotentialPlanCommandPort.insertAll(measureId, potentialCommands, regId);
     }
 
     /**
@@ -494,14 +543,10 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             return;
         }
         // IL2 이상(또는 IL1이더라도 owner가 아닌 경우): PMO/Admin만 통과
-        if (currentUserId != null && measure.getNodeBusinessId() != null) {
-            boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
-                    .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                    .isPresent();
-            if (isPmoOrAdmin) {
-                log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
-                return;
-            }
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(currentUserId, measure.getNodeBusinessId());
+        if (isPmoOrAdmin) {
+            log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
+            return;
         }
         log.warn(
                 "validateTemporarySavePermissionByLevel unauthorized. isIL1={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",

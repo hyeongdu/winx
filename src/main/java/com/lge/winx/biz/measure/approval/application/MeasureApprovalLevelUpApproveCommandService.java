@@ -15,7 +15,7 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommand
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelUpRequestUseCase;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
-import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprover;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLevelApproval;

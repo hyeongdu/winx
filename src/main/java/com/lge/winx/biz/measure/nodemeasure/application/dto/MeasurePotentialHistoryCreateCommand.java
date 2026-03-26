@@ -12,10 +12,13 @@ import lombok.Getter;
 @Builder
 public class MeasurePotentialHistoryCreateCommand {
     private final Long measurePotentialId;
+    private final Long nodeMeasureId;
     private final String measureAccountCode;
     private final String measureAccountName;
-    private final Integer trackingId;
     private final int version;
+    private final boolean isChanged;
+    private final boolean isChangedMeasureAccountCode;
+    private final boolean isChangedMeasureAccountName;
     private final String regId;
     private final LocalDateTime regDtm;
 
@@ -117,10 +120,13 @@ public class MeasurePotentialHistoryCreateCommand {
 
         return MeasurePotentialHistoryCreateCommand.builder()
                 .measurePotentialId(originalPotential.getId())
+                .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
-                .trackingId(originalPotential.getTrackingId())
                 .version(version)
+                .isChanged(false)
+                .isChangedMeasureAccountCode(false)
+                .isChangedMeasureAccountName(false)
                 .regId(regId)
                 .regDtm(regDtm)
                 .detail(detailCommand)
@@ -192,10 +198,13 @@ public class MeasurePotentialHistoryCreateCommand {
 
         return MeasurePotentialHistoryCreateCommand.builder()
                 .measurePotentialId(originalPotential.getId())
+                .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
-                .trackingId(originalPotential.getTrackingId())
                 .version(version)
+                .isChanged(false)
+                .isChangedMeasureAccountCode(false)
+                .isChangedMeasureAccountName(false)
                 .regId(regId)
                 .regDtm(regDtm)
                 .detail(detailCommand)

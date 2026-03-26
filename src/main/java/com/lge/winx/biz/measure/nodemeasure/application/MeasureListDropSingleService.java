@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListDropSingleUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -55,7 +55,8 @@ public class MeasureListDropSingleService implements MeasureListDropSingleUseCas
                 measure.getMeasureLevelCode(),
                 ComMeasureLogTargetCode.MEASURE.getCode(),
                 ComMeasureLogTypeCode.MEASURE_CHANGE_STATUS.getCode(),
-                historyId);
+                historyId,
+                historyCommand.getVersion());
 
         // 4. system_log (Measure List 07)
         measureListDropSystemLogUseCase.save(measure.getId(), measure.getNodeBusinessId());

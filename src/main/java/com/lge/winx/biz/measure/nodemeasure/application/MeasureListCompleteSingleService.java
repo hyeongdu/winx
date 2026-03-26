@@ -2,7 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.alarm.application.dto.MeasureEndStatusChangeAlarmNotifyCommand;
 import com.lge.winx.biz.alarm.application.port.MeasureEndStatusChangeAlarmNotifyUseCase;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListCompleteSingleUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -70,7 +70,8 @@ public class MeasureListCompleteSingleService implements MeasureListCompleteSing
                 measure.getMeasureLevelCode(),
                 ComMeasureLogTargetCode.MEASURE.getCode(),
                 ComMeasureLogTypeCode.MEASURE_CHANGE_STATUS.getCode(),
-                historyId);
+                historyId,
+                historyCommand.getVersion());
 
         // 4. system_log (Measure List 07)
         measureListCompleteSystemLogUseCase.save(measure.getId(), measure.getNodeBusinessId());

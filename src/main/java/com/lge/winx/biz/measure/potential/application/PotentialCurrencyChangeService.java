@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.potential.application;
 
-import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.application.component.MeasurePotentialHistoryVersionResolver;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
@@ -20,7 +20,6 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPor
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.ComMeasureLogTypeCode;
-import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -112,15 +111,19 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
             // 8-2. potential history 헤더 저장 (changeTypeCode = UPDATE)
             MeasurePotentialHistoryCreateCommand headerCommand = MeasurePotentialHistoryCreateCommand.builder()
                     .measurePotentialId(potential.getId())
+                    .nodeMeasureId(nodeMeasureId)
                     .measureAccountCode(potential.getMeasureAccountCode())
                     .measureAccountName(potential.getMeasureAccountName())
-                    .trackingId(potential.getTrackingId())
                     .version(version)
+                    .isChanged(false)
+                    .isChangedMeasureAccountCode(false)
+                    .isChangedMeasureAccountName(false)
                     .regId(regId)
                     .regDtm(now)
                     .build();
             MeasurePotentialHistory historyEntity = measurePotentialHistoryMapper.toHistoryEntity(headerCommand);
-            historyEntity.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
+            // TODO: remove legacy potential_change_type_code dependent flow completely.
+            // historyEntity.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
             MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(historyEntity);
 
             // 8-3. detail 단위 루프: 원본 snapshot → 변환값 적용 → save → detail 이력 저장
@@ -143,7 +146,7 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
                 MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = detailCommand.getDetail();
                 if (detailCmd != null) {
                     MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
-                            .toDetailHistoryEntity(savedHistory.getId(), version, detailCmd, regId, now);
+                            .toDetailHistoryEntity(savedHistory.getId(), detailCmd, regId, now);
                     measurePotentialDetailHistoryCommandPort.save(detailHistory);
                 }
             }
@@ -154,7 +157,8 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
                     measure.getMeasureLevelCode(),
                     ComMeasureLogTargetCode.POTENTIAL.getCode(),
                     ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode(),
-                    savedHistory.getId());
+                    savedHistory.getId(),
+                    version);
         }
     }
 

@@ -93,7 +93,8 @@ public class PotentialDetailHistoryItemResponse {
                 .id(entity.getId())
                 .accountName(accountName)
                 .year(entity.getYear())
-                .version(entity.getVersion())
+                // TODO: remove legacy detail_history.version from response contract.
+                .version(null)
                 .amountJan(entity.getAmountJan())
                 .isChangedJan(entity.getIsChangedJan())
                 .amountFeb(entity.getAmountFeb())

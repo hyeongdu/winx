@@ -8,7 +8,7 @@ import static org.mockito.Mockito.when;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalHistoryQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogQueryPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;

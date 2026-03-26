@@ -12,5 +12,7 @@ public interface MeasureTaskHistoryQueryPort {
 
     Optional<Integer> findMaxVersionByMeasureTaskId(Long measureTaskId);
 
+    Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId);
+
     List<MeasureTaskHistory> findByIdIn(List<Long> ids);
 }

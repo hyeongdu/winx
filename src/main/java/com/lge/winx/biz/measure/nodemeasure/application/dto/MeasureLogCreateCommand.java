@@ -13,4 +13,6 @@ public class MeasureLogCreateCommand {
     private String measureLogTargetCode;
     private String measureLogTypeCode;
     private Long refHistoryId;
+    /** measure_log.version — 선택 */
+    private Integer version;
 }

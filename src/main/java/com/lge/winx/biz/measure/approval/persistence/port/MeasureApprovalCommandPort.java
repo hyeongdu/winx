@@ -41,7 +41,7 @@ public interface MeasureApprovalCommandPort {
      * @return measure_approval_history.id
      */
     Long saveApprovalHistoryForRequest(Long measureApprovalId, Long measureApproverId, Long nodeMeasureId,
-            String approvalTypeCode, String approvalLogTypeCode, String comment);
+            String measureLevelCode, String approvalTypeCode, String approvalLogTypeCode, String comment);
 
     /**
      * 승인자 승인 처리 (measure_approver update: status=APPROVED, approved_date, actual_approver_id)

@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.approval.application.component;
 
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
@@ -98,8 +98,9 @@ public class ApprovalHistoryLogRecorder {
             String comment) {
         Long historyId = measureApprovalCommandPort.saveApprovalHistoryForRequest(
                 approvalId, measureApproverId, nodeMeasureId,
+                measureLevelCode,
                 approvalTypeCode, approvalLogTypeCode, comment);
         measureLogCommandPort.save(
-                nodeMeasureId, measureLevelCode, measureLogTargetCode, measureLogTypeCode, historyId);
+                nodeMeasureId, measureLevelCode, measureLogTargetCode, measureLogTypeCode, historyId, null);
     }
 }

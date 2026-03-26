@@ -2,7 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure;
 
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureCommandService;
 import com.lge.winx.biz.measure.nodemeasure.domain.TrackingIdGenerator;
@@ -24,7 +24,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -163,6 +162,6 @@ class NodeMeasureCommandServiceUnitTest {
 
         verify(nodeMeasureCommandPort).save(any(), anyString());
         verify(nodeMeasureHistoryCommandPort).save(any(), anyString());
-        verify(measureLogCommandPort).save(eq(100L), anyString(), anyString(), anyString(), eq(200L));
+        verify(measureLogCommandPort).save(eq(100L), anyString(), anyString(), anyString(), eq(200L), eq(0));
     }
 }

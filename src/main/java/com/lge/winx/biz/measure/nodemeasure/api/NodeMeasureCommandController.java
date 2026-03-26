@@ -42,7 +42,7 @@ public class NodeMeasureCommandController {
     private final MeasureListCompleteUseCase measureListCompleteUseCase;
 
     @PostMapping
-    @Operation(summary = "Measure 생성", description = "")
+    @Operation(summary = "Measure 생성", description = "measure 생성")
     public void create(@RequestBody CreateNodeMeasureRequest request) {
         nodeMeasureCommandUseCase.create(request);
     }

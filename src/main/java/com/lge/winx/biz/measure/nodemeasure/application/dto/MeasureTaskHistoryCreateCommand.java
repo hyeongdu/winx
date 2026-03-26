@@ -1,7 +1,5 @@
 package com.lge.winx.biz.measure.nodemeasure.application.dto;
 
-import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.UpdateTaskPlanDateRequest;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,6 +18,7 @@ import lombok.Getter;
 public class MeasureTaskHistoryCreateCommand {
 
     private final Long measureTaskId;
+    private final Long nodeMeasureId;
     private final int version;
     private final Integer trackingId;
 
@@ -33,10 +32,8 @@ public class MeasureTaskHistoryCreateCommand {
     private final Integer diffEndDay;
     private final String remarks;
 
-    // 변경 구분 코드 (선택 — 초기 등록 등 특수 케이스에서 사용)
-    private final String taskChangeTypeCode;
-
     // 변경 여부 플래그
+    private final boolean isChanged;
     private final boolean isChangedAction;
     private final boolean isChangedTaskStatusCode;
     private final boolean isChangedStartDate;
@@ -56,14 +53,24 @@ public class MeasureTaskHistoryCreateCommand {
      */
     public static MeasureTaskHistoryCreateCommand of(
             MeasureTask originalTask,
-            com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest request,
+            com.lge.winx.biz.measure.measurelog.application.dto.SaveTaskHistoryRequest request,
             int version,
             Integer diffEndDay,
-            String taskChangeTypeCode,
             String regId,
             LocalDateTime regDtm) {
+        boolean changedAction = !Objects.equals(originalTask.getAction(), request.getAction());
+        boolean changedTaskStatusCode = !Objects.equals(originalTask.getTaskStatusCode(), request.getTaskStatusCode());
+        boolean changedStartDate = !Objects.equals(originalTask.getStartDate(), request.getStartDate());
+        boolean changedEndDate = !Objects.equals(originalTask.getEndDate(), request.getEndDate());
+        boolean changedDiffEndDay = !Objects.equals(originalTask.getDiffEndDay(),
+                (diffEndDay != null ? diffEndDay : originalTask.getDiffEndDay()));
+        boolean changedRemarks = !Objects.equals(originalTask.getRemarks(), request.getRemarks());
+        boolean changedPlanStartDate = !Objects.equals(originalTask.getPlanStartDate(), request.getPlanStartDate());
+        boolean changedPlanEndDate = !Objects.equals(originalTask.getPlanEndDate(), request.getPlanEndDate());
+
         return MeasureTaskHistoryCreateCommand.builder()
                 .measureTaskId(originalTask.getId())
+                .nodeMeasureId(originalTask.getNodeMeasureId())
                 .version(version)
                 .trackingId(originalTask.getTrackingId())
                 .action(request.getAction())
@@ -75,16 +82,16 @@ public class MeasureTaskHistoryCreateCommand {
                 .diffEndDay(diffEndDay != null ? diffEndDay : originalTask.getDiffEndDay()) // PlanDate 업데이트 시엔 기존 값 유지할
                                                                                             // 수 있게
                 .remarks(request.getRemarks())
-                .taskChangeTypeCode(taskChangeTypeCode)
-                .isChangedAction(!Objects.equals(originalTask.getAction(), request.getAction()))
-                .isChangedTaskStatusCode(!Objects.equals(originalTask.getTaskStatusCode(), request.getTaskStatusCode()))
-                .isChangedStartDate(!Objects.equals(originalTask.getStartDate(), request.getStartDate()))
-                .isChangedEndDate(!Objects.equals(originalTask.getEndDate(), request.getEndDate()))
-                .isChangedDiffEndDay(!Objects.equals(originalTask.getDiffEndDay(),
-                        (diffEndDay != null ? diffEndDay : originalTask.getDiffEndDay())))
-                .isChangedRemarks(!Objects.equals(originalTask.getRemarks(), request.getRemarks()))
-                .isChangedPlanStartDate(!Objects.equals(originalTask.getPlanStartDate(), request.getPlanStartDate()))
-                .isChangedPlanEndDate(!Objects.equals(originalTask.getPlanEndDate(), request.getPlanEndDate()))
+                .isChanged(changedAction || changedTaskStatusCode || changedStartDate || changedEndDate
+                        || changedDiffEndDay || changedRemarks || changedPlanStartDate || changedPlanEndDate)
+                .isChangedAction(changedAction)
+                .isChangedTaskStatusCode(changedTaskStatusCode)
+                .isChangedStartDate(changedStartDate)
+                .isChangedEndDate(changedEndDate)
+                .isChangedDiffEndDay(changedDiffEndDay)
+                .isChangedRemarks(changedRemarks)
+                .isChangedPlanStartDate(changedPlanStartDate)
+                .isChangedPlanEndDate(changedPlanEndDate)
                 .regId(regId)
                 .regDtm(regDtm)
                 .build();

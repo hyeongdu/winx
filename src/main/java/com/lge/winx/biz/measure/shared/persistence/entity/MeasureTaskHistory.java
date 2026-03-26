@@ -27,6 +27,9 @@ public class MeasureTaskHistory {
     @Column(name = "measure_task_id")
     private Long measureTaskId;
 
+    @Column(name = "node_measure_id")
+    private Long nodeMeasureId;
+
     @Column(name = "action", length = 200)
     private String action;
 
@@ -57,8 +60,8 @@ public class MeasureTaskHistory {
     @Column(name = "version")
     private Integer version;
 
-    @Column(name = "task_change_type_code", length = 20)
-    private String taskChangeTypeCode;
+    @Column(name = "is_changed")
+    private Boolean isChanged;
 
     @Column(name = "is_changed_action")
     private Boolean isChangedAction;

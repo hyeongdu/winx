@@ -8,7 +8,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionSaveService
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureTaskRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureTaskHistoryRepository;
-import com.lge.winx.biz.measure.measureLog.persistence.repository.MeasureLogRepository;
+import com.lge.winx.biz.measure.measurelog.persistence.repository.MeasureLogRepository;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
