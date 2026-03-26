@@ -5,5 +5,5 @@ import java.util.Optional;
 
 public interface IamUserQueryPort {
 
-    Optional<IamUser> findBySsoId(String ssoId);
+    Optional<IamUser> findLatestBySsoId(String ssoId);
 }

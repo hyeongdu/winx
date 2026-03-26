@@ -36,6 +36,8 @@ jwt:
 
 app:
   base-url: http://localhost:9001
+  file:
+    storage-root: ${FILE_STORAGE_ROOT:/home/ubuntu/winx_be/attachments}
 
 scheduler:
   global:
@@ -52,8 +54,8 @@ scheduler:
         cron: "0 30 10 * * *"
         daysBefore: 7
 
-
 sso:
   bypass: true
   redirect-url: http://13.209.95.3:9002/
   cookie-secure: false # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
+

@@ -14,10 +14,10 @@ public class IamUserQueryAdapter implements IamUserQueryPort {
     private final IamUserJpaRepository iamUserJpaRepository;
 
     @Override
-    public Optional<IamUser> findBySsoId(String ssoId) {
+    public Optional<IamUser> findLatestBySsoId(String ssoId) {
         if (ssoId == null || ssoId.isBlank()) {
             return Optional.empty();
         }
-        return iamUserJpaRepository.findBySsoId(ssoId.trim());
+        return iamUserJpaRepository.findFirstBySsoIdOrderByApigwTransferDateDescSfUserIdDesc(ssoId.trim());
     }
 }

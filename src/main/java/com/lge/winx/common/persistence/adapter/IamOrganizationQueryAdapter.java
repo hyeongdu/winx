@@ -14,10 +14,11 @@ public class IamOrganizationQueryAdapter implements IamOrganizationQueryPort {
     private final IamOrganizationJpaRepository iamOrganizationJpaRepository;
 
     @Override
-    public Optional<IamOrganization> findByOrganizationId(String organizationId) {
+    public Optional<IamOrganization> findLatestByOrganizationId(String organizationId) {
         if (organizationId == null || organizationId.isBlank()) {
             return Optional.empty();
         }
-        return iamOrganizationJpaRepository.findById(organizationId.trim());
+        return iamOrganizationJpaRepository
+                .findFirstByOrganizationIdOrderByApigwTransferDateDescOrganizationIdDesc(organizationId.trim());
     }
 }

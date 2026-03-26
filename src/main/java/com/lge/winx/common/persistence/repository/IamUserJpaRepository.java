@@ -6,5 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface IamUserJpaRepository extends JpaRepository<IamUser, String> {
 
-    Optional<IamUser> findBySsoId(String ssoId);
+    Optional<IamUser> findFirstBySsoIdOrderByApigwTransferDateDescSfUserIdDesc(String ssoId);
 }

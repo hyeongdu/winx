@@ -5,5 +5,5 @@ import java.util.Optional;
 
 public interface IamOrganizationQueryPort {
 
-    Optional<IamOrganization> findByOrganizationId(String organizationId);
+    Optional<IamOrganization> findLatestByOrganizationId(String organizationId);
 }
