@@ -1,7 +1,7 @@
 spring:
   datasource:
     primary:
-      url: jdbc:mariadb://localhost:3306/winx_mig?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      url: jdbc:mariadb://localhost:3306/winx_mig_sec?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
       driver-class-name: org.mariadb.jdbc.Driver
       username: lgwinx
       password: lgwinxdbpw!!
