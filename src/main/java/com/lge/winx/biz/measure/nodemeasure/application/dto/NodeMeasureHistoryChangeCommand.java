@@ -5,7 +5,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * node_measure_history 변경 이력 전용 Command (버전 관리 없음).
+ * node_measure_history 변경 이력 전용 Command.
+ * version은 resolver 정책에 따라 숫자 또는 null이 된다.
  * 변경된 필드만 is_changed_* = true, 나머지 false.
  */
 @Getter

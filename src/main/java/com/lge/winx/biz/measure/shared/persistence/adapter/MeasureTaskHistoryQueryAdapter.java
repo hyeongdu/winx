@@ -28,6 +28,11 @@ public class MeasureTaskHistoryQueryAdapter implements MeasureTaskHistoryQueryPo
     }
 
     @Override
+    public Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId) {
+        return measureTaskHistoryRepository.findMaxVersionByNodeMeasureId(nodeMeasureId);
+    }
+
+    @Override
     public List<MeasureTaskHistory> findByIdIn(List<Long> ids) {
         return measureTaskHistoryRepository.findAllById(ids);
     }

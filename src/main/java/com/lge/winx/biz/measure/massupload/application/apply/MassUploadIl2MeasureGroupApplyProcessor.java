@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
-import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;

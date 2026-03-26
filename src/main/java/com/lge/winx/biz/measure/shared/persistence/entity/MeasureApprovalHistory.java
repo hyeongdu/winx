@@ -27,6 +27,9 @@ public class MeasureApprovalHistory {
     @Column(name = "node_measure_id")
     private Long nodeMeasureId;
 
+    @Column(name = "measure_level_code", length = 10, nullable = false)
+    private String measureLevelCode;
+
     @Column(name = "measure_approval_id")
     private Long measureApprovalId;
 

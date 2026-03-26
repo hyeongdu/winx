@@ -1,7 +1,7 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
-import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
-import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,7 +34,7 @@ import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
  * Mass Upload 전용 — 시트에 나온 Task 행만 신규 등록·갱신한다.
  * 시트에 없는 기존 Task는 비활성화하지 않는다(API 일괄 저장의 full-replace 패턴과 구분).
  * <p>IL1·IL2 Plan과 동일한 텍스트가 {@code measure_task_plan.action}(과제명)에도 반영되도록 동기화한다.</p>
- * <p>저장 후 {@link TaskHistoryLogSaveUseCase} 로 {@code measure_task_history} + {@code measure_log} 를 쌓는다.</p>
+ * <p>저장 완료 후 {@link NodeMeasureTaskHistoryRecorder}로 전체 활성 task를 한 번에 전량 캡처한다.</p>
  */
 @Slf4j
 @Component
@@ -45,7 +46,7 @@ public class MassUploadMeasureTaskSaveService {
     private final MeasureTaskPlanQueryPort measureTaskPlanQueryPort;
     private final MeasureTaskPlanCommandPort measureTaskPlanCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
+    private final NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
 
     /**
      * Task 시트 Plan 열만 반영 — IL1 전체 또는 IL2에서 Implementation 단계 전 선행.
@@ -61,6 +62,10 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
+        // before 스냅샷
+        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+
         for (MassUploadTaskSheetParsedRow r : rows) {
             validateTaskRowDateOrder(r);
             Optional<MeasureTask> existingOpt = measureTaskQueryPort.findActiveByNodeMeasureIdAndTrackingId(nodeMeasureId, r.trackingId());
@@ -74,9 +79,19 @@ public class MassUploadMeasureTaskSaveService {
                 task.setDiffEndDay(null);
             }
             measureTaskCommandPort.save(task);
-            appendTaskHistoryAndLog(task, measure, userId, now);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
+
+        // after 스냅샷 → 전체 전량 캡처
+        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
+                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+        taskHistoryRecorder.recordHistory(
+                TaskUpdateSnapshotResult.builder()
+                        .measureId(nodeMeasureId)
+                        .oldTaskByTrackingId(oldByTrackingId)
+                        .newTaskByTrackingId(newByTrackingId)
+                        .build(),
+                measure, userId, now);
 
         log.info("[MassUpload] measure tasks saved (Plan columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -97,6 +112,10 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
+        // before 스냅샷
+        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+
         for (MassUploadTaskSheetParsedRow r : rows) {
             validateTaskRowDateOrder(r);
             Optional<MeasureTask> existingOpt = measureTaskQueryPort.findActiveByNodeMeasureIdAndTrackingId(nodeMeasureId, r.trackingId());
@@ -112,9 +131,19 @@ public class MassUploadMeasureTaskSaveService {
             task.setEndDate(r.implementationEnd());
             task.setDiffEndDay(calcDiffEndDay(task.getPlanEndDate(), task.getEndDate()));
             measureTaskCommandPort.save(task);
-            appendTaskHistoryAndLog(task, measure, userId, now);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
+
+        // after 스냅샷 → 전체 전량 캡처
+        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
+                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+        taskHistoryRecorder.recordHistory(
+                TaskUpdateSnapshotResult.builder()
+                        .measureId(nodeMeasureId)
+                        .oldTaskByTrackingId(oldByTrackingId)
+                        .newTaskByTrackingId(newByTrackingId)
+                        .build(),
+                measure, userId, now);
 
         log.info("[MassUpload] measure tasks saved (Implementation columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -169,18 +198,14 @@ public class MassUploadMeasureTaskSaveService {
         return (u != null && !u.isBlank()) ? u : SYSTEM_ID;
     }
 
-    /** {@link com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionSaveService} 와 동일 유스케이스. */
-    private void appendTaskHistoryAndLog(MeasureTask task, NodeMeasure measure, String userId, LocalDateTime now) {
-        SaveTaskHistoryRequest historyRequest = SaveTaskHistoryRequest.builder()
-                .action(task.getAction())
-                .taskStatusCode(task.getTaskStatusCode())
-                .startDate(task.getStartDate())
-                .endDate(task.getEndDate())
-                .planStartDate(task.getPlanStartDate())
-                .planEndDate(task.getPlanEndDate())
-                .remarks(task.getRemarks())
-                .build();
-        taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, task.getDiffEndDay(), userId, now);
+    private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
+        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
+        for (MeasureTask t : tasks) {
+            if (t.getTrackingId() != null) {
+                map.put(t.getTrackingId(), t);
+            }
+        }
+        return map;
     }
 
     /**

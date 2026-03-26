@@ -8,18 +8,14 @@ import com.lge.winx.biz.biznodes.application.port.shared.InitiativeOwnerContextQ
 import com.lge.winx.biz.biznodes.application.port.shared.TempInitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodePathQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureUnifiedLogUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureCreateCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryCreateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.biz.measure.nodemeasure.domain.TrackingIdGenerator;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
-import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComMeasureLogTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -40,15 +36,11 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
     private static final MeasureLevelCode INIT_MEASURE_LEVEL_CODE = MeasureLevelCode.IL0;
     private static final ComMeasureStatusCode INIT_MEASURE_STATUS_CODE = ComMeasureStatusCode.Ready;
-    private static final ComMeasureChangeTypeCode INIT_MEASURE_CHANGE_TYPE_CODE = ComMeasureChangeTypeCode.CREATE;
-    private static final ComMeasureLogTargetCode INIT_MEASURE_LOG_TARGET_CODE = ComMeasureLogTargetCode.MEASURE;
-    private static final ComMeasureLogTypeCode INIT_MEASURE_LOG_TYPE_CODE = ComMeasureLogTypeCode.MEASURE_CREATE;
 
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
     private final InitiativeContextQueryPort initiativeContextQueryPort;
-    private final MeasureLogCommandPort measureLogCommandPort;
+    private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
     private final TrackingIdGenerator trackingIdGenerator;
     private final TempInitiativeContextQueryUseCase tempInitiativeContextQueryUseCase;
     private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
@@ -88,28 +80,12 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
         Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
 
-        NodeMeasureHistoryCreateCommand historyCommand = NodeMeasureHistoryCreateCommand.of(
-                request,
-                nodeMeasureId,
-                trackingId,
-                INIT_MEASURE_LEVEL_CODE.getCode(),
-                INIT_MEASURE_STATUS_CODE.getCode(),
-                INIT_MEASURE_CHANGE_TYPE_CODE.getCode()
-        );
-        // create 시 initiative 기준 module id로 from/to 동일 설정, nodeInitiativeId는 of()에서 이미 설정됨
+        // create 시 initiative 기준 module id로 from/to 동일 설정
         InitiativeContextDto initiativeContext = initiativeContextQueryPort.findContextByInitiativeId(request.getInitiativeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
         Long moduleId = initiativeContext.getModuleId();
-        historyCommand.setFromNodeModuleId(moduleId);
-        historyCommand.setToNodeModuleId(moduleId);
-
-        Long historyId = nodeMeasureHistoryCommandPort.save(historyCommand, creatorId);
-
-        measureLogCommandPort.save(nodeMeasureId,
-                INIT_MEASURE_LEVEL_CODE.getCode(),
-                INIT_MEASURE_LOG_TARGET_CODE.getCode(),
-                INIT_MEASURE_LOG_TYPE_CODE.getCode(),
-                historyId);
+        // Measure 생성 직후 이력(version=null)과 통합 로그(01: MEASURE_CREATE)를 같은 트랜잭션에서 함께 적재.
+        measureUnifiedLogUseCase.createMeasureLog(nodeMeasureId, moduleId, creatorId);
 
         // Measure 생성(IL0/Ready) 직후: Measure Owner에게 상태 변경 알림 적재
         measureCreatedStatusChangeAlarmNotifyUseCase.notify(

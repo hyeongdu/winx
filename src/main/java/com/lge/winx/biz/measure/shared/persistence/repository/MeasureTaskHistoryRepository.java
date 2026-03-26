@@ -14,4 +14,8 @@ public interface MeasureTaskHistoryRepository extends JpaRepository<MeasureTaskH
 
     @Query("SELECT MAX(h.version) FROM MeasureTaskHistory h WHERE h.measureTaskId = :measureTaskId")
     Optional<Integer> findMaxVersionByMeasureTaskId(@Param("measureTaskId") Long measureTaskId);
+
+    @Query("SELECT MAX(h.version) FROM MeasureTaskHistory h WHERE h.measureTaskId IN "
+            + "(SELECT t.id FROM MeasureTask t WHERE t.nodeMeasureId = :nodeMeasureId)")
+    Optional<Integer> findMaxVersionByNodeMeasureId(@Param("nodeMeasureId") Long nodeMeasureId);
 }

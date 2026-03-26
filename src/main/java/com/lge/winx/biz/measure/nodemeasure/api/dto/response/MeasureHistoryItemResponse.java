@@ -30,6 +30,9 @@ public class MeasureHistoryItemResponse {
     @Schema(description = "유형 라벨 텍스트 (예: 상태변경, Task 정보 수정)")
     private String historyTypeLabel;
 
+    @Schema(description = "measure_log.version (버전 관리 대상일 때)")
+    private Integer version;
+
     @Schema(description = "이력 상세/설명 (예: IL3 상태: In Progress)")
     private List<String> description;
 

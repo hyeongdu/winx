@@ -2,7 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogQueryPort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureHistoryQueryUseCase;
@@ -14,7 +14,6 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalQueryPo
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
-import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 
 import lombok.RequiredArgsConstructor;
@@ -118,6 +117,7 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
                     .regDtm(log.getRegDtm())
                     .measureLevelCode(levelName)
                     .historyTypeLabel(typeLabel) // Can be mapped to Enum message
+                    .version(log.getVersion())
                     .description(generateDescription(log, measureHistoryMap, taskHistoryMap, potentialHistoryMap,
                             potentialDetailHistoryMap,
                             approvalHistoryMap, approvalMap))
@@ -240,9 +240,9 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
         } else if (ComMeasureLogTargetCode.POTENTIAL.getCode().equals(log.getMeasureLogTargetCode())) {
             MeasurePotentialHistory ph = potentialHistoryMap.get(log.getRefHistoryId());
             if (ph != null) {
-                if (ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode().equals(ph.getPotentialChangeTypeCode())) {
+                if (ph.getVersion() != null && ph.getVersion() == 0) {
                     return List.of("최초등록");
-                } else if (ComPotentialChangeTypeCode.UPDATE.getCode().equals(ph.getPotentialChangeTypeCode())) {
+                } else {
                     List<String> list = new java.util.ArrayList<>();
                     List<MeasurePotentialDetailHistory> details = potentialDetailHistoryMap.getOrDefault(ph.getId(),
                             Collections.emptyList());
@@ -277,8 +277,6 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
                     }
                     return list;
                 }
-                return List
-                        .of("Potential 계정: " + (ph.getMeasureAccountName() != null ? ph.getMeasureAccountName() : "-"));
             }
         } else if (ComMeasureLogTargetCode.MEASURE.getCode().equals(log.getMeasureLogTargetCode())) {
             NodeMeasureHistory mh = measureHistoryMap.get(log.getRefHistoryId());

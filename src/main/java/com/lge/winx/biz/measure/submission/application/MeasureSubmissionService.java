@@ -3,8 +3,8 @@ package com.lge.winx.biz.measure.submission.application;
 import com.lge.winx.biz.freezing.application.port.FreezingActiveCheckUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
-import com.lge.winx.biz.measure.measureLog.application.port.MeasureHistoryLogSaveUseCase;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogQueryPort;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.submission.domain.DeadlineDateResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
@@ -206,7 +206,7 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
     }
 
     /**
-     * fetchedAt 이후에 measureLog targetCode(01=Potential, 02=PotentialDetail) 해당 로그가
+     * fetchedAt 이후에 measurelog targetCode(01=Potential, 02=PotentialDetail) 해당 로그가
      * 있으면
      * 데이터가 변경된 것으로 간주하여 409 Conflict를 던진다.
      */

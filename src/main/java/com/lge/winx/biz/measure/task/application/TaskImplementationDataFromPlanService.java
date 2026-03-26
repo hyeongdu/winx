@@ -7,7 +7,6 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskPlanQueryPort;
 import com.lge.winx.biz.measure.task.application.port.TaskImplementationDataFromPlanUseCase;
-import com.lge.winx.common.enums.ComTaskChangeTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDateTime;
@@ -71,6 +70,7 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
     private static MeasureTaskHistory toTaskHistory(MeasureTask task, String regId, LocalDateTime now) {
         MeasureTaskHistory h = new MeasureTaskHistory();
         h.setMeasureTaskId(task.getId());
+        h.setNodeMeasureId(task.getNodeMeasureId());
         h.setAction(task.getAction());
         h.setTaskStatusCode(task.getTaskStatusCode());
         h.setPlanStartDate(task.getPlanStartDate());
@@ -81,7 +81,9 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         h.setRemarks(task.getRemarks());
         h.setTrackingId(task.getTrackingId());
         h.setVersion(VERSION_ZERO);
-        h.setTaskChangeTypeCode(ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode());
+        h.setIsChanged(Boolean.FALSE);
+        // TODO: remove legacy task_change_type_code dependent flow completely.
+        // h.setTaskChangeTypeCode(ComTaskChangeTypeCode.INITIAL_REGISTRATION.getCode());
         h.setIsChangedAction(Boolean.FALSE);
         h.setIsChangedTaskStatusCode(Boolean.FALSE);
         h.setIsChangedStartDate(Boolean.FALSE);

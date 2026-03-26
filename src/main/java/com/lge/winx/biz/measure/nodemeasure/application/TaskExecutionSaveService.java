@@ -1,9 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
-import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
@@ -19,6 +19,8 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -38,7 +40,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasureTaskCommandPort measureTaskCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final TaskHistoryLogSaveUseCase taskHistoryLogSaveUseCase;
+    private final NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
 
     @Override
     public void saveTasks(SaveTaskExecutionRequest request) {
@@ -63,10 +65,10 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
-        // 현재 활성 Task/Plan 목록을 Map으로 변환 (루프 내 N+1 방지)
-        Map<Long, MeasureTask> taskMap = measureTaskQueryPort
-                .findActiveByNodeMeasureId(nodeMeasureId)
-                .stream()
+        // before 스냅샷: 업데이트 전 전체 활성 task 상태 캡처
+        List<MeasureTask> activeBefore = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(activeBefore);
+        Map<Long, MeasureTask> taskMap = activeBefore.stream()
                 .collect(Collectors.toMap(MeasureTask::getId, t -> t));
 
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
@@ -77,6 +79,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         }
 
         // 요청에 포함되지 않은 기존 활성 Task는 soft-delete (isActive = false)
+        // soft-delete된 task는 after 스냅샷에 포함되지 않으므로 히스토리가 남지 않는다
         Set<Long> requestTaskIds = request.getTasks().stream()
                 .map(SaveTaskExecutionItemRequest::getId)
                 .filter(Objects::nonNull)
@@ -89,8 +92,19 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                     task.setUpdId(userId);
                     task.setUpdDtm(now);
                     measureTaskCommandPort.save(task);
-                    taskHistoryLogSaveUseCase.saveTaskDeletionHistoryAndLog(task, measure, userId, now);
                 });
+
+        // after 스냅샷: 업데이트 후 전체 활성 task 상태 캡처 (soft-delete된 task 제외)
+        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
+                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+
+        TaskUpdateSnapshotResult snapshots = TaskUpdateSnapshotResult.builder()
+                .measureId(nodeMeasureId)
+                .oldTaskByTrackingId(oldByTrackingId)
+                .newTaskByTrackingId(newByTrackingId)
+                .build();
+
+        taskHistoryRecorder.recordHistory(snapshots, measure, userId, now);
     }
 
     private void processTaskExecution(
@@ -100,16 +114,8 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             String userId,
             LocalDateTime now) {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
-
-        // Task 필드 업데이트 및 저장
         applyTaskUpdate(task, item, diffEndDay, userId, now);
         measureTaskCommandPort.save(task);
-
-        // Task 이력 및 로그 Usecase 위임 (isChanged 계산을 위해 Task 업데이트 이전에 Usecase로 넘깁니다)
-        SaveTaskHistoryRequest historyRequest = SaveTaskHistoryRequest
-                .fromExecutionUpdate(
-                        item, task.getPlanStartDate(), task.getPlanEndDate());
-        taskHistoryLogSaveUseCase.saveTaskHistoryAndLog(task, historyRequest, measure, diffEndDay, userId, now);
     }
 
     /** 요청 ID에 해당하는 활성 Task 반환. 없으면 예외. */
@@ -136,6 +142,16 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setRegId(userId);
         task.setRegDtm(now);
         return task;
+    }
+
+    private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
+        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
+        for (MeasureTask t : tasks) {
+            if (t.getTrackingId() != null) {
+                map.put(t.getTrackingId(), t);
+            }
+        }
+        return map;
     }
 
     /** act/fc 종료일과 plan 종료일 사이의 일수 차이 계산. planEndDate 또는 날짜가 없으면 null. */

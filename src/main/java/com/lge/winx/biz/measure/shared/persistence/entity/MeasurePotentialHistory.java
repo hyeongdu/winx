@@ -26,20 +26,26 @@ public class MeasurePotentialHistory {
     @Column(name = "measure_potential_id")
     private Long measurePotentialId;
 
+    @Column(name = "node_measure_id")
+    private Long nodeMeasureId;
+
     @Column(name = "measure_account_code", length = 50)
     private String measureAccountCode;
 
     @Column(name = "measure_account_name", length = 200)
     private String measureAccountName;
 
-    @Column(name = "tracking_id")
-    private Integer trackingId;
-
     @Column(name = "version")
     private Integer version;
 
-    @Column(name = "potential_change_type_code", length = 20)
-    private String potentialChangeTypeCode;
+    @Column(name = "is_changed")
+    private Boolean isChanged;
+
+    @Column(name = "is_changed_measure_account_code")
+    private Boolean isChangedMeasureAccountCode;
+
+    @Column(name = "is_changed_measure_account_name")
+    private Boolean isChangedMeasureAccountName;
 
     @Column(name = "reg_id", length = 255)
     private String regId;

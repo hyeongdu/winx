@@ -10,7 +10,7 @@ import com.lge.winx.biz.measure.approval.application.component.ApprovalHistoryLo
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalRequestUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalCommandPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalLevelUpQueryPort;
-import com.lge.winx.biz.measure.measureLog.persistence.port.NodeMeasureUpdateTimePort;
+import com.lge.winx.biz.measure.measurelog.persistence.port.NodeMeasureUpdateTimePort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.syslog.application.enums.shared.ApprovalRequestTypeCode;

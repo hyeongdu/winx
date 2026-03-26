@@ -12,9 +12,8 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHi
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
-import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
+import com.lge.winx.biz.measure.measurelog.application.component.MeasurePotentialHistoryVersionResolver;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
-import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDateTime;
@@ -65,7 +64,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
                 detail = measurePotentialDetailCommandPort.save(detail);
 
                 MeasurePotentialDetailHistory detailHistory =
-                        toPotentialDetailHistory(detail, savedHistory.getId(), regId, now, planCopyVersion);
+                        toPotentialDetailHistory(detail, savedHistory.getId(), regId, now);
                 measurePotentialDetailHistoryCommandPort.save(detailHistory);
             }
         }
@@ -89,11 +88,15 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
             MeasurePotential potential, String regId, LocalDateTime now, int version) {
         MeasurePotentialHistory h = new MeasurePotentialHistory();
         h.setMeasurePotentialId(potential.getId());
+        h.setNodeMeasureId(potential.getNodeMeasureId());
         h.setMeasureAccountCode(potential.getMeasureAccountCode());
         h.setMeasureAccountName(potential.getMeasureAccountName());
-        h.setTrackingId(potential.getTrackingId());
         h.setVersion(version);
-        h.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode());
+        h.setIsChanged(Boolean.FALSE);
+        h.setIsChangedMeasureAccountCode(Boolean.FALSE);
+        h.setIsChangedMeasureAccountName(Boolean.FALSE);
+        // TODO: remove legacy potential_change_type_code dependent flow completely.
+        // h.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode());
         h.setRegId(regId);
         h.setRegDtm(now);
         return h;
@@ -127,13 +130,12 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
             MeasurePotentialDetail detail,
             Long measurePotentialHistoryId,
             String regId,
-            LocalDateTime now,
-            int version) {
+            LocalDateTime now) {
         MeasurePotentialDetailHistory h = new MeasurePotentialDetailHistory();
         h.setMeasurePotentialDetailId(detail.getId());
         h.setMeasurePotentialHistoryId(measurePotentialHistoryId);
         h.setYear(detail.getYear());
-        h.setVersion(version);
+        // TODO: remove legacy detail_history.version dependent flow completely.
         h.setAmountJan(detail.getAmountJan());
         h.setAmountFeb(detail.getAmountFeb());
         h.setAmountMar(detail.getAmountMar());

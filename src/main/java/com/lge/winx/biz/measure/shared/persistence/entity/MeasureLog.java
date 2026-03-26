@@ -35,10 +35,15 @@ public class MeasureLog {
     @Column(name = "measure_log_type_code", length = 50)
     private String measureLogTypeCode;
 
-    @Column(name = "ref_history_id")
+    /** 참고 테이블의 history ID (상세는 measure_log_target_code로 매핑된 테이블에서 조회) */
+    @Column(name = "ref_history_id", nullable = false)
     private Long refHistoryId;
 
-    @Column(name = "reg_id", length = 255)
+    /** 버전 관리 대상인 경우 참조 (nullable) */
+    @Column(name = "version")
+    private Integer version;
+
+    @Column(name = "reg_id", length = 255, nullable = false)
     private String regId;
 
     @Column(name = "reg_dtm")

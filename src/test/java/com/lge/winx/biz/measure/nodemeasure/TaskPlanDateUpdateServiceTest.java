@@ -10,8 +10,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.lge.winx.biz.measure.measureLog.application.dto.SaveTaskHistoryRequest;
-import com.lge.winx.biz.measure.measureLog.application.port.TaskHistoryLogSaveUseCase;
+import com.lge.winx.biz.measure.measurelog.application.dto.SaveTaskHistoryRequest;
+import com.lge.winx.biz.measure.measurelog.application.port.TaskHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.TaskPlanItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.TaskPlanDateUpdateService;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
@@ -34,7 +34,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)

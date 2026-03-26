@@ -101,11 +101,12 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
 
     @Override
     public Long saveApprovalHistoryForRequest(Long measureApprovalId, Long measureApproverId, Long nodeMeasureId,
-            String approvalTypeCode, String approvalLogTypeCode, String comment) {
+            String measureLevelCode, String approvalTypeCode, String approvalLogTypeCode, String comment) {
         MeasureApprovalHistory entity = new MeasureApprovalHistory();
         entity.setMeasureApprovalId(measureApprovalId);
         entity.setMeasureApproverId(measureApproverId);
         entity.setNodeMeasureId(nodeMeasureId);
+        entity.setMeasureLevelCode(measureLevelCode);
         entity.setApprovalTypeCode(approvalTypeCode);
         entity.setApprovalLogTypeCode(approvalLogTypeCode);
         entity.setComment(comment);

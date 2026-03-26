@@ -15,10 +15,13 @@ public class MeasurePotentialHistoryMapper {
     public MeasurePotentialHistory toHistoryEntity(MeasurePotentialHistoryCreateCommand command) {
         MeasurePotentialHistory history = new MeasurePotentialHistory();
         history.setMeasurePotentialId(command.getMeasurePotentialId());
+        history.setNodeMeasureId(command.getNodeMeasureId());
         history.setMeasureAccountCode(command.getMeasureAccountCode());
         history.setMeasureAccountName(command.getMeasureAccountName());
-        history.setTrackingId(command.getTrackingId());
         history.setVersion(command.getVersion());
+        history.setIsChanged(command.isChanged());
+        history.setIsChangedMeasureAccountCode(command.isChangedMeasureAccountCode());
+        history.setIsChangedMeasureAccountName(command.isChangedMeasureAccountName());
         history.setRegId(command.getRegId());
         history.setRegDtm(command.getRegDtm());
         return history;
@@ -26,7 +29,6 @@ public class MeasurePotentialHistoryMapper {
 
     public MeasurePotentialDetailHistory toDetailHistoryEntity(
             Long historyId,
-            int version,
             MeasurePotentialHistoryCreateCommand.DetailCommand detailCommand,
             String regId,
             java.time.LocalDateTime regDtm) {
@@ -35,7 +37,6 @@ public class MeasurePotentialHistoryMapper {
         dh.setMeasurePotentialDetailId(detailCommand.getMeasurePotentialDetailId());
         dh.setMeasurePotentialHistoryId(historyId);
         dh.setYear(detailCommand.getYear());
-        dh.setVersion(version);
 
         dh.setAmountJan(detailCommand.getAmountJan());
         dh.setAmountFeb(detailCommand.getAmountFeb());

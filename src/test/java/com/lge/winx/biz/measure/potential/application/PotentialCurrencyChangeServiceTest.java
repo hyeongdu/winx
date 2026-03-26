@@ -12,8 +12,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.biz.measure.measureLog.application.component.MeasurePotentialHistoryVersionResolver;
-import com.lge.winx.biz.measure.measureLog.persistence.port.MeasureLogCommandPort;
+import com.lge.winx.biz.measure.measurelog.application.component.MeasurePotentialHistoryVersionResolver;
+import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogCommandPort;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -242,7 +242,8 @@ class PotentialCurrencyChangeServiceTest {
                     eq("IL2"),
                     eq(ComMeasureLogTargetCode.POTENTIAL.getCode()),
                     eq(ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode()),
-                    eq(999L));
+                    eq(999L),
+                    eq(0));
         }
 
         @Test
@@ -301,7 +302,7 @@ class PotentialCurrencyChangeServiceTest {
 
             // history 2건, MeasureLog 2건 저장 확인
             verify(measurePotentialHistoryCommandPort, times(2)).save(any());
-            verify(measureLogCommandPort, times(2)).save(anyLong(), anyString(), anyString(), anyString(), anyLong());
+            verify(measureLogCommandPort, times(2)).save(anyLong(), anyString(), anyString(), anyString(), anyLong(), any());
         }
 
         @Test

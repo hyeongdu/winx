@@ -15,6 +15,7 @@ public class MeasureLogMapper {
         log.setMeasureLogTargetCode(command.getMeasureLogTargetCode());
         log.setMeasureLogTypeCode(command.getMeasureLogTypeCode());
         log.setRefHistoryId(command.getRefHistoryId());
+        log.setVersion(command.getVersion());
         log.setRegId(regId);
         log.setRegDtm(AppClock.nowDateTime());
         return log;

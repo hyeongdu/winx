@@ -1,9 +1,10 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
-import com.lge.winx.biz.measure.measureLog.application.component.PotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -42,7 +43,7 @@ public class MassUploadPotentialExecutionPersistService {
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    private final PotentialHistoryRecorder potentialHistoryRecorder;
+    private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
 
     public void savePotentialsForMassUpload(SavePotentialExecutionRequest request) {
         Long nodeMeasureId = request.getNodeMeasureId();
@@ -64,21 +65,39 @@ public class MassUploadPotentialExecutionPersistService {
         measure.setCurrencyCode(MassUploadCurrencyResolver.coalesceMeasureCurrency(request.getCurrency(), measure.getCurrencyCode()));
         validateMeasureAccountCodes(request.getPotentials());
 
-        Map<Long, MeasurePotential> potentialMap = measurePotentialQueryPort
-                .findActiveByNodeMeasureId(nodeMeasureId)
-                .stream()
-                .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
+        // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
+        List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
+        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
 
-        int historyVersion = potentialHistoryRecorder.openVersion(nodeMeasureId);
+        Map<Long, MeasurePotential> potentialMap = activeBefore.stream()
+                .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
 
         for (SavePotentialExecutionItemRequest item : request.getPotentials()) {
             if (item.getId() == null) {
-                createPotentialExecution(measure, item, userId, now, historyVersion);
+                createPotentialExecution(measure, item, userId, now);
             } else {
                 MeasurePotential potential = getValidPotential(potentialMap, item.getId());
-                processPotentialExecution(potential, measure, item, userId, now, historyVersion);
+                processPotentialExecution(potential, item, userId, now);
             }
         }
+
+        // after 스냅샷: 업데이트 후 전체 활성 potential 상태 캡처
+        List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
+        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
+
+        PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
+                .measureId(nodeMeasureId)
+                .oldPotentialById(oldPotentialById)
+                .newPotentialById(newPotentialById)
+                .oldDetailsByPotentialId(oldDetailsByPotentialId)
+                .newDetailsByPotentialId(newDetailsByPotentialId)
+                .build();
+
+        potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+
+        log.info("[MassUpload] measure potentials saved | nodeMeasureId={} potentialSize={}", nodeMeasureId, potentialSize);
     }
 
     private static final Set<String> FORBIDDEN_ACCOUNT_CODES = Set.of(
@@ -100,7 +119,7 @@ public class MassUploadPotentialExecutionPersistService {
     }
 
     private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
-                                          String userId, LocalDateTime now, int historyVersion) {
+                                          String userId, LocalDateTime now) {
         MeasurePotential potential = new MeasurePotential();
         potential.setNodeMeasureId(measure.getId());
         potential.setMeasureAccountCode(item.getMeasureAccountCode());
@@ -141,18 +160,13 @@ public class MassUploadPotentialExecutionPersistService {
 
         MeasurePotentialDetail savedDetail = measurePotentialDetailCommandPort.save(detail);
         item.setDetailId(savedDetail.getId());
-
-        potentialHistoryRecorder.recordFromRequest(
-                historyVersion, savedPotential, null, item, measure, userId, now, true);
     }
 
     private void processPotentialExecution(
             MeasurePotential potential,
-            NodeMeasure measure,
             SavePotentialExecutionItemRequest item,
             String userId,
-            LocalDateTime now,
-            int historyVersion) {
+            LocalDateTime now) {
 
         List<MeasurePotentialDetail> originalDetails = measurePotentialDetailQueryPort
                 .findByMeasurePotentialId(potential.getId());
@@ -163,15 +177,13 @@ public class MassUploadPotentialExecutionPersistService {
 
         if (originalDetail == null) {
             // 동일 계정 Potential은 이미 있는데, 해당 연도 Detail 행만 아직 없음(예: 첫 연도 저장 후 다음 연도)
-            createDetailForExistingPotential(potential, measure, item, userId, now, historyVersion);
+            createDetailForExistingPotential(potential, item, userId, now);
             return;
         }
 
         applyPotentialUpdateAndSave(originalDetail, item, userId, now);
 
-        log.debug("[MassUpload] potential update | potentialId={} measureId={}", potential.getId(), measure.getId());
-        potentialHistoryRecorder.recordFromRequest(
-                historyVersion, potential, originalDetail, item, measure, userId, now, false);
+        log.debug("[MassUpload] potential update | potentialId={} measureId={}", potential.getId(), potential.getNodeMeasureId());
     }
 
     /**
@@ -179,11 +191,9 @@ public class MassUploadPotentialExecutionPersistService {
      */
     private void createDetailForExistingPotential(
             MeasurePotential potential,
-            NodeMeasure measure,
             SavePotentialExecutionItemRequest item,
             String userId,
-            LocalDateTime now,
-            int historyVersion) {
+            LocalDateTime now) {
 
         MeasurePotentialDetail detail = new MeasurePotentialDetail();
         detail.setMeasurePotentialId(potential.getId());
@@ -208,9 +218,6 @@ public class MassUploadPotentialExecutionPersistService {
 
         MeasurePotentialDetail savedDetail = measurePotentialDetailCommandPort.save(detail);
         item.setDetailId(savedDetail.getId());
-
-        potentialHistoryRecorder.recordFromRequest(
-                historyVersion, potential, null, item, measure, userId, now, false);
     }
 
     private MeasurePotential getValidPotential(Map<Long, MeasurePotential> map, Long id) {
@@ -245,5 +252,20 @@ public class MassUploadPotentialExecutionPersistService {
             orig.setUpdDtm(now);
             measurePotentialDetailCommandPort.save(orig);
         }
+    }
+
+    private Map<Long, MeasurePotential> toPotentialMap(List<MeasurePotential> potentials) {
+        return potentials.stream()
+                .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
+    }
+
+    private Map<Long, List<MeasurePotentialDetail>> snapshotDetails(List<MeasurePotential> potentials) {
+        if (potentials.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = potentials.stream().map(MeasurePotential::getId).toList();
+        return measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids)
+                .stream()
+                .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
     }
 }

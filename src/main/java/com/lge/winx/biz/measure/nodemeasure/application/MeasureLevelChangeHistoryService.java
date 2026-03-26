@@ -1,14 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureUnifiedLogUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureLevelChangeHistoryUseCase;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
-import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
-import com.lge.winx.shared.code.BaseErrorCode;
-import com.lge.winx.shared.contextinfo.ContextInfoUtil;
-import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,11 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class MeasureLevelChangeHistoryService implements MeasureLevelChangeHistoryUseCase {
 
-    /** node_measure 조회 */
-    private final NodeMeasureQueryPort nodeMeasureQueryPort;
-    /** node_measure_history 이력 저장 */
-    private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
-    private final NodeMeasureHistoryChangeCommandFactory nodeMeasureHistoryChangeCommandFactory;
+    private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
 
     /**
      * measure 레벨 변경 이력을 node_measure_history에 저장한다.
@@ -36,13 +25,6 @@ public class MeasureLevelChangeHistoryService implements MeasureLevelChangeHisto
      */
     @Override
     public void changeLevel(Long nodeMeasureId, String measureLevelCode) {
-        NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
-        NodeMeasureHistoryChangeCommand command = nodeMeasureHistoryChangeCommandFactory.fromWithContext(measure);
-        command.setMeasureLevelCode(measureLevelCode);
-        command.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.CHANGE_LEVEL_STATUS.getCode());
-        command.setIsChangedMeasureLevelCode(true);
-        String regId = ContextInfoUtil.getContextUser().id();
-        nodeMeasureHistoryCommandPort.saveChangeRecord(command, regId);
+        measureUnifiedLogUseCase.levelChangedLog(nodeMeasureId, measureLevelCode);
     }
 }

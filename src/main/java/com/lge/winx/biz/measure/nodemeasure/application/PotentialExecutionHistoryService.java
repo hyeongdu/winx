@@ -108,14 +108,13 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
             Map<Long, String> userMap,
             Map<String, MeasureAccount> accountMap) {
 
-        ComCodeResponse changeType = null;
-        if (history.getPotentialChangeTypeCode() != null) {
-            ComPotentialChangeTypeCode code = ComPotentialChangeTypeCode.fromCode(history.getPotentialChangeTypeCode());
-            changeType = ComCodeResponse.builder()
-                    .code(code.getCode())
-                    .name(code.getName())
-                    .build();
-        }
+        ComPotentialChangeTypeCode code = (history.getVersion() != null && history.getVersion() == 0)
+                ? ComPotentialChangeTypeCode.INITIAL_REGISTRATION
+                : ComPotentialChangeTypeCode.UPDATE;
+        ComCodeResponse changeType = ComCodeResponse.builder()
+                .code(code.getCode())
+                .name(code.getName())
+                .build();
 
         String modifiedBy = history.getRegId();
         if (modifiedBy != null) {
@@ -137,7 +136,7 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
         return PotentialHistoryItemResponse.builder()
                 .historyId(history.getId())
                 .version(history.getVersion())
-                .trackingId(history.getTrackingId())
+                .trackingId(null)
                 .measureAccountCode(history.getMeasureAccountCode())
                 .measureAccountName(account != null ? account.getName() : null)
                 .potentialChangeType(changeType)

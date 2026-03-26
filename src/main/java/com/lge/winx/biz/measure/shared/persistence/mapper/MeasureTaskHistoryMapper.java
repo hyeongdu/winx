@@ -14,6 +14,7 @@ public class MeasureTaskHistoryMapper {
     public MeasureTaskHistory toEntity(MeasureTaskHistoryCreateCommand command) {
         MeasureTaskHistory history = new MeasureTaskHistory();
         history.setMeasureTaskId(command.getMeasureTaskId());
+        history.setNodeMeasureId(command.getNodeMeasureId());
         history.setVersion(command.getVersion());
         history.setTrackingId(command.getTrackingId());
         history.setAction(command.getAction());
@@ -24,7 +25,7 @@ public class MeasureTaskHistoryMapper {
         history.setPlanEndDate(command.getPlanEndDate());
         history.setDiffEndDay(command.getDiffEndDay());
         history.setRemarks(command.getRemarks());
-        history.setTaskChangeTypeCode(command.getTaskChangeTypeCode());
+        history.setIsChanged(command.isChanged());
         history.setIsChangedAction(command.isChangedAction());
         history.setIsChangedTaskStatusCode(command.isChangedTaskStatusCode());
         history.setIsChangedStartDate(command.isChangedStartDate());

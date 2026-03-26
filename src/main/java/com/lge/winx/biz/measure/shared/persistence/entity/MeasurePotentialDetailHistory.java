@@ -33,9 +33,6 @@ public class MeasurePotentialDetailHistory {
     @Column(name = "year")
     private Integer year;
 
-    @Column(name = "version")
-    private Integer version;
-
     @Column(name = "amount_jan", precision = 15, scale = 2)
     private BigDecimal amountJan;
 
