@@ -142,7 +142,7 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
 
                 // snapshot(원본)과 수정된 detail 엔티티로 isChanged* 자동 계산하여 이력 저장
                 MeasurePotentialHistoryCreateCommand detailCommand = MeasurePotentialHistoryCreateCommand.of(
-                        potential, snapshot, detail, version, regId, now);
+                        potential, snapshot, detail, version, regId, now, false);
                 MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = detailCommand.getDetail();
                 if (detailCmd != null) {
                     MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
