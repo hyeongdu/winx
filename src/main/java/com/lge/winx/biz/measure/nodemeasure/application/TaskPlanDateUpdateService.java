@@ -12,7 +12,6 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +19,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 노드 측정(IL2)에서 플랜으로부터 넘어온 Task 계획일 변경을 반영하고, 변경 이력(로그)을 남긴다.
+ * 실제 insert/update는 {@link NodeMeasureTaskSnapshotUpdater}, 이력 저장은 {@link NodeMeasureTaskHistoryRecorder}가 담당한다.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,6 +33,12 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
         private final NodeMeasureTaskSnapshotUpdater taskSnapshotUpdater;
         private final NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
 
+        /**
+         * 측정 존재·IL2 여부를 검증한 뒤, 변경 맵이 비어 있지 않으면 Task 스냅샷을 갱신하고 히스토리를 기록한다.
+         *
+         * @param measureId 대상 노드 측정 ID
+         * @param changes   플랜 측 식별자(맵 키) → 계획일 변경 DTO. null/empty면 아무것도 하지 않는다.
+         */
         @Override
         public void updateTaskPlanDate(Long measureId, Map<Long, TaskPlanDateChangeDto> changes) {
                 String userId = ContextInfoUtil.getContextMemberNoToString();
@@ -48,8 +57,7 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
                         return;
                 }
 
-                LocalDateTime now = AppClock.nowDateTime();
-                TaskUpdateSnapshotResult snapshots = taskSnapshotUpdater.updateTask(measureId, changes, userId, now);
-                taskHistoryRecorder.recordHistory(snapshots, measure, userId, now);
+                TaskUpdateSnapshotResult snapshots = taskSnapshotUpdater.updateTask(measureId, changes, userId, AppClock.nowDateTime());
+                taskHistoryRecorder.recordHistory(snapshots, measure, userId, AppClock.nowDateTime());
         }
 }
