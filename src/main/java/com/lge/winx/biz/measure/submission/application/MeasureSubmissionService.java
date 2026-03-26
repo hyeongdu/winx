@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.submission.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.freezing.application.port.FreezingActiveCheckUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
@@ -52,6 +54,8 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
 
     private static final List<String> POTENTIAL_LOG_TARGET_CODES = List.of("01", "02");
 
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
+
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     private final MeasureLogQueryPort measureLogQueryPort;
@@ -69,11 +73,15 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
     @Override
     public void submit(Long measureId, SubmitMeasureRequest request) {
         String requesterId = ContextInfoUtil.getContextMemberNoToString();
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
         // 1. NodeMeasure 조회
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                         "NodeMeasure not found: " + measureId));
+
+        // 2. 제출 권한 검증
+        validateSubmitPermission(userId, nodeMeasure);
 
         MeasureLevelCode levelCode = MeasureLevelCode.fromCode(nodeMeasure.getMeasureLevelCode());
         if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
@@ -206,7 +214,26 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
     }
 
     /**
-     * fetchedAt 이후에 measurelog targetCode(01=Potential, 02=PotentialDetail) 해당 로그가
+     * 제출 권한 검증.
+     * PMO/ADMIN: 사업 내 모든 Measure 제출 가능.
+     * MEASURE_OWNER: nodeMeasure의 measureOwnerId와 일치할 때만 제출 가능.
+     * 그 외: 제출 불가.
+     */
+    private void validateSubmitPermission(Long userId, NodeMeasure nodeMeasure) {
+        Role role = userBusinessRoleResolver.findRole(userId, nodeMeasure.getNodeBusinessId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.ACCESS_DENIED));
+
+        if (role == Role.PMO || role == Role.ADMIN) {
+            return;
+        }
+        if (role == Role.MEASURE_OWNER && userId.equals(nodeMeasure.getMeasureOwnerId())) {
+            return;
+        }
+        throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
+    }
+
+    /**
+     * fetchedAt 이후에 measureLog targetCode(01=Potential, 02=PotentialDetail) 해당 로그가
      * 있으면
      * 데이터가 변경된 것으로 간주하여 409 Conflict를 던진다.
      */

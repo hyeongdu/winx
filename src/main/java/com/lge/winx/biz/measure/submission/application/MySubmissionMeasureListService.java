@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.submission.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
@@ -27,47 +29,59 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MySubmissionMeasureListService implements MySubmissionMeasureListUseCase {
 
+        private static final List<String> SUBMISSION_LEVEL_CODES = List.of(
+                        MeasureLevelCode.IL2.getCode(),
+                        MeasureLevelCode.IL3.getCode(),
+                        MeasureLevelCode.IL4.getCode());
+
+        private static final String SUBMISSION_STATUS_CODE = ComMeasureStatusCode.START.getCode();
+
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
         private final DeadlineSettingQueryPort deadlineSettingQueryPort;
+        private final UserBusinessRoleResolver userBusinessRoleResolver;
 
         @Override
         public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId, String search) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
-                // 1. START 상태 + IL2 이상 레벨인 Measure 조회
-                List<NodeMeasure> myMeasures = nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                                userId, businessId,
-                                ComMeasureStatusCode.START.getCode(),
-                                List.of(MeasureLevelCode.IL2.getCode(), MeasureLevelCode.IL3.getCode(), MeasureLevelCode.IL4.getCode()),
-                                search);
-
-                if (myMeasures.isEmpty()) {
+                Role role = userBusinessRoleResolver.findRole(userId, businessId).orElse(null);
+                if (role == null) {
                         return List.of();
                 }
 
-                // 2. Measure ID 목록 추출
-                List<Long> measureIds = myMeasures.stream()
-                                .map(NodeMeasure::getId)
-                                .toList();
+                List<NodeMeasure> measures = fetchMeasures(role, userId, businessId, search);
+                if (measures.isEmpty()) {
+                        return List.of();
+                }
 
-                // 3. 현재 연월 기준으로 Submission 단일 조회
-                // (nodeMeasureId, year, month) 유니크 제약으로 measureId당 최대 1건 보장
+                List<Long> measureIds = measures.stream().map(NodeMeasure::getId).toList();
+
                 LocalDate today = AppClock.today();
                 Map<Long, MeasureSubmission> submissionMap = measureSubmissionQueryPort
                                 .findCurrentMonthGroupedByNodeMeasureIds(
                                                 measureIds, today.getYear(), today.getMonthValue());
 
-                // 4. 활성 마감일 설정 조회
                 DeadlineSetting deadlineSetting = deadlineSettingQueryPort
                                 .findActiveByBusinessId(businessId)
                                 .orElse(null);
 
-                // 5. 응답 DTO 조합
-                return myMeasures.stream()
+                return measures.stream()
                                 .map(measure -> mapToResponse(measure, submissionMap.get(measure.getId()),
                                                 deadlineSetting))
                                 .toList();
+        }
+
+        private List<NodeMeasure> fetchMeasures(Role role, Long userId, Long businessId, String search) {
+                if (role == Role.PMO || role == Role.ADMIN) {
+                        return nodeMeasureQueryPort.findByBusinessIdAndStatusAndLevel(
+                                        businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
+                }
+                if (role == Role.MEASURE_OWNER) {
+                        return nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                                        userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
+                }
+                return List.of();
         }
 
         private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission,

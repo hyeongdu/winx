@@ -34,6 +34,19 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("measureLevelCodes") Collection<String> measureLevelCodes,
                         @Param("search") String search);
 
+        @Query("select n from NodeMeasure n " +
+                        "where n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode in :measureLevelCodes " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) "
+                        +
+                        "order by n.id")
+        List<NodeMeasure> findByNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCodeIn(
+                        @Param("businessId") Long nodeBusinessId,
+                        @Param("measureStatusCode") String measureStatusCode,
+                        @Param("measureLevelCodes") Collection<String> measureLevelCodes,
+                        @Param("search") String search);
+
         @Query("SELECT n FROM NodeMeasure n WHERE n.nodeBusinessId = :businessId " +
                         "AND n.measureLevelCode IN :measureLevelCodes AND n.measureStatusCode = :measureStatusCode AND n.isActive = true")
         List<NodeMeasure> findByNodeBusinessIdAndMeasureLevelCodeInAndMeasureStatusCodeAndIsActiveTrue(
