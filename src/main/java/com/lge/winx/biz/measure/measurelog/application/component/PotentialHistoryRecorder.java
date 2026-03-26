@@ -41,9 +41,10 @@ public class PotentialHistoryRecorder {
             NodeMeasure measure,
             String requesterId,
             LocalDateTime now,
-            boolean isNew) {
+            boolean isNew,
+            boolean isPotentialNew) {
         potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
-                potential, originalDetail, newDetail, measure, requesterId, now, isNew, version);
+                potential, originalDetail, newDetail, measure, requesterId, now, isNew, isPotentialNew, version);
     }
 
 }

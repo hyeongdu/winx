@@ -9,8 +9,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequ
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
-import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
-import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.syslog.application.enums.process.ProcessTemporarySaveDetailCode;
@@ -66,7 +65,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
     private final NodeContextQueryPort nodeContextQueryPort;
     private final ProcessTemporarySaveSystemLogUseCase processTemporarySaveSystemLogUseCase;
-    private final UserBusinessQueryPort userBusinessQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final NodeMeasurePeriodValidationComponent nodeMeasurePeriodValidationComponent;
     private final MeasureTaskPlanQueryPort measureTaskPlanQueryPort;
     private final MeasureTaskPlanCommandPort measureTaskPlanCommandPort;
@@ -167,15 +166,10 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             return;
         }
         // 해당 사업의 PMO 또는 Admin이면 통과
-        if (currentUserId != null && measure.getNodeBusinessId() != null) {
-            // TODO : ROLE 변경
-            boolean isPmoOrAdmin = userBusinessQueryPort.findRoleCode(currentUserId, measure.getNodeBusinessId())
-                    .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
-                    .isPresent();
-            if (isPmoOrAdmin) {
-                log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
-                return;
-            }
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(currentUserId, measure.getNodeBusinessId());
+        if (isPmoOrAdmin) {
+            log.debug("validateTemporarySavePermissionByLevel pass: PMO/Admin role.");
+            return;
         }
         log.warn(
                 "validateTemporarySavePermissionByLevel unauthorized. isIL0={}, currentUserId={}, measureOwnerId={}, nodeBusinessId={}",

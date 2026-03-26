@@ -38,6 +38,8 @@ public class NodeMeasurePotentialHistoryRecorder {
             // v0: 초기 스냅샷 — is_changed_* 전부 false. newPotential을 baseline으로 사용.
             MeasurePotential potentialBaseline = (historyVersion == 0) ? newPotential
                     : (oldPotential != null ? oldPotential : newPotential);
+            // v0 제외, potential 자체가 신규인 경우(before-snapshot에 없음) → 헤더 is_changed_* true 처리
+            boolean isPotentialNew = (historyVersion != 0) && (oldPotential == null);
             Map<Long, MeasurePotentialDetail> oldDetails = toDetailMap(
                     snapshots.getOldDetailsByPotentialId().get(potentialId));
             for (MeasurePotentialDetail newDetail : snapshots.getNewDetailsByPotentialId().getOrDefault(potentialId, List.of())) {
@@ -53,7 +55,8 @@ public class NodeMeasurePotentialHistoryRecorder {
                         measure,
                         requesterId,
                         now,
-                        isNew);
+                        isNew,
+                        isPotentialNew);
             }
         }
     }

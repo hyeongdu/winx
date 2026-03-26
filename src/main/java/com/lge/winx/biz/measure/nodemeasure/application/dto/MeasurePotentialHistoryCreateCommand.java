@@ -136,6 +136,8 @@ public class MeasurePotentialHistoryCreateCommand {
     /**
      * MeasurePotentialDetail 기반 오버로드.
      * 통화 변경·신규 추가 등 SavePotentialExecutionItemRequest 없이 Detail 엔티티만으로 History Command 생성.
+     *
+     * @param isPotentialNew potential 행 자체가 신규인 경우 true. 헤더 is_changed_* 플래그를 실제 값 유무로 계산.
      */
     public static MeasurePotentialHistoryCreateCommand of(
             MeasurePotential originalPotential,
@@ -143,7 +145,8 @@ public class MeasurePotentialHistoryCreateCommand {
             MeasurePotentialDetail newDetail,
             int version,
             String regId,
-            LocalDateTime regDtm) {
+            LocalDateTime regDtm,
+            boolean isPotentialNew) {
 
         DetailCommand detailCommand = null;
         if (originalDetail != null || newDetail != null) {
@@ -196,15 +199,18 @@ public class MeasurePotentialHistoryCreateCommand {
                     .build();
         }
 
+        boolean changedAccountCode = isPotentialNew && originalPotential.getMeasureAccountCode() != null;
+        boolean changedAccountName = isPotentialNew && originalPotential.getMeasureAccountName() != null;
+
         return MeasurePotentialHistoryCreateCommand.builder()
                 .measurePotentialId(originalPotential.getId())
                 .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
                 .version(version)
-                .isChanged(false)
-                .isChangedMeasureAccountCode(false)
-                .isChangedMeasureAccountName(false)
+                .isChanged(changedAccountCode || changedAccountName)
+                .isChangedMeasureAccountCode(changedAccountCode)
+                .isChangedMeasureAccountName(changedAccountName)
                 .regId(regId)
                 .regDtm(regDtm)
                 .detail(detailCommand)

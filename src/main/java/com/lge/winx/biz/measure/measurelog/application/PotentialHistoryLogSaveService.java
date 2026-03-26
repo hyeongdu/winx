@@ -83,6 +83,7 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             String requesterId,
             LocalDateTime now,
             boolean isNew,
+            boolean isPotentialNew,
             int version) {
 
         String logTypeCode = ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode();
@@ -92,7 +93,7 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
         }
 
         MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
-                potential, originalDetail, newDetail, version, requesterId, now);
+                potential, originalDetail, newDetail, version, requesterId, now, isPotentialNew);
 
         MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
         // TODO: remove legacy potential_change_type_code dependent flow completely.

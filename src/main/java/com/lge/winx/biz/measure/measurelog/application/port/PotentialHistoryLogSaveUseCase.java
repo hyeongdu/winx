@@ -37,14 +37,15 @@ public interface PotentialHistoryLogSaveUseCase {
     /**
      * Potential 변경 이력(History)과 로그를 저장한다. (MeasurePotentialDetail 기반)
      *
-     * @param potential      DB에 저장되어 있는 MeasurePotential (기존 값)
-     * @param originalDetail DB에 저장되어 있는 MeasurePotentialDetail (기존 값, 신규 시 null)
-     * @param newDetail      변경/신규 MeasurePotentialDetail (새로운 값)
-     * @param measure        NodeMeasure 값
-     * @param requesterId    요청자 ID
-     * @param now            요청 시각
-     * @param isNew          신규 생성 여부 (true: 신규, false: 수정)
-     * @param version        node_measure 단위로 미리 채번한 버전
+     * @param potential        DB에 저장되어 있는 MeasurePotential (기존 값)
+     * @param originalDetail   DB에 저장되어 있는 MeasurePotentialDetail (기존 값, 신규 시 null)
+     * @param newDetail        변경/신규 MeasurePotentialDetail (새로운 값)
+     * @param measure          NodeMeasure 값
+     * @param requesterId      요청자 ID
+     * @param now              요청 시각
+     * @param isNew            신규 detail 여부 (true: 신규, false: 수정)
+     * @param isPotentialNew   potential 행 자체가 신규인지 여부 — true이면 헤더 is_changed_* 플래그도 true로 기록
+     * @param version          node_measure 단위로 미리 채번한 버전
      */
     void savePotentialHistoryAndLog(
             MeasurePotential potential,
@@ -54,6 +55,7 @@ public interface PotentialHistoryLogSaveUseCase {
             String requesterId,
             LocalDateTime now,
             boolean isNew,
+            boolean isPotentialNew,
             int version);
 
 }

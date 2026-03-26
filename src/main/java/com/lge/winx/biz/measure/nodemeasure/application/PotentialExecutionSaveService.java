@@ -30,6 +30,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * IL2 이상 노드 측정에 대해 Potential 실행(금액) 저장을 처리한다.
+ * 요청 항목은 id 유무로 신규/갱신을 나누고, 요청에 없는 기존 활성 Potential은 soft-delete 한다.
+ * 반영 전·후 스냅샷으로 {@link NodeMeasurePotentialHistoryRecorder}에 이력을 남긴다.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -42,6 +47,10 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
 
+        /**
+         * 통화 반영 → 계정 코드 검증 → 변경 전 스냅샷 → 항목별 insert/update → 미포함 분 soft-delete
+         * → 변경 후 스냅샷 → Potential 히스토리 기록.
+         */
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
                 Long nodeMeasureId = request.getNodeMeasureId();
@@ -116,12 +125,16 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 potentialHistoryRecorder.recordHistory(snapshots, userId, now);
         }
 
+        /** 관리 대상에서 제외되는 measureAccountCode는 저장 불가 */
         private static final Set<String> FORBIDDEN_ACCOUNT_CODES = Set.of(
                 MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
                 MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode(),
                 MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode()
         );
 
+        /**
+         * 항목별 measureAccountCode가 {@link #FORBIDDEN_ACCOUNT_CODES}에 해당하면 예외.
+         */
         private void validateMeasureAccountCodes(List<SavePotentialExecutionItemRequest> items) {
                 if (items == null) return;
                 for (SavePotentialExecutionItemRequest item : items) {
@@ -132,6 +145,10 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 }
         }
 
+        /**
+         * id가 없는 요청 항목: {@link MeasurePotential}·{@link MeasurePotentialDetail}을 신규 저장하고,
+         * 생성된 detail id를 요청 객체에 되돌려 넣는다. trackingId는 노드 내 최대값+1로 부여한다.
+         */
         private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
                         String userId, LocalDateTime now) {
                 // 1. MeasurePotential 신규 생성
@@ -178,6 +195,9 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 item.setDetailId(savedDetail.getId());
         }
 
+        /**
+         * 기존 Potential에 대해 요청의 detailId에 해당하는 월별 금액을 갱신한다.
+         */
         private void processPotentialExecution(
                         MeasurePotential potential,
                         SavePotentialExecutionItemRequest item,
@@ -195,6 +215,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 applyPotentialUpdateAndSave(originalDetail, item, userId, now);
         }
 
+        /** 활성 목록 맵에서 id로 Potential을 찾지 못하면 INVALID_REQUEST */
         private MeasurePotential getValidPotential(Map<Long, MeasurePotential> map, Long id) {
                 MeasurePotential potential = map.get(id);
                 if (potential == null) {
@@ -203,6 +224,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 return potential;
         }
 
+        /** 월별 금액·합계·수정자 반영 후 detail 저장. orig 또는 req가 null이면 아무 것도 하지 않는다. */
         private void applyPotentialUpdateAndSave(
                         MeasurePotentialDetail orig,
                         SavePotentialExecutionItemRequest req,
@@ -234,6 +256,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
         }
 
+        /** 활성 Potential 목록에 대한 detail을 potentialId별로 묶어 조회한다. */
         private Map<Long, List<MeasurePotentialDetail>> snapshotDetails(List<MeasurePotential> potentials) {
                 if (potentials.isEmpty()) {
                         return Map.of();
