@@ -1,6 +1,7 @@
 package com.lge.winx.config.security;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.FunctionCode;
 import com.lge.winx.account.access.persistence.port.FunctionRolePermissionQueryPort;
 import com.lge.winx.account.user.enums.Role;
@@ -26,6 +27,7 @@ public class AuthzService {
     // TODO: Redis 캐시 이관 (key: functionCode, value: 접근 가능한 roleCode 집합)
     // TODO: 정책 변경 시 캐시 무효화 전략을 함께 적용.
     private final FunctionRolePermissionQueryPort functionRolePermissionQueryPort;
+    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
     /**
@@ -85,6 +87,10 @@ public class AuthzService {
         }
 
         return matchesAnyStaffing(effectiveRoles, authContext.userId(), staffing);
+    }
+
+    public boolean isSystemAdmin() {
+        return userBusinessRoleQueryUseCase.isSystemAdmin(resolveCurrentUserId());
     }
 
     private Optional<AuthContext> resolveAuthContext(Long businessId) {
