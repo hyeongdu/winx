@@ -121,6 +121,15 @@ public enum BaseErrorCode {
     FAQ_NOT_FOUND(340, "FAQ 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     FAQ_CATEGORY_CODE_GENERATION_FAILED(341, "FAQ 카테고리 코드 생성에 실패했습니다.", HttpStatus.CONFLICT),
     FAQ_ADMIN_USER_NOT_FOUND(342, "FAQ 관리자 사용자 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    USER_INFORMATION_INVALID_EMAIL_FORMAT(343, "User Information 이메일 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    USER_INFORMATION_ROLE_CODE_INVALID(344, "User Information roleCode 값이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    USER_INFORMATION_IAM_USER_NOT_FOUND(345, "IAM 사용자 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    USER_INFORMATION_IAM_ORGANIZATION_NOT_FOUND(346, "IAM 조직 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    USER_INFORMATION_DEPARTMENT_MAPPING_NOT_FOUND(347, "Department 코드 매핑 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+    USER_INFORMATION_LEGAL_ENTITY_MAPPING_NOT_FOUND(348, "Legal Entity 코드 매핑 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+    USER_INFORMATION_POSITION_MAPPING_NOT_FOUND(349, "Position 코드 매핑 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
+    USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING(350, "중복된 User Authority 데이터가 존재합니다.", HttpStatus.CONFLICT),
+    USER_INFORMATION_IAM_ORGANIZATION_ID_INVALID(351, "IAM 조직 ID 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

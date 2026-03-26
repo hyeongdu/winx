@@ -13,5 +13,9 @@ public interface LegalEntityJpaRepository extends JpaRepository<LegalEntity, Str
 
     List<LegalEntity> findByCodeIn(List<String> codes);
 
+    Optional<LegalEntity> findFirstByName(String name);
+
     Optional<LegalEntity> findFirstByNameEnIgnoreCase(String nameEn);
+
+    Optional<LegalEntity> findTopByCodeStartingWithOrderByCodeDesc(String prefix);
 }

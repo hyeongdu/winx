@@ -41,6 +41,8 @@ management:
 
 app:
   base-url: http://localhost:9001
+  file:
+    storage-root: ${FILE_STORAGE_ROOT:/home/ubuntu/winx_be/attachments}
 
 scheduler:
   global:

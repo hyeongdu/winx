@@ -2,6 +2,7 @@ package com.lge.winx.common.persistence.repository;
 
 import com.lge.winx.common.persistence.entity.Position;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -9,5 +10,9 @@ import org.springframework.stereotype.Repository;
 public interface PositionJpaRepository extends JpaRepository<Position, String> {
 
     List<Position> findByIsActiveTrueOrderBySortOrderAsc();
+
+    Optional<Position> findFirstByName(String name);
+
+    Optional<Position> findTopByCodeStartingWithOrderByCodeDesc(String prefix);
 }
 
