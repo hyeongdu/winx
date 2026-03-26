@@ -4,6 +4,7 @@ import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.Authority;
 import com.lge.winx.account.access.persistence.repository.AuthorityRepository;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.shared.AppClock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -27,7 +28,7 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
 
     @Override
     public void createBusinessAuthorities(String businessCode, String businessName, String regId) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = AppClock.today();
         String effectiveDate = today.format(YYYYMMDD);
 
         authorityRepository.saveAll(Arrays.stream(Role.values())
