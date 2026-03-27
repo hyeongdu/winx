@@ -14,6 +14,10 @@ public interface MeasurePotentialHistoryQueryPort {
     /** 해당 node_measure에 속한 모든 potential 이력 중 최대 version (없으면 empty). */
     Optional<Integer> findMaxVersionByNodeMeasureId(Long nodeMeasureId);
 
+    List<MeasurePotentialHistory> findAllByMeasurePotentialId(Long potentialId);
+
+    List<MeasurePotentialHistory> findAllHistoryByNodeMeasureId(Long nodeMeasureId);
+
     Page<MeasurePotentialHistory> findHistoryByMeasurePotentialIds(Collection<Long> measurePotentialIds, Pageable pageable);
 
     List<MeasurePotentialHistory> findByIdIn(List<Long> ids);
