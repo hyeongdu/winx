@@ -64,6 +64,11 @@ public interface MeasureApprovalCommandPort {
     void updateApprovalAsRejected(Long measureApprovalId);
 
     /**
+     * 승인 요청을 승인 취소(04) 처리. approval_status_code=APPROVAL_CANCELLED, approval_cancelled_date 설정.
+     */
+    void updateApprovalAsApprovalCancelled(Long measureApprovalId);
+
+    /**
      * 승인자를 승인 취소(APPROVAL_CANCELLED) 상태로 기록. approval_cancelled_date 설정, status=APPROVAL_CANCELLED.
      * (approved_date, actual_approver_id는 이력 보존을 위해 유지)
      */

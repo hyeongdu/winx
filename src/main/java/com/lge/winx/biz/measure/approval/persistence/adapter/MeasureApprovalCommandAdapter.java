@@ -162,6 +162,17 @@ public class MeasureApprovalCommandAdapter implements MeasureApprovalCommandPort
     }
 
     @Override
+    public void updateApprovalAsApprovalCancelled(Long measureApprovalId) {
+        MeasureApproval entity = measureApprovalJpaRepository.findById(measureApprovalId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
+        entity.setApprovalStatusCode(ComApprovalStatusCode.APPROVAL_CANCELLED.getCode());
+        entity.setApprovalCancelledDate(AppClock.nowDateTime());
+        entity.setUpdId(ContextInfoUtil.getContextUser().id());
+        entity.setUpdDtm(AppClock.nowDateTime());
+        measureApprovalJpaRepository.save(entity);
+    }
+
+    @Override
     public void updateApproverAsCancelled(Long measureApproverId) {
         MeasureApprover entity = measureApproverJpaRepository.findById(measureApproverId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
