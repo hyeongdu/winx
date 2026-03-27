@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -23,12 +25,19 @@ public class NodeMeasureYearRangeService implements NodeMeasureYearRangeUseCase 
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
         }
 
-        NodeMeasureYearRangeDto range = nodeMeasureQueryPort.findYearRangeByBusinessId(businessId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "businessId: " + businessId));
+        int currentYear = LocalDate.now().getYear();
 
         NodeMeasureYearRangeResponse response = new NodeMeasureYearRangeResponse();
-        response.setMinYear(range.getStartYear());
-        response.setMaxYear(range.getEndYear());
+        nodeMeasureQueryPort.findYearRangeByBusinessId(businessId).ifPresentOrElse(
+                range -> {
+                    response.setMinYear(range.getStartYear());
+                    response.setMaxYear(range.getEndYear());
+                },
+                () -> {
+                    response.setMinYear(currentYear);
+                    response.setMaxYear(currentYear);
+                }
+        );
         return response;
     }
 }
