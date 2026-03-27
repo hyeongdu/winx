@@ -35,6 +35,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
                                 "left join NodeModule nm on nm.id = nw.nodeModuleId ";
                 String where = " where n.nodeBusinessId = :businessId" +
+                                " and n.isActive = true" +
                                 " and (:moduleId is null or nm.id = :moduleId)" +
                                 " and (:workstreamId is null or nw.id = :workstreamId)" +
                                 " and (:projectId is null or np.id = :projectId)" +
