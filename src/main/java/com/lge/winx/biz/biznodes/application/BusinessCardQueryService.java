@@ -27,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class BusinessCardQueryService implements BusinessCardQueryUseCase {
 
+    private static final long GUEST_USER_ID = 0L;
+
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserBusinessQueryUseCase userBusinessQueryUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
@@ -40,24 +42,32 @@ public class BusinessCardQueryService implements BusinessCardQueryUseCase {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
 
-        userExistenceUseCase.findById(userId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
-        boolean isAdmin = userBusinessRoleQueryUseCase.isSystemAdmin(userId);
+        boolean isGuest = userId == GUEST_USER_ID;
+        boolean isAdmin = false;
+        Map<Long, UserBusinessRoleDto> userBusinessRoleMap = java.util.Collections.emptyMap();
 
-        Map<Long, UserBusinessRoleDto> userBusinessRoleMap =
-                userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(userId);
+        if (!isGuest) {
+            userExistenceUseCase.findById(userId)
+                    .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "User not found"));
+            isAdmin = userBusinessRoleQueryUseCase.isSystemAdmin(userId);
+            userBusinessRoleMap = userBusinessQueryUseCase.getActiveUserBusinessRoleMapByUserId(userId);
+        }
 
         List<NodeBusiness> businesses = isAdmin
                 ? businessCardQueryPort.findActiveBusinessesOrderByName()
                 : businessCardQueryPort.findActiveVisibleBusinessesOrderByName();
 
+                
         // 이미지 조회
         Set<Long> businessIdsWithImage = attachmentQueryUseCase.findActiveRefIds(
                 AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(),
                 businesses.stream().map(NodeBusiness::getId).toList());
-
+                
+        final boolean checkIsAdmin = isAdmin;
+        final Map<Long, UserBusinessRoleDto> finalUserBusinessRoleMap = userBusinessRoleMap;
+        
         return businesses.stream()
-                .map(business -> toResponse(business, userBusinessRoleMap, businessIdsWithImage, isAdmin))
+                .map(business -> toResponse(business, finalUserBusinessRoleMap, businessIdsWithImage, checkIsAdmin))
                 .toList();
     }
 

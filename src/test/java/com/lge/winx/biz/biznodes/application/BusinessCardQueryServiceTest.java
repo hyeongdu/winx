@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.application.port.UserBusinessQueryUseCase;
@@ -155,6 +157,38 @@ class BusinessCardQueryServiceTest {
         assertTrue(result.get(0).getIsPmo());
         assertTrue(result.get(1).getIsMyBusiness());
         assertFalse(result.get(1).getIsPmo());
+    }
+
+    @Test
+    @DisplayName("GUEST_USER_ID (0L) 인 경우 권한 확인 없이 공개된 사업카드만 조회한다")
+    void getBusinessCards_whenGuest_returnsOnlyVisibleBusinesses() {
+        // Given
+        Long guestUserId = 0L;
+        setAuthentication(guestUserId);
+
+        NodeBusiness visibleBusiness = createBusiness(3L, "Guest Visible", false, "guest desc");
+
+        when(businessCardQueryPort.findActiveVisibleBusinessesOrderByName()).thenReturn(List.of(visibleBusiness));
+        // userExistenceUseCase, userBusinessRoleQueryUseCase, userBusinessQueryUseCase should NOT be called.
+        when(attachmentQueryUseCase.findActiveRefIds(
+                AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(),
+                List.of(3L))).thenReturn(Set.of());
+
+        // When
+        List<BusinessCardResponse> result = businessCardQueryService.getBusinessCards();
+
+        // Then
+        assertEquals(1, result.size());
+        assertEquals(3L, result.get(0).getBusinessId());
+        assertFalse(result.get(0).getIsAdmin());
+        assertFalse(result.get(0).getIsMyBusiness());
+        assertFalse(result.get(0).getIsPmo());
+        assertNull(result.get(0).getFile());
+
+        verify(businessCardQueryPort).findActiveVisibleBusinessesOrderByName();
+        verify(userExistenceUseCase, never()).findById(any());
+        verify(userBusinessRoleQueryUseCase, never()).isSystemAdmin(any());
+        verify(userBusinessQueryUseCase, never()).getActiveUserBusinessRoleMapByUserId(any());
     }
 
     private void setAuthentication(Long userId) {
