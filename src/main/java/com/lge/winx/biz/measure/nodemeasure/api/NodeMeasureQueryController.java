@@ -29,6 +29,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureOwnerInfoRes
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
@@ -172,10 +173,11 @@ public class NodeMeasureQueryController {
         return potentialExecutionHistoryUseCase.getPotentialHistory(id, pageable);
     }
 
-    @GetMapping("/{id}/execution/potentials/history/{historyId}")
-    @Operation(summary = "실행 Potential 수정 이력 상세 조회 (historyId)", description = "특정 Potential 이력 ID에 해당하는 Detail 목록 조회")
-    public BaseResDto<List<PotentialDetailHistoryItemResponse>> getExecutionPotentialDetailHistory(@PathVariable Long historyId) {
-        return BaseResDto.success(potentialExecutionHistoryUseCase.getPotentialDetailHistory(historyId));
+    @GetMapping("/{id}/execution/potentials/history/detail")
+    @Operation(summary = "실행 Potential 이력 상세 조회 (potentialId)", description = "특정 Potential ID에 해당하는 버전별 이력 및 상세 목록 조회")
+    public BaseResDto<List<PotentialDetailHistoryResponse>> getExecutionPotentialDetailHistory(
+            @Parameter(description = "Potential ID", required = true) @RequestParam Long potentialId) {
+        return BaseResDto.success(potentialExecutionHistoryUseCase.getPotentialDetailHistory(potentialId));
     }
 
     @GetMapping("/{id}/history")

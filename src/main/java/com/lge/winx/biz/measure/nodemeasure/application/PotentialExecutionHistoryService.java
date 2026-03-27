@@ -5,16 +5,16 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryItemResponse;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailSummaryResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
-import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
+import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,35 +32,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PotentialExecutionHistoryService implements PotentialExecutionHistoryUseCase {
 
-    private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @Override
     public Page<PotentialHistoryItemResponse> getPotentialHistory(Long nodeMeasureId, Pageable pageable) {
-        List<Long> potentialIds = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId)
-                .stream()
-                .map(MeasurePotential::getId)
-                .toList();
+        List<MeasurePotentialHistory> allHistory = measurePotentialHistoryQueryPort
+                .findAllHistoryByNodeMeasureId(nodeMeasureId);
 
-        if (potentialIds.isEmpty()) {
+        if (allHistory.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        Page<MeasurePotentialHistory> historyPage = measurePotentialHistoryQueryPort
-                .findHistoryByMeasurePotentialIds(potentialIds, pageable);
-
-        List<Long> historyIds = historyPage.getContent().stream()
-                .map(MeasurePotentialHistory::getId)
-                .toList();
-
-        Map<Long, List<MeasurePotentialDetailHistory>> detailsByHistoryId =
-                measurePotentialHistoryQueryPort.findDetailsByHistoryIds(historyIds)
-                        .stream()
-                        .collect(Collectors.groupingBy(MeasurePotentialDetailHistory::getMeasurePotentialHistoryId));
-
-        Set<Long> userIds = historyPage.getContent().stream()
+        Set<Long> userIds = allHistory.stream()
                 .map(MeasurePotentialHistory::getRegId)
                 .filter(Objects::nonNull)
                 .map(this::parseUserId)
@@ -71,38 +57,70 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                         user -> user.getName() != null ? user.getName() : String.valueOf(user.getId()),
                         (u1, u2) -> u1));
 
-        Set<String> accountCodes = historyPage.getContent().stream()
+        Set<String> accountCodeSet = allHistory.stream()
                 .map(MeasurePotentialHistory::getMeasureAccountCode)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodes);
+        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodeSet);
 
-        return historyPage.map(history -> toResponse(history, detailsByHistoryId, userMap, accountMap));
+        List<PotentialHistoryItemResponse> allResponses = new ArrayList<>(
+                allHistory.stream()
+                        .collect(Collectors.groupingBy(
+                                MeasurePotentialHistory::getVersion,
+                                LinkedHashMap::new,
+                                Collectors.toList()))
+                        .entrySet().stream()
+                        .map(entry -> toGroupedResponse(entry.getValue(), userMap, accountMap))
+                        .toList());
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), allResponses.size());
+        if (start >= allResponses.size()) {
+            return Page.empty(pageable);
+        }
+        return new PageImpl<>(allResponses.subList(start, end), pageable, allResponses.size());
     }
 
     @Override
-    public List<PotentialDetailHistoryItemResponse> getPotentialDetailHistory(Long potentialHistoryId) {
-        String accountName = measurePotentialHistoryQueryPort.findByIdIn(List.of(potentialHistoryId))
-                .stream().findFirst()
-                .map(h -> lookUpCodeQueryPort.findMeasureAccountByCode(h.getMeasureAccountCode())
-                        .map(a -> a.getName()).orElse(null))
-                .orElse(null);
+    public List<PotentialDetailHistoryResponse> getPotentialDetailHistory(Long potentialId) {
+        List<MeasurePotentialHistory> histories = measurePotentialHistoryQueryPort
+                .findAllByMeasurePotentialId(potentialId);
 
-        return measurePotentialHistoryQueryPort.findDetailsByMeasurePotentialHistoryId(potentialHistoryId)
-                .stream()
-                .map(d -> PotentialDetailHistoryItemResponse.from(d, accountName))
+        if (histories.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> historyIds = histories.stream().map(MeasurePotentialHistory::getId).toList();
+
+        Map<Long, List<MeasurePotentialDetailHistory>> detailsByHistoryId =
+                measurePotentialHistoryQueryPort.findDetailsByHistoryIds(historyIds)
+                        .stream()
+                        .collect(Collectors.groupingBy(MeasurePotentialDetailHistory::getMeasurePotentialHistoryId));
+
+        Set<Long> userIds = histories.stream()
+                .map(MeasurePotentialHistory::getRegId)
+                .filter(Objects::nonNull)
+                .map(this::parseUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, String> userMap = userExistenceUseCase.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId,
+                        user -> user.getName() != null ? user.getName() : String.valueOf(user.getId()),
+                        (u1, u2) -> u1));
+
+        Set<String> accountCodeSet = histories.stream()
+                .map(MeasurePotentialHistory::getMeasureAccountCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodeSet);
+
+        return histories.stream()
+                .map(h -> toDetailHistoryResponse(h, detailsByHistoryId, userMap, accountMap))
                 .collect(Collectors.toList());
     }
 
-    private Long parseUserId(String regId) {
-        try {
-            return Long.valueOf(regId);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private PotentialHistoryItemResponse toResponse(
+    private PotentialDetailHistoryResponse toDetailHistoryResponse(
             MeasurePotentialHistory history,
             Map<Long, List<MeasurePotentialDetailHistory>> detailsByHistoryId,
             Map<Long, String> userMap,
@@ -124,25 +142,91 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
             }
         }
 
-        MeasureAccount account = history.getMeasureAccountCode() != null
-                ? accountMap.get(history.getMeasureAccountCode()) : null;
+        String accountName = resolveAccountName(history, accountMap);
 
-        List<PotentialDetailSummaryResponse> details = detailsByHistoryId
+        List<PotentialDetailHistoryItemResponse> details = detailsByHistoryId
                 .getOrDefault(history.getId(), List.of())
                 .stream()
-                .map(PotentialDetailSummaryResponse::from)
+                .map(d -> PotentialDetailHistoryItemResponse.from(d, accountName))
                 .collect(Collectors.toList());
 
-        return PotentialHistoryItemResponse.builder()
+        return PotentialDetailHistoryResponse.builder()
                 .historyId(history.getId())
                 .version(history.getVersion())
-                .trackingId(null)
-                .measureAccountCode(history.getMeasureAccountCode())
-                .measureAccountName(account != null ? account.getName() : null)
                 .potentialChangeType(changeType)
                 .modifiedAt(history.getRegDtm())
                 .modifiedBy(modifiedBy)
+                .accountName(accountName)
+                .isChanged(Boolean.TRUE.equals(history.getIsChangedMeasureAccountCode())
+                        || Boolean.TRUE.equals(history.getIsChangedMeasureAccountName()))
                 .details(details)
+                .build();
+    }
+
+    private static final String ETC_ACCOUNT_CODE = "AC0052";
+
+    private String resolveAccountName(MeasurePotentialHistory history, Map<String, MeasureAccount> accountMap) {
+        String code = history.getMeasureAccountCode();
+        if (code == null) {
+            return null;
+        }
+        MeasureAccount account = accountMap.get(code);
+        String baseName = account != null ? account.getName() : code;
+        if (ETC_ACCOUNT_CODE.equals(code) && history.getMeasureAccountName() != null) {
+            return baseName + ":" + history.getMeasureAccountName();
+        }
+        return baseName;
+    }
+
+    private Long parseUserId(String regId) {
+        try {
+            return Long.valueOf(regId);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private PotentialHistoryItemResponse toGroupedResponse(
+            List<MeasurePotentialHistory> group,
+            Map<Long, String> userMap,
+            Map<String, MeasureAccount> accountMap) {
+
+        MeasurePotentialHistory first = group.get(0);
+
+        ComPotentialChangeTypeCode code = (first.getVersion() != null && first.getVersion() == 0)
+                ? ComPotentialChangeTypeCode.INITIAL_REGISTRATION
+                : ComPotentialChangeTypeCode.UPDATE;
+        ComCodeResponse changeType = ComCodeResponse.builder()
+                .code(code.getCode())
+                .name(code.getName())
+                .build();
+
+        String modifiedBy = first.getRegId();
+        if (modifiedBy != null) {
+            Long userId = parseUserId(modifiedBy);
+            if (userId != null && userMap.containsKey(userId)) {
+                modifiedBy = userMap.get(userId);
+            }
+        }
+
+        List<PotentialHistoryItemResponse.AccountCodeItem> accountCodes = group.stream()
+                .map(h -> PotentialHistoryItemResponse.AccountCodeItem.builder()
+                        .accountName(resolveAccountName(h, accountMap))
+                        .isChanged(h.getIsChangedMeasureAccountCode())
+                        .build())
+                .collect(Collectors.toList());
+
+        return PotentialHistoryItemResponse.builder()
+                .historyId(first.getId())
+                .version(first.getVersion())
+                .trackingId(null)
+                .measureAccountCode(null)
+                .measureAccountName(null)
+                .potentialChangeType(changeType)
+                .modifiedAt(first.getRegDtm())
+                .modifiedBy(modifiedBy)
+                .details(null)
+                .accountCodes(accountCodes)
                 .build();
     }
 }

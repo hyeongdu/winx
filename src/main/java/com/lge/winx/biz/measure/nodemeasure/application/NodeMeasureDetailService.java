@@ -53,6 +53,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
         log.info("Measure detail request: requesterId={}, measureId={}, lang={}",
                 ContextInfoUtil.getContextMemberNoToString(), id, lang);
 
+
+        //TDOO
         NodeMeasure measure = loadMeasure(id);
 
         MeasureApprovalStatusResponse approvalStatus = toApprovalStatus(measure.getId(), measure.getMeasureLevelCode());

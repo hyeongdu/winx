@@ -34,6 +34,16 @@ public class MeasurePotentialHistoryQueryAdapter implements MeasurePotentialHist
     }
 
     @Override
+    public List<MeasurePotentialHistory> findAllByMeasurePotentialId(Long potentialId) {
+        return measurePotentialHistoryQuerydslRepository.findAllByMeasurePotentialId(potentialId);
+    }
+
+    @Override
+    public List<MeasurePotentialHistory> findAllHistoryByNodeMeasureId(Long nodeMeasureId) {
+        return measurePotentialHistoryQuerydslRepository.findAllHistoryByNodeMeasureId(nodeMeasureId);
+    }
+
+    @Override
     public Page<MeasurePotentialHistory> findHistoryByMeasurePotentialIds(Collection<Long> measurePotentialIds,
             Pageable pageable) {
         return measurePotentialHistoryQuerydslRepository.findHistoryByMeasurePotentialIds(measurePotentialIds,

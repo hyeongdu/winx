@@ -38,4 +38,17 @@ public class PotentialHistoryItemResponse {
 
     @Schema(description = "연도별 변경 요약 목록")
     private List<PotentialDetailSummaryResponse> details;
+
+    @Schema(description = "계정 코드 변경 목록")
+    private List<AccountCodeItem> accountCodes;
+
+    @Getter
+    @Builder
+    @Schema(description = "계정 명 및 변경 여부")
+    public static class AccountCodeItem {
+        @Schema(description = "계정 명")
+        private String accountName;
+        @Schema(description = "변경 여부")
+        private Boolean isChanged;
+    }
 }

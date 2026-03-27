@@ -24,6 +24,22 @@ public class MeasurePotentialHistoryQuerydslRepository {
     private final PathBuilder<MeasurePotentialHistory> historyPath = new PathBuilder<>(MeasurePotentialHistory.class,
             "measurePotentialHistory");
 
+    public List<MeasurePotentialHistory> findAllByMeasurePotentialId(Long potentialId) {
+        return queryFactory
+                .selectFrom(measurePotentialHistory)
+                .where(measurePotentialHistory.measurePotentialId.eq(potentialId))
+                .orderBy(measurePotentialHistory.version.asc())
+                .fetch();
+    }
+
+    public List<MeasurePotentialHistory> findAllHistoryByNodeMeasureId(Long nodeMeasureId) {
+        return queryFactory
+                .selectFrom(measurePotentialHistory)
+                .where(measurePotentialHistory.nodeMeasureId.eq(nodeMeasureId))
+                .orderBy(measurePotentialHistory.version.asc())
+                .fetch();
+    }
+
     public Page<MeasurePotentialHistory> findHistoryByMeasurePotentialIds(Collection<Long> measurePotentialIds,
             Pageable pageable) {
 
