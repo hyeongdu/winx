@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum MeasureApproverRole {
 
-    CONTROLLER("Module Controller", Role.MODULE_CONTROLLER, NodeMeasure::getModuleControllerId),
+    CONTROLLER("Controller", Role.MODULE_CONTROLLER, NodeMeasure::getModuleControllerId),
     MODULE_LEADER("Module Leader", Role.MODULE_LEADER, NodeMeasure::getModuleLeaderId),
     PMO("PMO", Role.PMO, NodeMeasure::getPmoId),
     ;
