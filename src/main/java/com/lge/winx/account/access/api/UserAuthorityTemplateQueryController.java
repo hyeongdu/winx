@@ -22,7 +22,7 @@ public class UserAuthorityTemplateQueryController {
             description = "사업/범사업 공통 User Information 등록용 엑셀 양식을 파일로 다운로드합니다.")
     @GetMapping("/template")
     public ResponseEntity<Resource> downloadUserInformationTemplate() {
-        Resource resource = new ClassPathResource("template/excel/user_information_upload_template.xlsx");
+        Resource resource = new ClassPathResource("templates/excel/user_information_upload_template.xlsx");
 
         ContentDisposition contentDisposition = ContentDisposition.attachment()
                 .filename("user_information_upload_template.xlsx")
