@@ -16,7 +16,7 @@ public enum Role {
 
     BOARD_COACH("01", "Board Coach", 1),
     MEASURE_OWNER("02", "Measure Owner", 2),
-    MODULE_CONTROLLER("03", "Module Controller", 3),
+    MODULE_CONTROLLER("03", "Controller", 3),
     MODULE_LEADER("04", "Module Leader", 4),
     PMO("05", "PMO", 5),
     ADMIN("06", "Admin", 6),
