@@ -14,6 +14,8 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.lge.winx.shared.exception.CustomApiException;
+import com.lge.winx.shared.code.BaseErrorCode;
 
 @Entity
 @Table(name = "node_module")
@@ -113,6 +115,12 @@ public class NodeModule {
     }
 
     public void rename(String name, String updId, LocalDateTime updDtm) {
+        if (!Boolean.TRUE.equals(this.isActive)) {
+            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_ALREADY_DELETED);
+        }
+        if (Boolean.TRUE.equals(this.isTmp)) {
+            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_TMP_DENIED);
+        }
         this.name = name;
         this.updId = updId;
         this.updDtm = updDtm;
@@ -129,6 +137,12 @@ public class NodeModule {
     }
 
     public void deactivate(String updId, LocalDateTime updDtm) {
+        if (!Boolean.TRUE.equals(this.isActive)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DELETE_ALREADY_DELETED);
+        }
+        if (Boolean.TRUE.equals(this.isTmp)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DELETE_TMP_DENIED);
+        }
         this.isActive = false;
         this.updId = updId;
         this.updDtm = updDtm;

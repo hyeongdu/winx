@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.lge.winx.shared.exception.CustomApiException;
+import com.lge.winx.shared.code.BaseErrorCode;
 
 @Entity
 @Table(name = "node_folder")
@@ -76,6 +78,9 @@ public class NodeFolder {
     private LocalDateTime updDtm;
 
     public void deactivate(String updId, LocalDateTime updDtm) {
+        if (!Boolean.TRUE.equals(this.isActive)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DELETE_ALREADY_DELETED);
+        }
         this.isActive = false;
         this.updId = updId;
         this.updDtm = updDtm;

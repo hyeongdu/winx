@@ -95,7 +95,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private DeleteResult deleteFolder(NodeDeleteCommand command, String updId, LocalDateTime updDtm) {
         NodeFolder folder = nodeDeleteQueryPort.findFolderById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_DELETE_NOT_FOUND));
-        requireActiveAndBusiness(folder, command.getBusinessId());
+        validateBusinessMatch(command.getBusinessId(), folder.getNodeBusinessId());
 
         // 하위 노드 ID만 조회하여 벌크 비활성화 처리 (엔티티 로딩 최소화)
         List<Long> moduleIds = nodeDeleteQueryPort.findModuleIdsByFolderId(folder.getId());
@@ -127,7 +127,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private DeleteResult deleteModule(NodeDeleteCommand command, String updId, LocalDateTime updDtm) {
         NodeModule module = nodeDeleteQueryPort.findModuleById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_DELETE_NOT_FOUND));
-        requireActiveAndBusiness(module, command.getBusinessId());
+        validateBusinessMatch(command.getBusinessId(), module.getNodeBusinessId());
 
         // 하위 노드 ID만 조회하여 벌크 비활성화 처리 (엔티티 로딩 최소화)
         List<Long> workstreamIds = nodeDeleteQueryPort.findWorkstreamIdsByModuleIds(List.of(module.getId()));
@@ -152,7 +152,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private DeleteResult deleteWorkstream(NodeDeleteCommand command, String updId, LocalDateTime updDtm) {
         NodeWorkstream workstream = nodeDeleteQueryPort.findWorkstreamById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_DELETE_NOT_FOUND));
-        requireActiveAndBusiness(workstream, command.getBusinessId());
+        validateBusinessMatch(command.getBusinessId(), workstream.getNodeBusinessId());
 
         // 하위 노드 ID만 조회하여 벌크 비활성화 처리 (엔티티 로딩 최소화)
         List<Long> projectIds = nodeDeleteQueryPort.findProjectIdsByWorkstreamIds(List.of(workstream.getId()));
@@ -171,7 +171,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private DeleteResult deleteProject(NodeDeleteCommand command, String updId, LocalDateTime updDtm) {
         NodeProject project = nodeDeleteQueryPort.findProjectById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_DELETE_NOT_FOUND));
-        requireActiveAndBusiness(project, command.getBusinessId());
+        validateBusinessMatch(command.getBusinessId(), project.getNodeBusinessId());
 
         // 하위에 활성 Measure가 있으면 삭제 불가
         List<Long> initiativeIds = nodeDeleteQueryPort.findInitiativeIdsByProjectIds(List.of(project.getId()));
@@ -187,7 +187,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private DeleteResult deleteInitiative(NodeDeleteCommand command, String updId, LocalDateTime updDtm) {
         NodeInitiative initiative = nodeDeleteQueryPort.findInitiativeById(command.getId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_DELETE_NOT_FOUND));
-        requireActiveAndBusiness(initiative, command.getBusinessId());
+        validateBusinessMatch(command.getBusinessId(), initiative.getNodeBusinessId());
 
         // 하위에 활성 Measure가 있으면 삭제 불가
         validateNoActiveMeasures(List.of(initiative.getId()));
@@ -273,37 +273,6 @@ public class NodeDeleteService implements NodeDeleteUseCase {
         if (requestBusinessId == null || !requestBusinessId.equals(resolvedBusinessId)) {
             throw new CustomApiException(BaseErrorCode.NODE_DELETE_BUSINESS_MISMATCH);
         }
-    }
-
-    private void validateActive(Boolean isActive) {
-        if (!Boolean.TRUE.equals(isActive)) {
-            throw new CustomApiException(BaseErrorCode.NODE_DELETE_ALREADY_DELETED);
-        }
-    }
-
-    private void requireActiveAndBusiness(NodeFolder folder, Long requestBusinessId) {
-        validateActive(folder.getIsActive());
-        validateBusinessMatch(requestBusinessId, folder.getNodeBusinessId());
-    }
-
-    private void requireActiveAndBusiness(NodeModule module, Long requestBusinessId) {
-        validateActive(module.getIsActive());
-        validateBusinessMatch(requestBusinessId, module.getNodeBusinessId());
-    }
-
-    private void requireActiveAndBusiness(NodeWorkstream workstream, Long requestBusinessId) {
-        validateActive(workstream.getIsActive());
-        validateBusinessMatch(requestBusinessId, workstream.getNodeBusinessId());
-    }
-
-    private void requireActiveAndBusiness(NodeProject project, Long requestBusinessId) {
-        validateActive(project.getIsActive());
-        validateBusinessMatch(requestBusinessId, project.getNodeBusinessId());
-    }
-
-    private void requireActiveAndBusiness(NodeInitiative initiative, Long requestBusinessId) {
-        validateActive(initiative.getIsActive());
-        validateBusinessMatch(requestBusinessId, initiative.getNodeBusinessId());
     }
 
     private Long resolveUserId() {
