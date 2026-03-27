@@ -4,6 +4,7 @@ import com.lge.sso.crypt.CaCrypt;
 import com.lge.winx.account.auth.application.dto.LoginResult;
 import com.lge.winx.account.auth.application.port.SsoLoginUseCase;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.common.enums.GuestUser;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
@@ -20,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SsoLoginService implements SsoLoginUseCase {
-
-    private static final String GUEST_SUBJECT = "0";
 
     @Value("${sso.redirect-url:/}")
     private String ssoRedirectUrl;
@@ -43,7 +42,7 @@ public class SsoLoginService implements SsoLoginUseCase {
             String sessionId = UUID.randomUUID().toString();
             String subject = userQueryPort.findByUserCode(decrypted.ssoId())
                     .map(user -> String.valueOf(user.getId()))
-                    .orElse(GUEST_SUBJECT);
+                    .orElse(GuestUser.GUEST.getSubject());
             String accessToken = jwtProvider.generateToken(subject, sessionId);
             String refreshToken = jwtProvider.generateRefreshToken(subject, sessionId);
 
