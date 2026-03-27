@@ -72,9 +72,10 @@ class BusinessCreateServiceTest {
         User admin = new User();
         admin.setId(USER_ID);
         admin.setIsActive(true);
-        when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(admin));
-        when(businessCreatePort.existsActiveBusinessByName("New Business")).thenReturn(false);
-        when(businessCreatePort.getNextBusinessCode()).thenReturn(BUSINESS_CODE);
+        Mockito.lenient().when(userExistenceUseCase.findById(USER_ID)).thenReturn(Optional.of(admin));
+        Mockito.lenient().when(businessCreatePort.existsActiveBusinessByName("New Business")).thenReturn(false);
+        Mockito.lenient().when(businessCreatePort.getNextBusinessCode()).thenReturn(BUSINESS_CODE);
+
 
         Mockito.lenient().when(businessCreatePort.saveBusiness(any())).thenAnswer(invocation -> {
             NodeBusiness business = invocation.getArgument(0);
