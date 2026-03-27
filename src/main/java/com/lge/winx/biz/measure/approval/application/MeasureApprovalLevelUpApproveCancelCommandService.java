@@ -167,6 +167,8 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
         measureApprovalCommandPort.updateApproverAsCancelled(myApprovedApprover.getId());
         // 다음 승인자 approver는 삭제하지 않고 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경 (이력 유지, 다음 승인자에게 노출 안 됨)
         measureApprovalCommandPort.updateApproversToSkippedByApprovalCancel(nextApproverIdsToUpdate);
+        // 승인 헤더도 승인취소 상태로 갱신 (승인목록/집계에서 REQUEST로 남지 않도록 정합성 보장)
+        measureApprovalCommandPort.updateApprovalAsApprovalCancelled(approvalId);
 
         // 승인 취소 이력(measure_approval_history) 및 measure 로그(measure_log) 기록
         approvalHistoryLogRecorder.recordHistoryAndLog(

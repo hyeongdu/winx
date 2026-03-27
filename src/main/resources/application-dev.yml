@@ -15,7 +15,7 @@ spring:
     port: 587
     username: ${MAIL_USERNAME}
     password: ${MAIL_PW}
-    default-encoding: UTF-8
+    default-encoding: UTF-8z
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
