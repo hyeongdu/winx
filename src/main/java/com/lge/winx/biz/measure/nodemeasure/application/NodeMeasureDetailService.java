@@ -54,7 +54,6 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
                 ContextInfoUtil.getContextMemberNoToString(), id, lang);
 
 
-        //TDOO
         NodeMeasure measure = loadMeasure(id);
 
         MeasureApprovalStatusResponse approvalStatus = toApprovalStatus(measure.getId(), measure.getMeasureLevelCode());
@@ -71,8 +70,14 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
     }
 
     private NodeMeasure loadMeasure(Long id) {
-        return nodeMeasureRepository.findById(id)
+        NodeMeasure measure = nodeMeasureRepository.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+
+        if (!measure.getIsActive()) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_DELETED, "id: " + id);
+        }
+
+        return measure;
     }
 
     private RegistrationSectionResponse toRegistrationSection(NodeMeasure measure, String lang) {
