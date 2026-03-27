@@ -131,6 +131,11 @@ public enum BaseErrorCode {
     USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING(350, "중복된 User Authority 데이터가 존재합니다.", HttpStatus.CONFLICT),
     USER_INFORMATION_IAM_ORGANIZATION_ID_INVALID(351, "IAM 조직 ID 형식이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
 
+    // 노드 관련 예외 추가
+    NODE_UPDATE_ALREADY_DELETED(352, "이미 삭제(비활성화)된 노드입니다.", HttpStatus.BAD_REQUEST),
+    NODE_UPDATE_TMP_DENIED(353, "임시 노드는 수정할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_DELETE_TMP_DENIED(354, "임시 노드는 삭제할 수 없습니다.", HttpStatus.BAD_REQUEST),
+
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     MODULE_TARGET_NOT_FOUND(402, "MODULE TARGET 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
