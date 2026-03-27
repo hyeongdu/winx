@@ -2,6 +2,7 @@ package com.lge.winx.account.user.application;
 
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.api.dto.UserInfoResponse;
+import com.lge.winx.common.enums.GuestUser;
 import com.lge.winx.account.user.application.port.UserInfoQueryUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
@@ -26,9 +27,12 @@ public class UserInfoQueryService implements UserInfoQueryUseCase {
     @Override
     public UserInfoResponse getUserInfo(String lang) {
         Long ifUserId = ContextInfoUtil.getContextMemberNoToLong();
+        if (GuestUser.GUEST.getSubject().equals(String.valueOf(ifUserId))) {
+            return new UserInfoResponse(GuestUser.GUEST.getId(), GuestUser.GUEST.getName(), null, false);
+        }
         User user = userQueryPort.findById(ifUserId).orElse(null);
         if (user == null) {
-            return new UserInfoResponse(null,null, null, false);
+            return new UserInfoResponse(null, null, null, false);
         }
 
         Department department = comCodeQueryPort.findDepartmentByCode(user.getDepartmentCode()).orElse(null);
