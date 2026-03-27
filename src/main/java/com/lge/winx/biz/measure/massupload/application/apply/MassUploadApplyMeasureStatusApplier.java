@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureUnifiedLogUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -21,6 +22,7 @@ public class MassUploadApplyMeasureStatusApplier {
 
     private final MeasureStatusPort measureStatusPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
 
     /**
      * 시트의 Status 셀을 DB {@code measure_status_code}에 반영한 뒤, 레벨 규칙으로 한 번 더 보정한다.
@@ -30,9 +32,18 @@ public class MassUploadApplyMeasureStatusApplier {
         if (nodeMeasureId == null) {
             return;
         }
+        NodeMeasure before = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        String statusBefore = before != null ? before.getMeasureStatusCode() : null;
+
         applyMeasureStatusFromSheetRow(nodeMeasureId, row);
         NodeMeasure fresh = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
         enforceMeasureStatusByLevel(fresh);
+
+        NodeMeasure after = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        String statusAfter = after != null ? after.getMeasureStatusCode() : null;
+        if (statusAfter != null && !statusAfter.equals(statusBefore)) {
+            measureUnifiedLogUseCase.changeMeasureStatusLog(nodeMeasureId);
+        }
     }
 
     /**

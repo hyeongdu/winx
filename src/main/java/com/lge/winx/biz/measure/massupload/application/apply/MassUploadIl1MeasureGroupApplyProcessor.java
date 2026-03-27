@@ -63,7 +63,7 @@ public class MassUploadIl1MeasureGroupApplyProcessor implements MassUploadMeasur
     }
 
     private void applyPlanTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
-        massUploadTaskPlanApplyService.applyTaskRows(nodeBusinessId, trackingId, dto);
+        massUploadTaskPlanApplyService.applyPlanTableOnlyRows(nodeBusinessId, trackingId, dto);
     }
 
     private void applyPlanPotentialRows(String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {
