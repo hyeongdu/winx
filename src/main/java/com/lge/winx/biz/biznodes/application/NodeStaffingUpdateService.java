@@ -1,6 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
+import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
@@ -36,8 +38,8 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final NodeStaffingUpdatePort nodeStaffingUpdatePort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final CandidateQueryUseCase candidateQueryUseCase;
     private final MeasureStaffingUseCase measureStaffingUseCase;
-    private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
 
     @Override
     public void updateStaffing(NodeStaffingUpdateCommand command) {
@@ -197,15 +199,15 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
     // 담당자 ID가 해당 사업에서 역할을 수행 가능한지(role 권한 조건) 검증
     private void validateStaffingRoles(NodeStaffingUpdateCommand command, Long businessId) {
-        validateRoleAtLeast(command.getPmoId(), businessId, Role.PMO.getLevel());
-        validateRoleAtLeast(command.getModuleLeaderId(), businessId, Role.MODULE_LEADER.getLevel());
-        validateRoleAtLeast(command.getModuleControllerId(), businessId, Role.MODULE_CONTROLLER.getLevel());
-        validateRoleAtLeast(command.getBoardCoachId(), businessId, Role.BOARD_COACH.getLevel());
+        validateEligibleStaffingUser(command.getPmoId(), businessId, CandidateType.PMO);
+        validateEligibleStaffingUser(command.getModuleLeaderId(), businessId, CandidateType.MODULE_LEADER);
+        validateEligibleStaffingUser(command.getModuleControllerId(), businessId, CandidateType.MODULE_CONTROLLER);
+        validateEligibleStaffingUser(command.getBoardCoachId(), businessId, CandidateType.BOARD_COACH);
     }
 
-    private void validateRoleAtLeast(Long userId, Long businessId, int minLevel) {
-        if (!userBusinessRoleQueryUseCase.isEligibleForStaffing(userId, businessId, minLevel)) {
-            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
+    private void validateEligibleStaffingUser(Long userId, Long businessId, CandidateType candidateType) {
+        if (!candidateQueryUseCase.isEligibleForStaffing(userId, businessId, candidateType)) {
+            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
         }
     }
 

@@ -2,9 +2,7 @@ package com.lge.winx.account.access.persistence.adapter;
 
 import com.lge.winx.account.access.application.dto.UserBusinessRoleDto;
 import com.lge.winx.account.access.persistence.port.UserBusinessAssignmentQueryPort;
-import com.lge.winx.account.access.persistence.port.UserBusinessEligibilityQueryPort;
 import com.lge.winx.account.access.persistence.port.UserBusinessQueryPort;
-import com.lge.winx.account.access.persistence.query.UserBusinessEligibilityQuerydslRepository;
 import com.lge.winx.account.access.persistence.repository.projection.UserBusinessRoleCodeProjection;
 import com.lge.winx.account.access.persistence.repository.UserAuthorityAccessRepository;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -21,12 +19,11 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 @Slf4j
 public class UserBusinessQueryAdapter
-        implements UserBusinessQueryPort, UserBusinessAssignmentQueryPort, UserBusinessEligibilityQueryPort {
+        implements UserBusinessQueryPort, UserBusinessAssignmentQueryPort {
 
     private static final String SYSTEM_ADMIN_ROLE_CODE = "06";
 
     private final UserAuthorityAccessRepository userAuthorityAccessRepository;
-    private final UserBusinessEligibilityQuerydslRepository userBusinessEligibilityQuerydslRepository;
 
     /*
      * roleCode 조회 -> system admin 조회 (fallback)
@@ -110,14 +107,6 @@ public class UserBusinessQueryAdapter
         return userAuthorityAccessRepository.findActiveUserIdsByBusinessIdWithAssignedRole(nodeBusinessId);
     }
 
-    /*
-     * staffing eligibility 조회
-     */
-    @Override
-    public boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel) {
-        return userBusinessEligibilityQuerydslRepository
-                .existsEligibleStaffingUser(userId, businessId, minRoleLevel);
-    }
 
     private Optional<String> resolveSingleRoleCode(Long userId, Long businessId, List<String> roleCodes) {
         if (roleCodes == null || roleCodes.isEmpty()) {

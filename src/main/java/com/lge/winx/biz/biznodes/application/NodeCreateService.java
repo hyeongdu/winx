@@ -1,6 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
+import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
@@ -36,6 +38,7 @@ public class NodeCreateService implements NodeCreateUseCase {
     private final NodeCreatePort nodeCreatePort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private final CandidateQueryUseCase candidateQueryUseCase;
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
 
@@ -90,21 +93,21 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private void validateStaffingRoles(NodeCreateCommand command, Long businessId) {
-        validateRoleAtLeast(command.getPmoId(), businessId, Role.PMO.getLevel());
-        validateRoleAtLeast(command.getModuleLeaderId(), businessId, Role.MODULE_LEADER.getLevel());
-        validateRoleAtLeast(command.getModuleControllerId(), businessId, Role.MODULE_CONTROLLER.getLevel());
-        validateRoleAtLeast(command.getBoardCoachId(), businessId, Role.BOARD_COACH.getLevel());
+        validateEligibleStaffingUser(command.getPmoId(), businessId, CandidateType.PMO);
+        validateEligibleStaffingUser(command.getModuleLeaderId(), businessId, CandidateType.MODULE_LEADER);
+        validateEligibleStaffingUser(command.getModuleControllerId(), businessId, CandidateType.MODULE_CONTROLLER);
+        validateEligibleStaffingUser(command.getBoardCoachId(), businessId, CandidateType.BOARD_COACH);
         if (command.getType() == NodeType.MEASURE) {
-            validateRoleAtLeast(command.getMeasureOwnerId(), businessId, Role.MEASURE_OWNER.getLevel());
+            validateEligibleStaffingUser(command.getMeasureOwnerId(), businessId, CandidateType.MEASURE_OWNER);
         }
     }
 
-    private void validateRoleAtLeast(Long assigneeUserId, Long businessId, int minLevel) {
+    private void validateEligibleStaffingUser(Long assigneeUserId, Long businessId, CandidateType candidateType) {
         if (assigneeUserId == null) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
         }
-        if (!userBusinessRoleQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, minLevel)) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_UNAUTHORIZED);
+        if (!candidateQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, candidateType)) {
+            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
         }
     }
 

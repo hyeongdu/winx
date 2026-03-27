@@ -10,6 +10,4 @@ public interface UserBusinessRoleQueryUseCase {
     Optional<String> findRoleCode(Long userId, Long businessId);
 
     boolean isSystemAdmin(Long userId);
-
-    boolean isEligibleForStaffing(Long userId, Long businessId, int minRoleLevel);
 }

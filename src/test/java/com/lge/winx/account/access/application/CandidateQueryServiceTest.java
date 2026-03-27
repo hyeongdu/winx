@@ -1,13 +1,13 @@
 package com.lge.winx.account.access.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
+import com.lge.winx.account.access.application.dto.UserStaffingCandidateDto;
 import com.lge.winx.account.access.enums.CandidateType;
-import com.lge.winx.account.access.persistence.port.UserBusinessCandidateQueryPort;
-import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.access.persistence.port.UserAuthorityStaffingQueryPort;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,45 +20,87 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class CandidateQueryServiceTest {
 
     @Mock
-    private UserBusinessCandidateQueryPort userBusinessCandidateQueryPort;
+    private UserAuthorityStaffingQueryPort userAuthorityStaffingQueryPort;
 
     @InjectMocks
     private CandidateQueryService candidateQueryService;
 
     @Test
-    @DisplayName("Measure Owner 후보 조회 시 Measure Owner 이상 역할 사용자 목록을 응답한다")
-    void getCandidates_whenMeasureOwner_returnsCandidatesWithMeasureOwnerMinimumLevel() {
-        // Given
-        List<UserBusinessContextDto> candidates = List.of(
-                new UserBusinessContextDto(1L, "Kim", 100L, "Biz A", "02", "Measure Owner", "D1", "Dept 1"),
-                new UserBusinessContextDto(2L, "Lee", 100L, "Biz A", "05", "PMO", "D2", "Dept 2"));
-        when(userBusinessCandidateQueryPort.findCandidatesByMinimumRoleLevel(100L, Role.MEASURE_OWNER.getLevel(), "ko"))
-                .thenReturn(candidates);
+    @DisplayName("Board Coach 후보 조회 시 exact role 후보 조회를 사용한다")
+    void getCandidates_whenBoardCoach_callsFindExactRoleCandidates() {
+        // given
+        Long businessId = 100L;
+        String lang = "ko";
+        List<UserStaffingCandidateDto> candidates = List.of(
+                new UserStaffingCandidateDto(1L, "Kim", "kim@lge.com", "D1", "Dept 1", "P1", "Pos 1", "01", "Board Coach")
+        );
 
-        // When
-        List<UserBusinessContextDto> result = candidateQueryService.getCandidates(100L, CandidateType.MEASURE_OWNER, "ko");
+        when(userAuthorityStaffingQueryPort.findExactRoleCandidates(
+                businessId, CandidateType.BOARD_COACH, lang
+        )).thenReturn(candidates);
 
-        // Then
+        // when
+        List<UserStaffingCandidateDto> result =
+                candidateQueryService.getCandidates(businessId, CandidateType.BOARD_COACH, lang);
+
+        // then
         assertThat(result).containsExactlyElementsOf(candidates);
-        verify(userBusinessCandidateQueryPort)
-                .findCandidatesByMinimumRoleLevel(100L, Role.MEASURE_OWNER.getLevel(), "ko");
+        verify(userAuthorityStaffingQueryPort)
+                .findExactRoleCandidates(businessId, CandidateType.BOARD_COACH, lang);
+        verify(userAuthorityStaffingQueryPort, never())
+                .findEligibleCandidates(businessId, CandidateType.BOARD_COACH, lang);
     }
 
     @Test
-    @DisplayName("승인자 후보 조회 시 Module Controller 이상 역할 사용자 목록을 응답한다")
-    void getCandidates_whenApprover_returnsCandidatesWithApproverMinimumLevel() {
-        // Given
-        List<UserBusinessContextDto> candidates = List.of(
-                new UserBusinessContextDto(3L, "Park", 200L, "Biz B", "03", "Module Controller", "D3", "Dept 3"));
-        when(userBusinessCandidateQueryPort.findCandidatesByMinimumRoleLevel(200L, Role.MODULE_CONTROLLER.getLevel(), "en"))
-                .thenReturn(candidates);
+    @DisplayName("Measure Owner 후보 조회 시 eligible 후보 조회를 사용한다")
+    void getCandidates_whenMeasureOwner_callsFindEligibleCandidates() {
+        // given
+        Long businessId = 200L;
+        String lang = "ko";
+        List<UserStaffingCandidateDto> candidates = List.of(
+                new UserStaffingCandidateDto(2L, "Lee", "lee@lge.com", "D2", "Dept 2", "P2", "Pos 2", "02", "Measure Owner"),
+                new UserStaffingCandidateDto(3L, "Park", "park@lge.com", "D3", "Dept 3", "P3", "Pos 3", "05", "PMO")
+        );
 
-        // When
-        List<UserBusinessContextDto> result = candidateQueryService.getCandidates(200L, CandidateType.APPROVER, "en");
+        when(userAuthorityStaffingQueryPort.findEligibleCandidates(
+                businessId, CandidateType.MEASURE_OWNER, lang
+        )).thenReturn(candidates);
 
-        // Then
+        // when
+        List<UserStaffingCandidateDto> result =
+                candidateQueryService.getCandidates(businessId, CandidateType.MEASURE_OWNER, lang);
+
+        // then
         assertThat(result).containsExactlyElementsOf(candidates);
-        verify(userBusinessCandidateQueryPort)
-                .findCandidatesByMinimumRoleLevel(200L, Role.MODULE_CONTROLLER.getLevel(), "en");
+        verify(userAuthorityStaffingQueryPort)
+                .findEligibleCandidates(businessId, CandidateType.MEASURE_OWNER, lang);
+        verify(userAuthorityStaffingQueryPort, never())
+                .findExactRoleCandidates(businessId, CandidateType.MEASURE_OWNER, lang);
+    }
+
+    @Test
+    @DisplayName("Approver 후보 조회 시 eligible 후보 조회를 사용한다")
+    void getCandidates_whenApprover_callsFindEligibleCandidates() {
+        // given
+        Long businessId = 300L;
+        String lang = "en";
+        List<UserStaffingCandidateDto> candidates = List.of(
+                new UserStaffingCandidateDto(4L, "Choi", "choi@lge.com", "D4", "Dept 4", "P4", "Pos 4", "03", "Module Controller")
+        );
+
+        when(userAuthorityStaffingQueryPort.findEligibleCandidates(
+                businessId, CandidateType.APPROVER, lang
+        )).thenReturn(candidates);
+
+        // when
+        List<UserStaffingCandidateDto> result =
+                candidateQueryService.getCandidates(businessId, CandidateType.APPROVER, lang);
+
+        // then
+        assertThat(result).containsExactlyElementsOf(candidates);
+        verify(userAuthorityStaffingQueryPort)
+                .findEligibleCandidates(businessId, CandidateType.APPROVER, lang);
+        verify(userAuthorityStaffingQueryPort, never())
+                .findExactRoleCandidates(businessId, CandidateType.APPROVER, lang);
     }
 }
