@@ -25,7 +25,7 @@ public enum AttachmentTypeCode {
     ASSUMPTION_OF_MEASURE("02", "Assumption of Measure", "Assumption of Measure",
             20L * 1024 * 1024,
             Set.of(FileTypeCode.PDF, FileTypeCode.PPT, FileTypeCode.PPTX, FileTypeCode.DOC, FileTypeCode.DOCX,
-                    FileTypeCode.XLS, FileTypeCode.XLSX)),
+                    FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG)),
 
     /** 아카이빙 문서 */
     ARCHIVING("03", "Archiving", "Archiving",

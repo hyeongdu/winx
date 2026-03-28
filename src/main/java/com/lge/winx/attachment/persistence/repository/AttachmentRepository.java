@@ -18,6 +18,8 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     List<Attachment> findByAttachTypeCodeAndRefIdAndIsDeletedFalseOrderByRegDtmDescIdDesc(
             String attachTypeCode, Long refId);
 
+    List<Attachment> findByRefIdAndIsDeletedFalseOrderByRegDtmDescIdDesc(Long refId);
+
     @Query("""
             select distinct a.refId
             from Attachment a
