@@ -1,0 +1,59 @@
+spring:
+  datasource:
+    primary:
+      url: jdbc:mariadb://10.185.246.8:3310/winxq?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      driver-class-name: org.mariadb.jdbc.Driver
+      username: winx_app
+      password: winxq25#App
+    old:
+      url: jdbc:mariadb://10.185.246.8:3310/winxq?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      driver-class-name: org.mariadb.jdbc.Driver
+      username: winx_app
+      password: winxq25#App
+  mail:
+    host: lgekrhqsy01.lge.com
+    port: 25
+    username: yonghyun.mun@lge.com
+
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+      mail.smtp.timeout: 5000
+  batch:
+    jdbc:
+      initialize-schema: never
+    job:
+      enabled: false
+
+batch:
+  enabled: true
+
+jwt:
+  secret: ${JWT_SECRET:dev-server-secret-key-minimum-32-bytes-required-for-hmac-sha256-algorithm-security}
+  expiration: ${JWT_EXPIRATION:3600000}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
+
+app:
+  base-url: http://localhost:9001
+
+scheduler:
+  global:
+    zone: Asia/Seoul
+    jobs:
+      systemLogCleanup:
+        enabled: false
+        cron: "0 23 10 * * *"
+      approvalDailyMail:
+        enabled: false
+        cron: "0 28 10 * * *"
+      submissionDeadlineReminder:
+        enabled: false
+        cron: "0 30 10 * * *"
+        daysBefore: 7
+
+
+sso:
+  bypass: false
+  redirect-url: http://10.185.246.7/
+  cookie-secure: false # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
