@@ -139,6 +139,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setTaskStatusCode(item.getTaskStatusCode());
         task.setStartDate(item.getActFcStartDate());
         task.setEndDate(item.getActFcEndDate());
+        task.setDiffEndDay(0);
         task.setTrackingId(item.getTrackingId());
         task.setRemarks(item.getRemarks());
         task.setRegId(userId);
