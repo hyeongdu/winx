@@ -29,10 +29,15 @@ import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.TargetInitiativeWithStaffing;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
+import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryUseCase;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
+import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
+import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
+import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -89,6 +94,10 @@ public class MassUploadApplyService {
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
     /** Measure 그룹 단위: 등록/수정 → 레벨별 Measure·Task·Potential */
     private final MassUploadMeasureGroupApplyCoordinator massUploadMeasureGroupApplyCoordinator;
+    /** 노드 이동 이력 직접 저장 (measure_log 미적재, TmpIL01 동일 패턴) */
+    private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
+    /** 노드 이동 시 old/new initiative → moduleId 조회 */
+    private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
 
     /**
      * 검증 통과한 Measure 그룹만 DB에 반영한다.
@@ -516,6 +525,19 @@ public class MassUploadApplyService {
         command.setCurrencyCode(MassUploadCurrencyResolver.coalesceMeasureCurrency(measure.getCurrencyCode()));
         // IL1 전용 컬럼은 건드리지 않음 — 트리 이동만 IL0 임시저장 경로로 반영
         nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
+
+        // 노드 이동 이력: initiative 변경 시 node_measure_history에 MOVE_NODE 적재 (measure_log 미적재 — TmpIL01 동일 패턴)
+        Long fromModuleId = initiativeContextQueryUseCase.getContext(measure.getNodeInitiativeId()).getModuleId();
+        Long toModuleId = t.getModuleId();
+        NodeMeasure updatedMeasure = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(
+                        measure.getTrackingId(), measure.getNodeBusinessId())
+                .orElse(measure);
+        NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper.from(
+                updatedMeasure, fromModuleId, toModuleId);
+        historyCommand.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
+        historyCommand.setIsChangedNodeModuleId(!java.util.Objects.equals(fromModuleId, toModuleId));
+        historyCommand.setIsChangedNodeInitiativeId(true);
+        nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, updId);
         log.debug("[MassUpload] measure moved to initiative measureId={} initiativeId={}", measure.getId(), t.getInitiativeId());
     }
 

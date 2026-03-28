@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
+import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
@@ -27,6 +28,8 @@ public class MassUploadMeasureSheetRowSyncService {
 
     /**
      * 신규 Measure — create로 생긴 행에 대해 임시저장 IL0·IL1, 시트 레벨, Status 반영.
+     * <p>IL1/IL2 신규는 레벨업과 동일하게 CHANGE_STATUS를 항상 기록한다.
+     * IL0는 상태가 Ready로 고정되므로 변경 감지 시에만 기록한다.</p>
      */
     public void syncAfterNewMeasureCreate(NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx, String updId) {
         if (measure == null || dto == null || dto.getMeasureRow() == null) {
@@ -36,7 +39,14 @@ public class MassUploadMeasureSheetRowSyncService {
         massUploadMeasureIl0FieldsApplier.applyTemporaryIl0FromNewMeasureRow(measure, row, dto, ctx, updId);
         massUploadMeasureIl1FieldsApplier.applyTemporaryIl1FromNewMeasureRow(measure.getId(), row, dto, ctx, updId);
         massUploadMeasureSheetLevelApplier.syncSheetLevelToDb(measure.getId(), row);
-        massUploadApplyMeasureStatusApplier.applySheetMeasureStatusThenEnforceByLevel(measure.getId(), row);
+
+        MeasureLevelCode sheetLevel = MassUploadApplyCellSupport.parseMeasureLevelCell(
+                MassUploadApplyCellSupport.cell(row, MassUploadHeader.MEASURE_LEVEL));
+        if (sheetLevel == MeasureLevelCode.IL1 || sheetLevel == MeasureLevelCode.IL2) {
+            massUploadApplyMeasureStatusApplier.applySheetMeasureStatusThenEnforceByLevelForNewMeasure(measure.getId(), row);
+        } else {
+            massUploadApplyMeasureStatusApplier.applySheetMeasureStatusThenEnforceByLevel(measure.getId(), row);
+        }
     }
 
     /**

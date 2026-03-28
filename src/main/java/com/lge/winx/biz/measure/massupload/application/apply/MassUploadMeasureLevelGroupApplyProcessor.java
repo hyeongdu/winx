@@ -27,9 +27,12 @@ public interface MassUploadMeasureLevelGroupApplyProcessor {
      * @param mapKey                 파서 map의 entry key(tracking 또는 mapping code) — 응답용 {@code groupKeyToNodeMeasureId} 키
      * @param groupKeyToNodeMeasureId 적용 후 {@code node_measure.id} 를 채울 맵(비null이면 put)
      */
+    /**
+     * @param before 시트 반영 전 DB 스냅샷 — IL2에서 변경 감지 이력 기록에 사용
+     */
     void applyForExistingMeasure(Long nodeBusinessId, String mapKey, String trackingId,
                                  MeasureTaskPotentialDto dto, String updId, ApplyContext ctx,
-                                 Map<String, Long> groupKeyToNodeMeasureId);
+                                 Map<String, Long> groupKeyToNodeMeasureId, NodeMeasure before);
 
     /**
      * 신규 Measure: 코디네이터가 CREATE와 재조회까지 마친 {@link NodeMeasure} 를 넘긴다.

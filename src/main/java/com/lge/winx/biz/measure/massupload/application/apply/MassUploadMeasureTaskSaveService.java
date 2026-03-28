@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -92,9 +93,9 @@ public class MassUploadMeasureTaskSaveService {
             task.setPlanStartDate(r.planStart());
             task.setPlanEndDate(r.planEnd());
             if (task.getId() == null) {
-                task.setStartDate(null);
-                task.setEndDate(null);
-                task.setDiffEndDay(null);
+                task.setStartDate(r.planStart());
+                task.setEndDate(r.planEnd());
+                task.setDiffEndDay(0);
             }
             measureTaskCommandPort.save(task);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
@@ -144,23 +145,29 @@ public class MassUploadMeasureTaskSaveService {
             if (task.getPlanEndDate() == null && r.planEnd() != null) {
                 task.setPlanEndDate(r.planEnd());
             }
-            task.setStartDate(r.implementationStart());
-            task.setEndDate(r.implementationEnd());
+            if (r.implementationStart() != null) {
+                task.setStartDate(r.implementationStart());
+            }
+            if (r.implementationEnd() != null) {
+                task.setEndDate(r.implementationEnd());
+            }
             task.setDiffEndDay(calcDiffEndDay(task.getPlanEndDate(), task.getEndDate()));
             measureTaskCommandPort.save(task);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
-        // after 스냅샷 → 전체 전량 캡처
+        // after 스냅샷 → 하나라도 변경된 task가 있을 때만 전량 캡처
         Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        taskHistoryRecorder.recordHistory(
-                TaskUpdateSnapshotResult.builder()
-                        .measureId(nodeMeasureId)
-                        .oldTaskByTrackingId(oldByTrackingId)
-                        .newTaskByTrackingId(newByTrackingId)
-                        .build(),
-                measure, userId, now);
+        if (isAnyTaskChanged(oldByTrackingId, newByTrackingId)) {
+            taskHistoryRecorder.recordHistory(
+                    TaskUpdateSnapshotResult.builder()
+                            .measureId(nodeMeasureId)
+                            .oldTaskByTrackingId(oldByTrackingId)
+                            .newTaskByTrackingId(newByTrackingId)
+                            .build(),
+                    measure, userId, now);
+        }
 
         log.info("[MassUpload] measure tasks saved (Implementation columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -201,6 +208,27 @@ public class MassUploadMeasureTaskSaveService {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                     "Task trackingId=" + tid + ": Act/FC 종료일이 Act/FC 시작일보다 이전입니다.");
         }
+    }
+
+    private static boolean isAnyTaskChanged(Map<Integer, MeasureTask> oldMap, Map<Integer, MeasureTask> newMap) {
+        for (Map.Entry<Integer, MeasureTask> e : newMap.entrySet()) {
+            MeasureTask newTask = e.getValue();
+            MeasureTask oldTask = oldMap.get(e.getKey());
+            if (oldTask == null) {
+                return true;
+            }
+            if (!Objects.equals(oldTask.getStartDate(), newTask.getStartDate())
+                    || !Objects.equals(oldTask.getEndDate(), newTask.getEndDate())
+                    || !Objects.equals(oldTask.getDiffEndDay(), newTask.getDiffEndDay())
+                    || !Objects.equals(oldTask.getPlanStartDate(), newTask.getPlanStartDate())
+                    || !Objects.equals(oldTask.getPlanEndDate(), newTask.getPlanEndDate())
+                    || !Objects.equals(oldTask.getAction(), newTask.getAction())
+                    || !Objects.equals(oldTask.getRemarks(), newTask.getRemarks())
+                    || !Objects.equals(oldTask.getTaskStatusCode(), newTask.getTaskStatusCode())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Integer calcDiffEndDay(LocalDate planEndDate, LocalDate implementationEndDate) {

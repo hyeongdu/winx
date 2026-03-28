@@ -103,6 +103,31 @@ public final class NodeMeasureHistoryChangeCommandMapper {
         return c;
     }
 
+    /**
+     * Mass Upload IL2 기존 Measure — measure_owner 변경(UPDATE_STAFFING) 이력 커맨드.
+     * measure_log는 적재하지 않으므로 saveChangeRecord 단독 사용.
+     */
+    public static NodeMeasureHistoryChangeCommand fromMassUploadUpdateStaffing(NodeMeasure after, NodeMeasure before) {
+        NodeMeasureHistoryChangeCommand c = from(after);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_STAFFING.getCode());
+        c.setIsChangedMeasureOwnerId(!Objects.equals(before.getMeasureOwnerId(), after.getMeasureOwnerId()));
+        return c;
+    }
+
+    /**
+     * Mass Upload IL2 기존 Measure — 4개 정보 필드 변경(UPDATE_INFO) 이력 커맨드.
+     * 변경 여부 플래그를 before/after 비교로 세팅하며, measure_log 적재 시 version max+1 대상 여부 판단에도 쓰인다.
+     */
+    public static NodeMeasureHistoryChangeCommand fromMassUploadUpdateInfo(NodeMeasure after, NodeMeasure before) {
+        NodeMeasureHistoryChangeCommand c = from(after);
+        c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());
+        c.setIsChangedDescription(!Objects.equals(before.getDescription(), after.getDescription()));
+        c.setIsChangedMeasureFrequencyCode(!Objects.equals(before.getMeasureFrequencyCode(), after.getMeasureFrequencyCode()));
+        c.setIsChangedMeasureCustomizedCode(!Objects.equals(before.getMeasureCustomizedCode(), after.getMeasureCustomizedCode()));
+        c.setIsChangedAssumptionOfMeasure(!Objects.equals(before.getAssumptionOfMeasure(), after.getAssumptionOfMeasure()));
+        return c;
+    }
+
     public static NodeMeasureHistoryChangeCommand fromPotentialExecutionSave(NodeMeasure m, String currency) {
         NodeMeasureHistoryChangeCommand c = from(m);
         c.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.UPDATE_INFO.getCode());

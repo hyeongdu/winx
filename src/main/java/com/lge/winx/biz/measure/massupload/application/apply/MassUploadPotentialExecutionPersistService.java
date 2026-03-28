@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -87,15 +88,16 @@ public class MassUploadPotentialExecutionPersistService {
         Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
         Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
 
-        PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
-                .measureId(nodeMeasureId)
-                .oldPotentialById(oldPotentialById)
-                .newPotentialById(newPotentialById)
-                .oldDetailsByPotentialId(oldDetailsByPotentialId)
-                .newDetailsByPotentialId(newDetailsByPotentialId)
-                .build();
-
-        potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+        if (isAnyPotentialChanged(oldPotentialById, newPotentialById, oldDetailsByPotentialId, newDetailsByPotentialId)) {
+            PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
+                    .measureId(nodeMeasureId)
+                    .oldPotentialById(oldPotentialById)
+                    .newPotentialById(newPotentialById)
+                    .oldDetailsByPotentialId(oldDetailsByPotentialId)
+                    .newDetailsByPotentialId(newDetailsByPotentialId)
+                    .build();
+            potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+        }
 
         log.info("[MassUpload] measure potentials saved | nodeMeasureId={} potentialSize={}", nodeMeasureId, potentialSize);
     }
@@ -252,6 +254,59 @@ public class MassUploadPotentialExecutionPersistService {
             orig.setUpdDtm(now);
             measurePotentialDetailCommandPort.save(orig);
         }
+    }
+
+    private boolean isAnyPotentialChanged(
+            Map<Long, MeasurePotential> oldPotentialById,
+            Map<Long, MeasurePotential> newPotentialById,
+            Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId,
+            Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId) {
+        for (Long potentialId : newPotentialById.keySet()) {
+            if (!oldPotentialById.containsKey(potentialId)) {
+                return true; // 신규 potential
+            }
+            List<MeasurePotentialDetail> newDetails = newDetailsByPotentialId.getOrDefault(potentialId, List.of());
+            Map<Long, MeasurePotentialDetail> oldDetailMap = toDetailMap(oldDetailsByPotentialId.getOrDefault(potentialId, List.of()));
+            for (MeasurePotentialDetail newDetail : newDetails) {
+                MeasurePotentialDetail oldDetail = oldDetailMap.get(newDetail.getId());
+                if (oldDetail == null || isDetailChanged(oldDetail, newDetail)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDetailChanged(MeasurePotentialDetail orig, MeasurePotentialDetail newDetail) {
+        return isAmountChanged(orig.getAmountJan(), newDetail.getAmountJan())
+                || isAmountChanged(orig.getAmountFeb(), newDetail.getAmountFeb())
+                || isAmountChanged(orig.getAmountMar(), newDetail.getAmountMar())
+                || isAmountChanged(orig.getAmountApr(), newDetail.getAmountApr())
+                || isAmountChanged(orig.getAmountMay(), newDetail.getAmountMay())
+                || isAmountChanged(orig.getAmountJun(), newDetail.getAmountJun())
+                || isAmountChanged(orig.getAmountJul(), newDetail.getAmountJul())
+                || isAmountChanged(orig.getAmountAug(), newDetail.getAmountAug())
+                || isAmountChanged(orig.getAmountSep(), newDetail.getAmountSep())
+                || isAmountChanged(orig.getAmountOct(), newDetail.getAmountOct())
+                || isAmountChanged(orig.getAmountNov(), newDetail.getAmountNov())
+                || isAmountChanged(orig.getAmountDec(), newDetail.getAmountDec())
+                || isAmountChanged(orig.getTotalAmount(), newDetail.getTotalAmount());
+    }
+
+    private static boolean isAmountChanged(BigDecimal orig, BigDecimal newVal) {
+        if (orig == null && newVal == null) return false;
+        if (orig == null || newVal == null) return true;
+        return orig.compareTo(newVal) != 0;
+    }
+
+    private static Map<Long, MeasurePotentialDetail> toDetailMap(List<MeasurePotentialDetail> details) {
+        Map<Long, MeasurePotentialDetail> map = new java.util.LinkedHashMap<>();
+        for (MeasurePotentialDetail d : details) {
+            if (d.getId() != null) {
+                map.put(d.getId(), d);
+            }
+        }
+        return map;
     }
 
     private Map<Long, MeasurePotential> toPotentialMap(List<MeasurePotential> potentials) {
