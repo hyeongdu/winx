@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -208,6 +209,9 @@ public class MassUploadExcelParser {
             return cell.getStringCellValue() != null ? cell.getStringCellValue().trim() : "";
         }
         if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return cell.getLocalDateTimeCellValue().toLocalDate().toString(); // yyyy-MM-dd
+            }
             double n = cell.getNumericCellValue();
             if (n == (long) n) {
                 return String.valueOf((long) n);
