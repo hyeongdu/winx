@@ -128,7 +128,8 @@ public class MeasureAccountManagementQueryAdapter implements MeasureAccountManag
             where = where != null ? where.and(kwCond) : kwCond;
         }
         if (filter.getParentCode() != null && !filter.getParentCode().isBlank()) {
-            BooleanExpression cond = q.parentCode.eq(filter.getParentCode().trim());
+            String parentCode = filter.getParentCode().trim();
+            BooleanExpression cond = q.code.eq(parentCode).or(q.parentCode.eq(parentCode));
             where = where != null ? where.and(cond) : cond;
         }
         if (filter.getChildCode() != null && !filter.getChildCode().isBlank()) {
