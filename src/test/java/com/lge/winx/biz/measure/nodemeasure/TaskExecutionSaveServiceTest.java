@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionSaveService;
@@ -12,7 +14,9 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +51,8 @@ class TaskExecutionSaveServiceTest {
     private NodeMeasureQueryPort nodeMeasureQueryPort;
     @Mock
     private NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
+    @Mock
+    private UserBusinessRoleResolver userBusinessRoleResolver;
 
     @InjectMocks
     private TaskExecutionSaveService taskExecutionSaveService;
@@ -219,11 +225,207 @@ class TaskExecutionSaveServiceTest {
         }
     }
 
+    // ===================== IL3 권한 체크 테스트 =====================
+
+    @Test
+    @DisplayName("IL3 + PMO - INSERT/DELETE 모두 허용")
+    void saveTasks_il3_pmo_allowsInsertAndDelete() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            MeasureTask existing = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                    LocalDate.of(2025, 3, 31));
+            // 신규 INSERT 항목 (id=null), 기존 task는 요청에서 제외 → DELETE 시도
+            SaveTaskExecutionItemRequest newItem = createItemRequest(null, "New Action", "01",
+                    LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(newItem));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of(existing));
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.of(Role.PMO));
+
+            taskExecutionSaveService.saveTasks(request);
+
+            verify(taskHistoryRecorder).recordHistory(any(), eq(measure), eq("1"), any());
+        }
+    }
+
+    @Test
+    @DisplayName("IL3 + ADMIN - INSERT/DELETE 모두 허용")
+    void saveTasks_il3_admin_allowsInsertAndDelete() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            MeasureTask existing = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                    LocalDate.of(2025, 3, 31));
+            SaveTaskExecutionItemRequest newItem = createItemRequest(null, "New Action", "01",
+                    LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(newItem));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of(existing));
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.of(Role.ADMIN));
+
+            taskExecutionSaveService.saveTasks(request);
+
+            verify(taskHistoryRecorder).recordHistory(any(), eq(measure), eq("1"), any());
+        }
+    }
+
+    @Test
+    @DisplayName("IL3 + MEASURE_OWNER - INSERT 시도 시 MEASURE_EDIT_ACCESS_DENIED 예외")
+    void saveTasks_il3_measureOwner_insertThrowsException() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            SaveTaskExecutionItemRequest newItem = createItemRequest(null, "New Action", "01",
+                    LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(newItem));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of());
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.of(Role.MEASURE_OWNER));
+
+            assertThatThrownBy(() -> taskExecutionSaveService.saveTasks(request))
+                    .isInstanceOf(CustomApiException.class)
+                    .satisfies(e -> assertThat(((CustomApiException) e).getErrorCode())
+                            .isEqualTo(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+        }
+    }
+
+    @Test
+    @DisplayName("IL3 + MODULE_CONTROLLER - DELETE 시도 시 MEASURE_EDIT_ACCESS_DENIED 예외")
+    void saveTasks_il3_controller_deleteThrowsException() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            MeasureTask task1 = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                    LocalDate.of(2025, 3, 31));
+            MeasureTask task2 = createTask(102L, 2, "Action B", "01",
+                    LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null, null,
+                    LocalDate.of(2025, 6, 30));
+            // task2를 요청에서 제외 → DELETE 시도
+            SaveTaskExecutionItemRequest item = createItemRequest(101L, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of(task1, task2));
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.of(Role.MODULE_CONTROLLER));
+
+            assertThatThrownBy(() -> taskExecutionSaveService.saveTasks(request))
+                    .isInstanceOf(CustomApiException.class)
+                    .satisfies(e -> assertThat(((CustomApiException) e).getErrorCode())
+                            .isEqualTo(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+        }
+    }
+
+    @Test
+    @DisplayName("IL3 + MODULE_LEADER - UPDATE만 - 성공")
+    void saveTasks_il3_leader_updateOnly_success() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            MeasureTask task = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                    LocalDate.of(2025, 3, 31));
+            SaveTaskExecutionItemRequest item = createItemRequest(101L, "Action A 수정", "02",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 4, 10), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of(task));
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.of(Role.MODULE_LEADER));
+
+            taskExecutionSaveService.saveTasks(request);
+
+            verify(taskHistoryRecorder).recordHistory(any(), eq(measure), eq("1"), any());
+        }
+    }
+
+    @Test
+    @DisplayName("IL3 + 역할 없음 - MEASURE_EDIT_ACCESS_DENIED 예외")
+    void saveTasks_il3_noRole_throwsException() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+            ctx.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(1L);
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            SaveTaskExecutionItemRequest item = createItemRequest(101L, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL3, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of());
+            given(userBusinessRoleResolver.findRole(1L, businessId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> taskExecutionSaveService.saveTasks(request))
+                    .isInstanceOf(CustomApiException.class)
+                    .satisfies(e -> assertThat(((CustomApiException) e).getErrorCode())
+                            .isEqualTo(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+        }
+    }
+
+    @Test
+    @DisplayName("IL2 - MEASURE_OWNER도 INSERT/DELETE 자유롭게 가능")
+    void saveTasks_il2_measureOwner_allowsInsertAndDelete() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("1");
+
+            Long nodeMeasureId = 1L;
+            Long businessId = 10L;
+            MeasureTask existing = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
+                    LocalDate.of(2025, 3, 31));
+            SaveTaskExecutionItemRequest newItem = createItemRequest(null, "New Action", "01",
+                    LocalDate.of(2025, 4, 1), LocalDate.of(2025, 6, 30), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(newItem));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, businessId, MeasureLevelCode.IL2, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)).willReturn(List.of(existing));
+
+            taskExecutionSaveService.saveTasks(request);
+
+            verify(taskHistoryRecorder).recordHistory(any(), eq(measure), eq("1"), any());
+        }
+    }
+
     // ===================== 픽스처 헬퍼 메서드 =====================
 
     private NodeMeasure buildMeasure(Long id, MeasureLevelCode level, ComMeasureStatusCode status) {
+        return buildMeasure(id, null, level, status);
+    }
+
+    private NodeMeasure buildMeasure(Long id, Long businessId, MeasureLevelCode level, ComMeasureStatusCode status) {
         NodeMeasure m = new NodeMeasure();
         m.setId(id);
+        m.setNodeBusinessId(businessId);
         m.setMeasureLevelCode(level.getCode());
         m.setMeasureStatusCode(status.getCode());
         return m;

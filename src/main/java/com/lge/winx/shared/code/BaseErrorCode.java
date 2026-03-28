@@ -51,6 +51,7 @@ public enum BaseErrorCode {
     EXCHANGE_RATE_YEAR_NOT_FOUND(112, "해당 연도의 환율 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     MEASURE_ACCOUNT_CODE_REQUIRED(113, "Measure Account Code가 등록되지 않았습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
     MEASURE_DELETED(114, "삭제된 메저입니다.", HttpStatus.NOT_FOUND),
+    MEASURE_EDIT_ACCESS_DENIED(116, "메저 수정 권한이 없습니다.", HttpStatus.FORBIDDEN),
 
     // 200 승현
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

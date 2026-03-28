@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.measurelog.application.port.MeasureHistoryLogSaveUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureIl2Request;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureIl2SaveUseCase;
@@ -25,6 +27,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasureCommandPort nodeMeasureCommandPort;
         private final MeasureHistoryLogSaveUseCase measureHistoryLogSaveUseCase;
+        private final UserBusinessRoleResolver userBusinessRoleResolver;
 
         @Override
         public void save(SaveNodeMeasureIl2Request request) {
@@ -52,6 +55,20 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                                         requestId, request.getMeasureId(), MeasureLevelCode.IL2.getCode(),
                                         measure.getMeasureLevelCode());
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+                }
+
+                Long userId = ContextInfoUtil.getContextMemberNoToLong();
+                Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
+                                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+
+                if (role == Role.BOARD_COACH) {
+                        throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+                }
+
+                if (levelCode.getCode().compareTo(MeasureLevelCode.IL3.getCode()) >= 0) {
+                        if (role != Role.ADMIN && role != Role.PMO) {
+                                throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+                        }
                 }
 
                 log.info("saveExecution request: requesterId={}, businessId={}, measureId={}",

@@ -87,9 +87,7 @@ class PotentialExecutionHistoryServiceTest {
         MeasurePotentialHistory history = new MeasurePotentialHistory();
         history.setId(100L);
         history.setVersion(2);
-        history.setTrackingId(101);
         history.setMeasureAccountCode("ACC-123");
-        history.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode());
         LocalDateTime regDtm = LocalDateTime.now();
         history.setRegDtm(regDtm);
         history.setRegId("user1");

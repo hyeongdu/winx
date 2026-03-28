@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
@@ -14,6 +16,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQu
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import java.util.EnumSet;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -41,11 +44,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PotentialExecutionSaveService implements PotentialExecutionSaveUseCase {
 
+        private static final Set<Role> IL3_ALLOWED_ROLES = EnumSet.of(
+                Role.PMO, Role.ADMIN, Role.MODULE_CONTROLLER, Role.MODULE_LEADER, Role.MEASURE_OWNER);
+
         private final MeasurePotentialQueryPort measurePotentialQueryPort;
         private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
+        private final UserBusinessRoleResolver userBusinessRoleResolver;
 
         /**
          * 통화 반영 → 계정 코드 검증 → 변경 전 스냅샷 → 항목별 insert/update → 미포함 분 soft-delete
@@ -69,6 +76,14 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
                 if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
+                }
+
+                if (levelCode.getCode().compareTo(MeasureLevelCode.IL3.getCode()) >= 0) {
+                        Role role = userBusinessRoleResolver.findRole(Long.parseLong(userId), measure.getNodeBusinessId())
+                                        .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+                        if (!IL3_ALLOWED_ROLES.contains(role)) {
+                                throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+                        }
                 }
 
                 // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
