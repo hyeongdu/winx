@@ -331,7 +331,7 @@ public class MassUploadValidationService {
                 .stream()
                 .filter(i -> Boolean.TRUE.equals(i.getIsActive()))
                 .collect(Collectors.toMap(
-                        i -> i.getName().trim(),
+                        i -> i.getName().trim().toLowerCase(),
                         NodeInitiative::getId,
                         (a, b) -> a));
 
@@ -718,7 +718,7 @@ public class MassUploadValidationService {
                 || measureName == null || measureName.isBlank()) {
             return true;
         }
-        Long initiativeId = initiativeNameToId != null ? initiativeNameToId.get(initiativeName.trim()) : null;
+        Long initiativeId = initiativeNameToId != null ? initiativeNameToId.get(initiativeName.trim().toLowerCase()) : null;
         if (initiativeId == null) {
             // Initiative 자체가 존재하지 않으면 다른 검증 단계에서 처리되므로 여기서는 통과
             return true;

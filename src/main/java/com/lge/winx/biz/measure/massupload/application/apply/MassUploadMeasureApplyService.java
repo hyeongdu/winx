@@ -14,6 +14,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -84,7 +85,14 @@ public class MassUploadMeasureApplyService {
         log.info("[MassUpload] creating measure | key={} name={} initiativeId={} measureOwnerId={} businessId={}",
                 key, request.getName(), request.getInitiativeId(), request.getMeasureOwnerId(), request.getBusinessId());
         // 기본 Measure 엔티티 생성
-        Long nodeMeasureId = nodeMeasureCommandUseCase.create(request);
+        Long nodeMeasureId;
+        try {
+            nodeMeasureId = nodeMeasureCommandUseCase.create(request);
+        } catch (CustomApiException e) {
+            log.warn("[MassUpload] create skipped (validation failed in service) | key={} name={} errorCode={}",
+                    key, request.getName(), e.getMessage());
+            return null;
+        }
         Optional<NodeMeasure> created = nodeMeasureQueryPort.findById(nodeMeasureId);
         if (created.isEmpty()) {
             return null;
