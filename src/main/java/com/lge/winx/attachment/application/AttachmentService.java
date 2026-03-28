@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -109,6 +110,23 @@ public class AttachmentService implements AttachmentCommandUseCase, AttachmentQu
 
     @Override
     @Transactional(readOnly = true)
+    public List<AttachmentMetadataDto> findAllActive(String attachTypeCode, Long refId) {
+        return attachmentRepository
+                .findByAttachTypeCodeAndRefIdAndIsDeletedFalseOrderByRegDtmDescIdDesc(attachTypeCode, refId)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AttachmentMetadataDto> findActiveById(Long attachmentId) {
+        return attachmentRepository.findByIdAndIsDeletedFalse(attachmentId)
+                .map(this::toDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Set<Long> findActiveRefIds(String attachTypeCode, Collection<Long> refIds) {
         if (refIds == null || refIds.isEmpty()) {
             return Set.of();
@@ -129,6 +147,14 @@ public class AttachmentService implements AttachmentCommandUseCase, AttachmentQu
     @Transactional(readOnly = true)
     public Resource loadActiveResource(String attachTypeCode, Long refId) {
         AttachmentMetadataDto metadata = findActive(attachTypeCode, refId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.ATTACHMENT_FILE_NOT_FOUND));
+        return loadActiveResource(metadata);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Resource loadActiveResourceById(Long attachmentId) {
+        AttachmentMetadataDto metadata = findActiveById(attachmentId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.ATTACHMENT_FILE_NOT_FOUND));
         return loadActiveResource(metadata);
     }
