@@ -46,7 +46,6 @@ import com.lge.winx.common.persistence.port.PositionQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.lang.reflect.Field;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -130,14 +129,15 @@ class UserAuthorityCommandServiceTest {
     }
 
     @Test
-    @DisplayName("기존 system_user가 있으면 USER_AUTHORITY를 생성하고 저장값을 정확히 반영한다")
-    void createUserAuthority_createsAuthorityForExistingUserAndWritesSystemLog() {
-        // Given
+    @DisplayName("기존 system_user가 있고 USER_AUTHORITY가 없으면 신규 생성하고 CREATE 로그를 남긴다")
+    void createUserAuthority_createsAuthorityForExistingUserAndWritesCreateSystemLog() {
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "05", "remark");
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
         when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
@@ -145,15 +145,17 @@ class UserAuthorityCommandServiceTest {
         when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
                 .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
 
-        // When
+        // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
-        // Then
+        // then
         ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
         UserAuthority savedAuthority = authorityCaptor.getValue();
+
         assertThat(savedAuthority.getSystemCode()).isEqualTo("WINX");
         assertThat(savedAuthority.getUserCode()).isEqualTo("user1");
         assertThat(savedAuthority.getResponsibilityOptionCode()).isEqualTo("B001");
@@ -162,20 +164,109 @@ class UserAuthorityCommandServiceTest {
         assertThat(savedAuthority.getTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getRemarks()).isEqualTo("remark");
+
         assertThat(result.getUserId()).isEqualTo(101L);
         assertThat(result.getBusinessId()).isEqualTo(1L);
         assertThat(result.getRoleCode()).isEqualTo(Role.PMO.getCode());
         assertThat(result.getRemarks()).isEqualTo("remark");
+
         verify(userInformationCrudSystemLogUseCase)
                 .save(1L, SystemLogActionTypeCode.CREATE, "User One", "Manager", "Manager");
+
         verify(userCommandPort, never()).save(any());
         verify(lgUserCommandPort, never()).save(any());
     }
 
     @Test
+    @DisplayName("기존 USER_AUTHORITY가 useFlag=N 이면 재활성화하고 UPDATE 로그를 남긴다")
+    void createUserAuthority_reactivatesInactiveAuthorityAndWritesUpdateSystemLog() {
+        // given
+        mockCurrentUser();
+        Long businessId = 1L;
+        CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "02", "reactivated");
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
+        UserAuthority inactiveAuthority = new UserAuthority();
+        inactiveAuthority.setSystemCode("WINX");
+        inactiveAuthority.setUserCode("user1");
+        inactiveAuthority.setResponsibilityOptionCode("B001");
+        inactiveAuthority.setResponsibilityCode("B00105");
+        inactiveAuthority.setUseFlag("N");
+        inactiveAuthority.setRemarks("old remark");
+
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(inactiveAuthority));
+        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
+                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+
+        // when
+        UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
+
+        // then
+        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        verify(userAuthorityCommandPort).save(authorityCaptor.capture());
+        UserAuthority savedAuthority = authorityCaptor.getValue();
+
+        assertThat(savedAuthority.getUserCode()).isEqualTo("user1");
+        assertThat(savedAuthority.getResponsibilityOptionCode()).isEqualTo("B001");
+        assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
+        assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
+        assertThat(savedAuthority.getRemarks()).isEqualTo("reactivated");
+        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
+
+        assertThat(result.getUserId()).isEqualTo(101L);
+        assertThat(result.getRoleCode()).isEqualTo(Role.MEASURE_OWNER.getCode());
+        assertThat(result.getRemarks()).isEqualTo("reactivated");
+
+        verify(userInformationCrudSystemLogUseCase)
+                .save(1L, SystemLogActionTypeCode.UPDATE, "User One", "Manager", "Manager");
+    }
+
+    @Test
+    @DisplayName("기존 USER_AUTHORITY가 useFlag=Y 이면 이미 등록된 권한으로 예외를 던진다")
+    void createUserAuthority_throwsExceptionWhenActiveAuthorityAlreadyExists() {
+        // given
+        mockCurrentUser();
+        Long businessId = 1L;
+        CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "05", "remark");
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
+        UserAuthority activeAuthority = new UserAuthority();
+        activeAuthority.setSystemCode("WINX");
+        activeAuthority.setUserCode("user1");
+        activeAuthority.setResponsibilityOptionCode("B001");
+        activeAuthority.setResponsibilityCode("B00105");
+        activeAuthority.setUseFlag("Y");
+
+        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(activeAuthority));
+
+        // when
+        CustomApiException ex = assertThrows(
+                CustomApiException.class,
+                () -> userAuthorityCommandService.createUserAuthority(businessId, command)
+        );
+
+        // then
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS);
+        verify(userAuthorityCommandPort, never()).save(any());
+        verify(userInformationCrudSystemLogUseCase, never()).save(any(), any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("IAM 기반 생성 시 기존 Department, LegalEntity, Position을 최신값으로 동기화한다")
     void createUserAuthority_syncsExistingDepartmentLegalEntityPositionFromIam() throws Exception {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("newuser@lge.com", "03", "new remark");
@@ -201,11 +292,11 @@ class UserAuthorityCommandServiceTest {
         when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(lgUserCommandPort.save(any(LGUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(userCommandPort.save(any(User.class))).thenAnswer(invocation -> {
-            User user = invocation.getArgument(0);
+            User saved = invocation.getArgument(0);
             Field idField = User.class.getDeclaredField("id");
             idField.setAccessible(true);
-            idField.set(user, 202L);
-            return user;
+            idField.set(saved, 202L);
+            return saved;
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("newuser", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -213,13 +304,14 @@ class UserAuthorityCommandServiceTest {
         when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE0001"))).thenReturn(List.of(legalEntity));
         when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(position));
 
-        // When
+        // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
-        // Then
+        // then
         ArgumentCaptor<Department> departmentCaptor = ArgumentCaptor.forClass(Department.class);
         ArgumentCaptor<LegalEntity> legalEntityCaptor = ArgumentCaptor.forClass(LegalEntity.class);
         ArgumentCaptor<Position> positionCaptor = ArgumentCaptor.forClass(Position.class);
+
         verify(departmentCommandPort).save(departmentCaptor.capture());
         verify(legalEntityCommandPort).save(legalEntityCaptor.capture());
         verify(positionCommandPort).save(positionCaptor.capture());
@@ -250,7 +342,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("IAM 기반 생성 시 Department, LegalEntity, Position이 없으면 규칙에 맞는 code로 생성한다")
     void createUserAuthority_createsDepartmentLegalEntityPositionWithGeneratedCodes() throws Exception {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("fresh@lge.com", "03", "new remark");
@@ -273,26 +365,29 @@ class UserAuthorityCommandServiceTest {
         when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(lgUserCommandPort.save(any(LGUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(userCommandPort.save(any(User.class))).thenAnswer(invocation -> {
-            User user = invocation.getArgument(0);
+            User saved = invocation.getArgument(0);
             Field idField = User.class.getDeclaredField("id");
             idField.setAccessible(true);
-            idField.set(user, 303L);
-            return user;
+            idField.set(saved, 303L);
+            return saved;
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("fresh", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(comCodeQueryPort.findDepartmentByCode("D000001")).thenReturn(Optional.of(createDepartment("D000001", "Dept B")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE0001"))).thenReturn(List.of(createLegalEntity("LE0001", "Legal B")));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P000001", "Senior Manager", "Senior Manager EN")));
+        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE0001")))
+                .thenReturn(List.of(createLegalEntity("LE0001", "Legal B")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P000001", "Senior Manager", "Senior Manager EN")));
 
-        // When
+        // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
-        // Then
+        // then
         ArgumentCaptor<Department> departmentCaptor = ArgumentCaptor.forClass(Department.class);
         ArgumentCaptor<LegalEntity> legalEntityCaptor = ArgumentCaptor.forClass(LegalEntity.class);
         ArgumentCaptor<Position> positionCaptor = ArgumentCaptor.forClass(Position.class);
         ArgumentCaptor<LGUser> lgUserCaptor = ArgumentCaptor.forClass(LGUser.class);
+
         verify(departmentCommandPort).save(departmentCaptor.capture());
         verify(legalEntityCommandPort).save(legalEntityCaptor.capture());
         verify(positionCommandPort).save(positionCaptor.capture());
@@ -325,16 +420,17 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("이메일 형식이 올바르지 않으면 예외를 던진다")
     void createUserAuthority_throwsExceptionWhenEmailFormatIsInvalid() {
-        // Given
+        // given
         mockCurrentUser();
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("invalid-email", "05", "remark");
 
-        // When
+        // when
         CustomApiException ex = assertThrows(
                 CustomApiException.class,
-                () -> userAuthorityCommandService.createUserAuthority(1L, command));
+                () -> userAuthorityCommandService.createUserAuthority(1L, command)
+        );
 
-        // Then
+        // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_INVALID_EMAIL_FORMAT);
         verify(nodeTreeQueryPort, never()).findBusinessById(any());
     }
@@ -342,18 +438,20 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("허용되지 않은 roleCode면 예외를 던진다")
     void createUserAuthority_throwsExceptionWhenRoleCodeIsInvalid() {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "06", "remark");
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(createBusiness(1L, "B001", "Business A")));
+        when(nodeTreeQueryPort.findBusinessById(businessId))
+                .thenReturn(Optional.of(createBusiness(1L, "B001", "Business A")));
 
-        // When
+        // when
         CustomApiException ex = assertThrows(
                 CustomApiException.class,
-                () -> userAuthorityCommandService.createUserAuthority(businessId, command));
+                () -> userAuthorityCommandService.createUserAuthority(businessId, command)
+        );
 
-        // Then
+        // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_ROLE_CODE_INVALID);
         verify(userQueryPort, never()).findByUserCode(any());
     }
@@ -361,7 +459,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("동일 사용자와 사업에 대한 USER_AUTHORITY가 여러 건이면 예외를 던진다")
     void createUserAuthority_throwsExceptionWhenAuthorityRowsAreDuplicated() {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "05", "remark");
@@ -373,12 +471,13 @@ class UserAuthorityCommandServiceTest {
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(new UserAuthority(), new UserAuthority()));
 
-        // When
+        // when
         CustomApiException ex = assertThrows(
                 CustomApiException.class,
-                () -> userAuthorityCommandService.createUserAuthority(businessId, command));
+                () -> userAuthorityCommandService.createUserAuthority(businessId, command)
+        );
 
-        // Then
+        // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         verify(userAuthorityCommandPort, never()).save(any());
     }
@@ -386,7 +485,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("IAM 조직 ID가 숫자가 아니면 예외를 던진다")
     void createUserAuthority_throwsExceptionWhenOrganizationIdFormatIsInvalid() {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("newuser@lge.com", "03", "remark");
@@ -408,12 +507,13 @@ class UserAuthorityCommandServiceTest {
         when(legalEntityCommandPort.save(any(LegalEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // When
+        // when
         CustomApiException ex = assertThrows(
                 CustomApiException.class,
-                () -> userAuthorityCommandService.createUserAuthority(businessId, command));
+                () -> userAuthorityCommandService.createUserAuthority(businessId, command)
+        );
 
-        // Then
+        // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_IAM_ORGANIZATION_ID_INVALID);
         verify(lgUserCommandPort, never()).save(any());
         verify(userCommandPort, never()).save(any());
@@ -422,7 +522,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("Admin 엑셀 업로드는 사업명을 활성 사업과 매핑해 row별 등록하고 업로드 로그를 남긴다")
     void uploadAdminUserAuthoritiesExcel_processesRowsAndWritesExcelUploadLog() {
-        // Given
+        // given
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         List<UserAuthorityExcelUploadRow> rows = List.of(
@@ -444,23 +544,64 @@ class UserAuthorityCommandServiceTest {
         when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
                 .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
 
-        // When
+        // when
         UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
 
-        // Then
+        // then
         assertThat(response.getRequestedRowCount()).isEqualTo(2);
         assertThat(response.getEligibleRowCount()).isEqualTo(2);
         assertThat(response.getProcessedRowCount()).isEqualTo(2);
         assertThat(response.getExcludedRowCount()).isEqualTo(0);
+
+        verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
+    }
+
+    @Test
+    @DisplayName("Admin 엑셀 업로드는 이미 활성 권한이 있으면 제외 목록에 담는다")
+    void uploadAdminUserAuthoritiesExcel_excludesRowWhenAuthorityAlreadyActive() {
+        // given
+        mockCurrentUser();
+        MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
+        List<UserAuthorityExcelUploadRow> rows = List.of(
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark")
+        );
+        NodeBusiness business = createBusiness(1L, "B001", "Business A");
+        User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+
+        UserAuthority activeAuthority = new UserAuthority();
+        activeAuthority.setUserCode("user1");
+        activeAuthority.setResponsibilityOptionCode("B001");
+        activeAuthority.setUseFlag("Y");
+
+        when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
+        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(business));
+        when(nodeTreeQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
+        when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(activeAuthority));
+
+        // when
+        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
+
+        // then
+        assertThat(response.getRequestedRowCount()).isEqualTo(1);
+        assertThat(response.getEligibleRowCount()).isEqualTo(0);
+        assertThat(response.getProcessedRowCount()).isEqualTo(0);
+        assertThat(response.getExcludedRowCount()).isEqualTo(1);
+        assertThat(response.getExcludedRows().get(0).getReasonCode())
+                .isEqualTo(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS.name());
+
+        verify(userAuthorityCommandPort, never()).save(any());
         verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
     }
 
     @Test
     @DisplayName("updateUserAuthority 정상 동작: 역할과 비고를 수정하고 시스템 로그를 남긴다")
     void updateUserAuthority_updatesRoleAndRemarksAndWritesSystemLog() {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         Long userId = 101L;
@@ -476,27 +617,32 @@ class UserAuthorityCommandServiceTest {
 
         when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
-        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of(authority));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(authority));
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
                 .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
 
-        // When
+        // when
         UserAuthorityDetailDto result = userAuthorityCommandService.updateUserAuthority(businessId, userId, command);
 
-        // Then
+        // then
         ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
         UserAuthority savedAuthority = authorityCaptor.getValue();
+
         assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
         assertThat(savedAuthority.getRemarks()).isEqualTo("updated remark");
         assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
         assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
+
         assertThat(result.getRoleCode()).isEqualTo("02");
         assertThat(result.getRemarks()).isEqualTo("updated remark");
+
         verify(userInformationCrudSystemLogUseCase)
                 .save(1L, SystemLogActionTypeCode.UPDATE, "User One", "Manager", "Manager");
     }
@@ -504,7 +650,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("deleteUserAuthority 정상 동작: useFlag를 N으로 변경하고 시스템 로그를 남긴다")
     void deleteUserAuthority_updatesUseFlagAndWritesSystemLog() {
-        // Given
+        // given
         mockCurrentUser();
         Long businessId = 1L;
         Long userId = 101L;
@@ -519,20 +665,24 @@ class UserAuthorityCommandServiceTest {
 
         when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
-        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of(authority));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(authority));
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
 
-        // When
+        // when
         userAuthorityCommandService.deleteUserAuthority(businessId, userId);
 
-        // Then
+        // then
         ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
         UserAuthority savedAuthority = authorityCaptor.getValue();
+
         assertThat(savedAuthority.getUseFlag()).isEqualTo("N");
         assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
+
         verify(userInformationCrudSystemLogUseCase)
                 .save(1L, SystemLogActionTypeCode.DELETE, "User One", "Manager", "Manager");
     }
@@ -540,7 +690,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("Admin 엑셀 업로드는 사업명 매핑에 실패한 row를 제외 목록에 담는다")
     void uploadAdminUserAuthoritiesExcel_excludesRowWhenBusinessNameCannotBeResolved() {
-        // Given
+        // given
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         List<UserAuthorityExcelUploadRow> rows = List.of(
@@ -548,17 +698,19 @@ class UserAuthorityCommandServiceTest {
         );
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(createBusiness(1L, "B001", "Business A")));
+        when(businessCardQueryPort.findActiveBusinessesOrderByName())
+                .thenReturn(List.of(createBusiness(1L, "B001", "Business A")));
 
-        // When
+        // when
         UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
 
-        // Then
+        // then
         assertThat(response.getRequestedRowCount()).isEqualTo(1);
         assertThat(response.getEligibleRowCount()).isEqualTo(0);
         assertThat(response.getProcessedRowCount()).isEqualTo(0);
         assertThat(response.getExcludedRowCount()).isEqualTo(1);
         assertThat(response.getExcludedRows().get(0).getReasonCode()).isEqualTo("BUSINESS_NOT_FOUND");
+
         verify(userInformationExcelSystemLogUseCase).save(null, SystemLogActionTypeCode.EXCEL_UPLOAD);
         verify(userAuthorityCommandPort, never()).save(any());
     }
@@ -566,7 +718,7 @@ class UserAuthorityCommandServiceTest {
     @Test
     @DisplayName("Business 엑셀 업로드는 path 사업과 같은 사업명 row만 등록하고 업로드 로그를 남긴다")
     void uploadBusinessUserAuthoritiesExcel_processesOnlyMatchingBusinessRows() {
-        // Given
+        // given
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         Long businessId = 1L;
@@ -584,23 +736,26 @@ class UserAuthorityCommandServiceTest {
         when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
                 .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(comCodeQueryPort.findActivePositions())
+                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
 
-        // When
-        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
+        // when
+        UserAuthorityExcelUploadResponse response =
+                userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
 
-        // Then
+        // then
         assertThat(response.getRequestedRowCount()).isEqualTo(1);
         assertThat(response.getEligibleRowCount()).isEqualTo(1);
         assertThat(response.getProcessedRowCount()).isEqualTo(1);
         assertThat(response.getExcludedRowCount()).isEqualTo(0);
+
         verify(userInformationExcelSystemLogUseCase).save(1L, SystemLogActionTypeCode.EXCEL_UPLOAD);
     }
 
     @Test
     @DisplayName("Business 엑셀 업로드는 path 사업과 다른 사업명 row를 제외 목록에 담는다")
     void uploadBusinessUserAuthoritiesExcel_excludesRowWhenBusinessNameMismatches() {
-        // Given
+        // given
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         Long businessId = 1L;
@@ -612,15 +767,17 @@ class UserAuthorityCommandServiceTest {
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
         when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
 
-        // When
-        UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
+        // when
+        UserAuthorityExcelUploadResponse response =
+                userAuthorityCommandService.uploadBusinessUserAuthoritiesExcel(businessId, file);
 
-        // Then
+        // then
         assertThat(response.getRequestedRowCount()).isEqualTo(1);
         assertThat(response.getEligibleRowCount()).isEqualTo(0);
         assertThat(response.getProcessedRowCount()).isEqualTo(0);
         assertThat(response.getExcludedRowCount()).isEqualTo(1);
         assertThat(response.getExcludedRows().get(0).getReasonCode()).isEqualTo("BUSINESS_MISMATCH");
+
         verify(userInformationExcelSystemLogUseCase).save(1L, SystemLogActionTypeCode.EXCEL_UPLOAD);
         verify(userAuthorityCommandPort, never()).save(any());
     }
@@ -638,8 +795,15 @@ class UserAuthorityCommandServiceTest {
         return business;
     }
 
-    private User createUser(Long id, String userCode, String name, String email,
-                            String departmentCode, String legalEntityCode, String positionCode) {
+    private User createUser(
+            Long id,
+            String userCode,
+            String name,
+            String email,
+            String departmentCode,
+            String legalEntityCode,
+            String positionCode
+    ) {
         User user = new User();
         user.setId(id);
         user.setUserCode(userCode);
@@ -673,8 +837,14 @@ class UserAuthorityCommandServiceTest {
         return position;
     }
 
-    private IamUser createIamUser(String ssoId, String name, String employeeNumber,
-                                  String organizationId, String displayTitleKr, String displayTitleEn) {
+    private IamUser createIamUser(
+            String ssoId,
+            String name,
+            String employeeNumber,
+            String organizationId,
+            String displayTitleKr,
+            String displayTitleEn
+    ) {
         IamUser iamUser = new IamUser();
         iamUser.setSsoId(ssoId);
         iamUser.setName(name);
@@ -685,8 +855,12 @@ class UserAuthorityCommandServiceTest {
         return iamUser;
     }
 
-    private IamOrganization createIamOrganization(String organizationId, String organizationName,
-                                                  String organizationNameEng, String subsidiary) {
+    private IamOrganization createIamOrganization(
+            String organizationId,
+            String organizationName,
+            String organizationNameEng,
+            String subsidiary
+    ) {
         IamOrganization organization = new IamOrganization();
         organization.setOrganizationId(organizationId);
         organization.setOrganizationName(organizationName);

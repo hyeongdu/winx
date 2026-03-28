@@ -39,8 +39,8 @@ public class BusinessUserAuthorityCommandController {
     @Operation(
             summary = "User Information 등록",
             description = "지정한 사업에 사용자 권한을 등록하는 API입니다. "
-                    + "동일 사업 + 동일 사용자에 대한 권한이 없으면 신규 생성하고, "
-                    + "기존 비활성 권한 또는 기존 권한이 있으면 역할/비고를 갱신하며 활성 상태로 upsert 처리합니다. "
+                    + "동일 사업 + 동일 사용자에 대해 이미 활성 권한(useFlag='Y')이 존재하면 에러(355)를 반환합니다. "
+                    + "기존 비활성 권한(useFlag='N')이 있으면 역할/비고를 갱신하며 재활성화하고, 권한이 전혀 없으면 신규 생성합니다. "
                     + "email의 @ 앞부분을 userCode로 사용하며, system_user가 없으면 IAM_USER/IAM_ORGANIZATION을 조회해 "
                     + "LGUser(USER), system_user, USER_AUTHORITY를 함께 생성합니다. "
                     + "권한 검증은 USER_INFORMATION_ADD 기능 권한 기준으로 처리합니다.")
