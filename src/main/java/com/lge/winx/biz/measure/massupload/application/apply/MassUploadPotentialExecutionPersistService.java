@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +46,74 @@ public class MassUploadPotentialExecutionPersistService {
     private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
+
+    /**
+     * Mass Upload IL2 Implementation 전용 — 한 Measure의 모든 계정·연도 items를 한 번에 저장하고
+     * 히스토리를 <b>1건</b>만 기록한다.
+     * <p>동일 배치 안에서 신규 계정(id=null)이 여러 연도로 들어오면, 첫 번째 연도에 Potential을 생성한 뒤
+     * 같은 계정 키의 후속 연도는 Detail만 추가한다.</p>
+     */
+    public void saveAllPotentialsForMassUpload(Long nodeMeasureId, List<SavePotentialExecutionItemRequest> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        String userId = ContextInfoUtil.getContextMemberNoToString();
+        LocalDateTime now = AppClock.nowDateTime();
+
+        NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+
+        String levelCode = measure.getMeasureLevelCode();
+        if (!MeasureLevelCode.IL1.getCode().equals(levelCode) && !MeasureLevelCode.IL2.getCode().equals(levelCode)) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_LEVEL_INVALID,
+                    "Mass Upload Potential은 IL1·IL2 Measure만 가능합니다. currentLevel=" + levelCode);
+        }
+
+        validateMeasureAccountCodes(items);
+
+        // before 스냅샷 (1회)
+        List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
+        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
+
+        // 기존 계정 → Potential 맵 (배치 내 신규 생성분도 즉시 추가하여 같은 계정의 2번째 연도부터 Detail로 처리)
+        Map<String, MeasurePotential> potentialByAccountKey = new LinkedHashMap<>();
+        for (MeasurePotential p : activeBefore) {
+            potentialByAccountKey.put(toAccountKey(p.getMeasureAccountCode(), p.getMeasureAccountName()), p);
+        }
+
+        for (SavePotentialExecutionItemRequest item : items) {
+            String accountKey = toAccountKey(item.getMeasureAccountCode(), item.getMeasureAccountName());
+            MeasurePotential existing = potentialByAccountKey.get(accountKey);
+            if (existing == null) {
+                // 신규 계정: Potential + 첫 번째 연도 Detail 생성 후 맵에 등록
+                MeasurePotential created = createPotentialExecutionReturning(measure, item, userId, now);
+                potentialByAccountKey.put(accountKey, created);
+            } else {
+                // 기존 계정(또는 이번 배치에서 이미 생성된 계정): Detail 추가·갱신
+                item.setId(existing.getId());
+                processPotentialExecution(existing, item, userId, now);
+            }
+        }
+
+        // after 스냅샷 → 변경 있을 때만 히스토리 1건
+        List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
+        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
+
+        if (isAnyPotentialChanged(oldPotentialById, newPotentialById, oldDetailsByPotentialId, newDetailsByPotentialId)) {
+            PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
+                    .measureId(nodeMeasureId)
+                    .oldPotentialById(oldPotentialById)
+                    .newPotentialById(newPotentialById)
+                    .oldDetailsByPotentialId(oldDetailsByPotentialId)
+                    .newDetailsByPotentialId(newDetailsByPotentialId)
+                    .build();
+            potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+        }
+
+        log.info("[MassUpload] measure potentials saved (batch) | nodeMeasureId={} itemCount={}", nodeMeasureId, items.size());
+    }
 
     public void savePotentialsForMassUpload(SavePotentialExecutionRequest request) {
         Long nodeMeasureId = request.getNodeMeasureId();
@@ -122,6 +191,12 @@ public class MassUploadPotentialExecutionPersistService {
 
     private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
                                           String userId, LocalDateTime now) {
+        createPotentialExecutionReturning(measure, item, userId, now);
+    }
+
+    /** {@link #createPotentialExecution}와 동일하지만 생성된 {@link MeasurePotential}을 반환한다 (배치용). */
+    private MeasurePotential createPotentialExecutionReturning(NodeMeasure measure, SavePotentialExecutionItemRequest item,
+                                                               String userId, LocalDateTime now) {
         MeasurePotential potential = new MeasurePotential();
         potential.setNodeMeasureId(measure.getId());
         potential.setMeasureAccountCode(item.getMeasureAccountCode());
@@ -162,6 +237,12 @@ public class MassUploadPotentialExecutionPersistService {
 
         MeasurePotentialDetail savedDetail = measurePotentialDetailCommandPort.save(detail);
         item.setDetailId(savedDetail.getId());
+        log.debug("[MassUpload] potential created | measureId={} account={}", measure.getId(), item.getMeasureAccountCode());
+        return savedPotential;
+    }
+
+    private static String toAccountKey(String accountCode, String accountName) {
+        return accountCode + "||" + (accountName != null ? accountName : "");
     }
 
     private void processPotentialExecution(
