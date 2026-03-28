@@ -5,6 +5,8 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.LocalDateTime;
 
 /**
@@ -15,14 +17,13 @@ import java.time.LocalDateTime;
  * 2. MeasureLevel이 IL2 이상
  * 3. 현재 일시가 마감 일시(deadline + time) 이전
  */
+@Slf4j
 public class MeasureSubmitPolicy {
 
     private MeasureSubmitPolicy() {}
 
     public static boolean canSubmit(NodeMeasure measure, DeadlineSetting setting) {
-        if (setting == null || setting.getTime() == null) {
-            return false;
-        }
+
         if (!isStarted(measure)) {
             return false;
         }
