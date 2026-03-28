@@ -9,6 +9,8 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureHistoryQuery
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
 
+import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
+import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalHistoryQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalQueryPort;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
@@ -39,6 +41,7 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
     private final MeasureApprovalHistoryQueryPort measureApprovalHistoryQueryPort;
     private final MeasureApprovalQueryPort measureApprovalQueryPort;
     private final UserQueryPort userQueryPort;
+    private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
 
     @Override
     public Page<MeasureHistoryItemResponse> getMeasureHistory(Long nodeMeasureId, MeasureHistorySearchRequest request,
@@ -213,28 +216,21 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
             MeasureTaskHistory th = taskHistoryMap.get(log.getRefHistoryId());
             if (th != null) {
                 List<String> list = new java.util.ArrayList<>();
-                list.add("Task No: " + th.getMeasureTaskId() + " Version: " + th.getVersion());
+                list.add("Task No: " + th.getMeasureTaskId());
+                list.add("Version: " + th.getVersion());
 
-                if (Boolean.TRUE.equals(th.getIsChangedAction())) {
-                    list.add("Action: " + (th.getAction() != null ? th.getAction() : "-"));
+                list.add("Action Plan: " + (th.getAction() != null ? th.getAction() : "-"));
+                list.add("Issues & Remark: " + (th.getRemarks() != null ? th.getRemarks() : "-"));
+                list.add("PLAN Start: " + (th.getPlanStartDate() != null ? th.getPlanStartDate() : "-"));
+                list.add("PLAN End: " + (th.getPlanEndDate() != null ? th.getPlanEndDate() : "-"));
+                list.add("Act/FC Start: " + (th.getStartDate() != null ? th.getStartDate() : "-"));
+                list.add("Act/FC End: " + (th.getEndDate() != null ? th.getEndDate() : "-"));
+                String statusName = th.getTaskStatusCode();
+                try {
+                    statusName = ComTaskStatusCode.fromCode(statusName).getName();
+                } catch (Exception e) {
                 }
-                if (Boolean.TRUE.equals(th.getIsChangedRemarks())) {
-                    list.add("Remarks: " + (th.getRemarks() != null ? th.getRemarks() : "-"));
-                }
-                if (Boolean.TRUE.equals(th.getIsChangedStartDate())) {
-                    list.add("시작: " + (th.getStartDate() != null ? th.getStartDate() : "-"));
-                }
-                if (Boolean.TRUE.equals(th.getIsChangedEndDate())) {
-                    list.add("종료: " + (th.getEndDate() != null ? th.getEndDate() : "-"));
-                }
-                if (Boolean.TRUE.equals(th.getIsChangedTaskStatusCode())) {
-                    String statusName = th.getTaskStatusCode();
-                    try {
-                        statusName = ComTaskStatusCode.fromCode(statusName).getName();
-                    } catch (Exception e) {
-                    }
-                    list.add("Task 상태: " + statusName);
-                }
+                list.add("Status: " + statusName);
                 return list;
             }
         } else if (ComMeasureLogTargetCode.POTENTIAL.getCode().equals(log.getMeasureLogTargetCode())) {
@@ -247,89 +243,68 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
                     List<MeasurePotentialDetailHistory> details = potentialDetailHistoryMap.getOrDefault(ph.getId(),
                             Collections.emptyList());
                     for (MeasurePotentialDetailHistory d : details) {
-                        if (Boolean.TRUE.equals(d.getIsChangedJan()))
-                            list.add("Jan: " + d.getAmountJan());
-                        if (Boolean.TRUE.equals(d.getIsChangedFeb()))
-                            list.add("Feb: " + d.getAmountFeb());
-                        if (Boolean.TRUE.equals(d.getIsChangedMar()))
-                            list.add("Mar: " + d.getAmountMar());
-                        if (Boolean.TRUE.equals(d.getIsChangedApr()))
-                            list.add("Apr: " + d.getAmountApr());
-                        if (Boolean.TRUE.equals(d.getIsChangedMay()))
-                            list.add("May: " + d.getAmountMay());
-                        if (Boolean.TRUE.equals(d.getIsChangedJun()))
-                            list.add("Jun: " + d.getAmountJun());
-                        if (Boolean.TRUE.equals(d.getIsChangedJul()))
-                            list.add("Jul: " + d.getAmountJul());
-                        if (Boolean.TRUE.equals(d.getIsChangedAug()))
-                            list.add("Aug: " + d.getAmountAug());
-                        if (Boolean.TRUE.equals(d.getIsChangedSep()))
-                            list.add("Sep: " + d.getAmountSep());
-                        if (Boolean.TRUE.equals(d.getIsChangedOct()))
-                            list.add("Oct: " + d.getAmountOct());
-                        if (Boolean.TRUE.equals(d.getIsChangedNov()))
-                            list.add("Nov: " + d.getAmountNov());
-                        if (Boolean.TRUE.equals(d.getIsChangedDec()))
-                            list.add("Dec: " + d.getAmountDec());
+                        list.add("Year: " + d.getYear());
+                        list.add("Total Amount: " + d.getTotalAmount());
+                        list.add("Jan: " + d.getAmountJan());
+                        list.add("Feb: " + d.getAmountFeb());
+                        list.add("Mar: " + d.getAmountMar());
+                        list.add("Apr: " + d.getAmountApr());
+                        list.add("May: " + d.getAmountMay());
+                        list.add("Jun: " + d.getAmountJun());
+                        list.add("Jul: " + d.getAmountJul());
+                        list.add("Aug: " + d.getAmountAug());
+                        list.add("Sep: " + d.getAmountSep());
+                        list.add("Oct: " + d.getAmountOct());
+                        list.add("Nov: " + d.getAmountNov());
+                        list.add("Dec: " + d.getAmountDec());
                     }
-                    if (list.isEmpty()) {
-                        list.add("변경 내역 없음");
-                    }
+//                    if (list.isEmpty()) {
+//                        list.add("변경 내역 없음");
+//                    }
                     return list;
                 }
             }
         } else if (ComMeasureLogTargetCode.MEASURE.getCode().equals(log.getMeasureLogTargetCode())) {
             NodeMeasureHistory mh = measureHistoryMap.get(log.getRefHistoryId());
             if (mh != null) {
-                if (ComMeasureChangeTypeCode.CREATE.getCode().equals(mh.getMeasureChangeTypeCode())) {
-                    return List.of("등록");
-                } else {
-                    List<String> list = new java.util.ArrayList<>();
-                    String typeName = mh.getMeasureChangeTypeCode();
-                    try {
-                        typeName = ComMeasureChangeTypeCode.fromCode(typeName).getName();
-                    } catch (Exception e) {
-                    }
-                    list.add(typeName != null ? typeName : "수정");
-
-                    if (Boolean.TRUE.equals(mh.getIsChangedDescription()))
-                        list.add("개요/목표: " + (mh.getDescription() != null ? mh.getDescription() : "-"));
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureLevelCode())) {
-                        String level = mh.getMeasureLevelCode();
-                        try {
-                            level = com.lge.winx.common.enums.MeasureLevelCode.fromCode(level).getGateLevelName();
-                        } catch (Exception e) {
-                        }
-                        list.add("Level: " + level);
-                    }
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureOwnerId()))
-                        list.add("담당자 변경");
-                    if (Boolean.TRUE.equals(mh.getIsChangedPmoId()))
-                        list.add("PMO 변경");
-                    if (Boolean.TRUE.equals(mh.getIsChangedModuleControllerId()))
-                        list.add("Module Controller 변경");
-                    if (Boolean.TRUE.equals(mh.getIsChangedModuleLeaderId()))
-                        list.add("Module Leader 변경");
-                    if (Boolean.TRUE.equals(mh.getIsChangedBoardCoachId()))
-                        list.add("Board/Coach 변경");
-                    if (Boolean.TRUE.equals(mh.getIsChangedIsActive()))
-                        list.add("활성화 여부: " + mh.getIsActive());
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureStatusCode()))
-                        list.add("상태: " + mh.getMeasureStatusCode());
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureTypeCode()))
-                        list.add("유형: " + mh.getMeasureTypeCode());
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureFrequencyCode()))
-                        list.add("주기: " + mh.getMeasureFrequencyCode());
-                    if (Boolean.TRUE.equals(mh.getIsChangedMeasureCustomizedCode()))
-                        list.add("Customized: " + mh.getMeasureCustomizedCode());
-                    if (Boolean.TRUE.equals(mh.getIsChangedAssumptionOfMeasure()))
-                        list.add("가정사항: " + (mh.getAssumptionOfMeasure() != null ? mh.getAssumptionOfMeasure() : "-"));
-
-                    if (list.size() == 1) { // No changes recorded
-                        list.add("상세 변경 내역 없음");
-                    }
-                    return list;
+                List<String> list = new java.util.ArrayList<>();
+                String typeName = mh.getMeasureChangeTypeCode();
+                try {
+                    typeName = ComMeasureChangeTypeCode.fromCode(typeName).getName();
+                } catch (Exception e) {
                 }
+//                list.add(typeName != null ? typeName : "수정");
+
+                list.add("개요/목표: " + (mh.getDescription() != null ? mh.getDescription() : "-"));
+                String level = mh.getMeasureLevelCode();
+                try {
+                    level = com.lge.winx.common.enums.MeasureLevelCode.fromCode(level).getGateLevelName();
+                } catch (Exception e) {
+                }
+//                list.add("Level: " + level);
+//                list.add("담당자 변경");
+//                list.add("PMO 변경");
+//                list.add("Module Controller 변경");
+//                list.add("Module Leader 변경");
+//                list.add("Board/Coach 변경");
+//                list.add("활성화 여부: " + mh.getIsActive());
+                // TODO: lang 하드코딩 - 추후 파라미터로 받도록 변경 필요
+                String frequencyName = lookUpCodeQueryUseCase.getMeasureFrequency("ko").stream()
+                        .filter(e -> e.getCode().equals(mh.getMeasureFrequencyCode()))
+                        .map(LookupCodeResponse::getName)
+                        .findFirst()
+                        .orElse(mh.getMeasureFrequencyCode());
+                String customizedName = lookUpCodeQueryUseCase.getMeasureCustomized("ko").stream()
+                        .filter(e -> e.getCode().equals(mh.getMeasureCustomizedCode()))
+                        .map(LookupCodeResponse::getName)
+                        .findFirst()
+                        .orElse(mh.getMeasureCustomizedCode());
+                list.add("Frequency: " + frequencyName);
+                list.add("Customized: " + customizedName);
+                list.add("Measure 설명: " + mh.getDescription());
+//                list.add("OH Account: " + mh.getAssumptionOfMeasure());
+                list.add("Measure 가정: " + mh.getAssumptionOfMeasure());
+                return list;
             }
         } else if (ComMeasureLogTargetCode.APPROVAL.getCode().equals(log.getMeasureLogTargetCode())) {
             MeasureApprovalHistory ah = approvalHistoryMap.get(log.getRefHistoryId());
