@@ -111,6 +111,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 // after 스냅샷: 업데이트 후 전체 활성 potential 상태 캡처 (soft-delete된 항목 제외)
                 List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+                validateNoDuplicateAccountCodes(activeAfter);
                 Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
                 Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
 
@@ -123,6 +124,26 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .build();
 
                 potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+        }
+
+        private static final String OTHERS_KPIS_CHILD_CODE = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+
+        /**
+         * 저장 후 활성 목록 기준으로 중복 검증.
+         * AC0052인 경우 measureAccountName 기준, 그 외는 measureAccountCode 기준으로 중복 여부 확인.
+         */
+        private void validateNoDuplicateAccountCodes(List<MeasurePotential> actives) {
+                boolean hasDuplicate = actives.stream()
+                        .collect(Collectors.groupingBy(p ->
+                                OTHERS_KPIS_CHILD_CODE.equals(p.getMeasureAccountCode())
+                                        ? p.getMeasureAccountName()
+                                        : p.getMeasureAccountCode(),
+                                Collectors.counting()))
+                        .values().stream()
+                        .anyMatch(count -> count > 1);
+                if (hasDuplicate) {
+                        throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+                }
         }
 
         /** 관리 대상에서 제외되는 measureAccountCode는 저장 불가 */
