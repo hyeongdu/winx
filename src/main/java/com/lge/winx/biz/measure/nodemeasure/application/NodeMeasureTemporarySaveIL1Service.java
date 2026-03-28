@@ -314,6 +314,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
             if (isModified) {
                 MeasurePotentialPlan prevPlan = existingById.get(potentialPlanId);
+                boolean accountChanged = !Objects.equals(prevPlan.getMeasureAccountCode(), item.getAccountCode())
+                        || !Objects.equals(prevPlan.getMeasureAccountName(), item.getAccountName());
+                if (!accountChanged) {
+                    continue;
+                }
                 PotentialPlanChangeSnapshot prev = snapshotFromPotentialPlan(prevPlan);
                 PotentialPlanChangeSnapshot current = snapshotFromPotentialRequest(item, potentialPlanId, true);
                 PotentialPlanChangeDto dto = new PotentialPlanChangeDto();
