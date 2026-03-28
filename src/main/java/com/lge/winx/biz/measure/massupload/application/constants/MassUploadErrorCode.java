@@ -45,7 +45,7 @@ public enum MassUploadErrorCode {
     /** 신규 IL2 행: Potential Upload 시트에 해당 매핑코드의 Potential 행 없음 */
     MEASURE_IL2_POTENTIAL_ROW_REQUIRED("MEASURE_IL2_POTENTIAL_ROW_REQUIRED", "IL2 신규 등록 시 Potential Upload 시트에 Potential 행이 필요합니다.", "Potential Upload 시트에 해당 Mapping Code의 Potential 행을 1개 이상 입력하세요."),
     /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
-    MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Potential에 Plan 외(Actual/Forecast) 데이터를 입력할 수 없습니다.", "Potential은 Plan 컬럼만 사용하세요. Task 규칙은 Task Upload 필수·금지 컬럼(문서 §3.8.2)을 확인하세요."),
+    MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Potential에 Plan 외(Act/FC) 데이터를 입력할 수 없습니다.", "Potential은 Plan 컬럼만 사용하세요. Task 규칙은 Task Upload 필수·금지 컬럼(문서 §3.8.2)을 확인하세요."),
     /** IL1 Task: Act/FC 날짜 또는 Issues & Remarks 입력 불가(Plan만 허용) */
     TASK_IL1_PLAN_ONLY_VIOLATION("TASK_IL1_PLAN_ONLY_VIOLATION", "IL1에서는 Task에 Start/End date (Act/FC) 또는 Issues & Remarks를 입력할 수 없습니다.", "Plan 관련 컬럼만 입력하세요. Act/FC·Issues & Remarks는 IL2에서 허용됩니다."),
     /** IL1 Task: 필수 컬럼 누락 */
