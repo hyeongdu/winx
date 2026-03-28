@@ -6,7 +6,7 @@ import com.lge.winx.account.access.api.dto.UserBusinessContextResponse;
 import com.lge.winx.account.access.api.dto.UserBusinessRoleResponse;
 import com.lge.winx.account.access.application.dto.AccessibleMenuTreeDto;
 import com.lge.winx.account.access.application.dto.UserBusinessAccessContextDto;
-import com.lge.winx.account.access.application.dto.UserBusinessContextDto;
+import com.lge.winx.account.access.application.dto.UserStaffingCandidateDto;
 import com.lge.winx.account.access.application.port.AccessibleMenuQueryUseCase;
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
 import com.lge.winx.account.access.application.port.UserBusinessContextQueryUseCase;
@@ -68,7 +68,7 @@ public class UserBusinessQueryController {
     public BaseResDto<List<UserBusinessContextResponse>> getMeasureOwnerCandidates(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
             @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
-        List<UserBusinessContextDto> candidates =
+        List<UserStaffingCandidateDto> candidates =
                 candidateQueryUseCase.getCandidates(businessId, CandidateType.MEASURE_OWNER, lang);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
@@ -78,7 +78,7 @@ public class UserBusinessQueryController {
     public BaseResDto<List<UserBusinessContextResponse>> getApproverCandidates(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,
             @Parameter(description = "언어 (ko/en)", example = "ko") @RequestParam(defaultValue = "ko") String lang) {
-        List<UserBusinessContextDto> candidates =
+        List<UserStaffingCandidateDto> candidates =
                 candidateQueryUseCase.getCandidates(businessId, CandidateType.APPROVER, lang);
         return BaseResDto.success(candidates.stream().map(this::toResponse).toList());
     }
@@ -95,12 +95,10 @@ public class UserBusinessQueryController {
         return BaseResDto.success(menuTree.stream().map(this::toResponse).toList());
     }
 
-    private UserBusinessContextResponse toResponse(UserBusinessContextDto dto) {
+    private UserBusinessContextResponse toResponse(UserStaffingCandidateDto dto) {
         return new UserBusinessContextResponse(
                 dto.getUserId(),
                 dto.getUserName(),
-                dto.getBusinessId(),
-                dto.getBusinessName(),
                 dto.getRoleCode(),
                 dto.getRoleName(),
                 dto.getDepartmentCode(),

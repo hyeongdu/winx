@@ -26,52 +26,6 @@ public class NodeStaffingUserQuerydslRepository {
 
     private final JPAQueryFactory queryFactory;
 
-    public List<UserStaffingDto> findCandidatesByBusinessId(Long businessId, String lang) {
-        StringExpression deptNameExpr = new CaseBuilder()
-                .when(Expressions.asString("en").equalsIgnoreCase(lang))
-                .then(department.nameEn)
-                .otherwise(department.name);
-
-        StringExpression posNameExpr = new CaseBuilder()
-                .when(Expressions.asString("en").equalsIgnoreCase(lang))
-                .then(position.nameEn)
-                .otherwise(position.name);
-
-        BooleanBuilder where = new BooleanBuilder()
-                .and(nodeBusiness.id.eq(businessId))
-                .and(user.isActive.isTrue())
-                .and(userAuthority.useFlag.eq("Y"))
-                .and(authority.useFlag.eq("Y"));
-
-        return queryFactory
-                .select(Projections.constructor(
-                        UserStaffingDto.class,
-                        user.id,
-                        user.name,
-                        user.email,
-                        user.departmentCode,
-                        deptNameExpr,
-                        user.positionCode,
-                        posNameExpr,
-                        role.code,
-                        role.name))
-                .from(nodeBusiness)
-                .join(userAuthority).on(userAuthority.responsibilityOptionCode.eq(nodeBusiness.code))
-                .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
-                        .and(authority.responsibilityOptionCode.eq(nodeBusiness.code))
-                        .and(authority.useFlag.eq("Y")))
-                .join(user).on(user.userCode.eq(userAuthority.userCode)
-                        .and(user.isActive.isTrue()))
-                .leftJoin(department).on(department.code.eq(user.departmentCode)
-                        .and(department.isActive.isTrue()))
-                .leftJoin(position).on(position.code.eq(user.positionCode)
-                        .and(position.isActive.isTrue()))
-                .leftJoin(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
-                .distinct()
-                .where(where)
-                .fetch();
-    }
-
     public List<UserStaffingDto> findUsersByBusinessIdAndUserIds(Long businessId, List<Long> userIds, String lang) {
         if (userIds == null || userIds.isEmpty()) {
             return List.of();
