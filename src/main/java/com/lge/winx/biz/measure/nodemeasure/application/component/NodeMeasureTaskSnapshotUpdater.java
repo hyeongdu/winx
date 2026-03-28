@@ -5,7 +5,9 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotRe
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +26,6 @@ public class NodeMeasureTaskSnapshotUpdater {
 
     private final MeasureTaskQueryPort measureTaskQueryPort;
     private final MeasureTaskCommandPort measureTaskCommandPort;
-    private final String newTaskStatus = ComTaskStatusCode.STARTED.getCode();
 
     /**
      * 변경 건마다 DB에 반영한 뒤, 반영 전·후의 활성 Task 목록을 trackingId 맵으로 담아 반환한다.
@@ -74,8 +75,11 @@ public class NodeMeasureTaskSnapshotUpdater {
             newTask.setTrackingId(trackingId);
             newTask.setPlanStartDate(change.getCurrent().getStartDate());
             newTask.setPlanEndDate(change.getCurrent().getEndDate());
+            newTask.setStartDate(change.getCurrent().getStartDate());
+            newTask.setEndDate(change.getCurrent().getEndDate());
+            newTask.setDiffEndDay(0);
             newTask.setAction(change.getCurrent().getAction());
-            newTask.setTaskStatusCode(newTaskStatus);
+            newTask.setTaskStatusCode(ComTaskStatusCode.STARTED.getCode());
             newTask.setIsActive(true);
             newTask.setRegId(userId);
             newTask.setRegDtm(now);
@@ -83,14 +87,22 @@ public class NodeMeasureTaskSnapshotUpdater {
             return;
         }
 
-        // UPDATE: 기존 활성 Task가 있으면 계획일·액션만 갱신
+        // UPDATE: 기존 활성 Task가 있으면 계획일·액션 갱신 및 diffEndDay 재계산
         MeasureTask task = taskOpt.get();
         task.setAction(change.getCurrent().getAction());
         task.setPlanStartDate(change.getCurrent().getStartDate());
         task.setPlanEndDate(change.getCurrent().getEndDate());
+        task.setDiffEndDay(calcDiffEndDay(change.getCurrent().getEndDate(), task.getEndDate()));
         task.setUpdId(userId);
         task.setUpdDtm(now);
         measureTaskCommandPort.save(task);
+    }
+
+    private Integer calcDiffEndDay(LocalDate planEndDate, LocalDate actFcEndDate) {
+        if (planEndDate != null && actFcEndDate != null) {
+            return (int) ChronoUnit.DAYS.between(planEndDate, actFcEndDate);
+        }
+        return null;
     }
 
     /**
