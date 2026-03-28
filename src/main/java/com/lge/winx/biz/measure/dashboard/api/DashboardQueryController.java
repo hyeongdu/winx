@@ -3,11 +3,13 @@ package com.lge.winx.biz.measure.dashboard.api;
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewV2Response;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
+import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewV2QueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardTargetViewQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +36,7 @@ public class DashboardQueryController {
     private final DashboardModuleTrendsQueryUseCase dashboardModuleTrendsQueryUseCase;
     private final DashboardProgressViewQueryUseCase dashboardProgressViewQueryUseCase;
     private final DashboardTargetViewQueryUseCase dashboardTargetViewQueryUseCase;
+    private final DashboardProgressViewV2QueryUseCase dashboardProgressViewV2QueryUseCase;
 
     @GetMapping("/business-home/common")
     @Operation(
@@ -163,5 +166,27 @@ public class DashboardQueryController {
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         return dashboardTargetViewQueryUseCase.getTargetViewMeasures(
                 businessId, year, periodType, periodNo, moduleId, cursor, size);
+    }
+
+
+    @GetMapping("/progress-view/new")
+    @Operation(summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)")
+    public ProgressViewV2Response getProgressViewV2(
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull @RequestParam Long businessId,
+            @Parameter(description = "조회 연도(옵션)")
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "조회 통화 코드", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
+            @Parameter(description = "모듈 ID(옵션)")
+            @RequestParam(required = false) Long moduleId,
+            @Parameter(description = "워크스트림 ID(옵션)")
+            @RequestParam(required = false) Long workstreamId,
+            @Parameter(description = "프로젝트 ID(옵션)")
+            @RequestParam(required = false) Long projectId,
+            @Parameter(description = "이니셔티브 ID(옵션)")
+            @RequestParam(required = false) Long initiativeId) {
+        return dashboardProgressViewV2QueryUseCase.getProgressView(
+                businessId, year, currency, moduleId, workstreamId, projectId, initiativeId);
     }
 }
