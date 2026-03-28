@@ -242,7 +242,6 @@ class MeasureHistoryQueryServiceTest {
 
                 MeasurePotentialHistory ph = new MeasurePotentialHistory();
                 ph.setId(refHistoryId);
-                ph.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.INITIAL_REGISTRATION.getCode()); // "00"
 
                 when(measureLogQueryPort.searchMeasureLogs(any(Long.class), any(MeasureHistorySearchRequest.class),
                                 any(Pageable.class)))
@@ -269,7 +268,6 @@ class MeasureHistoryQueryServiceTest {
 
                 MeasurePotentialHistory ph = new MeasurePotentialHistory();
                 ph.setId(refHistoryId);
-                ph.setPotentialChangeTypeCode(ComPotentialChangeTypeCode.UPDATE.getCode()); // "01"
 
                 MeasurePotentialDetailHistory detail1 = new MeasurePotentialDetailHistory();
                 detail1.setMeasurePotentialHistoryId(refHistoryId);
