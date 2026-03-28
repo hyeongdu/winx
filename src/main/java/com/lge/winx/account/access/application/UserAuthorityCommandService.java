@@ -16,7 +16,6 @@ import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
-import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
@@ -26,7 +25,6 @@ import com.lge.winx.common.persistence.entity.IamUser;
 import com.lge.winx.common.persistence.entity.LGUser;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.entity.Position;
-import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
 import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
@@ -72,7 +70,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private static final String POSITION_CODE_PREFIX = "P";
     private static final int POSITION_CODE_DIGITS = 6;
 
-    private final NodeTreeQueryPort nodeTreeQueryPort;
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserQueryPort userQueryPort;
     private final UserCommandPort userCommandPort;
@@ -82,7 +79,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private final IamUserQueryPort iamUserQueryPort;
     private final IamOrganizationQueryPort iamOrganizationQueryPort;
     private final LGUserCommandPort lgUserCommandPort;
-    private final ComCodeQueryPort comCodeQueryPort;
     private final DepartmentQueryPort departmentQueryPort;
     private final DepartmentCommandPort departmentCommandPort;
     private final LegalEntityQueryPort legalEntityQueryPort;
@@ -101,14 +97,14 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     @Override
     @PreAuthorize("@authzService.isSystemAdmin()")
     public UserAuthorityExcelUploadResponse uploadAdminUserAuthoritiesExcel(MultipartFile file) {
-        // admin 업로드는 row의 사업명을 활성 사업명과 매핑해서 row별로 처리한다.
+        // admin 업로드는 row의 사업명을 전체 사업명과 매핑해서 row별로 처리한다.
         List<UserAuthorityExcelUploadRow> rows = parseExcelRows(file);
-        Map<String, NodeBusiness> activeBusinessMap = buildActiveBusinessMap();
+        Map<String, NodeBusiness> businessMap = buildBusinessMap();
         List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows = new ArrayList<>();
         int processedRowCount = 0;
 
         for (UserAuthorityExcelUploadRow row : rows) {
-            NodeBusiness business = resolveBusinessForAdminUpload(row, activeBusinessMap, excludedRows);
+            NodeBusiness business = resolveBusinessForAdminUpload(row, businessMap, excludedRows);
             if (business == null) {
                 continue;
             }
@@ -187,7 +183,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 actionType,
                 result.getUserName(),
                 result.getPositionName(),
-                resolvePositionNameEn(user.getPositionCode())
+                result.getPositionNameEn()
         );
 
         if (log.isInfoEnabled()) {
@@ -238,11 +234,11 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 SystemLogActionTypeCode.UPDATE,
                 result.getUserName(),
                 result.getPositionName(),
-                resolvePositionNameEn(user.getPositionCode())
+                result.getPositionNameEn()
         );
 
-        log.info("===> [UserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}",
-                businessId, userId, role.getCode());
+        log.info("===> [UserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}, positionNameEn={}",
+                businessId, userId, role.getCode(), result.getPositionNameEn());
 
         return result;
     }
@@ -275,12 +271,14 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
         userAuthorityCommandPort.save(authority);
 
+        UserAuthorityDetailDto result = toDetailDto(user, authority, business, null);
+
         userInformationCrudSystemLogUseCase.save(
                 businessId,
                 SystemLogActionTypeCode.DELETE,
-                user.getName(),
-                resolvePositionName(user.getPositionCode()),
-                resolvePositionNameEn(user.getPositionCode())
+                result.getUserName(),
+                result.getPositionName(),
+                result.getPositionNameEn()
         );
 
         log.info("===> [UserAuthorityCommandService] delete done. businessId={}, userId={}",
@@ -299,10 +297,10 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         }
     }
 
-    private Map<String, NodeBusiness> buildActiveBusinessMap() {
-        // 활성 사업명은 유니크하다고 보고 exact match용 맵을 구성한다.
+    private Map<String, NodeBusiness> buildBusinessMap() {
+        // 사업명은 유니크하다고 보고 exact match용 맵을 구성한다.
         Map<String, NodeBusiness> result = new LinkedHashMap<>();
-        for (NodeBusiness business : businessCardQueryPort.findActiveBusinessesOrderByName()) {
+        for (NodeBusiness business : businessCardQueryPort.findAllBusinessesOrderByName()) {
             String normalizedName = normalizeBusinessName(business.getName());
             if (normalizedName != null) {
                 result.putIfAbsent(normalizedName, business);
@@ -313,7 +311,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
     private NodeBusiness resolveBusinessForAdminUpload(
             UserAuthorityExcelUploadRow row,
-            Map<String, NodeBusiness> activeBusinessMap,
+            Map<String, NodeBusiness> businessMap,
             List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows
     ) {
         String businessName = normalizeBusinessName(row.businessName());
@@ -321,12 +319,20 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             excludedRows.add(excludedRow(row, "BUSINESS_NAME_REQUIRED", "사업명은 필수입니다."));
             return null;
         }
-        NodeBusiness business = activeBusinessMap.get(businessName);
+        NodeBusiness business = businessMap.get(businessName);
         if (business == null) {
-            excludedRows.add(excludedRow(row, "BUSINESS_NOT_FOUND", "활성 사업명을 찾을 수 없습니다."));
+            excludedRows.add(excludedRow(row, "BUSINESS_NOT_FOUND", "사업명을 찾을 수 없습니다."));
             return null;
         }
         return business;
+    }
+
+    private Role resolveRoleForExcelUpload(String roleName) {
+        Role role = Role.fromName(roleName);
+        if (role == null) {
+            return null;
+        }
+        return role;
     }
 
     private boolean tryCreateFromExcelRow(
@@ -335,10 +341,15 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             List<UserAuthorityExcelUploadResponse.ExcludedRow> excludedRows
     ) {
         // row별 등록은 기존 단건 등록 내부 로직을 그대로 재사용한다.
+        Role role = resolveRoleForExcelUpload(row.roleName());
+        if (role == null) {
+            excludedRows.add(excludedRow(row, "ROLE_NOT_FOUND", "역할을 찾을 수 없습니다."));
+            return false;
+        }
         try {
             createUserAuthorityInternal(
                     businessId,
-                    new CreateUserAuthorityCommand(row.email(), row.roleCode(), row.remarks())
+                    new CreateUserAuthorityCommand(row.email(), role.getCode(), row.remarks())
             );
             return true;
         } catch (CustomApiException e) {
@@ -365,7 +376,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 row.rowNo(),
                 row.businessName(),
                 row.email(),
-                row.roleCode(),
+                row.roleName(),
                 reasonCode,
                 reasonMessage
         );
@@ -411,7 +422,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     }
 
     private NodeBusiness findBusinessOrThrow(Long businessId) {
-        return nodeTreeQueryPort.findBusinessById(businessId)
+        return businessCardQueryPort.findBusinessById(businessId)
                 .orElseThrow(() -> new CustomApiException(
                         BaseErrorCode.NODE_BUSINESS_NOT_FOUND,
                         "Business not found: " + businessId));
@@ -562,21 +573,22 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     }
 
     private UserAuthorityDetailDto toDetailDto(User user, UserAuthority authority, NodeBusiness business, Role role) {
-        String departmentName = resolveDepartmentName(user.getDepartmentCode());
-        String legalEntityName = resolveLegalEntityName(user.getLegalEntityCode());
-        String positionName = resolvePositionName(user.getPositionCode());
+        Department department = departmentQueryPort.findByCode(user.getDepartmentCode()).orElse(null);
+        LegalEntity legalEntity = legalEntityQueryPort.findByCode(user.getLegalEntityCode()).orElse(null);
+        Position position = positionQueryPort.findByCode(user.getPositionCode()).orElse(null);
 
         return new UserAuthorityDetailDto(
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                legalEntityName,
-                departmentName,
-                positionName,
+                legalEntity != null ? legalEntity.getName() : null,
+                department != null ? department.getName() : null,
+                position != null ? position.getName() : null,
+                position != null ? position.getNameEn() : null,
                 business.getId(),
                 business.getName(),
-                role.getCode(),
-                role.getName(),
+                role != null ? role.getCode() : null,
+                role != null ? role.getName() : null,
                 authority.getRemarks(),
                 authority.getCreationDate(),
                 authority.getLastUpdateDate());
@@ -704,40 +716,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         return positionCommandPort.save(position);
     }
 
-    private String resolveDepartmentName(String departmentCode) {
-        return departmentCode == null ? null
-                : comCodeQueryPort.findDepartmentByCode(departmentCode).map(Department::getName).orElse(null);
-    }
-
-    private String resolveLegalEntityName(String legalEntityCode) {
-        if (legalEntityCode == null) {
-            return null;
-        }
-        List<LegalEntity> legalEntities = comCodeQueryPort.findLegalEntitiesByCodes(List.of(legalEntityCode));
-        return legalEntities.isEmpty() ? null : legalEntities.get(0).getName();
-    }
-
-    private String resolvePositionName(String positionCode) {
-        if (positionCode == null) {
-            return null;
-        }
-        return comCodeQueryPort.findActivePositions().stream()
-                .filter(position -> positionCode.equals(position.getCode()))
-                .map(Position::getName)
-                .findFirst()
-                .orElse(null);
-    }
-
-    private String resolvePositionNameEn(String positionCode) {
-        if (positionCode == null) {
-            return null;
-        }
-        return comCodeQueryPort.findActivePositions().stream()
-                .filter(position -> positionCode.equals(position.getCode()))
-                .map(Position::getNameEn)
-                .findFirst()
-                .orElse(null);
-    }
 
     private int nextDepartmentSequence() {
         return departmentQueryPort.findTopByCodePrefix(DEPARTMENT_CODE_PREFIX)

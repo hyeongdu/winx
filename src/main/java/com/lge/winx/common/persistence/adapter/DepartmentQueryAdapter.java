@@ -22,6 +22,14 @@ public class DepartmentQueryAdapter implements DepartmentQueryPort {
     }
 
     @Override
+    public Optional<Department> findByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return departmentJpaRepository.findById(code.trim());
+    }
+
+    @Override
     public Optional<Department> findTopByCodePrefix(String prefix) {
         if (prefix == null || prefix.isBlank()) {
             return Optional.empty();

@@ -7,5 +7,7 @@ public interface LegalEntityQueryPort {
 
     Optional<LegalEntity> findByName(String name);
 
+    Optional<LegalEntity> findByCode(String code);
+
     Optional<LegalEntity> findTopByCodePrefix(String prefix);
 }

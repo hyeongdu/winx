@@ -4,7 +4,7 @@ public record UserAuthorityExcelUploadRow(
         int rowNo,
         String businessName,
         String email,
-        String roleCode,
+        String roleName,
         String remarks
 ) {
 }
