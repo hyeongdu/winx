@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure;
 
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureRealizationService;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
@@ -95,10 +95,10 @@ class NodeMeasureRealizationServiceTest {
         assertThat(response.getCurrency()).isEqualTo("KRW");
         assertThat(response.getRows()).hasSize(4);
 
-        RealizationRowResponse planRow = response.getRows().get(0);
-        RealizationRowResponse realizationRow = response.getRows().get(1);
-        RealizationRowResponse gapRow = response.getRows().get(2);
-        RealizationRowResponse rateAsGapRow = response.getRows().get(3);
+        RealizationAggregateRowResponse planRow = response.getRows().get(0);
+        RealizationAggregateRowResponse realizationRow = response.getRows().get(1);
+        RealizationAggregateRowResponse gapRow = response.getRows().get(2);
+        RealizationAggregateRowResponse rateAsGapRow = response.getRows().get(3);
 
         assertThat(planRow.getType()).isEqualTo("PLAN");
         assertThat(planRow.getYearTotal()).isEqualTo("300");

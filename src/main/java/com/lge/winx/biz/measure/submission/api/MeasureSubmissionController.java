@@ -23,7 +23,6 @@ public class MeasureSubmissionController {
 
     @Operation(summary = "Act/FC Potential 제출", description = "Act/FC 데이터를 스냅샷으로 저장합니다. referenceUpdatedAt 일치 여부로 stale 여부를 검증합니다.")
     @PostMapping("/{measureId}/submit")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void submit(
             @PathVariable Long measureId,
             @RequestBody SubmitMeasureRequest request) {
