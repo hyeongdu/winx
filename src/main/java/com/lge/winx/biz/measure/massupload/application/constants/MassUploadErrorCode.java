@@ -101,6 +101,10 @@ public enum MassUploadErrorCode {
     POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET("POTENTIAL_ACCOUNT2_DUPLICATE_IN_SHEET", "같은 Measure 내 Account2 텍스트가 중복됩니다.", "같은 Measure 내에서는 Account2 텍스트를 고유하게 입력하거나, 중복 행을 제거하세요."),
     /** Potential: 기존 DB Potential과 같은 Account2 의미 중복 */
     POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB("POTENTIAL_ACCOUNT2_DUPLICATE_WITH_DB", "해당 Measure에 같은 Account2 의미의 Potential이 이미 존재합니다.", "기존 Potential을 수정/삭제하거나, Account2를 변경한 뒤 다시 업로드하세요."),
+    /** 신규 Measure: 같은 이니셔티브에 동일 이름의 Measure가 이미 DB에 존재 */
+    MEASURE_NAME_DUPLICATE_WITH_DB("MEASURE_NAME_DUPLICATE_WITH_DB", "같은 이니셔티브에 동일 이름의 Measure가 이미 존재합니다.", "Measure Name을 다른 이름으로 변경하거나 기존 Measure를 수정하세요."),
+    /** 신규 Measure: 시트 내에서 같은 이니셔티브에 동일 이름이 중복 */
+    MEASURE_NAME_DUPLICATE_IN_SHEET("MEASURE_NAME_DUPLICATE_IN_SHEET", "시트 내에서 같은 이니셔티브에 동일 Measure Name이 중복됩니다.", "Measure Name을 고유하게 입력하거나 중복 행을 제거하세요."),
     /** 검증 이후 적용(DB 반영) 단계에서 예기치 않은 오류 (메시지는 응답에 별도 기재) */
     APPLY_UNEXPECTED("APPLY_UNEXPECTED", "적용 단계에서 오류가 발생했습니다.", "로그를 확인하거나 담당자에게 문의하세요."),
     ;

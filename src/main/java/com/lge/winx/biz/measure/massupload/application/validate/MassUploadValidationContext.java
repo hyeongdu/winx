@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.massupload.application.validate;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import java.util.HashMap;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -37,6 +38,9 @@ final class MassUploadValidationContext {
     /** 동일 사업 내 tracking_id → Measure (검증 전 1회 배치 로드, N+1 방지) */
     final Map<String, NodeMeasure> measuresByTrackingId;
 
+    /** Initiative 이름 → Initiative ID (신규 Measure name 중복 검증용) */
+    final Map<String, Long> initiativeNameToId;
+
     // ----- Sheet-only validation outputs -----
     final Set<String> duplicateMeasureIds;
     final Set<String> taskDuplicateKeyRows;
@@ -63,6 +67,7 @@ final class MassUploadValidationContext {
         this.frequencyNameToCode = b.frequencyNameToCode;
         this.customizedNameToCode = b.customizedNameToCode;
         this.measuresByTrackingId = b.measuresByTrackingId;
+        this.initiativeNameToId = b.initiativeNameToId;
 
         this.duplicateMeasureIds = b.duplicateMeasureIds;
         this.taskDuplicateKeyRows = b.taskDuplicateKeyRows;
@@ -98,6 +103,7 @@ final class MassUploadValidationContext {
         Map<String, String> frequencyNameToCode = Map.of();
         Map<String, String> customizedNameToCode = Map.of();
         Map<String, NodeMeasure> measuresByTrackingId = Map.of();
+        Map<String, Long> initiativeNameToId = new HashMap<>();
 
         Set<String> duplicateMeasureIds = Set.of();
         Set<String> taskDuplicateKeyRows = Set.of();
@@ -156,6 +162,11 @@ final class MassUploadValidationContext {
 
         Builder measuresByTrackingId(Map<String, NodeMeasure> v) {
             this.measuresByTrackingId = v != null ? v : Map.of();
+            return this;
+        }
+
+        Builder initiativeNameToId(Map<String, Long> v) {
+            this.initiativeNameToId = v != null ? v : new HashMap<>();
             return this;
         }
 
