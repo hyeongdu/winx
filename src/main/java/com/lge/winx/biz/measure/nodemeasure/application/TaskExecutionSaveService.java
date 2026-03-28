@@ -11,6 +11,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -72,6 +73,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 .collect(Collectors.toMap(MeasureTask::getId, t -> t));
 
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
+            ComTaskStatusCode.fromCode(item.getTaskStatusCode());
             MeasureTask task = item.getId() == null
                     ? createNewTask(nodeMeasureId, item, userId, now)
                     : getValidTask(taskMap, item.getId());
