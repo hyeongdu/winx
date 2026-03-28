@@ -1261,7 +1261,7 @@ public class MassUploadValidationService {
             for (Map.Entry<String, String> e : row.getCells().entrySet()) {
                 String key = e.getKey() != null ? e.getKey().trim() : "";
                 String val = e.getValue();
-                if (val == null || val.isBlank()) {
+                if (val == null || val.isBlank() || "0".equals(val.trim())) {
                     continue;
                 }
                 if (key.toLowerCase().contains("(plan)")) {
