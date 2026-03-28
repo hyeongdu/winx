@@ -223,10 +223,17 @@ public class MassUploadExcelParser {
             return String.valueOf(cell.getBooleanCellValue());
         }
         if (type == CellType.FORMULA) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+            }
             try {
                 return cell.getStringCellValue();
             } catch (Exception e) {
-                return String.valueOf(cell.getNumericCellValue());
+                double n = cell.getNumericCellValue();
+                if (n == (long) n) {
+                    return String.valueOf((long) n);
+                }
+                return String.valueOf(n);
             }
         }
         return "";
