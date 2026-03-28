@@ -224,13 +224,12 @@ public class MassUploadGroupResponseAssembler {
         String tid = dto != null && dto.getMeasureRow() != null
                 ? trimOrNull(cell(dto.getMeasureRow(), MassUploadHeader.MEASURE_ID))
                 : null;
-        if (tid == null) {
-            tid = trimOrNull(groupKey);
-            if (tid != null && dto != null && dto.getMeasureRow() != null) {
-                String mc = trimOrNull(cell(dto.getMeasureRow(), MassUploadHeader.MAPPING_CODE));
-                if (tid.equals(mc)) {
-                    tid = null;
-                }
+        if (tid == null && dto != null && dto.getMeasureRow() != null) {
+            // Measure 행이 있고 groupKey가 mappingCode가 아닐 때만 trackingId로 사용
+            String gk = trimOrNull(groupKey);
+            String mc = trimOrNull(cell(dto.getMeasureRow(), MassUploadHeader.MAPPING_CODE));
+            if (gk != null && !gk.equals(mc)) {
+                tid = gk;
             }
         }
         String mapping = resolveMappingCode(dto);
@@ -290,6 +289,10 @@ public class MassUploadGroupResponseAssembler {
             if (mid != null) {
                 return mid;
             }
+        }
+        // Measure 행이 없는 orphan 그룹은 groupKey가 mappingCode이므로 trackingId로 반환하지 않음
+        if (dto == null || dto.getMeasureRow() == null) {
+            return null;
         }
         return trimOrNull(groupKey);
     }

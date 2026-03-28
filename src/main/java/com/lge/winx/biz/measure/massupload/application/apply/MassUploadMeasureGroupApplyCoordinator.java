@@ -72,8 +72,8 @@ public class MassUploadMeasureGroupApplyCoordinator {
             log.debug("[MassUpload] existing measure group | key={} trackingId={} level={}", mapKey, trackingId, levelCode);
             massUploadMeasureSheetRowSyncService.syncExistingMeasureSheet(
                     nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, levelCode);
-            // Measure 시트는 위에서 반영됨 — 여기서는 Task/Potential만
-            processor.applyForExistingMeasure(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId);
+            // Measure 시트는 위에서 반영됨 — 여기서는 Task/Potential만. before는 IL2 변경 감지 이력 기록에 사용
+            processor.applyForExistingMeasure(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, before.get());
             return;
         }
         // IL3/IL4·레벨 미설정: Mass Upload는 IL0~IL2만 지원 — DB 행은 건드리지 않음(시트 반영·Task/Potential 모두 스킵)

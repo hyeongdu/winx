@@ -32,7 +32,7 @@ public class MassUploadIl1MeasureGroupApplyProcessor implements MassUploadMeasur
     @Override
     public void applyForExistingMeasure(Long nodeBusinessId, String mapKey, String trackingId,
                                         MeasureTaskPotentialDto dto, String updId, ApplyContext ctx,
-                                        Map<String, Long> groupKeyToNodeMeasureId) {
+                                        Map<String, Long> groupKeyToNodeMeasureId, NodeMeasure before) {
         NodeMeasure measure = reload(nodeBusinessId, trackingId);
         if (measure == null) {
             log.warn("[MassUpload] IL1: measure not found after update (task/potential skipped) | trackingId={}", trackingId);
@@ -63,7 +63,7 @@ public class MassUploadIl1MeasureGroupApplyProcessor implements MassUploadMeasur
     }
 
     private void applyPlanTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
-        massUploadTaskPlanApplyService.applyTaskRows(nodeBusinessId, trackingId, dto);
+        massUploadTaskPlanApplyService.applyPlanTableOnlyRows(nodeBusinessId, trackingId, dto);
     }
 
     private void applyPlanPotentialRows(String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {

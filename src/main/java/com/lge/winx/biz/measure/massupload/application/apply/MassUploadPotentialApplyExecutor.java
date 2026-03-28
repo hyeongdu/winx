@@ -76,65 +76,35 @@ public class MassUploadPotentialApplyExecutor {
             return;
         }
 
-        List<MeasurePotential> existingPotentials = amountMode == PotentialSheetAmountMode.IMPLEMENTATION_ONLY
-                ? new ArrayList<>(measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
-                : new ArrayList<>();
-        List<MeasurePotentialPlan> existingPlans = amountMode == PotentialSheetAmountMode.PLAN_ONLY
-                ? new ArrayList<>(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
-                : new ArrayList<>();
+        if (amountMode == PotentialSheetAmountMode.IMPLEMENTATION_ONLY) {
+            applyImplementationPotentialRowsBatch(trackingId, measure, dto, accountByNameEn, nodeMeasureId, startYear, endYear);
+        } else {
+            applyPlanPotentialRowsPerYear(trackingId, measure, dto, accountByNameEn, nodeMeasureId, startYear, endYear);
+        }
+    }
+
+    /**
+     * IL1 Plan 패스 — 계정·연도별로 저장한다. Plan은 히스토리를 기록하지 않으므로 per-year 호출 유지.
+     */
+    private void applyPlanPotentialRowsPerYear(String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto,
+                                               Map<String, MeasureAccount> accountByNameEn,
+                                               Long nodeMeasureId, int startYear, int endYear) {
+        List<MeasurePotentialPlan> existingPlans =
+                new ArrayList<>(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (PotentialUploadRowDto row : dto.getPotentialRows()) {
-            String accountLarge = MassUploadApplyCellSupport.cellPotential(row, MassUploadHeader.ACCOUNT_LARGE);
-            String account2 = MassUploadApplyCellSupport.cellPotential(row, MassUploadHeader.ACCOUNT2);
-            final String accountCode;
-            final String accountName;
-            if (MassUploadPotentialAccountRules.isOthersKpisAccountLarge(accountLarge)) {
-                if (account2 == null || account2.isBlank()) {
-                    continue;
-                }
-                accountCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
-                accountName = account2.trim();
-            } else {
-                MeasureAccount account = account2 != null && !account2.isBlank()
-                        ? accountByNameEn.get(account2.trim().toLowerCase())
-                        : null;
-                if (account != null && account.getCode() != null && !account.getCode().isBlank()) {
-                    String code = account.getCode().trim();
-                    if (MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(code)
-                            || MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(code)) {
-                        accountCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
-                        accountName = account2.trim();
-                    } else {
-                        accountCode = code;
-                        accountName = null;
-                    }
-                } else {
-                    accountCode = null;
-                    accountName = null;
-                }
-            }
-            if (accountCode == null) {
+            AccountCodeName acn = resolveAccountCodeName(row, accountByNameEn);
+            if (acn == null) {
                 continue;
             }
+            String accountCode = acn.code();
+            String accountName = acn.name();
 
-            Optional<MeasurePotential> potentialOpt = amountMode == PotentialSheetAmountMode.IMPLEMENTATION_ONLY
-                    ? existingPotentials.stream()
+            Optional<MeasurePotentialPlan> planOpt = existingPlans.stream()
                     .filter(p -> accountCode.equals(p.getMeasureAccountCode())
                             && ((accountName == null && p.getMeasureAccountName() == null)
                             || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
-                    .findFirst()
-                    : Optional.empty();
-            List<MeasurePotentialDetail> existingDetails = potentialOpt
-                    .map(p -> measurePotentialDetailQueryPort.findByMeasurePotentialId(p.getId()))
-                    .orElse(List.of());
-
-            Optional<MeasurePotentialPlan> planOpt = amountMode == PotentialSheetAmountMode.PLAN_ONLY
-                    ? existingPlans.stream()
-                    .filter(p -> accountCode.equals(p.getMeasureAccountCode())
-                            && ((accountName == null && p.getMeasureAccountName() == null)
-                            || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
-                    .findFirst()
-                    : Optional.empty();
+                    .findFirst();
             List<MeasurePotentialPlanDetail> existingPlanDetails = planOpt
                     .map(p -> measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(p.getId()))
                     .orElse(List.of());
@@ -144,108 +114,156 @@ public class MassUploadPotentialApplyExecutor {
 
             for (int year = startYear; year <= endYear; year++) {
                 final int yearVal = year;
-                BigDecimal totalAmount;
-                if (amountMode == PotentialSheetAmountMode.PLAN_ONLY) {
-                    BigDecimal planPart = row.getCells() == null
-                            ? null
-                            : MassUploadApplyCellSupport.sumYearAmountFromCells(row.getCells(), year, true);
-                    if (planPart == null) {
-                        planPart = BigDecimal.ZERO;
-                    }
-                    totalAmount = planPart.multiply(amountMultiplier);
-                } else {
-                    BigDecimal base = existingDetails.stream()
-                            .filter(d -> d.getYear() != null && d.getYear().equals(yearVal))
-                            .findFirst()
-                            .map(d -> d.getTotalAmount() != null ? d.getTotalAmount() : BigDecimal.ZERO)
-                            .orElse(BigDecimal.ZERO);
-                    if (base.compareTo(BigDecimal.ZERO) == 0) {
-                        base = findPlanDetailTotalForYear(nodeMeasureId, accountCode, accountName, yearVal);
-                    }
-                    BigDecimal execRaw = row.getCells() == null
-                            ? null
-                            : MassUploadApplyCellSupport.sumYearAmountFromCellsExecutionOnly(row.getCells(), year);
-                    if (execRaw == null) {
-                        execRaw = BigDecimal.ZERO;
-                    }
-                    totalAmount = base.add(execRaw.multiply(amountMultiplier));
+                BigDecimal planPart = row.getCells() == null
+                        ? null
+                        : MassUploadApplyCellSupport.sumYearAmountFromCells(row.getCells(), year, true);
+                if (planPart == null) {
+                    planPart = BigDecimal.ZERO;
                 }
+                BigDecimal totalAmount = planPart.multiply(amountMultiplier);
+
                 SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
                 item.setMeasureAccountCode(accountCode);
                 item.setMeasureAccountName(accountName);
                 item.setYear(yearVal);
                 item.setTotalAmount(totalAmount);
-                if (amountMode == PotentialSheetAmountMode.PLAN_ONLY) {
-                    if (planOpt.isPresent()) {
-                        item.setId(planOpt.get().getId());
-                        existingPlanDetails.stream()
-                                .filter(d -> d.getYear() != null && d.getYear().equals(yearVal))
-                                .findFirst()
-                                .ifPresent(d -> item.setDetailId(d.getId()));
-                    } else {
-                        item.setId(null);
-                    }
-                } else {
-                    if (potentialOpt.isPresent()) {
-                        item.setId(potentialOpt.get().getId());
-                        existingDetails.stream()
-                                .filter(d -> d.getYear() != null && d.getYear().equals(yearVal))
-                                .findFirst()
-                                .ifPresent(d -> item.setDetailId(d.getId()));
-                    } else {
-                        item.setId(null);
-                    }
+                if (planOpt.isPresent()) {
+                    item.setId(planOpt.get().getId());
+                    existingPlanDetails.stream()
+                            .filter(d -> d.getYear() != null && d.getYear().equals(yearVal))
+                            .findFirst()
+                            .ifPresent(d -> item.setDetailId(d.getId()));
                 }
-                if (amountMode == PotentialSheetAmountMode.PLAN_ONLY) {
-                    MassUploadApplyCellSupport.applyPlanMonthAmountsScaled(
-                            item, row.getCells(), yearVal, amountMultiplier);
-                } else {
-                    MassUploadApplyCellSupport.applyExecutionMonthAmountsScaled(
-                            item, row.getCells(), yearVal, amountMultiplier);
-                }
+                MassUploadApplyCellSupport.applyPlanMonthAmountsScaled(item, row.getCells(), yearVal, amountMultiplier);
 
                 SavePotentialExecutionRequest req = new SavePotentialExecutionRequest();
                 req.setNodeMeasureId(nodeMeasureId);
                 req.setPotentials(List.of(item));
-                log.debug("[MassUpload] saving potential | trackingId={} nodeMeasureId={} accountCode={} year={} amountMode={}",
-                        trackingId, nodeMeasureId, accountCode, yearVal, amountMode);
-                if (amountMode == PotentialSheetAmountMode.PLAN_ONLY) {
-                    massUploadMeasurePotentialPlanPersistService.savePlanPotentialsForMassUpload(req);
-                    if (planOpt.isEmpty()) {
-                        Optional<MeasurePotentialPlan> created = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId).stream()
-                                .filter(p -> accountCode.equals(p.getMeasureAccountCode())
-                                        && ((accountName == null && p.getMeasureAccountName() == null)
-                                        || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
-                                .filter(p -> measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(p.getId()).stream()
-                                        .anyMatch(d -> d.getYear() != null && d.getYear().equals(yearVal)))
-                                .findFirst();
-                        if (created.isPresent()) {
-                            planOpt = created;
-                            existingPlans.add(created.get());
-                            existingPlanDetails = measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(created.get().getId());
-                        }
-                    }
-                } else {
-                    massUploadPotentialExecutionPersistService.savePotentialsForMassUpload(req);
-                    if (potentialOpt.isEmpty()) {
-                        Optional<MeasurePotential> created = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId).stream()
-                                .filter(p -> accountCode.equals(p.getMeasureAccountCode())
-                                        && ((accountName == null && p.getMeasureAccountName() == null)
-                                        || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
-                                .filter(p -> measurePotentialDetailQueryPort.findByMeasurePotentialId(p.getId()).stream()
-                                        .anyMatch(d -> d.getYear() != null && d.getYear().equals(yearVal)))
-                                .findFirst();
-                        if (created.isPresent()) {
-                            potentialOpt = created;
-                            existingPotentials.add(created.get());
-                            existingDetails = measurePotentialDetailQueryPort.findByMeasurePotentialId(created.get().getId());
-                        }
+                log.debug("[MassUpload] saving plan potential | trackingId={} nodeMeasureId={} accountCode={} year={}",
+                        trackingId, nodeMeasureId, accountCode, yearVal);
+                massUploadMeasurePotentialPlanPersistService.savePlanPotentialsForMassUpload(req);
+
+                if (planOpt.isEmpty()) {
+                    Optional<MeasurePotentialPlan> created = measurePotentialPlanQueryPort
+                            .findActiveByNodeMeasureId(nodeMeasureId).stream()
+                            .filter(p -> accountCode.equals(p.getMeasureAccountCode())
+                                    && ((accountName == null && p.getMeasureAccountName() == null)
+                                    || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
+                            .filter(p -> measurePotentialPlanDetailQueryPort
+                                    .findByMeasurePotentialPlanId(p.getId()).stream()
+                                    .anyMatch(d -> d.getYear() != null && d.getYear().equals(yearVal)))
+                            .findFirst();
+                    if (created.isPresent()) {
+                        planOpt = created;
+                        existingPlans.add(created.get());
+                        existingPlanDetails = measurePotentialPlanDetailQueryPort
+                                .findByMeasurePotentialPlanId(created.get().getId());
                     }
                 }
             }
         }
-        log.debug("[MassUpload] potentials saved trackingId={} rows={} amountMode={}", trackingId, dto.getPotentialRows().size(), amountMode);
+        log.debug("[MassUpload] plan potentials saved | trackingId={} rows={}", trackingId, dto.getPotentialRows().size());
     }
+
+    /**
+     * IL2 Implementation 패스 — 모든 계정·연도 items를 먼저 조립한 뒤 <b>1회</b>만 저장한다.
+     * 히스토리도 before/after 스냅샷 1쌍으로 버전 1개만 생성된다.
+     */
+    private void applyImplementationPotentialRowsBatch(String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto,
+                                                       Map<String, MeasureAccount> accountByNameEn,
+                                                       Long nodeMeasureId, int startYear, int endYear) {
+        List<MeasurePotential> existingPotentials =
+                new ArrayList<>(measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+
+        List<SavePotentialExecutionItemRequest> allItems = new ArrayList<>();
+
+        for (PotentialUploadRowDto row : dto.getPotentialRows()) {
+            AccountCodeName acn = resolveAccountCodeName(row, accountByNameEn);
+            if (acn == null) {
+                continue;
+            }
+            String accountCode = acn.code();
+            String accountName = acn.name();
+
+            Optional<MeasurePotential> potentialOpt = existingPotentials.stream()
+                    .filter(p -> accountCode.equals(p.getMeasureAccountCode())
+                            && ((accountName == null && p.getMeasureAccountName() == null)
+                            || (accountName != null && accountName.equals(p.getMeasureAccountName()))))
+                    .findFirst();
+            // 기존 potential의 detail 목록은 totalAmount 기준(base) 계산에 사용
+            List<MeasurePotentialDetail> existingDetails = potentialOpt
+                    .map(p -> measurePotentialDetailQueryPort.findByMeasurePotentialId(p.getId()))
+                    .orElse(List.of());
+
+            BigDecimal amountMultiplier = MassUploadCurrencyResolver.getPotentialAmountMultiplier(
+                    MassUploadCurrencyResolver.coalesceMeasureCurrency(measure.getCurrencyCode()));
+
+            for (int year = startYear; year <= endYear; year++) {
+                final int yearVal = year;
+                BigDecimal base = existingDetails.stream()
+                        .filter(d -> d.getYear() != null && d.getYear().equals(yearVal))
+                        .findFirst()
+                        .map(d -> d.getTotalAmount() != null ? d.getTotalAmount() : BigDecimal.ZERO)
+                        .orElse(BigDecimal.ZERO);
+                if (base.compareTo(BigDecimal.ZERO) == 0) {
+                    base = findPlanDetailTotalForYear(nodeMeasureId, accountCode, accountName, yearVal);
+                }
+                BigDecimal execRaw = row.getCells() == null
+                        ? null
+                        : MassUploadApplyCellSupport.sumYearAmountFromCellsExecutionOnly(row.getCells(), year);
+                if (execRaw == null) {
+                    execRaw = BigDecimal.ZERO;
+                }
+                BigDecimal totalAmount = base.add(execRaw.multiply(amountMultiplier));
+
+                SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
+                item.setMeasureAccountCode(accountCode);
+                item.setMeasureAccountName(accountName);
+                item.setYear(yearVal);
+                item.setTotalAmount(totalAmount);
+                // 기존 potential이 있으면 ID 설정 — 서비스가 detail 추가/갱신을 처리
+                // 신규(id=null)는 배치 서비스가 계정 키 기준으로 potential 1개 생성 후 나머지 연도는 detail로 추가
+                item.setId(potentialOpt.map(MeasurePotential::getId).orElse(null));
+                MassUploadApplyCellSupport.applyExecutionMonthAmountsScaled(item, row.getCells(), yearVal, amountMultiplier);
+                allItems.add(item);
+            }
+        }
+
+        if (!allItems.isEmpty()) {
+            log.debug("[MassUpload] saving impl potentials batch | trackingId={} nodeMeasureId={} itemCount={}",
+                    trackingId, nodeMeasureId, allItems.size());
+            massUploadPotentialExecutionPersistService.saveAllPotentialsForMassUpload(nodeMeasureId, allItems);
+        }
+        log.debug("[MassUpload] impl potentials saved | trackingId={} rows={}", trackingId, dto.getPotentialRows().size());
+    }
+
+    /**
+     * 시트 행에서 account code/name을 추출한다. 유효하지 않으면 null 반환.
+     */
+    private AccountCodeName resolveAccountCodeName(PotentialUploadRowDto row, Map<String, MeasureAccount> accountByNameEn) {
+        String accountLarge = MassUploadApplyCellSupport.cellPotential(row, MassUploadHeader.ACCOUNT_LARGE);
+        String account2 = MassUploadApplyCellSupport.cellPotential(row, MassUploadHeader.ACCOUNT2);
+        if (MassUploadPotentialAccountRules.isOthersKpisAccountLarge(accountLarge)) {
+            if (account2 == null || account2.isBlank()) {
+                return null;
+            }
+            return new AccountCodeName(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode(), account2.trim());
+        }
+        MeasureAccount account = account2 != null && !account2.isBlank()
+                ? accountByNameEn.get(account2.trim().toLowerCase())
+                : null;
+        if (account == null || account.getCode() == null || account.getCode().isBlank()) {
+            return null;
+        }
+        String code = account.getCode().trim();
+        if (MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(code)
+                || MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode().equals(code)) {
+            return new AccountCodeName(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode(), account2.trim());
+        }
+        return new AccountCodeName(code, null);
+    }
+
+    private record AccountCodeName(String code, String name) {}
 
     /**
      * IL2 Implementation 패스: 실행 Potential에 해당 연도 행이 아직 없으면, 같은 계정의 Plan Potential 연도 합계를 기준으로 삼는다.

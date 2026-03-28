@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.massupload.application.dto.PotentialUploadRowDto
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -88,6 +89,7 @@ public class MassUploadExcelParser {
                 log.warn("[MassUpload] parseErrors={}", parseErrors);
             }
             log.info("[MassUpload] parse done | M={} T={} P={} errors={}", measureRows.size(), taskRows.size(), potentialRows.size(), parseErrors.size());
+            logParsedDro(measureRows, taskRows, potentialRows);
         } catch (Exception e) {
             String msg = "FILE_EMPTY_OR_INVALID: " + (e.getMessage() != null ? e.getMessage() : "파일 형식 오류");
             parseErrors.add(msg);
@@ -208,6 +210,9 @@ public class MassUploadExcelParser {
             return cell.getStringCellValue() != null ? cell.getStringCellValue().trim() : "";
         }
         if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return cell.getLocalDateTimeCellValue().toLocalDate().toString(); // yyyy-MM-dd
+            }
             double n = cell.getNumericCellValue();
             if (n == (long) n) {
                 return String.valueOf((long) n);
@@ -218,13 +223,74 @@ public class MassUploadExcelParser {
             return String.valueOf(cell.getBooleanCellValue());
         }
         if (type == CellType.FORMULA) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return cell.getLocalDateTimeCellValue().toLocalDate().toString();
+            }
             try {
                 return cell.getStringCellValue();
             } catch (Exception e) {
-                return String.valueOf(cell.getNumericCellValue());
+                double n = cell.getNumericCellValue();
+                if (n == (long) n) {
+                    return String.valueOf((long) n);
+                }
+                return String.valueOf(n);
             }
         }
         return "";
+    }
+
+    /** 파싱 완료 후 전체 DRO(Data Row Overview) 요약 로그. */
+    private void logParsedDro(List<MeasureUploadRowDto> measureRows,
+                              List<TaskUploadRowDto> taskRows,
+                              List<PotentialUploadRowDto> potentialRows) {
+        StringBuilder sb = new StringBuilder("[MassUpload] parsed DRO\n");
+
+        sb.append("  [Measure] ").append(measureRows.size()).append(" rows\n");
+        for (MeasureUploadRowDto r : measureRows) {
+            Map<String, String> c = r.getCells();
+            String mid    = v(c, MassUploadHeader.MEASURE_ID);
+            String mcode  = v(c, MassUploadHeader.MAPPING_CODE);
+            String name   = v(c, MassUploadHeader.MEASURE_NAME);
+            String status = v(c, MassUploadHeader.MEASURE_STATUS);
+            String level  = v(c, MassUploadHeader.MEASURE_LEVEL);
+            sb.append(String.format("    row=%-3d measureId=%-8s mapping=%-4s status=%-12s level=%-3s name=%s%n",
+                    r.getRowNumber(), mid, mcode, status, level,
+                    name != null && name.length() > 50 ? name.substring(0, 50) + "…" : name));
+        }
+
+        sb.append("  [Task] ").append(taskRows.size()).append(" rows\n");
+        for (TaskUploadRowDto r : taskRows) {
+            Map<String, String> c = r.getCells();
+            String mid       = v(c, MassUploadHeader.MEASURE_ID);
+            String mcode     = v(c, MassUploadHeader.MAPPING_CODE);
+            String no        = v(c, MassUploadHeader.TASK_TRACKING_ID);
+            String taskStatus = v(c, MassUploadHeader.TASK_STATUS);
+            String planStart = v(c, MassUploadHeader.PLAN_START);
+            String planEnd   = v(c, MassUploadHeader.PLAN_END);
+            String actStart  = v(c, MassUploadHeader.START);
+            String actEnd    = v(c, MassUploadHeader.END);
+            sb.append(String.format("    row=%-3d measureId=%-8s mapping=%-4s no=%-3s status=%-12s plan=[%s~%s] act=[%s~%s]%n",
+                    r.getRowNumber(), mid, mcode, no, taskStatus, planStart, planEnd, actStart, actEnd));
+        }
+
+        sb.append("  [Potential] ").append(potentialRows.size()).append(" rows\n");
+        for (PotentialUploadRowDto r : potentialRows) {
+            Map<String, String> c = r.getCells();
+            String mid      = v(c, MassUploadHeader.MEASURE_ID);
+            String mcode    = v(c, MassUploadHeader.MAPPING_CODE);
+            String accLarge = v(c, MassUploadHeader.ACCOUNT_LARGE);
+            String accMedium = v(c, MassUploadHeader.ACCOUNT2);
+            String currency = v(c, MassUploadHeader.CURRENCY);
+            sb.append(String.format("    row=%-3d measureId=%-8s mapping=%-4s currency=%-5s accountLarge=%s accountMedium=%s%n",
+                    r.getRowNumber(), mid, mcode, currency, accLarge, accMedium));
+        }
+
+        log.info("{}", sb);
+    }
+
+    private static String v(Map<String, String> cells, String header) {
+        String val = MassUploadCellUtil.getCellValueByHeader(cells, header);
+        return (val != null && !val.isBlank()) ? val.trim() : null;
     }
 
     /** 행 번호(1-based)와 컬럼명→값 Map으로 시트별 Row DTO 생성 */

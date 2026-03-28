@@ -14,6 +14,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureCustomized;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
@@ -23,12 +24,15 @@ import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQue
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,6 +85,7 @@ public class MassUploadValidationService {
     };
 
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
@@ -108,6 +113,9 @@ public class MassUploadValidationService {
         }
 
         MassUploadValidationContext ctx = buildValidationContext(nodeBusinessId, map, parseResult, out);
+
+        // 신규 Measure 이름 중복 감지용: 이번 업로드에서 이미 처리한 (initiativeId|measureName) 추적
+        Set<String> seenNewMeasureNameKeys = new HashSet<>();
 
         // ======================================================================
         // 2) "키(Measure 기준)" 교차 시트/DB 정합성 검증
@@ -278,6 +286,9 @@ public class MassUploadValidationService {
                 if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL1.equals(newRowLevel) || MeasureLevelCode.IL2.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
+                if (!isNewMeasureNameAvailable(measureRow, rowNum, ctx.initiativeNameToId, seenNewMeasureNameKeys, out.getNotAppliedItems(), null, rowMappingCode)) {
+                    continue;
+                }
                 out.addApplied(MassUploadAppliedItemDto.builder()
                         .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
                         .row(rowNum)
@@ -317,6 +328,15 @@ public class MassUploadValidationService {
         MassUploadSheetOnlyValidator.SheetOnlyOutput sheetOut =
                 runSheetOnlyValidation(nodeBusinessId, map, parseResult, out, measuresByTrackingId);
 
+        // Phase C: 신규 Measure 이름 중복 검증용 Initiative name → ID 맵 (1회 배치 조회)
+        Map<String, Long> initiativeNameToId = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId)
+                .stream()
+                .filter(i -> Boolean.TRUE.equals(i.getIsActive()))
+                .collect(Collectors.toMap(
+                        i -> i.getName().trim().toLowerCase(),
+                        NodeInitiative::getId,
+                        (a, b) -> a));
+
         // A 산출(맵/Set) + B 산출(중복·통화·기간 키)을 한 컨텍스트로 묶어 이후 키 루프에서 사용
         return MassUploadValidationContext.builder()
                 .measuresByTrackingId(measuresByTrackingId)
@@ -330,6 +350,8 @@ public class MassUploadValidationService {
                 .measureTypeNameToCode(lookups.measureTypeNameToCode())
                 .frequencyNameToCode(lookups.frequencyNameToCode())
                 .customizedNameToCode(lookups.customizedNameToCode())
+                // — 신규 Measure 이름 중복 검증용 (Phase C) —
+                .initiativeNameToId(initiativeNameToId)
                 // — 시트 전용 검증 스냅샷 (Phase B) —
                 .duplicateMeasureIds(sheetOut.duplicateMeasureIds())
                 .taskDuplicateKeyRows(sheetOut.taskDuplicateKeyRows())
@@ -677,6 +699,50 @@ public class MassUploadValidationService {
     }
 
     /**
+     * 신규 Measure 이름 중복 검증: 시트 내 중복 + DB 중복.
+     * <ol>
+     *   <li>Initiative 이름 → ID 맵에서 initiativeId 를 찾아 (initiativeId|measureName) 키를 구성한다.</li>
+     *   <li>이번 업로드에서 이미 본 키면 MEASURE_NAME_DUPLICATE_IN_SHEET → notApplied, false 반환.</li>
+     *   <li>처음 보는 키면 seenKeys에 추가한 뒤 DB를 조회한다.</li>
+     *   <li>DB에 동일 이름이 이미 있으면 MEASURE_NAME_DUPLICATE_WITH_DB → notApplied, false 반환.</li>
+     * </ol>
+     * Initiative 또는 Measure Name 셀이 비어 있으면 다른 검증에서 이미 필수값 오류로 처리되므로 여기서는 true 반환.
+     */
+    private boolean isNewMeasureNameAvailable(MeasureUploadRowDto measureRow, int rowNum,
+                                              Map<String, Long> initiativeNameToId,
+                                              Set<String> seenKeys,
+                                              List<MassUploadNotAppliedItemDto> notAppliedItems,
+                                              String rowTrackingId,
+                                              String rowMappingCode) {
+        String initiativeName = cell(measureRow, MassUploadHeader.INITIATIVE);
+        String measureName = cell(measureRow, MassUploadHeader.MEASURE_NAME);
+        if (initiativeName == null || initiativeName.isBlank()
+                || measureName == null || measureName.isBlank()) {
+            return true;
+        }
+        Long initiativeId = initiativeNameToId != null ? initiativeNameToId.get(initiativeName.trim().toLowerCase()) : null;
+        if (initiativeId == null) {
+            // Initiative 자체가 존재하지 않으면 다른 검증 단계에서 처리되므로 여기서는 통과
+            return true;
+        }
+        String nameKey = initiativeId + "|" + measureName.trim();
+        if (seenKeys.contains(nameKey)) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_NAME, MassUploadErrorCode.MEASURE_NAME_DUPLICATE_IN_SHEET,
+                    measureName.trim(), rowTrackingId, rowMappingCode));
+            return false;
+        }
+        seenKeys.add(nameKey);
+        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(initiativeId, measureName.trim())) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_NAME, MassUploadErrorCode.MEASURE_NAME_DUPLICATE_WITH_DB,
+                    measureName.trim(), rowTrackingId, rowMappingCode));
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Module 컬럼 검증: 이름으로 모듈 존재 여부 + staffing 전원 지정 여부.
      * <ul>
      *   <li>Module 셀 비어 있으면 검사 생략(통과).</li>
@@ -982,9 +1048,14 @@ public class MassUploadValidationService {
         }
         boolean hasTaskInSheet = dto != null && dto.getTaskRows() != null && !dto.getTaskRows().isEmpty();
         boolean hasPotentialInSheet = dto != null && dto.getPotentialRows() != null && !dto.getPotentialRows().isEmpty();
-        if (!hasTaskInSheet || !hasPotentialInSheet) {
+        if (!hasTaskInSheet) {
             notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING, levelCell, rowTrackingId, rowMappingCode));
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_IL2_TASK_ROW_REQUIRED, levelCell, rowTrackingId, rowMappingCode));
+            return false;
+        }
+        if (!hasPotentialInSheet) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_IL2_POTENTIAL_ROW_REQUIRED, levelCell, rowTrackingId, rowMappingCode));
             return false;
         }
         return true;
@@ -1055,6 +1126,10 @@ public class MassUploadValidationService {
                 out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
                         MassUploadErrorCode.TASK_IL1_REQUIRED_FIELD_MISSING, null));
                 ok = false;
+                continue;
+            }
+            if (!isTaskDateOrderValid(row, false, out)) {
+                ok = false;
             }
         }
         return ok;
@@ -1081,9 +1156,52 @@ public class MassUploadValidationService {
                 out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
                         MassUploadErrorCode.TASK_IL2_REQUIRED_FIELD_MISSING, null));
                 ok = false;
+                continue;
+            }
+            if (!isTaskDateOrderValid(row, true, out)) {
+                ok = false;
             }
         }
         return ok;
+    }
+
+    /**
+     * Task Plan 날짜 순서(종료 >= 시작) 검증. IL2는 Act/FC 날짜도 검사.
+     * 파싱 불가 날짜는 Apply 단계에서 별도 오류로 처리되므로 여기서는 skip.
+     */
+    private boolean isTaskDateOrderValid(TaskUploadRowDto row, boolean checkActFc,
+                                         MassUploadValidationCollector out) {
+        boolean ok = true;
+        LocalDate planStart = parseTaskDate(cellTask(row, MassUploadHeader.PLAN_START));
+        LocalDate planEnd   = parseTaskDate(cellTask(row, MassUploadHeader.PLAN_END));
+        if (planStart != null && planEnd != null && planEnd.isBefore(planStart)) {
+            out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(),
+                    MassUploadHeader.PLAN_END, MassUploadErrorCode.TASK_DATE_ORDER_INVALID,
+                    "Plan 종료일(" + planEnd + ") < 시작일(" + planStart + ")"));
+            ok = false;
+        }
+        if (checkActFc) {
+            LocalDate actStart = parseTaskDate(cellTask(row, MassUploadHeader.START));
+            LocalDate actEnd   = parseTaskDate(cellTask(row, MassUploadHeader.END));
+            if (actStart != null && actEnd != null && actEnd.isBefore(actStart)) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(),
+                        MassUploadHeader.END, MassUploadErrorCode.TASK_DATE_ORDER_INVALID,
+                        "Act/FC 종료일(" + actEnd + ") < 시작일(" + actStart + ")"));
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private static LocalDate parseTaskDate(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(s.trim());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String firstMissingTaskColumn(TaskUploadRowDto row, String... cols) {
@@ -1192,7 +1310,7 @@ public class MassUploadValidationService {
             for (Map.Entry<String, String> e : row.getCells().entrySet()) {
                 String key = e.getKey() != null ? e.getKey().trim() : "";
                 String val = e.getValue();
-                if (val == null || val.isBlank()) {
+                if (val == null || val.isBlank() || "0".equals(val.trim())) {
                     continue;
                 }
                 if (key.toLowerCase().contains("(plan)")) {

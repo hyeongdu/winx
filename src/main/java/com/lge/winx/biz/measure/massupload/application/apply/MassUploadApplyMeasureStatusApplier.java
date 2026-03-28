@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
+import com.lge.winx.biz.measure.measurelog.application.port.MeasureUnifiedLogUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureStatusPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -21,18 +22,44 @@ public class MassUploadApplyMeasureStatusApplier {
 
     private final MeasureStatusPort measureStatusPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
 
     /**
      * 시트의 Status 셀을 DB {@code measure_status_code}에 반영한 뒤, 레벨 규칙으로 한 번 더 보정한다.
      * <p>검증을 통과한 행만 적용되므로, IL1/IL2의 Started·Dropped·IL0의 Not Started 등이 여기서 반영된다.</p>
+     * <p>CHANGE_STATUS 이력은 before/after 비교 후 실제 변경이 있을 때만 기록한다(기존 Measure 경로 전용).</p>
      */
     public void applySheetMeasureStatusThenEnforceByLevel(Long nodeMeasureId, MeasureUploadRowDto row) {
+        if (nodeMeasureId == null) {
+            return;
+        }
+        NodeMeasure before = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        String statusBefore = before != null ? before.getMeasureStatusCode() : null;
+
+        applyMeasureStatusFromSheetRow(nodeMeasureId, row);
+        NodeMeasure fresh = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        enforceMeasureStatusByLevel(fresh);
+
+        NodeMeasure after = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
+        String statusAfter = after != null ? after.getMeasureStatusCode() : null;
+        if (statusAfter != null && !statusAfter.equals(statusBefore)) {
+            measureUnifiedLogUseCase.changeMeasureStatusLog(nodeMeasureId);
+        }
+    }
+
+    /**
+     * 신규 Measure(IL1/IL2) 전용 — 시트 Status 반영 + 레벨 보정 후 <b>항상</b> CHANGE_STATUS 이력을 기록한다.
+     * <p>일반 레벨업 경로({@link com.lge.winx.biz.measure.nodemeasure.application.MeasureLevelUpRequestService})가
+     * IL0→IL1 시 무조건 상태 변경 이력을 남기는 것과 동일한 정책.</p>
+     */
+    public void applySheetMeasureStatusThenEnforceByLevelForNewMeasure(Long nodeMeasureId, MeasureUploadRowDto row) {
         if (nodeMeasureId == null) {
             return;
         }
         applyMeasureStatusFromSheetRow(nodeMeasureId, row);
         NodeMeasure fresh = nodeMeasureQueryPort.findById(nodeMeasureId).orElse(null);
         enforceMeasureStatusByLevel(fresh);
+        measureUnifiedLogUseCase.changeMeasureStatusLog(nodeMeasureId);
     }
 
     /**

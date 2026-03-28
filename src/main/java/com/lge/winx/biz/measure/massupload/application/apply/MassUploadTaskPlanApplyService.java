@@ -13,7 +13,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Mass Upload — Task 시트 Plan 열만 반영. IL1 전용 호출 또는 IL2에서 Implementation Task 전 단계.
+ * Mass Upload — Task 시트 Plan 열 반영.
+ * <p>IL1: {@link #applyPlanTableOnlyRows} — {@code measure_task_plan}만 저장.</p>
+ * <p>IL2 plan 단계: {@link #applyTaskRows} — {@code measure_task}(plan 컬럼) + history 포함.</p>
  */
 @Slf4j
 @Component
@@ -23,6 +25,34 @@ public class MassUploadTaskPlanApplyService {
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
     private final MassUploadMeasureTaskSaveService massUploadMeasureTaskSaveService;
 
+    /**
+     * IL1 전용 — {@code measure_task_plan}만 저장, {@code measure_task} 및 history 없음.
+     */
+    public void applyPlanTableOnlyRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
+        if (dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
+            return;
+        }
+        Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessIdRefreshed(trackingId, nodeBusinessId);
+        if (measureOpt.isEmpty()) {
+            return;
+        }
+        Long nodeMeasureId = measureOpt.get().getId();
+
+        List<MassUploadTaskSheetParsedRow> parsed = new ArrayList<>();
+        for (TaskUploadRowDto row : dto.getTaskRows()) {
+            MassUploadTaskApplyShared.parseIl1Row(row).ifPresent(parsed::add);
+        }
+        if (parsed.isEmpty()) {
+            return;
+        }
+        log.debug("[MassUpload] applying plan-only task rows (IL1) | trackingId={} nodeMeasureId={} count={}", trackingId, nodeMeasureId, parsed.size());
+        massUploadMeasureTaskSaveService.savePlanTableOnly(nodeMeasureId, parsed);
+        log.debug("[MassUpload] plan-only task rows applied (IL1) trackingId={}", trackingId);
+    }
+
+    /**
+     * IL2 plan 단계 — {@code measure_task}(plan 컬럼) + {@code measure_task_plan} + history 기록.
+     */
     public void applyTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
         if (dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
             return;
@@ -40,8 +70,8 @@ public class MassUploadTaskPlanApplyService {
         if (parsed.isEmpty()) {
             return;
         }
-        log.debug("[MassUpload] applying Plan task rows | trackingId={} nodeMeasureId={} count={}", trackingId, nodeMeasureId, parsed.size());
+        log.debug("[MassUpload] applying plan task rows (IL2 plan step) | trackingId={} nodeMeasureId={} count={}", trackingId, nodeMeasureId, parsed.size());
         massUploadMeasureTaskSaveService.savePlanColumnsTasks(nodeMeasureId, parsed);
-        log.debug("[MassUpload] Plan task rows applied trackingId={}", trackingId);
+        log.debug("[MassUpload] plan task rows applied (IL2 plan step) trackingId={}", trackingId);
     }
 }

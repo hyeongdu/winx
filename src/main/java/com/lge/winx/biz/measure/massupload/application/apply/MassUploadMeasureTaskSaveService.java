@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -33,8 +34,9 @@ import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
 /**
  * Mass Upload 전용 — 시트에 나온 Task 행만 신규 등록·갱신한다.
  * 시트에 없는 기존 Task는 비활성화하지 않는다(API 일괄 저장의 full-replace 패턴과 구분).
- * <p>IL1·IL2 Plan과 동일한 텍스트가 {@code measure_task_plan.action}(과제명)에도 반영되도록 동기화한다.</p>
- * <p>저장 완료 후 {@link NodeMeasureTaskHistoryRecorder}로 전체 활성 task를 한 번에 전량 캡처한다.</p>
+ * <p>IL1: {@link #savePlanTableOnly} — {@code measure_task_plan}만 저장, history 없음.</p>
+ * <p>IL2 plan 단계: {@link #savePlanColumnsTasks} — {@code measure_task_plan} + {@code measure_task}(plan 컬럼) + history.</p>
+ * <p>IL2 implementation 단계: {@link #saveImplementationColumnsTasks} — {@code measure_task}(impl 컬럼) + history.</p>
  */
 @Slf4j
 @Component
@@ -49,8 +51,26 @@ public class MassUploadMeasureTaskSaveService {
     private final NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
 
     /**
-     * Task 시트 Plan 열만 반영 — IL1 전체 또는 IL2에서 Implementation 단계 전 선행.
-     * {@code plan_start_date}/{@code plan_end_date} 만 갱신하고, 기존 행의 실행일은 건드리지 않는다(신규 행은 null).
+     * IL1 전용 — {@code measure_task_plan}만 갱신한다. {@code measure_task}는 건드리지 않는다.
+     */
+    public void savePlanTableOnly(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        String userId = resolveUserId();
+        Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
+
+        for (MassUploadTaskSheetParsedRow r : rows) {
+            validateTaskRowDateOrder(r);
+            upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
+        }
+
+        log.info("[MassUpload] measure task plan table saved (IL1, plan only) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
+    }
+
+    /**
+     * IL2 plan 단계 — {@code plan_start_date}/{@code plan_end_date}를 {@code measure_task}에 반영하고
+     * {@code measure_task_plan}도 동기화한다. 변경 이력을 {@code measure_task_history}에 기록한다.
      */
     public void savePlanColumnsTasks(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows) {
         if (rows == null || rows.isEmpty()) {
@@ -62,7 +82,6 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
-        // before 스냅샷
         Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
@@ -74,15 +93,14 @@ public class MassUploadMeasureTaskSaveService {
             task.setPlanStartDate(r.planStart());
             task.setPlanEndDate(r.planEnd());
             if (task.getId() == null) {
-                task.setStartDate(null);
-                task.setEndDate(null);
-                task.setDiffEndDay(null);
+                task.setStartDate(r.planStart());
+                task.setEndDate(r.planEnd());
+                task.setDiffEndDay(0);
             }
             measureTaskCommandPort.save(task);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
-        // after 스냅샷 → 전체 전량 캡처
         Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
         taskHistoryRecorder.recordHistory(
@@ -93,7 +111,7 @@ public class MassUploadMeasureTaskSaveService {
                         .build(),
                 measure, userId, now);
 
-        log.info("[MassUpload] measure tasks saved (Plan columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
+        log.info("[MassUpload] measure task plan columns saved (IL2 plan step) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
 
     /**
@@ -127,23 +145,29 @@ public class MassUploadMeasureTaskSaveService {
             if (task.getPlanEndDate() == null && r.planEnd() != null) {
                 task.setPlanEndDate(r.planEnd());
             }
-            task.setStartDate(r.implementationStart());
-            task.setEndDate(r.implementationEnd());
+            if (r.implementationStart() != null) {
+                task.setStartDate(r.implementationStart());
+            }
+            if (r.implementationEnd() != null) {
+                task.setEndDate(r.implementationEnd());
+            }
             task.setDiffEndDay(calcDiffEndDay(task.getPlanEndDate(), task.getEndDate()));
             measureTaskCommandPort.save(task);
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
-        // after 스냅샷 → 전체 전량 캡처
+        // after 스냅샷 → 하나라도 변경된 task가 있을 때만 전량 캡처
         Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        taskHistoryRecorder.recordHistory(
-                TaskUpdateSnapshotResult.builder()
-                        .measureId(nodeMeasureId)
-                        .oldTaskByTrackingId(oldByTrackingId)
-                        .newTaskByTrackingId(newByTrackingId)
-                        .build(),
-                measure, userId, now);
+        if (isAnyTaskChanged(oldByTrackingId, newByTrackingId)) {
+            taskHistoryRecorder.recordHistory(
+                    TaskUpdateSnapshotResult.builder()
+                            .measureId(nodeMeasureId)
+                            .oldTaskByTrackingId(oldByTrackingId)
+                            .newTaskByTrackingId(newByTrackingId)
+                            .build(),
+                    measure, userId, now);
+        }
 
         log.info("[MassUpload] measure tasks saved (Implementation columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -184,6 +208,27 @@ public class MassUploadMeasureTaskSaveService {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                     "Task trackingId=" + tid + ": Act/FC 종료일이 Act/FC 시작일보다 이전입니다.");
         }
+    }
+
+    private static boolean isAnyTaskChanged(Map<Integer, MeasureTask> oldMap, Map<Integer, MeasureTask> newMap) {
+        for (Map.Entry<Integer, MeasureTask> e : newMap.entrySet()) {
+            MeasureTask newTask = e.getValue();
+            MeasureTask oldTask = oldMap.get(e.getKey());
+            if (oldTask == null) {
+                return true;
+            }
+            if (!Objects.equals(oldTask.getStartDate(), newTask.getStartDate())
+                    || !Objects.equals(oldTask.getEndDate(), newTask.getEndDate())
+                    || !Objects.equals(oldTask.getDiffEndDay(), newTask.getDiffEndDay())
+                    || !Objects.equals(oldTask.getPlanStartDate(), newTask.getPlanStartDate())
+                    || !Objects.equals(oldTask.getPlanEndDate(), newTask.getPlanEndDate())
+                    || !Objects.equals(oldTask.getAction(), newTask.getAction())
+                    || !Objects.equals(oldTask.getRemarks(), newTask.getRemarks())
+                    || !Objects.equals(oldTask.getTaskStatusCode(), newTask.getTaskStatusCode())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Integer calcDiffEndDay(LocalDate planEndDate, LocalDate implementationEndDate) {
