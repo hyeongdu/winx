@@ -299,11 +299,11 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
                         .map(LookupCodeResponse::getName)
                         .findFirst()
                         .orElse(mh.getMeasureCustomizedCode());
-                list.add("Frequency: " + frequencyName);
-                list.add("Customized: " + customizedName);
-                list.add("Measure 설명: " + mh.getDescription());
+                list.add("Frequency: " + (frequencyName != null ? frequencyName : ""));
+                list.add("Customized: " + (customizedName != null ? customizedName : ""));
+                list.add("Measure 설명: " + (mh.getDescription() != null ? mh.getDescription() : "-"));
 //                list.add("OH Account: " + mh.getAssumptionOfMeasure());
-                list.add("Measure 가정: " + mh.getAssumptionOfMeasure());
+                list.add("Measure 가정: " + (mh.getAssumptionOfMeasure() != null ? mh.getAssumptionOfMeasure() : "-"));
                 return list;
             }
         } else if (ComMeasureLogTargetCode.APPROVAL.getCode().equals(log.getMeasureLogTargetCode())) {
