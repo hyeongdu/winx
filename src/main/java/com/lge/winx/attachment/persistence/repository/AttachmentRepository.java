@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
+    Optional<Attachment> findByIdAndIsDeletedFalse(Long id);
+
     Optional<Attachment> findFirstByAttachTypeCodeAndRefIdAndIsDeletedFalseOrderByRegDtmDescIdDesc(
             String attachTypeCode, Long refId);
 

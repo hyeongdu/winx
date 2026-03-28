@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.api;
 
+import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
+import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureSimpleItemResponse;
@@ -28,14 +30,18 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureOwnerInfoUse
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureOwnerInfoResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureOptionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureAssumptionAttachmentResponse;
 import com.lge.winx.shared.res.BaseResDto;
+import com.lge.winx.common.enums.AttachmentTypeCode;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentQueryUseCase;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,6 +50,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import jakarta.validation.Valid;
@@ -74,6 +85,8 @@ public class NodeMeasureQueryController {
     private final PotentialExecutionHistoryUseCase potentialExecutionHistoryUseCase;
     private final MeasureHistoryQueryUseCase measureHistoryQueryUseCase;
     private final MeasureOwnerInfoUseCase measureOwnerInfoUseCase;
+    private final NodeMeasureAssumptionAttachmentQueryUseCase nodeMeasureAssumptionAttachmentQueryUseCase;
+    private final AttachmentQueryUseCase attachmentQueryUseCase;
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
@@ -180,6 +193,32 @@ public class NodeMeasureQueryController {
         return BaseResDto.success(potentialExecutionHistoryUseCase.getPotentialDetailHistory(potentialId));
     }
 
+    @GetMapping("/{id}/attachments/assumptions")
+    @Operation(summary = "Measure assumption 첨부파일 목록 조회", description = "attachment_type_code=02 첨부파일 목록을 반환")
+    public BaseResDto<List<NodeMeasureAssumptionAttachmentResponse>> getAssumptionAttachments(
+            @Parameter(description = "Measure ID", required = true) @PathVariable Long id) {
+        return BaseResDto.success(nodeMeasureAssumptionAttachmentQueryUseCase.getAssumptionAttachments(id));
+    }
+
+    @GetMapping("/{id}/attachments/assumptions/{attachmentId}")
+    @Operation(summary = "Measure assumption 첨부파일 다운로드", description = "attachment_type_code=02 첨부파일 단건 다운로드")
+    public ResponseEntity<Resource> downloadAssumptionAttachment(
+            @Parameter(description = "Measure ID", required = true) @PathVariable Long id,
+            @Parameter(description = "첨부 ID", required = true) @PathVariable Long attachmentId) {
+        AttachmentMetadataDto metadata = attachmentQueryUseCase.findActiveById(attachmentId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.ATTACHMENT_FILE_NOT_FOUND));
+
+        if (!Objects.equals(metadata.refId(), id)
+                || !Objects.equals(metadata.attachTypeCode(), AttachmentTypeCode.ASSUMPTION_OF_MEASURE.getCode())) {
+            throw new CustomApiException(BaseErrorCode.ATTACHMENT_FILE_NOT_FOUND);
+        }
+
+        Resource resource = attachmentQueryUseCase.loadActiveResourceById(attachmentId);
+        return ResponseEntity.ok()
+                .contentType(resolveMediaType(metadata.originalFilename()))
+                .body(resource);
+    }
+
     @GetMapping("/{id}/history")
     @Operation(summary = "Measure Log 페이징 조회  ", description = "기본정보, 실행(Task, Potential 등) 등 Measure의 모든 변경 이력을 통합 조회")
     public Page<MeasureHistoryItemResponse> getMeasureHistory(
@@ -194,6 +233,10 @@ public class NodeMeasureQueryController {
     public BaseResDto<MeasureOwnerInfoResponse> getMeasureOwnerInfo(
             @Parameter(description = "Measure Owner ID", required = true) @RequestParam Long measureOwnerId) {
         return BaseResDto.success(measureOwnerInfoUseCase.getOwnerInfo(measureOwnerId));
+    }
+
+    private MediaType resolveMediaType(String fileName) {
+        return MediaTypeFactory.getMediaType(fileName).orElse(MediaType.APPLICATION_OCTET_STREAM);
     }
 
 }

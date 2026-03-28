@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ComTaskStatusCode {
-
+    NOT_STARTED("00", "Not Started"),
     STARTED("01", "Started"),
     COMPLETED("02", "Completed"),
     ;

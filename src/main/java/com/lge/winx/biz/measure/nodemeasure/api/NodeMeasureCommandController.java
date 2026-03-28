@@ -16,15 +16,21 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureListDropRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListCompleteUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListDropUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentUploadUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/v2/measure/node-measures")
@@ -40,6 +46,7 @@ public class NodeMeasureCommandController {
     private final PotentialExecutionSaveUseCase potentialExecutionSaveUseCase;
     private final MeasureListDropUseCase measureListDropUseCase;
     private final MeasureListCompleteUseCase measureListCompleteUseCase;
+    private final NodeMeasureAssumptionAttachmentUploadUseCase nodeMeasureAssumptionAttachmentUploadUseCase;
 
     @PostMapping
     @Operation(summary = "Measure 생성", description = "measure 생성")
@@ -59,6 +66,14 @@ public class NodeMeasureCommandController {
     public BaseResDto<Long> saveTemporaryForIL1(@Valid @RequestBody SaveNodeMeasureTemporaryIL1Request request) {
         Long id = nodeMeasureTemporarySaveIL1UseCase.saveTemporary(request);
         return BaseResDto.success(id);
+    }
+
+    @PostMapping(value = "/attachments/assumptions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Measure Assumption 첨부파일 업로드", description = "하나의 Measure에 attachment_type_code=02 파일을 다건 저장")
+    public BaseResDto<List<Long>> uploadAssumptionAttachments(
+            @Parameter(description = "Measure ID", required = true) @RequestParam("measureId") Long measureId,
+            @Parameter(description = "첨부파일 목록", required = true) @RequestParam("files") List<MultipartFile> files) {
+        return BaseResDto.success(nodeMeasureAssumptionAttachmentUploadUseCase.upload(measureId, files));
     }
 
     @PostMapping("/save/il2")

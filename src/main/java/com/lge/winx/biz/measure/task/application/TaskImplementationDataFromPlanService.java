@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.lge.winx.common.enums.ComTaskStatusCode.NOT_STARTED;
 import static com.lge.winx.common.enums.ComTaskStatusCode.STARTED;
 
 /**
@@ -52,7 +53,7 @@ public class TaskImplementationDataFromPlanService implements TaskImplementation
         MeasureTask t = new MeasureTask();
         t.setNodeMeasureId(plan.getNodeMeasureId());
         t.setAction(plan.getAction());
-        t.setTaskStatusCode(STARTED.getCode()); //start로 변경
+        t.setTaskStatusCode(NOT_STARTED.getCode()); //TODO : not started 변경
         t.setStartDate(plan.getStartDate());
         t.setEndDate(plan.getEndDate());
         t.setPlanStartDate(plan.getStartDate());

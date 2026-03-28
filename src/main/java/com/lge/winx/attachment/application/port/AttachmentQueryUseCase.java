@@ -2,6 +2,7 @@ package com.lge.winx.attachment.application.port;
 
 import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.core.io.Resource;
@@ -25,6 +26,23 @@ public interface AttachmentQueryUseCase {
      * @return 활성 첨부 메타데이터 1건, 없으면 empty
      */
     Optional<AttachmentMetadataDto> findActive(String attachTypeCode, Long refId);
+
+    /**
+     * 특정 첨부 타입과 참조 ID 기준으로 현재 활성 첨부 메타데이터 전체를 조회한다.
+     *
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refId 업무 데이터의 참조 ID
+     * @return 활성 첨부 메타데이터 목록 (최신순)
+     */
+    List<AttachmentMetadataDto> findAllActive(String attachTypeCode, Long refId);
+
+    /**
+     * 첨부 ID 기준으로 현재 활성 첨부 메타데이터 1건을 조회한다.
+     *
+     * @param attachmentId attachment.id
+     * @return 활성 첨부 메타데이터 1건, 없으면 empty
+     */
+    Optional<AttachmentMetadataDto> findActiveById(Long attachmentId);
 
     /**
      * 여러 참조 ID 중 현재 활성 첨부가 존재하는 refId 목록만 한 번에 조회한다.
@@ -63,4 +81,12 @@ public interface AttachmentQueryUseCase {
      * @throws com.lge.winx.shared.exception.CustomApiException 활성 첨부가 없거나 파일을 읽을 수 없으면 예외 발생
      */
     Resource loadActiveResource(String attachTypeCode, Long refId);
+
+    /**
+     * 첨부 ID 기준으로 현재 활성 첨부의 Resource 를 로드한다.
+     *
+     * @param attachmentId attachment.id
+     * @return 실제 파일 Resource
+     */
+    Resource loadActiveResourceById(Long attachmentId);
 }
