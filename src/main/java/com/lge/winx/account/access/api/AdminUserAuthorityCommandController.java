@@ -27,7 +27,8 @@ public class AdminUserAuthorityCommandController {
             description = "시스템 관리자 전용 User Information 엑셀 업로드 API입니다. "
                     + "엑셀 첫 번째 시트의 사업명, 이메일, 역할, 비고 컬럼을 읽어 row 단위로 처리합니다. "
                     + "사업명은 활성 사업명과 exact match로 해석하며, 사업명 매핑 실패나 row 단위 등록 실패는 excludedRows에 누적됩니다. "
-                    + "업로드 성공 row는 기존 단건 등록 로직을 그대로 재사용하며, 결과는 requested/eligible/processed/excluded 건수와 제외 row 목록으로 반환합니다. "
+                    + "업로드 동작은 단건 등록 로직(활성 권한 존재 시 에러, 비활성 권한 존재 시 재활성화)을 그대로 재사용합니다. "
+                    + "결과는 requested/eligible/processed/excluded 건수와 제외 row 목록으로 반환합니다. "
                     + "파일 업로드는 multipart/form-data와 application/octet-stream을 모두 지원합니다.")
     @PostMapping(value = "/excel-upload",
             consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE})

@@ -77,8 +77,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         userAuthority.creationDate))
                 .from(userAuthority)
                 .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
-                        .and(nodeBusiness.isActive.isTrue()))
+                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode))
                 .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
                         .and(authority.useFlag.eq("Y"))
                         .and(authority.roleCode.in(USER_INFORMATION_ROLE_CODES)))
@@ -93,8 +92,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
         return queryFactory
                 .from(userAuthority)
                 .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
-                        .and(nodeBusiness.isActive.isTrue()))
+                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode))
                 .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
                         .and(authority.useFlag.eq("Y"))
                         .and(authority.roleCode.in(USER_INFORMATION_ROLE_CODES)))
@@ -132,28 +130,28 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
 
     private OrderSpecifier<?>[] toOrderSpecifiers(Sort sort) {
         List<OrderSpecifier<?>> orders = new ArrayList<>();
-        if (sort == null || sort.isUnsorted()) {
-            orders.add(new OrderSpecifier<>(Order.DESC, userAuthority.creationDate));
-            return orders.toArray(OrderSpecifier[]::new);
-        }
-        for (Sort.Order order : sort) {
-            ComparableExpressionBase<?> target = switch (order.getProperty()) {
-                case "regDtm" -> userAuthority.creationDate;
-                case "userName" -> user.name;
-                case "email" -> user.email;
-                case "businessName" -> nodeBusiness.name;
-                case "positionName" -> position.name;
-                case "remarks" -> userAuthority.remarks;
-                default -> null;
-            };
-            if (target == null) {
-                continue;
+        if (sort != null && sort.isSorted()) {
+            for (Sort.Order order : sort) {
+                ComparableExpressionBase<?> target = switch (order.getProperty()) {
+                    case "regDtm" -> userAuthority.creationDate;
+                    case "userName" -> user.name;
+                    case "email" -> user.email;
+                    case "businessName" -> nodeBusiness.name;
+                    case "positionName" -> position.name;
+                    case "remarks" -> userAuthority.remarks;
+                    default -> null;
+                };
+                if (target != null) {
+                    orders.add(new OrderSpecifier<>(order.isAscending() ? Order.ASC : Order.DESC, target));
+                }
             }
-            orders.add(new OrderSpecifier<>(order.isAscending() ? Order.ASC : Order.DESC, target));
         }
+
         if (orders.isEmpty()) {
             orders.add(new OrderSpecifier<>(Order.DESC, userAuthority.creationDate));
         }
+
+        orders.add(userAuthority.ifUserResponsibilityId.desc());
         return orders.toArray(OrderSpecifier[]::new);
     }
 }

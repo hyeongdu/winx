@@ -174,10 +174,10 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 .orElseGet(() -> createSystemUserFromIam(normalized.userCode(), normalized.email()));
 
         // USER_AUTHORITY는 생성/재활성화/수정을 하나의 upsert 흐름으로 처리한다.
-        UpsertUserAuthorityResult upsertResult = upsertUserAuthority(user, business, role, normalized.remarks());
-        UserAuthority authority = upsertResult.authority();
+        CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthorityResult = createOrReactivateUserAuthority(user, business, role, normalized.remarks());
+        UserAuthority authority = createOrReactivateUserAuthorityResult.authority();
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
-        SystemLogActionTypeCode actionType = upsertResult.changeType() == UserAuthorityChangeType.CREATE
+        SystemLogActionTypeCode actionType = createOrReactivateUserAuthorityResult.changeType() == UserAuthorityChangeType.CREATE
                 ? SystemLogActionTypeCode.CREATE
                 : SystemLogActionTypeCode.UPDATE;
 
@@ -503,7 +503,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         return user;
     }
 
-    private UpsertUserAuthorityResult upsertUserAuthority(User user, NodeBusiness business, Role role, String remarks) {
+    private CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthority(User user, NodeBusiness business, Role role, String remarks) {
         // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
         List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
                 user.getUserCode(), business.getCode());
@@ -518,22 +518,36 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = resolveActorId();
         String responsibilityCode = business.getCode() + role.getCode();
-        UserAuthorityChangeType changeType = authorities.isEmpty()
-                ? UserAuthorityChangeType.CREATE
-                : UserAuthorityChangeType.UPDATE;
 
-        UserAuthority authority = authorities.isEmpty() ? new UserAuthority() : authorities.get(0);
+        UserAuthority authority;
+        UserAuthorityChangeType changeType;
+
         if (authorities.isEmpty()) {
+            authority = new UserAuthority();
+            changeType = UserAuthorityChangeType.CREATE;
+
             authority.setSystemCode(SYSTEM_CODE);
             authority.setUserCode(user.getUserCode());
             authority.setResponsibilityOptionCode(business.getCode());
             authority.setCreationDate(now);
             authority.setCreatedByCode(actorId);
             authority.setEffectiveStartYyyymmdd(today.format(YYYYMMDD));
+            authority.setTransferFlag(FLAG_N);
+
             log.info("===> [UserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         } else {
-            log.info("===> [UserAuthorityCommandService] update authority row. userCode={}, businessCode={}",
+            authority = authorities.get(0);
+
+            if (FLAG_Y.equals(authority.getUseFlag())) {
+                log.warn("===> [UserAuthorityCommandService] authority already active. userCode={}, businessCode={}",
+                        user.getUserCode(), business.getCode());
+                throw new CustomApiException(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS);
+            }
+
+            changeType = UserAuthorityChangeType.REACTIVATE;
+
+            log.info("===> [UserAuthorityCommandService] reactivate authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         }
 
@@ -544,7 +558,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(actorId);
-        return new UpsertUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);
+        return new CreateOrReactivateUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);
     }
 
     private UserAuthorityDetailDto toDetailDto(User user, UserAuthority authority, NodeBusiness business, Role role) {
@@ -795,10 +809,10 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
     private enum UserAuthorityChangeType {
         CREATE,
-        UPDATE
+        REACTIVATE
     }
 
-    private record UpsertUserAuthorityResult(UserAuthority authority, UserAuthorityChangeType changeType) {
+    private record CreateOrReactivateUserAuthorityResult(UserAuthority authority, UserAuthorityChangeType changeType) {
     }
 
     private record NormalizedRequest(String email, String userCode, String roleCode, String remarks) {
