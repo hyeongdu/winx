@@ -40,6 +40,10 @@ public enum MassUploadErrorCode {
     MEASURE_LEVEL_CHANGE_NOT_ALLOWED("MEASURE_LEVEL_CHANGE_NOT_ALLOWED", "Mass Upload에서는 Measure 레벨을 변경할 수 없습니다.", "DB와 동일한 Implementation Level만 입력하세요. 레벨 변경은 승인 플로우를 이용하세요."),
     /** 신규 행 또는 IL2+ 필수 필드: 해당 레벨 필수값 미충족 */
     MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING("MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING", "요청한 레벨에 필요한 필수 데이터가 없습니다.", "해당 레벨(IL1/IL2 등)에 필요한 필드를 모두 입력하세요."),
+    /** 신규 IL2 행: Task Upload 시트에 해당 매핑코드의 Task 행 없음 */
+    MEASURE_IL2_TASK_ROW_REQUIRED("MEASURE_IL2_TASK_ROW_REQUIRED", "IL2 신규 등록 시 Task Upload 시트에 Task 행이 필요합니다.", "Task Upload 시트에 해당 Mapping Code의 Task 행을 1개 이상 입력하세요."),
+    /** 신규 IL2 행: Potential Upload 시트에 해당 매핑코드의 Potential 행 없음 */
+    MEASURE_IL2_POTENTIAL_ROW_REQUIRED("MEASURE_IL2_POTENTIAL_ROW_REQUIRED", "IL2 신규 등록 시 Potential Upload 시트에 Potential 행이 필요합니다.", "Potential Upload 시트에 해당 Mapping Code의 Potential 행을 1개 이상 입력하세요."),
     /** IL1 단계에서는 Task/Potential 시트에 Act/FC 데이터 입력 불가 */
     MEASURE_IL1_ACT_FC_NOT_ALLOWED("MEASURE_IL1_ACT_FC_NOT_ALLOWED", "IL1 단계에서는 Potential에 Plan 외(Actual/Forecast) 데이터를 입력할 수 없습니다.", "Potential은 Plan 컬럼만 사용하세요. Task 규칙은 Task Upload 필수·금지 컬럼(문서 §3.8.2)을 확인하세요."),
     /** IL1 Task: Act/FC 날짜 또는 Issues & Remarks 입력 불가(Plan만 허용) */

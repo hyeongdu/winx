@@ -1046,9 +1046,14 @@ public class MassUploadValidationService {
         }
         boolean hasTaskInSheet = dto != null && dto.getTaskRows() != null && !dto.getTaskRows().isEmpty();
         boolean hasPotentialInSheet = dto != null && dto.getPotentialRows() != null && !dto.getPotentialRows().isEmpty();
-        if (!hasTaskInSheet || !hasPotentialInSheet) {
+        if (!hasTaskInSheet) {
             notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
-                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_LEVEL_UP_REQUIRED_DATA_MISSING, levelCell, rowTrackingId, rowMappingCode));
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_IL2_TASK_ROW_REQUIRED, levelCell, rowTrackingId, rowMappingCode));
+            return false;
+        }
+        if (!hasPotentialInSheet) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_IL2_POTENTIAL_ROW_REQUIRED, levelCell, rowTrackingId, rowMappingCode));
             return false;
         }
         return true;
