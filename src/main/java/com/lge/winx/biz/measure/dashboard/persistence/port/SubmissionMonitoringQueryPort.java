@@ -1,6 +1,8 @@
 package com.lge.winx.biz.measure.dashboard.persistence.port;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,32 @@ public interface SubmissionMonitoringQueryPort {
             int month,
             Sort sort,
             String lang);
+
+    TotalSubmissionStatusRow findTotalSubmissionStatus(Long businessId, int year, int month);
+
+    final class TotalSubmissionStatusRow {
+        private final Long requiredCount;
+        private final Long submittedCount;
+
+        public TotalSubmissionStatusRow(Long requiredCount, Long submittedCount) {
+            this.requiredCount = requiredCount;
+            this.submittedCount = submittedCount;
+        }
+
+        public Long getRequiredCount() { return requiredCount; }
+
+        public Long getSubmittedCount() { return submittedCount; }
+
+        public BigDecimal getRate() {
+            if (requiredCount == null || requiredCount == 0L) {
+                return BigDecimal.ZERO;
+            }
+            long submitted = submittedCount == null ? 0L : submittedCount;
+            return BigDecimal.valueOf(submitted)
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(BigDecimal.valueOf(requiredCount), 1, RoundingMode.HALF_UP);
+        }
+    }
 
     final class ModuleRequiredCountRow {
         private final Long moduleId;

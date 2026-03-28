@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSumm
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionRequest;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringTotalStatusResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQueryPort;
@@ -209,6 +210,25 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 scope,
                 (long) items.size(),
                 items);
+    }
+
+    @Override
+    public SubmissionMonitoringTotalStatusResponse getTotalSubmissionStatus(Long businessId) {
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
+        }
+
+        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
+        int year = now.getYear();
+        int month = now.getMonthValue();
+
+        SubmissionMonitoringQueryPort.TotalSubmissionStatusRow totalRow =
+                submissionMonitoringQueryPort.findTotalSubmissionStatus(businessId, year, month);
+
+        return SubmissionMonitoringTotalStatusResponse.of(
+                totalRow.getRequiredCount(),
+                totalRow.getSubmittedCount(),
+                totalRow.getRate());
     }
 
     private SubmissionQueryContext buildSubmissionQueryContext(

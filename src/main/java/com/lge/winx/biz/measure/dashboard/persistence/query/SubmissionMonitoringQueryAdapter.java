@@ -104,6 +104,28 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
     }
 
     @Override
+    public TotalSubmissionStatusRow findTotalSubmissionStatus(Long businessId, int year, int month) {
+        QMeasureSubmission ms = QMeasureSubmission.measureSubmission;
+
+        Tuple result = baseMeasureQuery()
+                .leftJoin(ms).on(
+                        ms.nodeMeasureId.eq(nodeMeasure.id),
+                        ms.year.eq(year),
+                        ms.month.eq(month))
+                .where(baseScope(businessId))
+                .select(
+                        nodeMeasure.id.countDistinct(),
+                        ms.id.countDistinct() // LEFT JOIN이므로 미제출이면 null -> 카운트 안됨
+                )
+                .fetchOne();
+
+        long requiredCount = (result != null && result.get(0, Long.class) != null) ? result.get(0, Long.class) : 0L;
+        long submittedCount = (result != null && result.get(1, Long.class) != null) ? result.get(1, Long.class) : 0L;
+
+        return new TotalSubmissionStatusRow(requiredCount, submittedCount);
+    }
+
+    @Override
     public SubmissionPageResult findSubmissionPage(
             SubmissionSearchQuery query,
             int year,
