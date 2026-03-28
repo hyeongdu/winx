@@ -31,6 +31,8 @@ import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1124,6 +1126,10 @@ public class MassUploadValidationService {
                 out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
                         MassUploadErrorCode.TASK_IL1_REQUIRED_FIELD_MISSING, null));
                 ok = false;
+                continue;
+            }
+            if (!isTaskDateOrderValid(row, false, out)) {
+                ok = false;
             }
         }
         return ok;
@@ -1150,9 +1156,52 @@ public class MassUploadValidationService {
                 out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(), missing,
                         MassUploadErrorCode.TASK_IL2_REQUIRED_FIELD_MISSING, null));
                 ok = false;
+                continue;
+            }
+            if (!isTaskDateOrderValid(row, true, out)) {
+                ok = false;
             }
         }
         return ok;
+    }
+
+    /**
+     * Task Plan 날짜 순서(종료 >= 시작) 검증. IL2는 Act/FC 날짜도 검사.
+     * 파싱 불가 날짜는 Apply 단계에서 별도 오류로 처리되므로 여기서는 skip.
+     */
+    private boolean isTaskDateOrderValid(TaskUploadRowDto row, boolean checkActFc,
+                                         MassUploadValidationCollector out) {
+        boolean ok = true;
+        LocalDate planStart = parseTaskDate(cellTask(row, MassUploadHeader.PLAN_START));
+        LocalDate planEnd   = parseTaskDate(cellTask(row, MassUploadHeader.PLAN_END));
+        if (planStart != null && planEnd != null && planEnd.isBefore(planStart)) {
+            out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(),
+                    MassUploadHeader.PLAN_END, MassUploadErrorCode.TASK_DATE_ORDER_INVALID,
+                    "Plan 종료일(" + planEnd + ") < 시작일(" + planStart + ")"));
+            ok = false;
+        }
+        if (checkActFc) {
+            LocalDate actStart = parseTaskDate(cellTask(row, MassUploadHeader.START));
+            LocalDate actEnd   = parseTaskDate(cellTask(row, MassUploadHeader.END));
+            if (actStart != null && actEnd != null && actEnd.isBefore(actStart)) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, row.getRowNumber(),
+                        MassUploadHeader.END, MassUploadErrorCode.TASK_DATE_ORDER_INVALID,
+                        "Act/FC 종료일(" + actEnd + ") < 시작일(" + actStart + ")"));
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
+    private static LocalDate parseTaskDate(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(s.trim());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String firstMissingTaskColumn(TaskUploadRowDto row, String... cols) {
