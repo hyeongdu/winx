@@ -135,7 +135,13 @@ public class MassUploadMeasureTaskSaveService {
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
-            validateTaskRowDateOrder(r);
+            try {
+                validateTaskRowDateOrder(r);
+            } catch (CustomApiException e) {
+                log.warn("[MassUpload] task date order invalid, row skipped | nodeMeasureId={} trackingId={} reason={}",
+                        nodeMeasureId, r.trackingId(), e.getMessage());
+                continue;
+            }
             Optional<MeasureTask> existingOpt = measureTaskQueryPort.findActiveByNodeMeasureIdAndTrackingId(nodeMeasureId, r.trackingId());
             MeasureTask task = existingOpt.orElseGet(() -> newTaskShell(nodeMeasureId, r.trackingId(), userId, now));
             applyCommonFields(task, r, userId, now);

@@ -52,6 +52,8 @@ public enum MassUploadErrorCode {
     TASK_IL1_REQUIRED_FIELD_MISSING("TASK_IL1_REQUIRED_FIELD_MISSING", "IL1 Task 행에 필수 값이 비어 있습니다.", "No., Action Plan, Start date (Plan), End date (Plan)를 모두 입력하세요."),
     /** IL2 Task: Issues & Remarks 제외 필수 컬럼 누락 */
     TASK_IL2_REQUIRED_FIELD_MISSING("TASK_IL2_REQUIRED_FIELD_MISSING", "IL2 Task 행에 필수 값이 비어 있습니다.", "No., Action Plan, Plan·Act/FC 날짜, Task Status를 모두 입력하세요. Issues & Remarks는 선택입니다."),
+    /** Task: Plan 또는 Act/FC 날짜 순서 오류 (종료일 < 시작일) */
+    TASK_DATE_ORDER_INVALID("TASK_DATE_ORDER_INVALID", "Task 날짜 순서가 잘못되었습니다. 종료일이 시작일보다 이전입니다.", "Plan 또는 Act/FC의 종료일이 시작일 이후가 되도록 수정하세요."),
     /** Mass Upload에서는 IL3, IL4 입력·수정 불가 (시트에 IL3/IL4 입력 불가, DB가 IL3/IL4인 Measure 수정 불가) */
     MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED("MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED", "IL3, IL4는 Mass Upload에서 입력·수정할 수 없습니다.", "Implementation Level은 IL0, IL1, IL2만 입력 가능합니다. DB가 이미 IL3/IL4인 Measure는 수정할 수 없습니다."),
     /** Measure Upload 시트: Status 셀 미입력(IL0·IL1·IL2 공통) */
