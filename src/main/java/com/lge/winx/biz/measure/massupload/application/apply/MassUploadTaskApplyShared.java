@@ -24,7 +24,7 @@ final class MassUploadTaskApplyShared {
                 trackingId,
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.ACTION),
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.REMARKS),
-                ComTaskStatusCode.STARTED.getCode(),
+                parseTaskStatusCode(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.TASK_STATUS)),
                 MassUploadApplyCellSupport.parseLocalDateStrictForTask(
                         MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START), "Plan 시작일"),
                 MassUploadApplyCellSupport.parseLocalDateStrictForTask(
@@ -46,7 +46,7 @@ final class MassUploadTaskApplyShared {
                 trackingId,
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.ACTION),
                 MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.REMARKS),
-                ComTaskStatusCode.STARTED.getCode(),
+                parseTaskStatusCode(MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.TASK_STATUS)),
                 MassUploadApplyCellSupport.parseLocalDateStrictForTask(
                         MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.PLAN_START), "Plan 시작일"),
                 MassUploadApplyCellSupport.parseLocalDateStrictForTask(
@@ -55,5 +55,20 @@ final class MassUploadTaskApplyShared {
                         MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.START), "Act/FC 시작일"),
                 MassUploadApplyCellSupport.parseLocalDateStrictForTask(
                         MassUploadApplyCellSupport.cellTask(row, MassUploadHeader.END), "Act/FC 종료일")));
+    }
+
+    /**
+     * 시트의 Task Status 텍스트를 코드로 변환. 빈칸이거나 매핑 불가면 NOT_STARTED("00") 기본값.
+     */
+    private static String parseTaskStatusCode(String cellValue) {
+        if (cellValue != null && !cellValue.isBlank()) {
+            String trimmed = cellValue.trim();
+            for (ComTaskStatusCode c : ComTaskStatusCode.values()) {
+                if (c.getName().equalsIgnoreCase(trimmed)) {
+                    return c.getCode();
+                }
+            }
+        }
+        return ComTaskStatusCode.NOT_STARTED.getCode();
     }
 }
