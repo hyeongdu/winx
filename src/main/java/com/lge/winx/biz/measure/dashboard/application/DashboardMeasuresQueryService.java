@@ -5,6 +5,8 @@ import com.lge.winx.biz.measure.dashboard.api.dto.DashboardScopeMeta;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalCountForApproverUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQueryPort;
+import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringTotalStatusResponse;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -44,6 +46,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     private final DashboardMeasureQueryPort dashboardMeasureQueryPort;
     private final MeasureApprovalCountForApproverUseCase measureApprovalCountForApproverUseCase;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
+    private final SubmissionMonitoringQueryUseCase submissionMonitoringQueryUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
@@ -74,12 +77,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         response.setModuleDonut(buildModuleDonut(snapshot.totalMeasures, snapshot.moduleSnapshot, snapshot.moduleNames, momDelta.moduleDelta));
         response.setMyMeasures(buildMyMeasures(businessId, context.resolvedYear, currentUserId, fx));
         response.setMyApprovals(buildMyApprovals(businessId, context.resolvedYear));
-        response.setMonthlyUpdateSubmission(
-                buildMonthlyUpdateSubmission(
-                        businessId,
-                        context.resolvedYear,
-                        context.now.getMonthValue(),
-                        snapshot.totalMeasures));
+        response.setMonthlyUpdateSubmission(buildMonthlyUpdateSubmission(businessId));
 
         log.info(
                 "===> [DashboardCommon] done. businessId={}, year={}, totalMeasures={}, momDelta={}, moduleCount={}",
@@ -404,15 +402,13 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         return dto;
     }
 
-    private DashboardMeasuresResponse.MonthlyUpdateSubmission buildMonthlyUpdateSubmission(
-            Long businessId, int year, int month, long totalCount) {
+    private DashboardMeasuresResponse.MonthlyUpdateSubmission buildMonthlyUpdateSubmission(Long businessId) {
         DashboardMeasuresResponse.MonthlyUpdateSubmission dto = new DashboardMeasuresResponse.MonthlyUpdateSubmission();
-        long submittedCount = dashboardMeasureQueryPort.countMonthlySubmittedMeasures(businessId, year, month);
-        int submissionRate = totalCount == 0 ? 0 : (int) Math.round((submittedCount * 100.0) / totalCount);
+        SubmissionMonitoringTotalStatusResponse total = submissionMonitoringQueryUseCase.getTotalSubmissionStatus(businessId);
 
-        dto.setTotalCount(totalCount);
-        dto.setSubmittedCount(submittedCount);
-        dto.setSubmissionRate(submissionRate);
+        dto.setTotalCount(total.getRequiredSubmissionCount());
+        dto.setSubmittedCount(total.getSubmittedCount());
+        dto.setSubmissionRate(total.getSubmissionRateValue());
         return dto;
     }
 
