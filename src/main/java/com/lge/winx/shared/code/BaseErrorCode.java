@@ -47,9 +47,11 @@ public enum BaseErrorCode {
     SUBMISSION_FREEZING(109, "Freezing 기간에는 제출할 수 없습니다.", HttpStatus.BAD_REQUEST),
     SUBMISSION_DEADLINE_EXCEEDED(110, "제출 마감일이 지났습니다.", HttpStatus.BAD_REQUEST),
     POTENTIAL_ACCOUNT_CODE_INVALID(111, "사용할 수 없는 Measure Account Code입니다.", HttpStatus.BAD_REQUEST),
+    POTENTIAL_ACCOUNT_CODE_DUPLICATE(115, "동일한 Measure Account Code가 중복되었습니다.", HttpStatus.BAD_REQUEST),
     EXCHANGE_RATE_YEAR_NOT_FOUND(112, "해당 연도의 환율 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     MEASURE_ACCOUNT_CODE_REQUIRED(113, "Measure Account Code가 등록되지 않았습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
     MEASURE_DELETED(114, "삭제된 메저입니다.", HttpStatus.NOT_FOUND),
+    MEASURE_EDIT_ACCESS_DENIED(116, "메저 수정 권한이 없습니다.", HttpStatus.FORBIDDEN),
 
     // 200 승현
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
@@ -9,6 +11,10 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +28,7 @@ public class TaskExecutionHistoryService implements TaskExecutionHistoryUseCase 
 
         private final MeasureTaskQueryPort measureTaskQueryPort;
         private final MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
+        private final UserQueryPort userQueryPort;
 
         @Override
         public Page<TaskHistoryItemResponse> getTaskHistory(Long nodeMeasureId, Pageable pageable) {
@@ -30,11 +37,31 @@ public class TaskExecutionHistoryService implements TaskExecutionHistoryUseCase 
                                 .map(MeasureTask::getId)
                                 .toList();
 
-                return measureTaskHistoryQueryPort.findByMeasureTaskIds(taskIds, pageable)
-                                .map(this::toResponse);
+                Page<MeasureTaskHistory> historyPage = measureTaskHistoryQueryPort.findByMeasureTaskIds(taskIds, pageable);
+
+                Set<Long> userIds = historyPage.getContent().stream()
+                                .map(MeasureTaskHistory::getRegId)
+                                .filter(Objects::nonNull)
+                                .map(this::parseUserId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet());
+
+                Map<Long, String> userMap = userQueryPort.findAllById(userIds).stream()
+                                .collect(Collectors.toMap(User::getId,
+                                                user -> user.getName() != null ? user.getName() : String.valueOf(user.getId()),
+                                                (u1, u2) -> u1));
+
+                return historyPage.map(history -> toResponse(history, userMap));
         }
 
-        private TaskHistoryItemResponse toResponse(MeasureTaskHistory history) {
+        private TaskHistoryItemResponse toResponse(MeasureTaskHistory history, Map<Long, String> userMap) {
+                String modifiedBy = history.getRegId();
+                if (modifiedBy != null) {
+                        Long userId = parseUserId(modifiedBy);
+                        if (userId != null && userMap.containsKey(userId)) {
+                                modifiedBy = userMap.get(userId);
+                        }
+                }
                 return TaskHistoryItemResponse.builder()
                                 .version(history.getVersion())
                                 .trackingId(history.getTrackingId())
@@ -46,8 +73,16 @@ public class TaskExecutionHistoryService implements TaskExecutionHistoryUseCase 
                                 .actFcStartDate(history.getStartDate())
                                 .actFcEndDate(history.getEndDate())
                                 .modifiedAt(history.getRegDtm())
-                                .modifiedBy(history.getRegId())
+                                .modifiedBy(modifiedBy)
                                 .build();
+        }
+
+        private Long parseUserId(String regId) {
+                try {
+                        return Long.valueOf(regId);
+                } catch (NumberFormatException e) {
+                        return null;
+                }
         }
 
         private ComCodeResponse toComCodeResponse(String code) {

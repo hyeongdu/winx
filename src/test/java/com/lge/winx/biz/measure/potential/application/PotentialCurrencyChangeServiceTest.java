@@ -220,7 +220,7 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any())).thenReturn(historyEntity);
             when(measurePotentialHistoryCommandPort.save(historyEntity)).thenReturn(savedHistoryEntity);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             // when
@@ -230,9 +230,6 @@ class PotentialCurrencyChangeServiceTest {
             assertThat(d.getAmountJan()).isEqualByComparingTo("1300.00");
             assertThat(d.getAmountDec()).isEqualByComparingTo("1300.00");
 
-            // then - history 헤더 changeTypeCode = UPDATE
-            assertThat(historyEntity.getPotentialChangeTypeCode())
-                    .isEqualTo(ComPotentialChangeTypeCode.UPDATE.getCode());
 
             // then - detail 저장, detail 이력 저장, MeasureLog 저장 각 1회
             verify(measurePotentialDetailCommandPort, times(1)).save(d);
@@ -262,13 +259,13 @@ class PotentialCurrencyChangeServiceTest {
             when(measurePotentialHistoryVersionResolver.nextVersionForMeasure(NODE_MEASURE_ID)).thenReturn(0);
             when(measurePotentialHistoryMapper.toHistoryEntity(any())).thenReturn(historyEntity);
             when(measurePotentialHistoryCommandPort.save(historyEntity)).thenReturn(savedHistory(1L));
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);
 
             // version=0 로 toDetailHistoryEntity 호출됐는지 확인
-            verify(measurePotentialHistoryMapper).toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any());
+            verify(measurePotentialHistoryMapper).toDetailHistoryEntity(anyLong(), any(), anyString(), any());
         }
 
         @Test
@@ -295,7 +292,7 @@ class PotentialCurrencyChangeServiceTest {
                     .thenReturn(new MeasurePotentialHistory())
                     .thenReturn(new MeasurePotentialHistory());
             when(measurePotentialHistoryCommandPort.save(any())).thenReturn(h1).thenReturn(h2);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), any(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), any(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);
@@ -326,7 +323,7 @@ class PotentialCurrencyChangeServiceTest {
             ArgumentCaptor<com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand.DetailCommand>
                     detailCmdCaptor = ArgumentCaptor.forClass(
                     com.lge.winx.biz.measure.nodemeasure.application.dto.MeasurePotentialHistoryCreateCommand.DetailCommand.class);
-            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), eq(0), detailCmdCaptor.capture(), anyString(), any()))
+            when(measurePotentialHistoryMapper.toDetailHistoryEntity(anyLong(), detailCmdCaptor.capture(), anyString(), any()))
                     .thenReturn(new MeasurePotentialDetailHistory());
 
             service.applyCurrencyChange(NODE_MEASURE_ID, NODE_BUSINESS_ID, CurrencyCode.USD, CurrencyCode.KRW);

@@ -7,10 +7,12 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInf
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
+import com.lge.winx.biz.measure.shared.persistence.dto.AnnualPotentialDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureSubmissionBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialDetailRepository;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
@@ -42,6 +44,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     private final UserQueryPort userQueryPort;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
+    private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
 
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode");
 
@@ -73,7 +76,9 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                         page.getContent()).stream()
                 .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
 
-        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo, request.getLang()));
+        Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear());
+
+        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -106,7 +111,20 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, String lang) {
+    private Map<Long, Long> buildAnnualPotentialMap(List<NodeMeasureListItemDto> content, Integer year) {
+        if (year == null || content.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> measureIds = content.stream().map(NodeMeasureListItemDto::getId).toList();
+        return measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(measureIds, year)
+                .stream()
+                .collect(Collectors.toMap(
+                        AnnualPotentialDto::getNodeMeasureId,
+                        dto -> dto.getTotalAmount() != null ? dto.getTotalAmount().longValue() : null
+                ));
+    }
+
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
@@ -119,6 +137,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
                 : null);
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
+        response.setAnnualPotential(annualPotentialMap.get(dto.getId()));
         response.setUpdDtm(dto.getUpdDtm());
         response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
                 ? null

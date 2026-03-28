@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
@@ -11,6 +13,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -41,6 +44,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
     private final MeasureTaskCommandPort measureTaskCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureTaskHistoryRecorder taskHistoryRecorder;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public void saveTasks(SaveTaskExecutionRequest request) {
@@ -71,7 +75,34 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         Map<Long, MeasureTask> taskMap = activeBefore.stream()
                 .collect(Collectors.toMap(MeasureTask::getId, t -> t));
 
+        Role role = userBusinessRoleResolver.findRole(Long.parseLong(userId), measure.getNodeBusinessId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+
+        if (role == Role.BOARD_COACH) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+        }
+
+        if (levelCode.getCode().compareTo(MeasureLevelCode.IL3.getCode()) >= 0) {
+
+            if (role != Role.ADMIN && role != Role.PMO) {
+                boolean hasInsert = request.getTasks().stream()
+                        .anyMatch(item -> item.getId() == null);
+                if (hasInsert) {
+                    throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+                }
+                Set<Long> requestIds = request.getTasks().stream()
+                        .map(SaveTaskExecutionItemRequest::getId)
+                        .collect(Collectors.toSet());
+                boolean hasDelete = taskMap.keySet().stream()
+                        .anyMatch(id -> !requestIds.contains(id));
+                if (hasDelete) {
+                    throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+                }
+            }
+        }
+
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
+            ComTaskStatusCode.fromCode(item.getTaskStatusCode());
             MeasureTask task = item.getId() == null
                     ? createNewTask(nodeMeasureId, item, userId, now)
                     : getValidTask(taskMap, item.getId());
@@ -137,6 +168,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setTaskStatusCode(item.getTaskStatusCode());
         task.setStartDate(item.getActFcStartDate());
         task.setEndDate(item.getActFcEndDate());
+        task.setDiffEndDay(0);
         task.setTrackingId(item.getTrackingId());
         task.setRemarks(item.getRemarks());
         task.setRegId(userId);

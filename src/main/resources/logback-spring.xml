@@ -118,6 +118,33 @@
         <logger name="com.lge.winx" level="DEBUG"/>
     </springProfile>
 
+    <springProfile name="qa">
+
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
+        <!-- <logger name="org.springframework.web" level="DEBUG"/> -->
+
+        <!-- JPA/Hibernate SQL 로그 -->
+        <logger name="org.hibernate.SQL" level="DEBUG"/>
+
+        <!-- 바인딩 파라미터 (Hibernate 6 / Boot 3.x) -->
+        <logger name="org.hibernate.orm.jdbc.bind" level="TRACE"/>
+
+        <!-- 트랜잭션 흐름이 필요하면 -->
+        <!-- <logger name="org.springframework.transaction" level="DEBUG"/> -->
+
+        <!-- 너무 시끄러우면 낮추기 -->
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <!-- 내 패키지 로그는 좀 더 자세히 -->
+        <logger name="com.lge.winx" level="DEBUG"/>
+    </springProfile>
+
 
 
 

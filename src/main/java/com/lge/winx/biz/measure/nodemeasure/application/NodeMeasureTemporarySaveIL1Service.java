@@ -201,10 +201,14 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         Map<Long, TaskPlanDateChangeDto> result = new LinkedHashMap<>();
         for (TaskPlanItemRequest item : taskPlanList) {
             Long taskPlanId = item.getTaskPlanId();
-            boolean isModified = taskPlanId != null && existingIds.contains(taskPlanId);
 
-            if (isModified) {
+            if (isExistingPlan(taskPlanId, existingIds)) {
                 MeasureTaskPlan prevPlan = existingById.get(taskPlanId);
+
+                if (!isTaskPlanChanged(prevPlan, item)) {
+                    continue;
+                }
+
                 TaskPlanDateSnapshot prev = snapshotFromPlan(prevPlan);
                 TaskPlanDateSnapshot current = snapshotFromRequest(item, taskPlanId);
                 TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
@@ -242,6 +246,16 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         s.setEndDate(req.getEndDate());
         s.setTrackingId(req.getTrackingId());
         return s;
+    }
+
+    private boolean isExistingPlan(Long taskPlanId, Set<Long> existingIds) {
+        return taskPlanId != null && existingIds.contains(taskPlanId);
+    }
+
+    private boolean isTaskPlanChanged(MeasureTaskPlan prev, TaskPlanItemRequest req) {
+        return !Objects.equals(prev.getAction(), req.getName())
+                || !Objects.equals(prev.getStartDate(), req.getStartDate())
+                || !Objects.equals(prev.getEndDate(), req.getEndDate());
     }
 
     private MeasureTaskPlan findAndRemoveNewPlanByTrackingId(List<MeasureTaskPlan> newPlans, Integer trackingId) {
@@ -301,6 +315,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
             if (isModified) {
                 MeasurePotentialPlan prevPlan = existingById.get(potentialPlanId);
+                boolean accountChanged = !Objects.equals(prevPlan.getMeasureAccountCode(), item.getAccountCode())
+                        || !Objects.equals(prevPlan.getMeasureAccountName(), item.getAccountName());
+                if (!accountChanged) {
+                    continue;
+                }
                 PotentialPlanChangeSnapshot prev = snapshotFromPotentialPlan(prevPlan);
                 PotentialPlanChangeSnapshot current = snapshotFromPotentialRequest(item, potentialPlanId, true);
                 PotentialPlanChangeDto dto = new PotentialPlanChangeDto();

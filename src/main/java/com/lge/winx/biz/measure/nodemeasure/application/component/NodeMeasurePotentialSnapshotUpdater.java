@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeD
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -139,9 +140,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
 
     private void insertNewPotential(Long measureId, PotentialPlanChangeSnapshot current, String regId) {
         List<MeasurePotential> existing = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
-        boolean alreadyExists = existing.stream()
-                .anyMatch(p -> Objects.equals(p.getMeasureAccountCode(), current.getAccountCode()));
-        if (alreadyExists) {
+        if (isPotentialDuplicate(existing, current.getAccountCode(), current.getAccountName())) {
             return;
         }
 
@@ -294,6 +293,24 @@ public class NodeMeasurePotentialSnapshotUpdater {
                 .amountDec(d.getAmountDec())
                 .totalAmount(d.getTotalAmount())
                 .build();
+    }
+
+    /**
+     * 기타(KPIs) 자식 코드(AC0052)는 동일 accountCode가 여러 건 존재할 수 있으므로 accountName까지 함께 중복 여부를 판단한다.
+     * 그 외 코드는 accountCode만으로 판단한다.
+     */
+    private boolean isPotentialDuplicate(List<MeasurePotential> existing, String accountCode, String accountName) {
+        boolean isOthersKpisChild = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode()
+                .equals(accountCode);
+        return existing.stream().anyMatch(p -> {
+            if (!Objects.equals(p.getMeasureAccountCode(), accountCode)) {
+                return false;
+            }
+            if (isOthersKpisChild) {
+                return Objects.equals(p.getMeasureAccountName(), accountName);
+            }
+            return true;
+        });
     }
 
     private Map<Long, MeasurePotential> snapshotPotentialById(Long measureId) {

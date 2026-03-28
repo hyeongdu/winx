@@ -50,4 +50,7 @@ public class NodeMeasureListRequest {
 
     @Schema(description = "Department Code", example = "D001")
     private String departmentCode;
+
+    @Schema(description = "조회 연도", example = "2025")
+    private Integer year;
 }
