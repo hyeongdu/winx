@@ -87,6 +87,22 @@ public class MeasureAccountBusinessManagementQueryAdapter implements MeasureAcco
                 return false;
             }
         }
+        // 부모 Account 필터: 선택한 부모 본인 + 해당 부모의 직계 자식 조회
+        if (filter.getParentCode() != null && !filter.getParentCode().isBlank()) {
+            String parentCode = filter.getParentCode().trim();
+            boolean isParentSelf = parentCode.equals(item.getCode());
+            boolean isChildOfParent = parentCode.equals(item.getParentCode());
+            if (!isParentSelf && !isChildOfParent) {
+                return false;
+            }
+        }
+        // 자식 Account 필터: 해당 코드 1건만 조회
+        if (filter.getChildCode() != null && !filter.getChildCode().isBlank()) {
+            String childCode = filter.getChildCode().trim();
+            if (!childCode.equals(item.getCode())) {
+                return false;
+            }
+        }
         // 활성 여부 필터
         if (filter.getIsActive() != null) {
             return filter.getIsActive().equals(item.getIsActive());

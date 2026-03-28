@@ -24,6 +24,10 @@ public class BusinessManagementListFilter {
     private Long nodeBusinessId;
     /** 키워드 (한글명/영문명 검색, 옵션) */
     private String keyword;
+    /** 부모 Account 코드 (사업별 Measure Account 조회 시 옵션) */
+    private String parentCode;
+    /** 자식 Account 코드 (사업별 Measure Account 조회 시 옵션) */
+    private String childCode;
     /** 활성 여부 (true=활성, false=비활성, null=전체, 옵션) */
     private Boolean isActive;
 }

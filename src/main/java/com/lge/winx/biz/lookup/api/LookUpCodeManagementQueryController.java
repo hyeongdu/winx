@@ -149,11 +149,15 @@ public class LookUpCodeManagementQueryController {
     public BaseResDto<Page<MeasureAccountManagementResponse>> getMeasureAccountForManagementByBusiness(
             @Parameter(description = "사업 ID", required = true) @RequestParam Long nodeBusinessId,
             @Parameter(description = "키워드 (영문명/한글명 검색, 옵션)") @RequestParam(required = false) String keyword,
+            @Parameter(description = "부모 Account 코드 (선택 시 해당 부모의 직계 자식만 조회, 옵션)") @RequestParam(required = false) String parentCode,
+            @Parameter(description = "자식 Account 코드 (선택 시 해당 계정만 조회, 옵션)") @RequestParam(required = false) String childCode,
             @Parameter(description = "활성 여부 (true/false, 미입력 시 전체)") @RequestParam(required = false) Boolean isActive,
             @ParameterObject @PageableDefault(size = 20, sort = {"sortOrderParentChild", "isActive"}, direction = Sort.Direction.ASC) Pageable pageable) {
         BusinessManagementListFilter filter = BusinessManagementListFilter.builder()
                 .nodeBusinessId(nodeBusinessId)
                 .keyword(keyword)
+                .parentCode(parentCode)
+                .childCode(childCode)
                 .isActive(isActive)
                 .build();
         return BaseResDto.success(measureAccountBusinessManagementQueryUseCase.getMeasureAccountForManagementByBusiness(filter, pageable));
