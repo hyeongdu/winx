@@ -18,6 +18,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedItemDto;
 import com.lge.winx.biz.measure.massupload.application.apply.MassUploadApplyCellSupport;
+import com.lge.winx.biz.measure.massupload.application.apply.MassUploadGroupApplyTransactionExecutor;
 import com.lge.winx.biz.measure.massupload.application.apply.MassUploadMeasureGroupApplyCoordinator;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
@@ -94,6 +95,8 @@ public class MassUploadApplyService {
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
     /** Measure 그룹 단위: 등록/수정 → 레벨별 Measure·Task·Potential */
     private final MassUploadMeasureGroupApplyCoordinator massUploadMeasureGroupApplyCoordinator;
+    /** 그룹 1건을 독립 REQUIRES_NEW 트랜잭션으로 실행 — 한 그룹 실패가 다른 그룹을 롤백하지 않도록 격리 */
+    private final MassUploadGroupApplyTransactionExecutor massUploadGroupApplyTransactionExecutor;
     /** 노드 이동 이력 직접 저장 (measure_log 미적재, TmpIL01 동일 패턴) */
     private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
     /** 노드 이동 시 old/new initiative → moduleId 조회 */
@@ -201,15 +204,19 @@ public class MassUploadApplyService {
                                              Map<String, String> mappingCodeToTrackingId,
                                              Map<String, Long> groupKeyToNodeMeasureId) {
         String trackingIdFromValidation = resolveTrackingIdForKey(key, validationResult);
-
-        if (trackingIdFromValidation != null && !trackingIdFromValidation.isBlank()) {
-            // 기등록: 코디네이터가 선조회 레벨로 IL0/1/2 프로세서 선택 → 프로세서가 Measure UPDATE + (레벨에 따른) Task/Potential
-            massUploadMeasureGroupApplyCoordinator.applyExistingMeasureGroup(
-                    nodeBusinessId, key, trackingIdFromValidation, dto, updId, ctx, groupKeyToNodeMeasureId);
-        } else {
-            // 신규: 코디네이터가 CREATE → mappingCode→tracking 적재 → 재조회 후 레벨 프로세서에 Task/Potential만
-            massUploadMeasureGroupApplyCoordinator.applyNewMeasureGroup(
-                    nodeBusinessId, key, dto, updId, ctx, groupKeyToNodeMeasureId, mappingCodeToTrackingId);
+        try {
+            if (trackingIdFromValidation != null && !trackingIdFromValidation.isBlank()) {
+                // 기등록: 독립 트랜잭션(REQUIRES_NEW)으로 실행 — 실패해도 이 그룹만 롤백
+                massUploadGroupApplyTransactionExecutor.applyExistingGroup(
+                        nodeBusinessId, key, trackingIdFromValidation, dto, updId, ctx, groupKeyToNodeMeasureId);
+            } else {
+                // 신규: 독립 트랜잭션(REQUIRES_NEW)으로 실행 — 실패해도 이 그룹만 롤백
+                massUploadGroupApplyTransactionExecutor.applyNewGroup(
+                        nodeBusinessId, key, dto, updId, ctx, groupKeyToNodeMeasureId, mappingCodeToTrackingId);
+            }
+        } catch (Exception e) {
+            log.warn("[MassUpload] group apply failed, rolled back | key={} trackingId={} reason={}",
+                    key, trackingIdFromValidation, e.getMessage());
         }
     }
 
