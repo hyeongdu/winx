@@ -22,6 +22,14 @@ public class LegalEntityQueryAdapter implements LegalEntityQueryPort {
     }
 
     @Override
+    public Optional<LegalEntity> findByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return legalEntityJpaRepository.findById(code.trim());
+    }
+
+    @Override
     public Optional<LegalEntity> findTopByCodePrefix(String prefix) {
         if (prefix == null || prefix.isBlank()) {
             return Optional.empty();

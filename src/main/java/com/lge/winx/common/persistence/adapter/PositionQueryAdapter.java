@@ -22,6 +22,14 @@ public class PositionQueryAdapter implements PositionQueryPort {
     }
 
     @Override
+    public Optional<Position> findByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return positionJpaRepository.findById(code.trim());
+    }
+
+    @Override
     public Optional<Position> findTopByCodePrefix(String prefix) {
         if (prefix == null || prefix.isBlank()) {
             return Optional.empty();

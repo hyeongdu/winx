@@ -4,7 +4,9 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeBusinessRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -12,6 +14,16 @@ import org.springframework.stereotype.Repository;
 public class BusinessCardQueryAdapter implements BusinessCardQueryPort {
 
     private final NodeBusinessRepository nodeBusinessRepository;
+
+    @Override
+    public Optional<NodeBusiness> findBusinessById(Long businessId) {
+        return nodeBusinessRepository.findById(businessId);
+    }
+
+    @Override
+    public List<NodeBusiness> findAllBusinessesOrderByName() {
+        return nodeBusinessRepository.findAll(Sort.by(Sort.Direction.ASC, "name"));
+    }
 
     @Override
     public List<NodeBusiness> findActiveBusinessesOrderByName() {

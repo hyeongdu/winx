@@ -7,5 +7,7 @@ public interface DepartmentQueryPort {
 
     Optional<Department> findByName(String name);
 
+    Optional<Department> findByCode(String code);
+
     Optional<Department> findTopByCodePrefix(String prefix);
 }

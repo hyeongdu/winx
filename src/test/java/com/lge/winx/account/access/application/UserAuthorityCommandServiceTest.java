@@ -23,7 +23,6 @@ import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
-import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
@@ -33,7 +32,6 @@ import com.lge.winx.common.persistence.entity.IamUser;
 import com.lge.winx.common.persistence.entity.LGUser;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.entity.Position;
-import com.lge.winx.common.persistence.port.ComCodeQueryPort;
 import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
 import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
@@ -63,60 +61,39 @@ import org.springframework.web.multipart.MultipartFile;
 @ExtendWith(MockitoExtension.class)
 class UserAuthorityCommandServiceTest {
 
-    @Mock
-    private NodeTreeQueryPort nodeTreeQueryPort;
 
     @Mock
     private BusinessCardQueryPort businessCardQueryPort;
-
     @Mock
     private UserQueryPort userQueryPort;
-
     @Mock
     private UserCommandPort userCommandPort;
-
     @Mock
     private UserAuthorityQueryPort userAuthorityQueryPort;
-
     @Mock
     private UserAuthorityCommandPort userAuthorityCommandPort;
-
     @Mock
     private UserAuthorityExcelParser userAuthorityExcelParser;
-
     @Mock
     private IamUserQueryPort iamUserQueryPort;
-
     @Mock
     private IamOrganizationQueryPort iamOrganizationQueryPort;
-
     @Mock
     private LGUserCommandPort lgUserCommandPort;
-
-    @Mock
-    private ComCodeQueryPort comCodeQueryPort;
-
     @Mock
     private DepartmentQueryPort departmentQueryPort;
-
     @Mock
     private DepartmentCommandPort departmentCommandPort;
-
     @Mock
     private LegalEntityQueryPort legalEntityQueryPort;
-
     @Mock
     private LegalEntityCommandPort legalEntityCommandPort;
-
     @Mock
     private PositionQueryPort positionQueryPort;
-
     @Mock
     private PositionCommandPort positionCommandPort;
-
     @Mock
     private UserInformationCrudSystemLogUseCase userInformationCrudSystemLogUseCase;
-
     @Mock
     private UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
 
@@ -138,15 +115,13 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
-                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
@@ -195,16 +170,14 @@ class UserAuthorityCommandServiceTest {
         inactiveAuthority.setUseFlag("N");
         inactiveAuthority.setRemarks("old remark");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(inactiveAuthority));
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
-                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
@@ -246,7 +219,7 @@ class UserAuthorityCommandServiceTest {
         activeAuthority.setResponsibilityCode("B00105");
         activeAuthority.setUseFlag("Y");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(activeAuthority));
@@ -280,7 +253,7 @@ class UserAuthorityCommandServiceTest {
         Position position = createPosition("P000001", "Manager-old", "Manager-old-en");
         position.setSortOrder(9);
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("newuser")).thenReturn(Optional.empty());
         when(iamUserQueryPort.findLatestBySsoId("newuser")).thenReturn(Optional.of(iamUser));
         when(iamOrganizationQueryPort.findLatestByOrganizationId("123")).thenReturn(Optional.of(organization));
@@ -300,9 +273,9 @@ class UserAuthorityCommandServiceTest {
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("newuser", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D000001")).thenReturn(Optional.of(department));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE0001"))).thenReturn(List.of(legalEntity));
-        when(comCodeQueryPort.findActivePositions()).thenReturn(List.of(position));
+        when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(department));
+        when(legalEntityQueryPort.findByCode("LE0001")).thenReturn(Optional.of(legalEntity));
+        when(positionQueryPort.findByCode("P000001")).thenReturn(Optional.of(position));
 
         // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
@@ -350,7 +323,7 @@ class UserAuthorityCommandServiceTest {
         IamUser iamUser = createIamUser("fresh", "Fresh User", "EMP009", "456", "Senior Manager", "Senior Manager EN");
         IamOrganization organization = createIamOrganization("456", "Dept B", "Dept B ENG", "Legal B");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("fresh")).thenReturn(Optional.empty());
         when(iamUserQueryPort.findLatestBySsoId("fresh")).thenReturn(Optional.of(iamUser));
         when(iamOrganizationQueryPort.findLatestByOrganizationId("456")).thenReturn(Optional.of(organization));
@@ -373,11 +346,9 @@ class UserAuthorityCommandServiceTest {
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("fresh", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D000001")).thenReturn(Optional.of(createDepartment("D000001", "Dept B")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE0001")))
-                .thenReturn(List.of(createLegalEntity("LE0001", "Legal B")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P000001", "Senior Manager", "Senior Manager EN")));
+        when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(createDepartment("D000001", "Dept B")));
+        when(legalEntityQueryPort.findByCode("LE0001")).thenReturn(Optional.of(createLegalEntity("LE0001", "Legal B")));
+        when(positionQueryPort.findByCode("P000001")).thenReturn(Optional.of(createPosition("P000001", "Senior Manager", "Senior Manager EN")));
 
         // when
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
@@ -432,7 +403,7 @@ class UserAuthorityCommandServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.USER_INFORMATION_INVALID_EMAIL_FORMAT);
-        verify(nodeTreeQueryPort, never()).findBusinessById(any());
+        verify(businessCardQueryPort, never()).findBusinessById(any());
     }
 
     @Test
@@ -442,7 +413,7 @@ class UserAuthorityCommandServiceTest {
         mockCurrentUser();
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("user1@lge.com", "06", "remark");
-        when(nodeTreeQueryPort.findBusinessById(businessId))
+        when(businessCardQueryPort.findBusinessById(businessId))
                 .thenReturn(Optional.of(createBusiness(1L, "B001", "Business A")));
 
         // when
@@ -466,7 +437,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(new UserAuthority(), new UserAuthority()));
@@ -496,7 +467,7 @@ class UserAuthorityCommandServiceTest {
         LegalEntity legalEntity = createLegalEntity("LE0001", "Legal A");
         Position position = createPosition("P000001", "Manager", "Manager EN");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("newuser")).thenReturn(Optional.empty());
         when(iamUserQueryPort.findLatestBySsoId("newuser")).thenReturn(Optional.of(iamUser));
         when(iamOrganizationQueryPort.findLatestByOrganizationId("NOT_NUMBER")).thenReturn(Optional.of(organization));
@@ -526,26 +497,24 @@ class UserAuthorityCommandServiceTest {
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         List<UserAuthorityExcelUploadRow> rows = List.of(
-                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark"),
-                new UserAuthorityExcelUploadRow(3, "Business A", "user2@lge.com", "04", "remark2")
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "PMO", "remark"),
+                new UserAuthorityExcelUploadRow(3, "Business A", "user2@lge.com", "Module Leader", "remark2")
         );
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user1 = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
         User user2 = createUser(102L, "user2", "User Two", "user2@lge.com", "D001", "LE001", "P001");
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(business));
-        when(nodeTreeQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findAllBusinessesOrderByName()).thenReturn(List.of(business));
+        when(businessCardQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user1));
         when(userQueryPort.findByUserCode("user2")).thenReturn(Optional.of(user2));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user2", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
-                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         UserAuthorityExcelUploadResponse response = userAuthorityCommandService.uploadAdminUserAuthoritiesExcel(file);
@@ -566,7 +535,7 @@ class UserAuthorityCommandServiceTest {
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         List<UserAuthorityExcelUploadRow> rows = List.of(
-                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark")
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "PMO", "remark")
         );
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
@@ -577,8 +546,8 @@ class UserAuthorityCommandServiceTest {
         activeAuthority.setUseFlag("Y");
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(businessCardQueryPort.findActiveBusinessesOrderByName()).thenReturn(List.of(business));
-        when(nodeTreeQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findAllBusinessesOrderByName()).thenReturn(List.of(business));
+        when(businessCardQueryPort.findBusinessById(1L)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(activeAuthority));
@@ -615,16 +584,14 @@ class UserAuthorityCommandServiceTest {
         authority.setResponsibilityOptionCode("B001");
         authority.setResponsibilityCode("B00105");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(authority));
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
-                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         UserAuthorityDetailDto result = userAuthorityCommandService.updateUserAuthority(businessId, userId, command);
@@ -661,15 +628,15 @@ class UserAuthorityCommandServiceTest {
         authority.setSystemCode("WINX");
         authority.setUserCode("user1");
         authority.setResponsibilityOptionCode("B001");
+        authority.setResponsibilityCode("B00105");
         authority.setUseFlag("Y");
 
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(authority));
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         userAuthorityCommandService.deleteUserAuthority(businessId, userId);
@@ -694,11 +661,11 @@ class UserAuthorityCommandServiceTest {
         mockCurrentUser();
         MultipartFile file = org.mockito.Mockito.mock(MultipartFile.class);
         List<UserAuthorityExcelUploadRow> rows = List.of(
-                new UserAuthorityExcelUploadRow(2, "Unknown Business", "user1@lge.com", "05", "remark")
+                new UserAuthorityExcelUploadRow(2, "Unknown Business", "user1@lge.com", "PMO", "remark")
         );
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(businessCardQueryPort.findActiveBusinessesOrderByName())
+        when(businessCardQueryPort.findAllBusinessesOrderByName())
                 .thenReturn(List.of(createBusiness(1L, "B001", "Business A")));
 
         // when
@@ -725,19 +692,17 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
         List<UserAuthorityExcelUploadRow> rows = List.of(
-                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "05", "remark")
+                new UserAuthorityExcelUploadRow(2, "Business A", "user1@lge.com", "PMO", "remark")
         );
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(comCodeQueryPort.findDepartmentByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
-        when(comCodeQueryPort.findLegalEntitiesByCodes(List.of("LE001")))
-                .thenReturn(List.of(createLegalEntity("LE001", "Legal A")));
-        when(comCodeQueryPort.findActivePositions())
-                .thenReturn(List.of(createPosition("P001", "Manager", "Manager")));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         UserAuthorityExcelUploadResponse response =
@@ -761,11 +726,11 @@ class UserAuthorityCommandServiceTest {
         Long businessId = 1L;
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         List<UserAuthorityExcelUploadRow> rows = List.of(
-                new UserAuthorityExcelUploadRow(2, "Business B", "user1@lge.com", "05", "remark")
+                new UserAuthorityExcelUploadRow(2, "Business B", "user1@lge.com", "PMO", "remark")
         );
 
         when(userAuthorityExcelParser.parse(any())).thenReturn(rows);
-        when(nodeTreeQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
 
         // when
         UserAuthorityExcelUploadResponse response =
