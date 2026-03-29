@@ -35,6 +35,7 @@ import org.springframework.util.StringUtils;
 public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort {
 
     private static final List<String> USER_INFORMATION_ROLE_CODES = List.of("01", "02", "03", "04", "05");
+    private static final String SYSTEM_ADMIN_OPTION_CODE = "S0000";
 
     private final JPAQueryFactory queryFactory;
 
@@ -72,9 +73,10 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         user.name))
                 .from(userAuthority)
                 .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
+                .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))
-                .where(nodeBusiness.id.eq(businessId))
+                .where(nodeBusiness.id.eq(businessId)
+                        .or(userAuthority.responsibilityOptionCode.eq(SYSTEM_ADMIN_OPTION_CODE)))
                 .orderBy(user.name.asc(), user.id.asc())
                 .fetch();
     }
