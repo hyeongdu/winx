@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.measurelog.persistence.repository;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLog;
+import com.lge.winx.common.enums.ComMeasureLogTargetCode;
+import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureApprovalHistory.measureApprovalHistory;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureLog.measureLog;
 
 import com.querydsl.core.types.Order;
@@ -87,9 +89,22 @@ public class MeasureLogQueryRepositoryImpl implements MeasureLogQueryRepository 
     }
 
     private BooleanExpression keywordContains(String keyword) {
-        // Keyword checking logic will be enhanced later, applying simply to regId for
-        // now
-        return keyword != null && !keyword.isEmpty() ? measureLog.regId.containsIgnoreCase(keyword) : null;
+        if (keyword == null || keyword.isEmpty()) {
+            return null;
+        }
+        // comment는 MeasureApprovalHistory에만 존재하므로 APPROVAL 타입만 조회
+        List<Long> matchedRefIds = queryFactory
+                .select(measureApprovalHistory.id)
+                .from(measureApprovalHistory)
+                .where(measureApprovalHistory.comment.contains(keyword))
+                .fetch();
+
+        if (matchedRefIds.isEmpty()) {
+            return com.querydsl.core.types.dsl.Expressions.FALSE;
+        }
+
+        return measureLog.measureLogTargetCode.eq(ComMeasureLogTargetCode.APPROVAL.getCode())
+                .and(measureLog.refHistoryId.in(matchedRefIds));
     }
 
     private OrderSpecifier<?>[] getOrderSpecifier(Sort sort) {

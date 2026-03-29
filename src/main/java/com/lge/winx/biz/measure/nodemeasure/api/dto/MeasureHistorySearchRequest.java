@@ -29,6 +29,6 @@ public class MeasureHistorySearchRequest {
     @Schema(description = "유형2 코드 (등록, 수정, 상태변경 등)", example = "UPDATE_STATUS")
     private String measureLogTypeCode;
 
-    @Schema(description = "검색어 (사용자 노번/이름 또는 코멘트 내용)", example = "홍길동")
+    @Schema(description = "검색어 (Approval 코멘트 내용 검색)", example = "승인 요청")
     private String keyword;
 }
