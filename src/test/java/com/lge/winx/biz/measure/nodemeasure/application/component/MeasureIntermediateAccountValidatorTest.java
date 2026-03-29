@@ -46,6 +46,30 @@ class MeasureIntermediateAccountValidatorTest {
     }
 
     @Test
+    @DisplayName("OH Measure 헤더: NOT_APPLICABLE_CHILD(AC0007)는 lookup 목록과 무관하게 허용")
+    void validateMeasureOhAccountCode_notApplicableChild_ok() {
+        String c = MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode();
+        validator.validateMeasureOhAccountCode(10L, c);
+    }
+
+    @Test
+    @DisplayName("OH Measure 헤더: NOT_APPLICABLE(AC0001)도 lookup 목록과 무관하게 허용")
+    void validateMeasureOhAccountCode_notApplicableParent_ok() {
+        String c = MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode();
+        validator.validateMeasureOhAccountCode(10L, c);
+    }
+
+    @Test
+    @DisplayName("OH Measure 헤더: OTHERS_KPIS 부모(AC0000)는 거부")
+    void validateMeasureOhAccountCode_othersKpisParent_throws() {
+        assertThatThrownBy(() -> validator.validateMeasureOhAccountCode(
+                        1L, MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode()))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+    }
+
+    @Test
     @DisplayName("Potential Plan: AC0052 외 동일 코드 두 줄이면 DUPLICATE")
     void assertNoDuplicatePotentialPlanAccounts_duplicateCode_throws() {
         assertThatThrownBy(() -> validator.assertNoDuplicatePotentialPlanAccounts(List.of(
@@ -173,7 +197,7 @@ class MeasureIntermediateAccountValidatorTest {
     }
 
     @Test
-    @DisplayName("NOT_APPLICABLE 코드는 사용할 수 없다")
+    @DisplayName("Potential/실행용 validate: NOT_APPLICABLE 코드는 사용할 수 없다")
     void validate_notApplicable_throws() {
         assertThatThrownBy(() -> validator.validate(
                         1L, List.of(MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode())))
@@ -183,7 +207,7 @@ class MeasureIntermediateAccountValidatorTest {
     }
 
     @Test
-    @DisplayName("NOT_APPLICABLE_CHILD 코드는 사용할 수 없다")
+    @DisplayName("Potential/실행용 validate: NOT_APPLICABLE_CHILD 코드는 사용할 수 없다")
     void validate_notApplicableChild_throws() {
         assertThatThrownBy(() -> validator.validate(
                         1L, List.of(MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode())))
@@ -193,7 +217,7 @@ class MeasureIntermediateAccountValidatorTest {
     }
 
     @Test
-    @DisplayName("OTHERS_KPIS(AC0000) 부모 코드는 사용할 수 없다")
+    @DisplayName("Potential/실행용 validate: OTHERS_KPIS(AC0000) 부모 코드는 사용할 수 없다")
     void validate_othersKpisParent_throws() {
         assertThatThrownBy(() -> validator.validate(
                         1L, List.of(MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode())))

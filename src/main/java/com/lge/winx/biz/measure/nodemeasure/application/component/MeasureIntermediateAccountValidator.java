@@ -20,9 +20,10 @@ import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Measure 계정 코드가 {@code measure_account.level = 2}(중계정)인 활성 계정인지 검증한다.
- * <p>lookup 상 {@code level = 1}(대계정·부모)은 모두 불가. Not Applicable 부모·자식·기타(KPIs) 부모 등
- * 시스템에서 막는 코드는 별도 금지 목록으로 먼저 거절한다. AC0052(기타 KPI 자식)는 행 단위 이름을 쓰므로 레벨 검증 생략.
+ * Measure OH 헤더({@link #validateMeasureOhAccountCode})와 Potential/실행({@link #validate})을 구분한다.
+ * <p>OH Measure의 {@code measureAccountCode}는 Not Applicable(AC0001/AC0007)을 시스템 코드로 항상 허용(lookup·사업별 목록과 무관).
+ * Potential Plan·실행 Potential 쪽 코드에는 Not Applicable·기타(KPIs) 부모 등 금지 목록을 적용한다.
+ * 일반 중계정은 lookup 상 {@code level = 2}만 허용. AC0052(기타 KPI 자식)는 행 단위 이름을 쓰므로 레벨 검증 생략.
  * IL1 임시저장 Potential Plan: 일반 중계정은 동일 코드 중복 불가, AC0052(기타 KPI 자식)는 동일 코드·이름 조합 중복 불가(이름은 trim 후 비교, 빈 이름끼리도 중복).
  * 실행 Potential 저장: {@link #validate}는 코드 목록만 검사한다. 동일 연도에 같은 계정(일반은 코드만, AC0052는 코드+이름)이 두 줄 오면 안 되며
  * {@link #assertNoDuplicatePotentialExecutionRowsPerYear(List)}로 검사한다(연도가 다르면 같은 코드 여러 줄 허용).</p>
@@ -36,22 +37,49 @@ public class MeasureIntermediateAccountValidator {
     private static final String OTHERS_KPIS_CHILD_CODE =
             MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
 
+    private static final String NOT_APPLICABLE_CODE =
+            MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode();
+    private static final String NOT_APPLICABLE_CHILD_CODE =
+            MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode();
+
     /**
-     * level=2여도 Potential/Plan에 쓰면 안 되는 코드(시스템 정책). 그 외 부모(level=1)는 lookup 레벨 검증으로 걸러진다.
+     * Potential Plan·실행 Potential에 쓰면 안 되는 코드. (OH Measure 헤더는 {@link #validateMeasureOhAccountCode}에서 별도 처리)
      */
-    private static final Set<String> FORBIDDEN_ACCOUNT_CODES = Set.of(
-            MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
-            MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode(),
+    private static final Set<String> FORBIDDEN_FOR_POTENTIAL = Set.of(
+            NOT_APPLICABLE_CODE,
+            NOT_APPLICABLE_CHILD_CODE,
             MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode());
 
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     /**
-     * 중계정·금지 코드·lookup 레벨 검증. 실행 Potential 요청에서는 연도별로 같은 코드가 여러 줄일 수 있으므로
-     * “요청 전체에서 코드 중복”은 검사하지 않는다(연도+계정 단위 중복은 {@link #assertNoDuplicatePotentialExecutionRowsPerYear}).
+     * OH Measure 헤더 {@code measureAccountCode}: Not Applicable 부모·자식(AC0001/AC0007)은 lookup 목록에 없어도 허용.
+     * 기타(KPIs) 부모(AC0000)는 OH 헤더에도 사용하지 않음. 그 외는 중계정(level 2)만 허용.
+     */
+    public void validateMeasureOhAccountCode(Long nodeBusinessId, String measureAccountCode) {
+        if (!StringUtils.hasText(measureAccountCode)) {
+            return;
+        }
+        String code = measureAccountCode.trim();
+        if (MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode().equals(code)) {
+            throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID,
+                    "measureAccountCode: " + code);
+        }
+        if (NOT_APPLICABLE_CODE.equals(code) || NOT_APPLICABLE_CHILD_CODE.equals(code)) {
+            return;
+        }
+        if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
+            return;
+        }
+        assertEachIsActiveIntermediate(nodeBusinessId, Set.of(code));
+    }
+
+    /**
+     * Potential Plan·실행 Potential용: 금지 코드·중계정(level 2) 검증. 실행 요청은 연도별 동일 코드 여러 줄 가능
+     * (연도+계정 중복은 {@link #assertNoDuplicatePotentialExecutionRowsPerYear}).
      *
      * @param nodeBusinessId 노드 사업 ID (lookup Fallback에 사용, null 허용)
-     * @param accountCodes 검증할 계정 코드 나열 (null·빈 문자열 무시, AC0052는 레벨 검증 생략)
+     * @param accountCodes Potential/실행 쪽 계정 코드만 (Measure 헤더 제외)
      */
     public void validate(Long nodeBusinessId, Iterable<String> accountCodes) {
         if (accountCodes == null) {
@@ -63,7 +91,7 @@ public class MeasureIntermediateAccountValidator {
                 continue;
             }
             String code = raw.trim();
-            if (FORBIDDEN_ACCOUNT_CODES.contains(code)) {
+            if (FORBIDDEN_FOR_POTENTIAL.contains(code)) {
                 throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID,
                         "measureAccountCode: " + code);
             }
