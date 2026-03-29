@@ -231,7 +231,7 @@ class PotentialExecutionSaveServiceTest {
         }
 
         @Test
-        @DisplayName("요청에 모든 기존 Potential이 포함되면 soft-delete는 발생하지 않고 recordHistory는 1회 호출된다")
+        @DisplayName("요청에 모든 기존 Potential이 포함되면 soft-delete는 발생하지 않고 데이터 변경이 없으면 recordHistory는 호출되지 않는다")
         void savePotentials_allPotentialsIncluded_noDeactivation() {
                 Long nodeMeasureId = 1L;
 
@@ -276,8 +276,8 @@ class PotentialExecutionSaveServiceTest {
                 potentialExecutionSaveService.savePotentials(request);
 
                 verify(measurePotentialQueryPort, never()).save(any());
-                verify(potentialHistoryRecorder, times(1)).recordHistory(
-                                any(PotentialUpdateSnapshotResult.class), eq("user1"), eq(mockNow));
+                verify(potentialHistoryRecorder, never()).recordHistory(
+                                any(PotentialUpdateSnapshotResult.class), any(), any());
         }
 
         @Test

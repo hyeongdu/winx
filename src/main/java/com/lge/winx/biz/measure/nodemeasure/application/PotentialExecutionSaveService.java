@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * IL2 이상 노드 측정에 대해 Potential 실행(금액) 저장을 처리한다.
  * 요청 항목은 id 유무로 신규/갱신을 나누고, 요청에 없는 기존 활성 Potential은 soft-delete 한다.
- * 반영 전·후 스냅샷으로 {@link NodeMeasurePotentialHistoryRecorder}에 이력을 남긴다.
+ * 반영 전·후 스냅샷으로 {@link NodeMeasurePotentialHistoryRecorder}에 이력을 남긴다
+ * (스냅샷 간 실질 변경이 없으면 이력을 남기지 않는다).
  */
 @Slf4j
 @Service
@@ -56,7 +58,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
         /**
          * 통화 반영 → 계정 코드 검증 → 변경 전 스냅샷 → 항목별 insert/update → 미포함 분 soft-delete
-         * → 변경 후 스냅샷 → Potential 히스토리 기록.
+         * → 변경 후 스냅샷 → 스냅샷에 차이가 있을 때만 Potential 히스토리 기록.
          */
         @Override
         public void savePotentials(SavePotentialExecutionRequest request) {
@@ -95,6 +97,15 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
                 Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
                 Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
+
+                log.info(
+                                "[measure-capture] POTENTIAL BEFORE source=executionSave measureId={} requesterId={} dbActiveCount={} snapshotPotentialCount={} potentialIds={} detailRowCount={}",
+                                nodeMeasureId,
+                                userId,
+                                activeBefore.size(),
+                                oldPotentialById.size(),
+                                sortedLongIds(oldPotentialById.keySet().stream()),
+                                detailRowCount(oldDetailsByPotentialId));
 
                 Map<Long, MeasurePotential> potentialMap = activeBefore.stream()
                                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
@@ -138,7 +149,28 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 .newDetailsByPotentialId(newDetailsByPotentialId)
                                 .build();
 
+                log.info(
+                                "[measure-capture] POTENTIAL AFTER source=executionSave measureId={} requesterId={} dbActiveCount={} snapshotPotentialCount={} potentialIds={} detailRowCount={} hasSnapshotDiff={}",
+                                nodeMeasureId,
+                                userId,
+                                activeAfter.size(),
+                                newPotentialById.size(),
+                                sortedLongIds(newPotentialById.keySet().stream()),
+                                detailRowCount(newDetailsByPotentialId),
+                                snapshots.hasPotentialOrDetailChanges());
+
                 potentialHistoryRecorder.recordHistory(snapshots, userId, now);
+        }
+
+        private static int detailRowCount(Map<Long, List<MeasurePotentialDetail>> byPotentialId) {
+                if (byPotentialId == null || byPotentialId.isEmpty()) {
+                        return 0;
+                }
+                return byPotentialId.values().stream().mapToInt(list -> list != null ? list.size() : 0).sum();
+        }
+
+        private static String sortedLongIds(Stream<Long> ids) {
+                return ids.filter(Objects::nonNull).sorted().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
         }
 
         private static final String OTHERS_KPIS_CHILD_CODE = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();

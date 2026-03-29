@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -91,6 +92,36 @@ class TaskExecutionSaveServiceTest {
             // recorder 1회 호출 확인
             verify(taskHistoryRecorder).recordHistory(
                     any(TaskUpdateSnapshotResult.class), eq(measure), eq("test-user"), any());
+        }
+    }
+
+    @Test
+    @DisplayName("저장 값이 기존과 같으면 task 히스토리 recorder를 호출하지 않는다")
+    void saveTasks_noEffectiveChange_skipsRecordHistory() {
+        try (MockedStatic<ContextInfoUtil> ctx = Mockito.mockStatic(ContextInfoUtil.class)) {
+            ctx.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("test-user");
+
+            Long nodeMeasureId = 1L;
+            MeasureTask live = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), 0, null,
+                    LocalDate.of(2025, 3, 31));
+            MeasureTask afterRow = createTask(101L, 1, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), 0, null,
+                    LocalDate.of(2025, 3, 31));
+
+            SaveTaskExecutionItemRequest item = createItemRequest(101L, "Action A", "01",
+                    LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null);
+            SaveTaskExecutionRequest request = createRequest(nodeMeasureId, List.of(item));
+
+            NodeMeasure measure = buildMeasure(nodeMeasureId, MeasureLevelCode.IL2, ComMeasureStatusCode.START);
+            given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(measure));
+            given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                    .willReturn(List.of(live))
+                    .willReturn(List.of(afterRow));
+
+            taskExecutionSaveService.saveTasks(request);
+
+            verify(taskHistoryRecorder, never()).recordHistory(any(), any(), any(), any());
         }
     }
 

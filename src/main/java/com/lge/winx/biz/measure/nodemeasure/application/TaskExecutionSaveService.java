@@ -22,18 +22,22 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Task 실행 저장 후 before/after 스냅샷으로 이력을 남긴다.
+ * 스냅샷 간 실질 변경이 없으면 {@link NodeMeasureTaskHistoryRecorder}는 기록하지 않는다.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -69,11 +73,19 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
-        // before 스냅샷: 업데이트 전 전체 활성 task 상태 캡처
+        // before 스냅샷: 업데이트 전 전체 활성 task 상태 캡처 (엔티티 참조 공유 방지)
         List<MeasureTask> activeBefore = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(activeBefore);
+        Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeBefore);
         Map<Long, MeasureTask> taskMap = activeBefore.stream()
                 .collect(Collectors.toMap(MeasureTask::getId, t -> t));
+
+        log.info(
+                "[measure-capture] TASK BEFORE source=executionSave measureId={} requesterId={} dbActiveCount={} snapshotMapSize={} trackingIds={}",
+                nodeMeasureId,
+                userId,
+                activeBefore.size(),
+                oldByTrackingId.size(),
+                sortedTrackingKeyString(oldByTrackingId.keySet().stream()));
 
         Role role = userBusinessRoleResolver.findRole(Long.parseLong(userId), measure.getNodeBusinessId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
@@ -126,8 +138,8 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 });
 
         // after 스냅샷: 업데이트 후 전체 활성 task 상태 캡처 (soft-delete된 task 제외)
-        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
-                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
+        List<MeasureTask> activeAfter = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeAfter);
 
         TaskUpdateSnapshotResult snapshots = TaskUpdateSnapshotResult.builder()
                 .measureId(nodeMeasureId)
@@ -135,7 +147,20 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 .newTaskByTrackingId(newByTrackingId)
                 .build();
 
+        log.info(
+                "[measure-capture] TASK AFTER source=executionSave measureId={} requesterId={} dbActiveCount={} snapshotMapSize={} trackingIds={} hasSnapshotDiff={}",
+                nodeMeasureId,
+                userId,
+                activeAfter.size(),
+                newByTrackingId.size(),
+                sortedTrackingKeyString(newByTrackingId.keySet().stream()),
+                snapshots.hasTaskChanges());
+
         taskHistoryRecorder.recordHistory(snapshots, measure, userId, now);
+    }
+
+    private static String sortedTrackingKeyString(Stream<Integer> keys) {
+        return keys.filter(Objects::nonNull).sorted().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
     }
 
     private void processTaskExecution(
@@ -174,16 +199,6 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         task.setRegId(userId);
         task.setRegDtm(now);
         return task;
-    }
-
-    private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
-        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
-        for (MeasureTask t : tasks) {
-            if (t.getTrackingId() != null) {
-                map.put(t.getTrackingId(), t);
-            }
-        }
-        return map;
     }
 
     /** act/fc 종료일과 plan 종료일 사이의 일수 차이 계산. planEndDate 또는 날짜가 없으면 null. */

@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHi
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.measurelog.application.component.MeasurePotentialHistoryVersionResolver;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
 import com.lge.winx.shared.AppClock;
@@ -24,8 +25,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 01→02 PLAN 승인 완료 시 potential plan → potential → potential_history (version 0),
- * plan_detail → potential_detail → potential_detail_history (version 0). measure edit 등에서 재사용.
+ * 01→02 PLAN 승인 완료 시 potential plan → implementation potential/detail 반영 및 초기 이력 적재.
+ * <p><b>실행 저장({@code NodeMeasurePotentialHistoryRecorder})과 달리</b> potential당
+ * {@link MeasurePotentialHistory} 헤더는 <b>1건</b>이고, 같은 {@code measure_potential_history_id}에
+ * detail 이력을 여러 건 붙인다. (실행 쪽은 detail마다 헤더 1건씩 쌓는 전량 캡처 패턴.)</p>
  */
 @Slf4j
 @Service
@@ -34,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PotentialImplementationDataFromPlanService implements PotentialImplementationDataFromPlanUseCase {
 
     private final MeasurePotentialHistoryVersionResolver measurePotentialHistoryVersionResolver;
+    private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasurePotentialCommandPort measurePotentialCommandPort;
@@ -46,18 +50,29 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         String regId = ContextInfoUtil.getContextUser().id();
         LocalDateTime now = AppClock.nowDateTime();
         List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        int implBeforeCount = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId).size();
+        log.info(
+                "[measure-capture] POTENTIAL BEFORE source=planToImpl measureId={} requesterId={} activePlanRowCount={} existingImplementationPotentialCount={}",
+                nodeMeasureId,
+                regId,
+                plans.size(),
+                implBeforeCount);
+
         int planCopyVersion = measurePotentialHistoryVersionResolver.nextVersionForMeasure(nodeMeasureId);
+        int potentialHeadersWritten = 0;
+        int detailHistoryRowsWritten = 0;
 
         for (MeasurePotentialPlan plan : plans) {
             // 1. plan → potential 저장
             MeasurePotential potential = toPotential(plan, regId, now);
             potential = measurePotentialCommandPort.save(potential);
 
-            // 2. potential → potential_history (version 0) 저장
+            // 2. potential당 history 헤더 1건 (같은 버전 공유)
             MeasurePotentialHistory history = toPotentialHistory(potential, regId, now, planCopyVersion);
             MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
+            potentialHeadersWritten++;
 
-            // 3. plan_detail → detail → detail_history (version 0) 저장 (해당 potential 기준)
+            // 3. plan_detail → detail → detail_history (동일 measure_potential_history_id)
             List<MeasurePotentialPlanDetail> planDetails = measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanId(plan.getId());
             for (MeasurePotentialPlanDetail planDetail : planDetails) {
                 MeasurePotentialDetail detail = toPotentialDetail(planDetail, potential.getId(), regId, now);
@@ -66,8 +81,23 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
                 MeasurePotentialDetailHistory detailHistory =
                         toPotentialDetailHistory(detail, savedHistory.getId(), regId, now);
                 measurePotentialDetailHistoryCommandPort.save(detailHistory);
+                detailHistoryRowsWritten++;
             }
         }
+
+        int implAfterCount = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId).size();
+        log.info(
+                "[measure-capture] POTENTIAL AFTER source=planToImpl measureId={} requesterId={} dbActiveImplementationPotentialCount={} hasSnapshotDiff=n/a(planToImplDirectWrite)",
+                nodeMeasureId,
+                regId,
+                implAfterCount);
+        log.info(
+                "[measure-capture] POTENTIAL HISTORY WRITE source=planToImpl measureId={} requesterId={} sharedHistoryVersion={} potentialHeadersWritten={} detailHistoryRowsWritten={} pattern=oneHeaderPerPotential",
+                nodeMeasureId,
+                regId,
+                planCopyVersion,
+                potentialHeadersWritten,
+                detailHistoryRowsWritten);
     }
 
     private static MeasurePotential toPotential(MeasurePotentialPlan plan, String regId, LocalDateTime now) {

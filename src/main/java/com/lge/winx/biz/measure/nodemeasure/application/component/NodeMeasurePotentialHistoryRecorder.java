@@ -13,8 +13,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NodeMeasurePotentialHistoryRecorder {
@@ -24,12 +26,39 @@ public class NodeMeasurePotentialHistoryRecorder {
 
     public void recordHistory(PotentialUpdateSnapshotResult snapshots, String requesterId, LocalDateTime now) {
         if (snapshots == null || snapshots.getMeasureId() == null) {
+            log.info("[measure-capture] POTENTIAL HISTORY SKIP reason=snapshotOrMeasureIdNull");
             return;
         }
         Long measureId = snapshots.getMeasureId();
+        Map<Long, MeasurePotential> oldPot = snapshots.getOldPotentialById();
+        Map<Long, MeasurePotential> newPot = snapshots.getNewPotentialById();
+        int oldN = oldPot != null ? oldPot.size() : 0;
+        int newN = newPot != null ? newPot.size() : 0;
+        boolean hasDiff = snapshots.hasPotentialOrDetailChanges();
+        log.info(
+                "[measure-capture] POTENTIAL HISTORY measureId={} requesterId={} hasSnapshotDiff={} beforePotentialCount={} afterPotentialCount={}",
+                measureId,
+                requesterId,
+                hasDiff,
+                oldN,
+                newN);
+        if (!hasDiff) {
+            log.info(
+                    "[measure-capture] POTENTIAL HISTORY SKIP reason=noSnapshotDiff measureId={} requesterId={}",
+                    measureId,
+                    requesterId);
+            return;
+        }
         NodeMeasure measure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + measureId));
         int historyVersion = potentialHistoryRecorder.openVersion(measureId);
+        int detailCaptureRows = 0;
+        log.info(
+                "[measure-capture] POTENTIAL HISTORY WRITE start measureId={} requesterId={} version={} afterPotentialKeyCount={}",
+                measureId,
+                requesterId,
+                historyVersion,
+                newN);
 
         for (Map.Entry<Long, MeasurePotential> e : snapshots.getNewPotentialById().entrySet()) {
             Long potentialId = e.getKey();
@@ -57,8 +86,15 @@ public class NodeMeasurePotentialHistoryRecorder {
                         now,
                         isNew,
                         isPotentialNew);
+                detailCaptureRows++;
             }
         }
+        log.info(
+                "[measure-capture] POTENTIAL HISTORY WRITE done measureId={} requesterId={} version={} detailHistoryRowsWritten={}",
+                measureId,
+                requesterId,
+                historyVersion,
+                detailCaptureRows);
     }
 
     private Map<Long, MeasurePotentialDetail> toDetailMap(List<MeasurePotentialDetail> details) {

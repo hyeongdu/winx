@@ -11,7 +11,8 @@ import lombok.Getter;
  * MeasureTaskHistory 엔티티 생성을 위한 Command DTO.
  * TaskExecutionSaveService → MeasureTaskHistoryMapper 간 전달 객체.
  *
- * isChanged* 플래그는 task 업데이트 이전 원본 값과 요청 값을 비교하여 계산.
+ * <p>컬럼별 is_changed_* 와 별개로, master {@code isChanged}는 추적 필드(action·상태·일자·diff_end_day·remarks 등)
+ * 중 하나라도 바뀌면 true이다.</p>
  */
 @Getter
 @Builder
@@ -68,6 +69,9 @@ public class MeasureTaskHistoryCreateCommand {
         boolean changedPlanStartDate = !Objects.equals(originalTask.getPlanStartDate(), request.getPlanStartDate());
         boolean changedPlanEndDate = !Objects.equals(originalTask.getPlanEndDate(), request.getPlanEndDate());
 
+        boolean masterChanged = changedAction || changedTaskStatusCode || changedStartDate || changedEndDate
+                || changedDiffEndDay || changedRemarks || changedPlanStartDate || changedPlanEndDate;
+
         return MeasureTaskHistoryCreateCommand.builder()
                 .measureTaskId(originalTask.getId())
                 .nodeMeasureId(originalTask.getNodeMeasureId())
@@ -82,8 +86,7 @@ public class MeasureTaskHistoryCreateCommand {
                 .diffEndDay(diffEndDay != null ? diffEndDay : originalTask.getDiffEndDay()) // PlanDate 업데이트 시엔 기존 값 유지할
                                                                                             // 수 있게
                 .remarks(request.getRemarks())
-                .isChanged(changedAction || changedTaskStatusCode || changedStartDate || changedEndDate
-                        || changedDiffEndDay || changedRemarks || changedPlanStartDate || changedPlanEndDate)
+                .isChanged(masterChanged)
                 .isChangedAction(changedAction)
                 .isChangedTaskStatusCode(changedTaskStatusCode)
                 .isChangedStartDate(changedStartDate)

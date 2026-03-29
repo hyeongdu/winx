@@ -69,7 +69,8 @@ public class MeasureLevelUpRequestService implements MeasureLevelUpRequestUseCas
     /**
      * 01→02 PLAN 승인 완료 시 measure에 IMPLEMENTATION 데이터 입력 요청.
      * 1,2. potential plan → potential → potential_history (v0), plan_detail → detail → detail_history (v0) — measure edit 등에서 재사용
-     * 3. task_plan → task → task_history (v0) — measure edit 등에서 재사용
+     * 3. task_plan → measure_task 적재 후 {@link com.lge.winx.biz.measure.task.application.TaskImplementationDataFromPlanService}가
+     *    before/after 스냅샷으로 {@code NodeMeasureTaskHistoryRecorder}에 일괄 이력(버전·measure_log 포함) 반영
      * 4. node_measure → node_measure_history (v0) — measure edit 등에서 재사용
      */
     private void requestImplementationDataInput(Long nodeMeasureId) {

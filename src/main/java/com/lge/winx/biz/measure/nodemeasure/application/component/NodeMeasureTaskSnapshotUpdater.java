@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application.component;
 
+import com.lge.winx.biz.measure.nodemeasure.application.MeasureTaskSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
@@ -8,18 +9,22 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import com.lge.winx.common.enums.ComTaskStatusCode;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * 플랜에서 넘어온 Task 계획일 변경을 반영하고, 히스토리용 이전/이후 스냅샷을 만들기 위한 상태를 수집한다.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NodeMeasureTaskSnapshotUpdater {
@@ -41,18 +46,38 @@ public class NodeMeasureTaskSnapshotUpdater {
                     .build();
         }
 
-        Map<Integer, MeasureTask> oldTaskByTrackingId = toTrackingIdMap(
-                measureTaskQueryPort.findActiveByNodeMeasureId(measureId));
+        List<MeasureTask> activeBefore = measureTaskQueryPort.findActiveByNodeMeasureId(measureId);
+        Map<Integer, MeasureTask> oldTaskByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeBefore);
+        log.info(
+                "[measure-capture] TASK BEFORE source=planDateUpdate measureId={} requesterId={} dbActiveCount={} snapshotMapSize={} trackingIds={}",
+                measureId,
+                userId,
+                activeBefore.size(),
+                oldTaskByTrackingId.size(),
+                sortedTrackingKeyString(oldTaskByTrackingId.keySet().stream()));
         for (TaskPlanDateChangeDto change : changes.values()) {
             applyTaskChange(measureId, change, userId, now);
         }
-        Map<Integer, MeasureTask> newTaskByTrackingId = toTrackingIdMap(
-                measureTaskQueryPort.findActiveByNodeMeasureId(measureId));
-        return TaskUpdateSnapshotResult.builder()
+        List<MeasureTask> activeAfter = measureTaskQueryPort.findActiveByNodeMeasureId(measureId);
+        Map<Integer, MeasureTask> newTaskByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeAfter);
+        TaskUpdateSnapshotResult result = TaskUpdateSnapshotResult.builder()
                 .measureId(measureId)
                 .oldTaskByTrackingId(oldTaskByTrackingId)
                 .newTaskByTrackingId(newTaskByTrackingId)
                 .build();
+        log.info(
+                "[measure-capture] TASK AFTER source=planDateUpdate measureId={} requesterId={} dbActiveCount={} snapshotMapSize={} trackingIds={} hasSnapshotDiff={}",
+                measureId,
+                userId,
+                activeAfter.size(),
+                newTaskByTrackingId.size(),
+                sortedTrackingKeyString(newTaskByTrackingId.keySet().stream()),
+                result.hasTaskChanges());
+        return result;
+    }
+
+    private static String sortedTrackingKeyString(Stream<Integer> keys) {
+        return keys.filter(Objects::nonNull).sorted().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
     }
 
     /**
@@ -105,21 +130,5 @@ public class NodeMeasureTaskSnapshotUpdater {
         return null;
     }
 
-    /**
-     * 활성 Task 목록을 {@code trackingId} → {@link MeasureTask} 맵으로 만든다.
-     * 동일 trackingId가 여러 개면 나중 항목이 앞을 덮어쓴다.
-     */
-    private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
-        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
-        if (tasks == null) {
-            return map;
-        }
-        for (MeasureTask task : tasks) {
-            if (task != null && task.getTrackingId() != null) {
-                map.put(task.getTrackingId(), task);
-            }
-        }
-        return map;
-    }
 }
 

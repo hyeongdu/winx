@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -118,13 +119,17 @@ public class MeasurePotentialHistoryCreateCommand {
                     .build();
         }
 
+        boolean yearChanged = originalDetail != null && itemReq != null
+                && !Objects.equals(originalDetail.getYear(), itemReq.getYear());
+        boolean detailDataChanged = yearChanged || detailCommandHasAnyAmountChanged(detailCommand);
+
         return MeasurePotentialHistoryCreateCommand.builder()
                 .measurePotentialId(originalPotential.getId())
                 .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
                 .version(version)
-                .isChanged(false)
+                .isChanged(detailDataChanged)
                 .isChangedMeasureAccountCode(false)
                 .isChangedMeasureAccountName(false)
                 .regId(regId)
@@ -201,6 +206,9 @@ public class MeasurePotentialHistoryCreateCommand {
 
         boolean changedAccountCode = isPotentialNew && originalPotential.getMeasureAccountCode() != null;
         boolean changedAccountName = isPotentialNew && originalPotential.getMeasureAccountName() != null;
+        boolean yearChanged = originalDetail != null && newDetail != null
+                && !Objects.equals(originalDetail.getYear(), newDetail.getYear());
+        boolean detailDataChanged = yearChanged || detailCommandHasAnyAmountChanged(detailCommand);
 
         return MeasurePotentialHistoryCreateCommand.builder()
                 .measurePotentialId(originalPotential.getId())
@@ -208,7 +216,7 @@ public class MeasurePotentialHistoryCreateCommand {
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
                 .version(version)
-                .isChanged(changedAccountCode || changedAccountName)
+                .isChanged(changedAccountCode || changedAccountName || detailDataChanged)
                 .isChangedMeasureAccountCode(changedAccountCode)
                 .isChangedMeasureAccountName(changedAccountName)
                 .regId(regId)
@@ -223,5 +231,24 @@ public class MeasurePotentialHistoryCreateCommand {
         if (orig == null || req == null)
             return true;
         return orig.compareTo(req) != 0;
+    }
+
+    private static boolean detailCommandHasAnyAmountChanged(DetailCommand dc) {
+        if (dc == null) {
+            return false;
+        }
+        return dc.isChangedJan()
+                || dc.isChangedFeb()
+                || dc.isChangedMar()
+                || dc.isChangedApr()
+                || dc.isChangedMay()
+                || dc.isChangedJun()
+                || dc.isChangedJul()
+                || dc.isChangedAug()
+                || dc.isChangedSep()
+                || dc.isChangedOct()
+                || dc.isChangedNov()
+                || dc.isChangedDec()
+                || dc.isChangedTotalAmount();
     }
 }

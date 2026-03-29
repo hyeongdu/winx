@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.massupload.application.apply;
 
+import com.lge.winx.biz.measure.nodemeasure.application.MeasureTaskSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
@@ -22,10 +23,8 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -82,7 +81,7 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
-        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+        Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
@@ -101,17 +100,15 @@ public class MassUploadMeasureTaskSaveService {
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
-        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
+        Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        if (isAnyTaskChanged(oldByTrackingId, newByTrackingId)) {
-            taskHistoryRecorder.recordHistory(
-                    TaskUpdateSnapshotResult.builder()
-                            .measureId(nodeMeasureId)
-                            .oldTaskByTrackingId(oldByTrackingId)
-                            .newTaskByTrackingId(newByTrackingId)
-                            .build(),
-                    measure, userId, now);
-        }
+        taskHistoryRecorder.recordHistory(
+                TaskUpdateSnapshotResult.builder()
+                        .measureId(nodeMeasureId)
+                        .oldTaskByTrackingId(oldByTrackingId)
+                        .newTaskByTrackingId(newByTrackingId)
+                        .build(),
+                measure, userId, now);
 
         log.info("[MassUpload] measure task plan columns saved (IL2 plan step) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -133,7 +130,7 @@ public class MassUploadMeasureTaskSaveService {
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
         // before 스냅샷
-        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+        Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
@@ -159,17 +156,15 @@ public class MassUploadMeasureTaskSaveService {
         }
 
         // after 스냅샷 → 하나라도 변경된 task가 있을 때만 전량 캡처
-        Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
+        Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        if (isAnyTaskChanged(oldByTrackingId, newByTrackingId)) {
-            taskHistoryRecorder.recordHistory(
-                    TaskUpdateSnapshotResult.builder()
-                            .measureId(nodeMeasureId)
-                            .oldTaskByTrackingId(oldByTrackingId)
-                            .newTaskByTrackingId(newByTrackingId)
-                            .build(),
-                    measure, userId, now);
-        }
+        taskHistoryRecorder.recordHistory(
+                TaskUpdateSnapshotResult.builder()
+                        .measureId(nodeMeasureId)
+                        .oldTaskByTrackingId(oldByTrackingId)
+                        .newTaskByTrackingId(newByTrackingId)
+                        .build(),
+                measure, userId, now);
 
         log.info("[MassUpload] measure tasks saved (Implementation columns) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
@@ -212,27 +207,6 @@ public class MassUploadMeasureTaskSaveService {
         }
     }
 
-    private static boolean isAnyTaskChanged(Map<Integer, MeasureTask> oldMap, Map<Integer, MeasureTask> newMap) {
-        for (Map.Entry<Integer, MeasureTask> e : newMap.entrySet()) {
-            MeasureTask newTask = e.getValue();
-            MeasureTask oldTask = oldMap.get(e.getKey());
-            if (oldTask == null) {
-                return true;
-            }
-            if (!Objects.equals(oldTask.getStartDate(), newTask.getStartDate())
-                    || !Objects.equals(oldTask.getEndDate(), newTask.getEndDate())
-                    || !Objects.equals(oldTask.getDiffEndDay(), newTask.getDiffEndDay())
-                    || !Objects.equals(oldTask.getPlanStartDate(), newTask.getPlanStartDate())
-                    || !Objects.equals(oldTask.getPlanEndDate(), newTask.getPlanEndDate())
-                    || !Objects.equals(oldTask.getAction(), newTask.getAction())
-                    || !Objects.equals(oldTask.getRemarks(), newTask.getRemarks())
-                    || !Objects.equals(oldTask.getTaskStatusCode(), newTask.getTaskStatusCode())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static Integer calcDiffEndDay(LocalDate planEndDate, LocalDate implementationEndDate) {
         if (implementationEndDate != null && planEndDate != null) {
             return (int) ChronoUnit.DAYS.between(planEndDate, implementationEndDate);
@@ -243,16 +217,6 @@ public class MassUploadMeasureTaskSaveService {
     private static String resolveUserId() {
         String u = ContextInfoUtil.getContextMemberNoToString();
         return (u != null && !u.isBlank()) ? u : SYSTEM_ID;
-    }
-
-    private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
-        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
-        for (MeasureTask t : tasks) {
-            if (t.getTrackingId() != null) {
-                map.put(t.getTrackingId(), t);
-            }
-        }
-        return map;
     }
 
     /**
