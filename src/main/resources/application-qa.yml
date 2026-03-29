@@ -37,6 +37,8 @@ jwt:
 
 app:
   base-url: http://localhost:9001
+  file:
+    storage-root: '/data001'
 
 scheduler:
   global:

@@ -2,14 +2,17 @@
 <!-- 60초마다 설정 파일의 변경을 확인 하여 변경시 갱신 -->
 <configuration>
 
+    <property name="LOG_PATH" value="/logs001"/>
+    <property name="APP_NAME" value="winx-be"/>
+
     <!-- pattern -->
     <property name="LOG_PATTERN" value="%-5level %d{yy-MM-dd HH:mm:ss,Asia/Seoul}[%thread] [%logger{0}:%line] - %msg%n"/>
 
     <property name="CONSOLE_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - trace=%X{traceId:-} span=%X{spanId:-} req=%X{requestId:-} %msg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - trace=%X{traceId:-} span=%X{spanId:-} %msg%n"/>
 
     <property name="FILE_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [%X{traceId:-},%X{spanId:-},%X{requestId:-}] %msg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [%X{traceId:-},%X{spanId:-}] %msg%n"/>
 
 
     <!-- ====== Appender: Rolling File (DEV에서 사용) ====== -->
@@ -22,7 +25,7 @@
 
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- 날짜별 + 사이즈 분할 -->
-            <fileNamePattern>${LOG_PATH}/archive/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <fileNamePattern>${LOG_PATH}/backup/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
             <maxFileSize>50MB</maxFileSize>
             <maxHistory>30</maxHistory>
             <totalSizeCap>5GB</totalSizeCap>
@@ -39,9 +42,11 @@
 
     <springProfile name="local">
 
+
         <!-- 애플리케이션 기본 로그 레벨 -->
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
         </root>
 
         <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
@@ -93,9 +98,11 @@
 
     <springProfile name="stg">
 
+
         <!-- 애플리케이션 기본 로그 레벨 -->
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
         </root>
 
         <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
@@ -123,6 +130,7 @@
         <!-- 애플리케이션 기본 로그 레벨 -->
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
         </root>
 
         <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
@@ -144,8 +152,21 @@
         <!-- 내 패키지 로그는 좀 더 자세히 -->
         <logger name="com.lge.winx" level="DEBUG"/>
     </springProfile>
+    <springProfile name="prod">
 
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
+        </root>
 
+        <logger name="org.hibernate.SQL" level="WARN"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <logger name="com.lge.winx" level="INFO"/>
+    </springProfile>
 
 
 </configuration>

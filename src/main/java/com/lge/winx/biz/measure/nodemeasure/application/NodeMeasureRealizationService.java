@@ -59,7 +59,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
 
         MonthlyValues planValues = sumPlanByYear(planDetails, targetYear);
         MonthlyValues realizationValues = sumRealizationByYear(realizationDetails, targetYear);
-        MonthlyValues gapValues = realizationValues.subtract(planValues);
+        MonthlyValues gapValues = planValues.subtract(realizationValues);
         MonthlyValues rateValues = realizationValues.achievementRate(planValues);
         BigDecimal yearTotalRate = MonthlyValues.rate(realizationValues.total(), planValues.total());
 
