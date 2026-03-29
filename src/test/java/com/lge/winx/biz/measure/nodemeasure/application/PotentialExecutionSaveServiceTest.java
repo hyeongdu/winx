@@ -488,6 +488,31 @@ class PotentialExecutionSaveServiceTest {
         }
 
         @Test
+        @DisplayName("같은 연도에 동일 measureAccountCode가 두 줄이면 DUPLICATE")
+        void savePotentials_sameCodeSameYear_throwsException() {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(1L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure));
+
+                SavePotentialExecutionItemRequest a = new SavePotentialExecutionItemRequest();
+                a.setMeasureAccountCode("ACC-1");
+                a.setYear(2024);
+                SavePotentialExecutionItemRequest b = new SavePotentialExecutionItemRequest();
+                b.setMeasureAccountCode("ACC-1");
+                b.setYear(2024);
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(1L);
+                request.setPotentials(List.of(a, b));
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+        }
+
+        @Test
         @DisplayName("lookup에 없는 중계정 코드는 거부된다")
         void savePotentials_unknownIntermediateCode_throwsException() {
                 NodeMeasure measure = new NodeMeasure();

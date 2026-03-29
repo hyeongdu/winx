@@ -116,6 +116,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 request.getPotentials().stream()
                                                 .map(SavePotentialExecutionItemRequest::getMeasureAccountCode)
                                                 .toList());
+                measureIntermediateAccountValidator.assertNoDuplicatePotentialExecutionRowsPerYear(
+                                request.getPotentials());
 
                 // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
                 List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
