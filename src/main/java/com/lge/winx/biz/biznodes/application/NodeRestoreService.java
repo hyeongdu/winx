@@ -1,8 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
@@ -34,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,13 +47,12 @@ public class NodeRestoreService implements NodeRestoreUseCase {
     private final MeasureRestoreUseCase measureRestoreUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_DELETE_RESTORE')")
     public void restore(NodeRestoreCommand command) {
         Long userId = resolveUserId();
-        User user = resolveUser(userId);
-        validatePermission(user, userId, command.getBusinessId());
+        resolveUser(userId);
 
         List<Long> historyIds = command.getHistoryIds();
         List<NodeDeleteHistory> histories = new ArrayList<>();
@@ -126,11 +124,8 @@ public class NodeRestoreService implements NodeRestoreUseCase {
                     module.getNodeFolderId(), module.getName(), nodeId)) {
                 throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
             }
-        } else {
-            if (nodeDeleteQueryPort.existsActiveModuleNameByBusinessId(
-                    businessId, module.getName(), nodeId)) {
-                throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
-            }
+        } else if (nodeDeleteQueryPort.existsActiveModuleNameByBusinessId(businessId, module.getName(), nodeId)) {
+            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
         }
 
         ctx.activateFolderIfPresent(module.getNodeFolderId());
@@ -231,18 +226,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
     private User resolveUser(Long userId) {
         return userExistenceUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND));
-    }
-
-    private void validatePermission(User user, Long userId, Long businessId) {
-        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            return;
-        }
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
-        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId).orElse(null);
-        Role role = Role.fromCode(roleCode);
-        if (role != Role.PMO) {
-            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNAUTHORIZED);
-        }
     }
 
     private static class RestoreContext {

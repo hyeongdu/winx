@@ -1,10 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
@@ -27,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,12 +36,12 @@ public class NodeCreateService implements NodeCreateUseCase {
 
     private final NodeCreatePort nodeCreatePort;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_CREATE')")
     public NodeCreateResult create(NodeCreateCommand command) {
         // 담당자 중복 체크
         validateStaffing(command);
@@ -52,7 +51,6 @@ public class NodeCreateService implements NodeCreateUseCase {
 
         Long businessId = resolveBusinessIdForCreate(command);
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validatePermission(user, userId, businessId);
         validateStaffingRoles(command, businessId);
 
         String regId = String.valueOf(userId);
@@ -76,19 +74,6 @@ public class NodeCreateService implements NodeCreateUseCase {
         unique.add(command.getBoardCoachId());
         if (unique.size() != 4) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
-        }
-    }
-
-    private void validatePermission(User user, Long userId, Long businessId) {
-        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            return;
-        }
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검사로 변경
-        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
-                .orElse(null);
-        Role role = Role.fromCode(roleCode);
-        if (role != Role.PMO) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_UNAUTHORIZED);
         }
     }
 
@@ -123,21 +108,14 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createModule(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-        Long nodeFolderId = null;
-        if (command.getParentType() == NodeType.BUSINESS) {
-            nodeFolderId = null;
-        } else {
-            nodeFolderId = command.getParentId();
-        }
+        Long nodeFolderId = command.getParentType() == NodeType.BUSINESS ? null : command.getParentId();
 
         if (nodeFolderId != null) {
             if (nodeCreatePort.existsModuleNameByFolderId(nodeFolderId, command.getName())) {
                 throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
             }
-        } else {
-            if (nodeCreatePort.existsModuleNameByBusinessId(businessId, command.getName())) {
-                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
-            }
+        } else if (nodeCreatePort.existsModuleNameByBusinessId(businessId, command.getName())) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
         }
 
         NodeModule module = NodeModule.create(
@@ -154,7 +132,6 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createWorkstream(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-
         if (nodeCreatePort.existsWorkstreamNameByModuleId(command.getParentId(), command.getName())) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
         }
@@ -173,7 +150,6 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createProject(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-
         if (nodeCreatePort.existsProjectNameByWorkstreamId(command.getParentId(), command.getName())) {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
         }
@@ -192,23 +168,17 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createInitiative(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-        Long nodeWorkstreamId = null;
-        Long nodeProjectId = null;
-        if (command.getParentType() == NodeType.PROJECT) {
-            nodeProjectId = command.getParentId();
-        } else {
-            nodeWorkstreamId = command.getParentId();
-        }
+        Long nodeWorkstreamId = command.getParentType() == NodeType.PROJECT ? null : command.getParentId();
+        Long nodeProjectId = command.getParentType() == NodeType.PROJECT ? command.getParentId() : null;
 
         if (nodeProjectId != null) {
             if (nodeCreatePort.existsInitiativeNameByProjectId(nodeProjectId, command.getName())) {
                 throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
             }
-        } else {
-            if (nodeCreatePort.existsInitiativeNameByWorkstreamId(nodeWorkstreamId, command.getName())) {
-                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
-            }
+        } else if (nodeCreatePort.existsInitiativeNameByWorkstreamId(nodeWorkstreamId, command.getName())) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
         }
+
         NodeInitiative initiative = NodeInitiative.create(
                 command.getName(),
                 businessId,
