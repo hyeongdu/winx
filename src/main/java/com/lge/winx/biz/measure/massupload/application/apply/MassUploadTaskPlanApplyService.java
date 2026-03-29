@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.application.dto.TaskUploadRowDto;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -51,15 +53,18 @@ public class MassUploadTaskPlanApplyService {
     }
 
     /**
-     * IL2 plan 단계 — {@code measure_task}(plan 컬럼) + {@code measure_task_plan} + history 기록.
+     * IL2 plan 단계 — {@code measure_task}(plan 컬럼) + {@code measure_task_plan} 저장.
+     * <p>이력 기록은 하지 않는다 — impl 단계에서 plan 이전 스냅샷을 기준으로 한 번만 기록한다.</p>
+     *
+     * @return plan 적용 전 스냅샷 (impl 단계에서 이력 기준으로 사용). task 행이 없으면 빈 맵.
      */
-    public void applyTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
+    public Map<Integer, MeasureTask> applyTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
         if (dto.getTaskRows() == null || dto.getTaskRows().isEmpty()) {
-            return;
+            return Map.of();
         }
         Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessIdRefreshed(trackingId, nodeBusinessId);
         if (measureOpt.isEmpty()) {
-            return;
+            return Map.of();
         }
         Long nodeMeasureId = measureOpt.get().getId();
 
@@ -68,10 +73,11 @@ public class MassUploadTaskPlanApplyService {
             MassUploadTaskApplyShared.parseIl1Row(row).ifPresent(parsed::add);
         }
         if (parsed.isEmpty()) {
-            return;
+            return Map.of();
         }
         log.debug("[MassUpload] applying plan task rows (IL2 plan step) | trackingId={} nodeMeasureId={} count={}", trackingId, nodeMeasureId, parsed.size());
-        massUploadMeasureTaskSaveService.savePlanColumnsTasks(nodeMeasureId, parsed);
+        Map<Integer, MeasureTask> prePlanSnapshot = massUploadMeasureTaskSaveService.savePlanColumnsTasks(nodeMeasureId, parsed);
         log.debug("[MassUpload] plan task rows applied (IL2 plan step) trackingId={}", trackingId);
+        return prePlanSnapshot;
     }
 }

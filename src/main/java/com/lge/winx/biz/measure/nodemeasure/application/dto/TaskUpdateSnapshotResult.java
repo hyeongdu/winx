@@ -52,7 +52,11 @@ public class TaskUpdateSnapshotResult {
                 || !Objects.equals(o.getPlanStartDate(), n.getPlanStartDate())
                 || !Objects.equals(o.getPlanEndDate(), n.getPlanEndDate())
                 || !Objects.equals(o.getDiffEndDay(), n.getDiffEndDay())
-                || !Objects.equals(o.getRemarks(), n.getRemarks());
+                || !Objects.equals(blankToNull(o.getRemarks()), blankToNull(n.getRemarks()));
+    }
+
+    private static String blankToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s;
     }
 }
 

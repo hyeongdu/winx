@@ -34,8 +34,8 @@ import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
  * Mass Upload 전용 — 시트에 나온 Task 행만 신규 등록·갱신한다.
  * 시트에 없는 기존 Task는 비활성화하지 않는다(API 일괄 저장의 full-replace 패턴과 구분).
  * <p>IL1: {@link #savePlanTableOnly} — {@code measure_task_plan}만 저장, history 없음.</p>
- * <p>IL2 plan 단계: {@link #savePlanColumnsTasks} — {@code measure_task_plan} + {@code measure_task}(plan 컬럼) + history.</p>
- * <p>IL2 implementation 단계: {@link #saveImplementationColumnsTasks} — {@code measure_task}(impl 컬럼) + history.</p>
+ * <p>IL2 plan 단계: {@link #savePlanColumnsTasks} — {@code measure_task_plan} + {@code measure_task}(plan 컬럼). 이력 없음(impl 단계에서 일괄 기록).</p>
+ * <p>IL2 implementation 단계: {@link #saveImplementationColumnsTasks} — {@code measure_task}(impl 컬럼) + plan·impl 전체 이력 1회 기록.</p>
  */
 @Slf4j
 @Component
@@ -69,16 +69,17 @@ public class MassUploadMeasureTaskSaveService {
 
     /**
      * IL2 plan 단계 — {@code plan_start_date}/{@code plan_end_date}를 {@code measure_task}에 반영하고
-     * {@code measure_task_plan}도 동기화한다. 변경 이력을 {@code measure_task_history}에 기록한다.
+     * {@code measure_task_plan}도 동기화한다.
+     * <p>이력 기록은 하지 않는다 — plan·impl 두 단계가 끝난 뒤 impl 단계({@link #saveImplementationColumnsTasks})에서 한 번만 기록한다.</p>
+     *
+     * @return plan 단계 적용 전 스냅샷 (impl 단계에서 이력 비교 기준으로 사용)
      */
-    public void savePlanColumnsTasks(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows) {
+    public Map<Integer, MeasureTask> savePlanColumnsTasks(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows) {
         if (rows == null || rows.isEmpty()) {
-            return;
+            return Map.of();
         }
         String userId = resolveUserId();
         LocalDateTime now = AppClock.nowDateTime();
-        NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
         Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
@@ -100,26 +101,21 @@ public class MassUploadMeasureTaskSaveService {
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
-        Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
-                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        taskHistoryRecorder.recordHistory(
-                TaskUpdateSnapshotResult.builder()
-                        .measureId(nodeMeasureId)
-                        .oldTaskByTrackingId(oldByTrackingId)
-                        .newTaskByTrackingId(newByTrackingId)
-                        .build(),
-                measure, userId, now);
-
         log.info("[MassUpload] measure task plan columns saved (IL2 plan step) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
+        return oldByTrackingId;
     }
 
     /**
-     * IL2 두 번째 단계 — Act/FC 열을 {@code start_date}/{@code end_date}/{@code diff_end_day} 에 반영.
+     * IL2 두 번째 단계 — Act/FC 열을 {@code start_date}/{@code end_date}/{@code diff_end_day} 에 반영하고,
+     * plan 단계 이전 스냅샷({@code prePlanOld})과 비교해 이력을 한 번만 기록한다.
      * <p>Plan 일자는 기존 행에 이미 있으면 유지하고, 없을 때만 같은 IL2 시트 행의 Plan 시작/종료로 채운 뒤
      * {@link com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionSaveService} 와 같이
      * {@code diff_end_day = Act/FC 종료 − Plan 종료} 일수를 넣는다.</p>
+     *
+     * @param prePlanOld plan 단계 적용 전 스냅샷 ({@link #savePlanColumnsTasks} 반환값). plan·impl 전체 변경분을 이력에 담는다.
      */
-    public void saveImplementationColumnsTasks(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows) {
+    public void saveImplementationColumnsTasks(Long nodeMeasureId, List<MassUploadTaskSheetParsedRow> rows,
+                                               Map<Integer, MeasureTask> prePlanOld) {
         if (rows == null || rows.isEmpty()) {
             return;
         }
@@ -128,9 +124,6 @@ public class MassUploadMeasureTaskSaveService {
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
-
-        Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
-                measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
             validateTaskRowDateOrder(r);
@@ -154,12 +147,13 @@ public class MassUploadMeasureTaskSaveService {
             upsertMeasureTaskPlan(nodeMeasureId, r, planByTracking, userId);
         }
 
+        // plan·impl 두 단계 전체 변경을 한 번에 이력으로 남긴다
         Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
         taskHistoryRecorder.recordHistory(
                 TaskUpdateSnapshotResult.builder()
                         .measureId(nodeMeasureId)
-                        .oldTaskByTrackingId(oldByTrackingId)
+                        .oldTaskByTrackingId(prePlanOld)
                         .newTaskByTrackingId(newByTrackingId)
                         .build(),
                 measure, userId, now);
