@@ -84,6 +84,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setPlanEndDate(task.getPlanEndDate());
         response.setActFcStartDate(task.getStartDate());
         response.setActFcEndDate(task.getEndDate());
+        response.setDiffEndDay(task.getDiffEndDay());
         return response;
     }
 
