@@ -1,5 +1,6 @@
 package com.lge.winx.account.access.persistence.port;
 
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import java.util.List;
@@ -12,4 +13,6 @@ public interface UserAuthorityListQueryPort {
     Page<UserAuthorityListItemDto> findUserAuthorities(UserAuthorityListQuery query, Pageable pageable);
 
     List<UserAuthorityListItemDto> findUserAuthorities(UserAuthorityListQuery query, Sort sort);
+
+    List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId);
 }

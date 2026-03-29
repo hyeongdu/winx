@@ -1,5 +1,6 @@
 package com.lge.winx.account.access.application;
 
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.application.port.UserAuthorityQueryUseCase;
@@ -59,6 +60,15 @@ public class UserAuthorityQueryService implements UserAuthorityQueryUseCase {
         List<UserAuthorityListItemDto> result = userAuthorityListQueryPort.findUserAuthorities(query, resolveSort(pageable));
         userInformationExcelSystemLogUseCase.save(businessId, SystemLogActionTypeCode.EXCEL_DOWNLOAD);
         log.debug("===> [UserAuthorityQueryService] business user authorities excel queried. businessId={}, size={}",
+                businessId, result.size());
+        return result;
+    }
+
+    @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_VIEW')")
+    public List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId) {
+        List<BusinessUserSimpleDto> result = userAuthorityListQueryPort.findAllUsersByBusinessId(businessId);
+        log.debug("===> [UserAuthorityQueryService] business users queried. businessId={}, size={}",
                 businessId, result.size());
         return result;
     }

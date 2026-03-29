@@ -1,5 +1,6 @@
 package com.lge.winx.account.access.application.port;
 
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import java.util.List;
@@ -15,4 +16,6 @@ public interface UserAuthorityQueryUseCase {
     Page<UserAuthorityListItemDto> getBusinessUserAuthorities(Long businessId, UserAuthorityListQuery query, Pageable pageable);
 
     List<UserAuthorityListItemDto> getBusinessUserAuthoritiesForExcel(Long businessId, UserAuthorityListQuery query, Pageable pageable);
+
+    List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId);
 }
