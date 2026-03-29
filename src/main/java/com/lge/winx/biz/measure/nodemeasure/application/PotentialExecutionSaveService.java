@@ -9,6 +9,8 @@ import com.lge.winx.biz.measure.nodemeasure.application.component.MeasurePotenti
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
+import com.lge.winx.biz.measure.potential.application.port.PotentialPlanCurrencyChangeUseCase;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
@@ -60,6 +62,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
         private final UserBusinessRoleResolver userBusinessRoleResolver;
+        private final PotentialPlanCurrencyChangeUseCase potentialPlanCurrencyChangeUseCase;
 
         /**
          * 통화 반영 → 계정 코드 검증 → 변경 전 스냅샷 → 항목별 insert/update → 미포함 분 soft-delete
@@ -93,8 +96,18 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         }
                 }
 
+                // currency 변경 시 plan potential detail에 환율 적용
+                String requestCurrency = request.getCurrency();
+                if (requestCurrency != null && !requestCurrency.equals(measure.getCurrencyCode())) {
+                        potentialPlanCurrencyChangeUseCase.applyPlanCurrencyChange(
+                                nodeMeasureId,
+                                measure.getNodeBusinessId(),
+                                CurrencyCode.fromCode(measure.getCurrencyCode()),
+                                CurrencyCode.fromCode(requestCurrency));
+                }
+
                 // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
-                measure.setCurrencyCode(request.getCurrency());
+                measure.setCurrencyCode(requestCurrency);
 
                 validateMeasureAccountCodes(request.getPotentials());
 
