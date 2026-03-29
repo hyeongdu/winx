@@ -97,7 +97,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         return result;
     }
 
-    /** IL0 전용: 필수값 검증 없음, period 요청값 반영. 공통 저장 후 SysLog 미저장. */
+    /** IL0 전용: 필수값 검증 없음(departmentCode 포함). period 요청값 반영. 공통 저장 후 SysLog 미저장. */
     private Long executeForIL0(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
         Long initiativeId = resolveInitiativeId(request, measure);
         applyTemporarySave(request, measure, initiativeId, PeriodPolicy.FROM_REQUEST, updId);
@@ -106,7 +106,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
 
     /** IL1 전용: 전체 필수값 검증, period 요청값 그대로 반영. 공통 저장 후 SysLog 미저장. */
     private Long executeForIL1(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
-        validateAllDataRequiredForIL0Request(request);
+        validateAllDataRequiredForIL0Request(request, measure);
         nodeMeasurePeriodValidationComponent.validateStartYearNotChangedForNonIL0(request, measure);
         Long initiativeId = resolveInitiativeId(request, measure);
         applyTemporarySave(request, measure, initiativeId, PeriodPolicy.FROM_REQUEST, updId);
@@ -116,7 +116,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
 
     /** IL2 이상 전용: 전체 필수값 검증, startYear 고정 + endYear 확장만 허용. 공통 저장 후 Process(02) 임시저장 SysLog 저장. */
     private Long executeForIL2OrAbove(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure, String updId) {
-        validateAllDataRequiredForIL0Request(request);
+        validateAllDataRequiredForIL0Request(request, measure);
         nodeMeasurePeriodValidationComponent.validateStartYearNotChangedForNonIL0(request, measure);
         nodeMeasurePeriodValidationComponent.validateEndYearNotReducedForIL2OrAbove(request, measure);
         Long initiativeId = resolveInitiativeId(request, measure);
@@ -177,19 +177,40 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         throw new CustomApiException(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
     }
 
-    /** IL1 이상일 때만: 요청 필드 전체 필수. 하나라도 비어 있으면 INVALID_REQUEST */
-    private void validateAllDataRequiredForIL0Request(SaveNodeMeasureTemporaryRequest request) {
-        // initiative, LE, CC, owner, startYear, endYear, name, measureType 하나라도 없으면 INVALID_REQUEST
-        if (request.getInitiativeId() == null
-                || !StringUtils.hasText(request.getLegalEntityCode())
-                || !StringUtils.hasText(request.getCostCenterCode())
-                || request.getMeasureOwnerId() == null
-                || request.getStartYear() == null
-                || request.getEndYear() == null
+    /**
+     * IL1·IL2+ 분기에서만 호출(IL0 measure는 호출하지 않음).
+     * <p>{@code departmentCode}는 이 검증에서만 요청 필수. IL0 measure는 비필수이며 {@link #buildTemporarySaveCommand}에서
+     * 미입력·공백 시 기존값 유지.</p>
+     * <p>그 외 일부 필드는 command 생성 시 기존 measure로 보강 가능.</p>
+     */
+    private void validateAllDataRequiredForIL0Request(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        if (!hasInitiativeForSave(request, measure)
+                || !StringUtils.hasText(request.getDepartmentCode())
+                || !hasTextOrMeasureField(request.getLegalEntityCode(), measure.getMeasureLegalEntityCode())
+                || !hasTextOrMeasureField(request.getCostCenterCode(), measure.getMeasureCostCenterCode())
+                || !hasOwnerForSave(request, measure)
+                || !hasYearOrMeasure(request.getStartYear(), measure.getStartYear())
+                || !hasYearOrMeasure(request.getEndYear(), measure.getEndYear())
                 || !StringUtils.hasText(request.getName())
-                || !StringUtils.hasText(request.getMeasureTypeCode())) {
+                || !hasTextOrMeasureField(request.getMeasureTypeCode(), measure.getMeasureTypeCode())) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
+    }
+
+    private static boolean hasTextOrMeasureField(String requestValue, String measureValue) {
+        return StringUtils.hasText(requestValue) || StringUtils.hasText(measureValue);
+    }
+
+    private static boolean hasYearOrMeasure(Integer requestYear, Integer measureYear) {
+        return requestYear != null || measureYear != null;
+    }
+
+    private static boolean hasInitiativeForSave(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        return request.getInitiativeId() != null || measure.getNodeInitiativeId() != null;
+    }
+
+    private static boolean hasOwnerForSave(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
+        return request.getMeasureOwnerId() != null || measure.getMeasureOwnerId() != null;
     }
 
     /**
@@ -226,7 +247,8 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     /**
      * IL0 임시저장용 command 생성.
      * staffing은 initiative 동일 시 measure 기준, 변경 시 initiative context 기준.
-     * FROM_REQUEST: 요청의 startYear/endYear 그대로. IL2_EXTEND_ONLY: startYear는 measure 기존값, endYear는 요청값(확장만 허용, 검증은 호출 전 수행).
+     * FROM_REQUEST: 요청 연도·코드 필드, 미입력 시 measure 기존값 유지.
+     * IL2_EXTEND_ONLY: startYear는 measure 기존값, endYear는 요청값(미입력 시 measure 유지, 확장만 허용·검증은 호출 전 수행).
      */
     private NodeMeasureTemporarySaveCommand buildTemporarySaveCommand(
             SaveNodeMeasureTemporaryRequest request,
@@ -240,12 +262,30 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         log.info(
                 "IL0 temp save lookup/fx fields. measureId={}, measureTypeCode={}, requestCurrencyRaw={}, commandCurrencyCode={}",
                 measure.getId(), command.getMeasureTypeCode(), request.getCurrency(), command.getCurrencyCode());
-        if (command.getDepartmentCode() == null) {
+        // Measure IL0만: department 미입력·공백이면 기존값 유지. IL1+는 validateAllDataRequiredForIL0Request 에서 요청 필수.
+        if (MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode())
+                && !StringUtils.hasText(command.getDepartmentCode())) {
             command.setDepartmentCode(measure.getDepartmentCode());
+        }
+        if (!StringUtils.hasText(command.getLegalEntityCode())) {
+            command.setLegalEntityCode(measure.getMeasureLegalEntityCode());
+        }
+        if (!StringUtils.hasText(command.getCostCenterCode())) {
+            command.setCostCenterCode(measure.getMeasureCostCenterCode());
+        }
+        if (!StringUtils.hasText(command.getMeasureTypeCode())) {
+            command.setMeasureTypeCode(measure.getMeasureTypeCode());
         }
         if (periodPolicy == PeriodPolicy.IL2_EXTEND_ONLY) {
             command.setStartYear(measure.getStartYear());
-            command.setEndYear(request.getEndYear());
+            command.setEndYear(request.getEndYear() != null ? request.getEndYear() : measure.getEndYear());
+        } else {
+            if (command.getStartYear() == null) {
+                command.setStartYear(measure.getStartYear());
+            }
+            if (command.getEndYear() == null) {
+                command.setEndYear(measure.getEndYear());
+            }
         }
         // initiative 동일 시: staffing은 measure 기준
         if (Objects.equals(initiativeId, measure.getNodeInitiativeId())) {
