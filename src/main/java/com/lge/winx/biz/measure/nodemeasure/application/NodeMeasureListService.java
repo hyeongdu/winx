@@ -34,6 +34,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus.SUBMITTED;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -56,6 +58,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
         // TODO: validate filters when ready
 //         validateFilters(request);
+
+        if (request.getStatus() != null) {
+            ComMeasureStatusCode.fromCode(request.getStatus());
+        }
 
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
@@ -174,6 +180,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
             return null;
         }
         NodeMeasureListResponse.SubmissionResponse response = new NodeMeasureListResponse.SubmissionResponse();
+        response.setSubmissionStatus(SUBMITTED.getLabel());
         response.setDate(dto.getSubmittedDate().toLocalDate());
         return response;
     }

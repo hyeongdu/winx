@@ -53,4 +53,7 @@ public class NodeMeasureListRequest {
 
     @Schema(description = "조회 연도", example = "2025")
     private Integer year;
+
+    @Schema(description = "Measure 상태 코드 (00: Started, 01: Completed, 02: Dropped, 04: Not Started)", example = "00")
+    private String status;
 }

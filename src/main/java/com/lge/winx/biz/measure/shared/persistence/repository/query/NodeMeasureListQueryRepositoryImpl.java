@@ -41,7 +41,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:projectId is null or np.id = :projectId)" +
                                 " and (:initiativeId is null or ni.id = :initiativeId)" +
                                 " and (:ownerId is null or n.measureOwnerId = :ownerId)" +
-                                " and (:departmentCode is null or n.departmentCode = :departmentCode)";
+                                " and (:departmentCode is null or n.departmentCode = :departmentCode)" +
+                                " and (:status is null or n.measureStatusCode = :status)";
                 String orderBy = buildOrderBy(pageable);
 
                 List<NodeMeasure> measures = entityManager.createQuery(
@@ -53,6 +54,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("departmentCode", request.getDepartmentCode())
+                                .setParameter("status", request.getStatus())
                                 .setFirstResult((int) pageable.getOffset())
                                 .setMaxResults(pageable.getPageSize())
                                 .getResultList();
@@ -66,6 +68,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("departmentCode", request.getDepartmentCode())
+                                .setParameter("status", request.getStatus())
                                 .getSingleResult();
 
                 List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
@@ -96,6 +99,9 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 if (ids.isEmpty()) {
                         return Map.of();
                 }
+
+                System.out.println(ids );
+                System.out.println( "TEST" + today );
                 List<MeasureSubmission> submissions = entityManager.createQuery(
                                 "select ms from MeasureSubmission ms " +
                                                 "where ms.nodeMeasureId in :ids and ms.year = :year and ms.month = :month",
