@@ -1,8 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
@@ -30,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,13 +43,12 @@ public class NodeMoveService implements NodeMoveUseCase {
     private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
     private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_CREATE')")
     public void move(NodeMoveCommand command) {
         Long userId = resolveUserId();
-        User user = resolveUser(userId);
-        validatePermission(user, userId, command.getBusinessId());
+        resolveUser(userId);
 
         String updId = String.valueOf(userId);
         LocalDateTime updDtm = AppClock.nowDateTime();
@@ -464,15 +462,4 @@ public class NodeMoveService implements NodeMoveUseCase {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_USER_NOT_FOUND));
     }
 
-    private void validatePermission(User user, Long userId, Long businessId) {
-        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            return;
-        }
-        Role role = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
-                .map(Role::fromCode)
-                .orElse(null);
-        if (role != Role.PMO) {
-            throw new CustomApiException(BaseErrorCode.NODE_MOVE_UNAUTHORIZED);
-        }
-    }
 }

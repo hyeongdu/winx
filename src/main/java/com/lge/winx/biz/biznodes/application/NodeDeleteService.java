@@ -1,8 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
@@ -29,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,13 +41,12 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private final NodeDeleteHistoryPort nodeDeleteHistoryPort;
     private final MeasureDeleteUseCase measureDeleteUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_DELETE')")
     public void delete(NodeDeleteCommand command) {
         Long userId = resolveUserId();
-        User user = resolveUser(userId);
-        validatePermission(user, userId, command.getBusinessId());
+        resolveUser(userId);
 
         String regId = String.valueOf(userId);
         LocalDateTime now = AppClock.nowDateTime();
@@ -200,8 +198,7 @@ public class NodeDeleteService implements NodeDeleteUseCase {
 
     private DeleteResult deleteMeasure(NodeDeleteCommand command) {
         measureDeleteUseCase.delete(command.getBusinessId(), command.getId());
-        List<DeleteTarget> targets = List.of(new DeleteTarget(NodeType.MEASURE, command.getId()));
-        return new DeleteResult(targets);
+        return new DeleteResult(List.of(new DeleteTarget(NodeType.MEASURE, command.getId())));
     }
 
     private void validateNoActiveMeasures(List<Long> initiativeIds) {
@@ -286,18 +283,6 @@ public class NodeDeleteService implements NodeDeleteUseCase {
     private User resolveUser(Long userId) {
         return userExistenceUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_CREATE_USER_NOT_FOUND));
-    }
-
-    private void validatePermission(User user, Long userId, Long businessId) {
-        if (userBusinessRoleQueryUseCase.isSystemAdmin(userId)) {
-            return;
-        }
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
-        String roleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId).orElse(null);
-        Role role = Role.fromCode(roleCode);
-        if (role != Role.PMO) {
-            throw new CustomApiException(BaseErrorCode.NODE_DELETE_UNAUTHORIZED);
-        }
     }
 
     private record DeleteTarget(NodeType type, Long id) {

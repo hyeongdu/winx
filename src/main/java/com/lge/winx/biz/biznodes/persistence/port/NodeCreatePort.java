@@ -28,4 +28,21 @@ public interface NodeCreatePort {
     Long saveProject(NodeProject project);
 
     Long saveInitiative(NodeInitiative initiative);
+
+    // MODULE
+    boolean existsModuleNameByFolderId(Long folderId, String name);
+    boolean existsModuleNameByBusinessId(Long businessId, String name);
+
+    // WORKSTREAM
+    boolean existsWorkstreamNameByModuleId(Long moduleId, String name);
+
+    // PROJECT
+    boolean existsProjectNameByWorkstreamId(Long workstreamId, String name);
+
+    // INITIATIVE
+    boolean existsInitiativeNameByProjectId(Long projectId, String name);
+    boolean existsInitiativeNameByWorkstreamId(Long workstreamId, String name);
+
+    // MEASURE
+    boolean existsMeasureNameByInitiativeId(Long initiativeId, String name);    
 }

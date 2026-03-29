@@ -5,15 +5,15 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryHeadDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
-import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.application.dto.NodePathContextDto;
+import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeDeleteTableCode;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteHistoryQueryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodePathQueryPort;
 import com.lge.winx.shared.paging.PageRes;
-import com.lge.winx.shared.paging.PagingUtil;
 import com.lge.winx.shared.paging.PageSortUtil;
+import com.lge.winx.shared.paging.PagingUtil;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -21,12 +21,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringJoiner;
-import org.springframework.data.domain.Sort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +46,7 @@ public class NodeDeleteHistoryQueryService implements NodeDeleteHistoryQueryUseC
     private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
+    @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_DELETE_HISTORY_VIEW')")
     public PageRes<List<NodeDeleteHistoryItemDto>> search(NodeDeleteHistorySearchCommand command) {
         // 페이징 기본값 보정
         int page = command.getPage() != null ? command.getPage() : DEFAULT_PAGE;
