@@ -129,6 +129,17 @@ public class NodeCreateService implements NodeCreateUseCase {
         } else {
             nodeFolderId = command.getParentId();
         }
+
+        if (nodeFolderId != null) {
+            if (nodeCreatePort.existsModuleNameByFolderId(nodeFolderId, command.getName())) {
+                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            }
+        } else {
+            if (nodeCreatePort.existsModuleNameByBusinessId(businessId, command.getName())) {
+                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            }
+        }
+
         NodeModule module = NodeModule.create(
                 command.getName(),
                 businessId,
@@ -143,6 +154,11 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createWorkstream(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
+
+        if (nodeCreatePort.existsWorkstreamNameByModuleId(command.getParentId(), command.getName())) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        }
+
         NodeWorkstream workstream = NodeWorkstream.create(
                 command.getName(),
                 businessId,
@@ -157,6 +173,11 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createProject(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
+
+        if (nodeCreatePort.existsProjectNameByWorkstreamId(command.getParentId(), command.getName())) {
+            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        }
+
         NodeProject project = NodeProject.create(
                 command.getName(),
                 businessId,
@@ -177,6 +198,16 @@ public class NodeCreateService implements NodeCreateUseCase {
             nodeProjectId = command.getParentId();
         } else {
             nodeWorkstreamId = command.getParentId();
+        }
+
+        if (nodeProjectId != null) {
+            if (nodeCreatePort.existsInitiativeNameByProjectId(nodeProjectId, command.getName())) {
+                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            }
+        } else {
+            if (nodeCreatePort.existsInitiativeNameByWorkstreamId(nodeWorkstreamId, command.getName())) {
+                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            }
         }
         NodeInitiative initiative = NodeInitiative.create(
                 command.getName(),

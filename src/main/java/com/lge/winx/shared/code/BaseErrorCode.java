@@ -138,6 +138,8 @@ public enum BaseErrorCode {
     NODE_UPDATE_ALREADY_DELETED(353, "이미 삭제(비활성화)된 노드입니다.", HttpStatus.BAD_REQUEST),
     NODE_UPDATE_TMP_DENIED(354, "임시 노드는 수정할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_DELETE_TMP_DENIED(355, "임시 노드는 삭제할 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_CREATE_DUPLICATE_NAME(356, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
+    NODE_RESTORE_DUPLICATE_NAME(357, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

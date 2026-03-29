@@ -1,11 +1,14 @@
 package com.lge.winx.biz.biznodes.application.dto;
 
 import com.lge.winx.biz.biznodes.domain.NodeType;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import lombok.NoArgsConstructor;
 
 @Getter
-@RequiredArgsConstructor
+@Builder
+@AllArgsConstructor
 public class NodeMoveCommand {
     private final Long businessId;
     private final NodeType nodeType;

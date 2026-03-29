@@ -33,4 +33,21 @@ public interface NodeDeleteQueryPort {
     void deactivateInitiativesByIds(List<Long> ids, String updId, java.time.LocalDateTime updDtm);
 
     boolean existsActiveMeasuresByInitiativeIds(List<Long> initiativeIds);
+
+    // MODULE
+    boolean existsActiveModuleNameByFolderId(Long folderId, String name, Long excludeModuleId);
+    boolean existsActiveModuleNameByBusinessId(Long businessId, String name, Long excludeModuleId);
+
+    // WORKSTREAM
+    boolean existsActiveWorkstreamNameByModuleId(Long moduleId, String name, Long excludeWorkstreamId);
+
+    // PROJECT
+    boolean existsActiveProjectNameByWorkstreamId(Long workstreamId, String name, Long excludeProjectId);
+
+    // INITIATIVE
+    boolean existsActiveInitiativeNameByProjectId(Long projectId, String name, Long excludeInitiativeId);
+    boolean existsActiveInitiativeNameByWorkstreamId(Long workstreamId, String name, Long excludeInitiativeId);
+
+    // MEASURE
+    boolean existsActiveMeasureNameByInitiativeId(Long initiativeId, String name, Long excludeMeasureId);
 }

@@ -34,7 +34,7 @@ public class MeasureNameUpdateService implements MeasureNameUpdateUseCase {
 
         String trimmedName = name.trim();
 
-        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(businessId, trimmedName)) {
+        if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(measure.getNodeInitiativeId(), trimmedName)) {
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
 
