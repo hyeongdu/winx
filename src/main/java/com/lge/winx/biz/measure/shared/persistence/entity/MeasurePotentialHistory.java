@@ -35,6 +35,9 @@ public class MeasurePotentialHistory {
     @Column(name = "measure_account_name", length = 200)
     private String measureAccountName;
 
+    @Column(name = "currency_code", length = 10)
+    private String currencyCode;
+
     @Column(name = "version")
     private Integer version;
 

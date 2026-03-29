@@ -114,6 +114,7 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
                     .nodeMeasureId(nodeMeasureId)
                     .measureAccountCode(potential.getMeasureAccountCode())
                     .measureAccountName(potential.getMeasureAccountName())
+                    .currencyCode(toCurrency.getCode())
                     .version(version)
                     .isChanged(false)
                     .isChangedMeasureAccountCode(false)
@@ -142,7 +143,7 @@ public class PotentialCurrencyChangeService implements PotentialCurrencyChangeUs
 
                 // snapshot(원본)과 수정된 detail 엔티티로 isChanged* 자동 계산하여 이력 저장
                 MeasurePotentialHistoryCreateCommand detailCommand = MeasurePotentialHistoryCreateCommand.of(
-                        potential, snapshot, detail, version, regId, now, false);
+                        potential, snapshot, detail, version, regId, now, false, toCurrency.getCode());
                 MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = detailCommand.getDetail();
                 if (detailCmd != null) {
                     MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper

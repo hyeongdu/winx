@@ -53,7 +53,7 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
         }
 
         MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
-                potential, originalDetail, itemRequest, version, requesterId, now);
+                potential, originalDetail, itemRequest, version, requesterId, now, measure.getCurrencyCode());
 
         MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
         // TODO: remove legacy potential_change_type_code dependent flow completely.
@@ -96,7 +96,7 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
         }
 
         MeasurePotentialHistoryCreateCommand command = MeasurePotentialHistoryCreateCommand.of(
-                potential, originalDetail, newDetail, version, requesterId, now, isPotentialNew);
+                potential, originalDetail, newDetail, version, requesterId, now, isPotentialNew, measure.getCurrencyCode());
 
         MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(command);
         // TODO: remove legacy potential_change_type_code dependent flow completely.
@@ -157,7 +157,8 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
                     version,
                     requesterId,
                     now,
-                    isPotentialNew);
+                    isPotentialNew,
+                    measure.getCurrencyCode());
             perDetail.add(cmd);
         }
 

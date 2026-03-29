@@ -17,6 +17,7 @@ public class MeasurePotentialHistoryCreateCommand {
     private final Long nodeMeasureId;
     private final String measureAccountCode;
     private final String measureAccountName;
+    private final String currencyCode;
     private final int version;
     private final boolean isChanged;
     private final boolean isChangedMeasureAccountCode;
@@ -67,7 +68,8 @@ public class MeasurePotentialHistoryCreateCommand {
             SavePotentialExecutionItemRequest itemReq,
             int version,
             String regId,
-            LocalDateTime regDtm) {
+            LocalDateTime regDtm,
+            String currencyCode) {
 
         DetailCommand detailCommand = null;
         if (originalDetail != null || itemReq != null) {
@@ -129,6 +131,7 @@ public class MeasurePotentialHistoryCreateCommand {
                 .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
+                .currencyCode(currencyCode)
                 .version(version)
                 .isChanged(detailDataChanged)
                 .isChangedMeasureAccountCode(false)
@@ -152,7 +155,8 @@ public class MeasurePotentialHistoryCreateCommand {
             int version,
             String regId,
             LocalDateTime regDtm,
-            boolean isPotentialNew) {
+            boolean isPotentialNew,
+            String currencyCode) {
 
         DetailCommand detailCommand = null;
         if (originalDetail != null || newDetail != null) {
@@ -216,6 +220,7 @@ public class MeasurePotentialHistoryCreateCommand {
                 .nodeMeasureId(originalPotential.getNodeMeasureId())
                 .measureAccountCode(originalPotential.getMeasureAccountCode())
                 .measureAccountName(originalPotential.getMeasureAccountName())
+                .currencyCode(currencyCode)
                 .version(version)
                 .isChanged(changedAccountCode || changedAccountName || detailDataChanged)
                 .isChangedMeasureAccountCode(changedAccountCode)
@@ -248,6 +253,7 @@ public class MeasurePotentialHistoryCreateCommand {
                 .nodeMeasureId(first.getNodeMeasureId())
                 .measureAccountCode(first.getMeasureAccountCode())
                 .measureAccountName(first.getMeasureAccountName())
+                .currencyCode(first.getCurrencyCode())
                 .version(first.getVersion())
                 .isChanged(mergedChanged)
                 .isChangedMeasureAccountCode(mergedCode)
