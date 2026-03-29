@@ -488,12 +488,13 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         Long measureId = measure.getId();
         log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
-        measureIntermediateAccountValidator.validateMeasureOhAccountCode(
-                measure.getNodeBusinessId(), request.getMeasureAccountCode());
-        measureIntermediateAccountValidator.assertNoDuplicatePotentialPlanAccounts(
-                toPotentialPlanCheckRows(request.getPotentialPlanList()));
-        measureIntermediateAccountValidator.validate(
-                measure.getNodeBusinessId(), collectPotentialPlanAccountCodesOnly(request));
+        // 계정 코드 검증은 Potential Plan 행에 대해서만 수행. potentialPlanList 가 null 이면 스킵(빈 리스트 [] 는 검증 대상)
+        if (request.getPotentialPlanList() != null) {
+            measureIntermediateAccountValidator.assertNoDuplicatePotentialPlanAccounts(
+                    toPotentialPlanCheckRows(request.getPotentialPlanList()));
+            measureIntermediateAccountValidator.validate(
+                    measure.getNodeBusinessId(), collectPotentialPlanAccountCodesOnly(request));
+        }
         // TASK 목록 trackingId 중복 검증(같은 measure 내 중복 불가)
         validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
         // 1) MEASURE 임시저장 컬럼 업데이트
