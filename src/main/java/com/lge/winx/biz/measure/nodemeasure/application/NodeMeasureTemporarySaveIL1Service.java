@@ -15,6 +15,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySave
 import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySaveHistoryLogCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialPlanUpdateUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
@@ -41,10 +42,11 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import org.springframework.util.StringUtils;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -76,6 +78,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final TaskPlanDateUpdateUseCase taskPlanDateUpdateUseCase;
     private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
     private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
+    private final MeasureIntermediateAccountValidator measureIntermediateAccountValidator;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
@@ -103,7 +106,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private Long executeForIL1(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         log.info("executeForIL1: measureId={}, requesterId={}", measure.getId(), regId);
         // 공통: IL1 스키마 update + task plan + potential plan 저장
-        applyCommonTemporarySave(request, measure.getId(), regId);
+        applyCommonTemporarySave(request, measure, regId);
         return measure.getId();
     }
 
@@ -133,7 +136,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 measure.getId(), existingPlansBeforeSave.size(), existingPotentialPlansBeforeSave.size());
 
         // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
-        applyCommonTemporarySave(request, measure.getId(), regId);
+        applyCommonTemporarySave(request, measure, regId);
 
         // MEASURE - UPDATE[ACT/FC] 연동
         // frequency/customized/description/assumption 4개 필드 변경 시에만 이력·로그 UseCase 호출
@@ -482,8 +485,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     /**
      * 공통 임시저장 처리: IL1 measure 컬럼 update → task plan 삭제/수정/추가 → potential plan(및 detail) 삭제/수정/추가.
      */
-    private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, Long measureId, String regId) {
+    private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
+        Long measureId = measure.getId();
         log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
+        measureIntermediateAccountValidator.validate(
+                measure.getNodeBusinessId(), collectAccountCodesForIntermediateValidation(request));
         // TASK 목록 trackingId 중복 검증(같은 measure 내 중복 불가)
         validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
         // POTENTIAL 목록 (accountCode + accountName) 중복 검증
@@ -495,6 +501,21 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         // 3) POTENTIAL 계획/상세 저장(기존 있으면 diff 저장, 없으면 일괄 insert)
         applyPotentialTemporarySave(request, measureId, regId);
         log.info("applyCommonTemporarySave done: measureId={}", measureId);
+    }
+
+    private List<String> collectAccountCodesForIntermediateValidation(SaveNodeMeasureTemporaryIL1Request request) {
+        List<String> codes = new ArrayList<>();
+        if (StringUtils.hasText(request.getMeasureAccountCode())) {
+            codes.add(request.getMeasureAccountCode());
+        }
+        if (request.getPotentialPlanList() != null) {
+            for (PotentialPlanItemRequest plan : request.getPotentialPlanList()) {
+                if (plan != null && StringUtils.hasText(plan.getAccountCode())) {
+                    codes.add(plan.getAccountCode());
+                }
+            }
+        }
+        return codes;
     }
 
     /** MEASURE 임시저장: IL1 스키마 기준 measure 컬럼 업데이트 */

@@ -5,9 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -21,6 +25,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -29,10 +34,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +56,12 @@ class PotentialExecutionSaveServiceTest {
         @Mock
         private NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
 
-        @InjectMocks
+        @Mock
+        private UserBusinessRoleResolver userBusinessRoleResolver;
+
+        @Mock
+        private LookUpCodeQueryPort lookUpCodeQueryPort;
+
         private PotentialExecutionSaveService potentialExecutionSaveService;
 
         private MockedStatic<ContextInfoUtil> mockContextInfoUtil;
@@ -68,6 +76,31 @@ class PotentialExecutionSaveServiceTest {
                 mockNow = LocalDateTime.of(2024, 1, 1, 12, 0);
                 mockAppClock = mockStatic(AppClock.class);
                 mockAppClock.when(AppClock::nowDateTime).thenReturn(mockNow);
+
+                when(lookUpCodeQueryPort.getActiveMeasureAccount(org.mockito.ArgumentMatchers.any()))
+                                .thenReturn(sampleIntermediateAccounts("ACC-1", "ACC-2", "A00001"));
+
+                MeasureIntermediateAccountValidator accountValidator =
+                                new MeasureIntermediateAccountValidator(lookUpCodeQueryPort);
+                potentialExecutionSaveService = new PotentialExecutionSaveService(
+                                measurePotentialQueryPort,
+                                measurePotentialDetailQueryPort,
+                                measurePotentialDetailCommandPort,
+                                nodeMeasureQueryPort,
+                                potentialHistoryRecorder,
+                                accountValidator,
+                                userBusinessRoleResolver);
+        }
+
+        private static List<MeasureAccount> sampleIntermediateAccounts(String... codes) {
+                return Arrays.stream(codes)
+                                .map(c -> {
+                                        MeasureAccount a = new MeasureAccount();
+                                        a.setCode(c);
+                                        a.setLevel(2);
+                                        return a;
+                                })
+                                .toList();
         }
 
         @AfterEach
@@ -447,6 +480,27 @@ class PotentialExecutionSaveServiceTest {
         void savePotentials_othersKpisCode_throwsException() {
                 SavePotentialExecutionRequest request = requestWithAccountCode(
                                 MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode());
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+        }
+
+        @Test
+        @DisplayName("lookup에 없는 중계정 코드는 거부된다")
+        void savePotentials_unknownIntermediateCode_throwsException() {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(1L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure));
+
+                SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
+                item.setMeasureAccountCode("UNKNOWN-CODE");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(1L);
+                request.setPotentials(List.of(item));
 
                 assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
                                 .isInstanceOf(CustomApiException.class)

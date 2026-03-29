@@ -5,6 +5,7 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.component.MeasurePotentialSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
@@ -59,6 +60,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private final MeasurePotentialDetailCommandPort measurePotentialDetailCommandPort;
         private final NodeMeasureQueryPort nodeMeasureQueryPort;
         private final NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
+        private final MeasureIntermediateAccountValidator measureIntermediateAccountValidator;
         private final UserBusinessRoleResolver userBusinessRoleResolver;
 
         /**
@@ -96,7 +98,11 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
                 measure.setCurrencyCode(request.getCurrency());
 
-                validateMeasureAccountCodes(request.getPotentials());
+                measureIntermediateAccountValidator.validate(
+                                measure.getNodeBusinessId(),
+                                request.getPotentials().stream()
+                                                .map(SavePotentialExecutionItemRequest::getMeasureAccountCode)
+                                                .toList());
 
                 // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
                 List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
@@ -233,26 +239,6 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         .anyMatch(count -> count > 1);
                 if (hasDuplicate) {
                         throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
-                }
-        }
-
-        /** 관리 대상에서 제외되는 measureAccountCode는 저장 불가 */
-        private static final Set<String> FORBIDDEN_ACCOUNT_CODES = Set.of(
-                MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
-                MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode(),
-                MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode()
-        );
-
-        /**
-         * 항목별 measureAccountCode가 {@link #FORBIDDEN_ACCOUNT_CODES}에 해당하면 예외.
-         */
-        private void validateMeasureAccountCodes(List<SavePotentialExecutionItemRequest> items) {
-                if (items == null) return;
-                for (SavePotentialExecutionItemRequest item : items) {
-                        if (FORBIDDEN_ACCOUNT_CODES.contains(item.getMeasureAccountCode())) {
-                                throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID,
-                                                "measureAccountCode: " + item.getMeasureAccountCode());
-                        }
                 }
         }
 
