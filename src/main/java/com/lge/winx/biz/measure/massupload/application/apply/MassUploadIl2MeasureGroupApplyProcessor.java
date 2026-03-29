@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 import com.lge.winx.biz.measure.massupload.application.dto.ApplyContext;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
@@ -63,9 +64,9 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
                 mapKey, trackingId,
                 dto.getTaskRows() != null ? dto.getTaskRows().size() : 0,
                 dto.getPotentialRows() != null ? dto.getPotentialRows().size() : 0);
-        applyPlanTaskRows(nodeBusinessId, trackingId, dto);
+        Map<Integer, MeasureTask> prePlanSnapshot = applyPlanTaskRows(nodeBusinessId, trackingId, dto);
         log.info("[MassUpload][DIAG] IL2 plan task done | key={}", mapKey);
-        applyImplementationTaskRows(nodeBusinessId, trackingId, dto);
+        applyImplementationTaskRows(nodeBusinessId, trackingId, dto, prePlanSnapshot);
         log.info("[MassUpload][DIAG] IL2 impl task done | key={}", mapKey);
         applyPlanPotentialRows(trackingId, measure, dto, ctx);
         log.info("[MassUpload][DIAG] IL2 plan potential done | key={}", mapKey);
@@ -80,12 +81,13 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
         }
     }
 
-    private void applyPlanTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
-        massUploadTaskPlanApplyService.applyTaskRows(nodeBusinessId, trackingId, dto);
+    private Map<Integer, MeasureTask> applyPlanTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
+        return massUploadTaskPlanApplyService.applyTaskRows(nodeBusinessId, trackingId, dto);
     }
 
-    private void applyImplementationTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto) {
-        massUploadTaskImplementationApplyService.applyTaskRows(nodeBusinessId, trackingId, dto);
+    private void applyImplementationTaskRows(Long nodeBusinessId, String trackingId, MeasureTaskPotentialDto dto,
+                                             Map<Integer, MeasureTask> prePlanSnapshot) {
+        massUploadTaskImplementationApplyService.applyTaskRows(nodeBusinessId, trackingId, dto, prePlanSnapshot);
     }
 
     private void applyPlanPotentialRows(String trackingId, NodeMeasure measure, MeasureTaskPotentialDto dto, ApplyContext ctx) {
