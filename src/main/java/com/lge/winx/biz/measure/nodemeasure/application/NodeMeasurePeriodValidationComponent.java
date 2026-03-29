@@ -19,7 +19,9 @@ public class NodeMeasurePeriodValidationComponent {
         Integer requestStartYear = request.getStartYear();
         Integer measureStartYear = measure.getStartYear();
         if (requestStartYear != null && measureStartYear != null && !requestStartYear.equals(measureStartYear)) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    BaseErrorCode.INVALID_REQUEST.getValue() + " [startYear: IL0 제외 레벨에서는 변경 불가]");
         }
     }
 
@@ -30,7 +32,9 @@ public class NodeMeasurePeriodValidationComponent {
         Integer requestEndYear = request.getEndYear();
         Integer measureEndYear = measure.getEndYear();
         if (requestEndYear != null && measureEndYear != null && requestEndYear < measureEndYear) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    BaseErrorCode.INVALID_REQUEST.getValue() + " [endYear: IL2 이상에서는 축소 불가]");
         }
     }
 }
