@@ -45,4 +45,7 @@ public class ExecutionSectionTaskResponse {
 
     @Schema(description = "Act/FC 종료일")
     private LocalDate actFcEndDate;
+
+    @Schema(description = "vs Plan (일수 차이, 음수=일찍 완료)")
+    private Integer diffEndDay;
 }
