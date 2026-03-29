@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.persistence.port.UserAuthorityListQueryPort;
@@ -108,6 +109,25 @@ class UserAuthorityQueryServiceTest {
         assertThat(result).hasSize(1);
         verify(userAuthorityListQueryPort).findUserAuthorities(query, Sort.by(Sort.Direction.ASC, "userName"));
         verify(userInformationExcelSystemLogUseCase).save(10L, SystemLogActionTypeCode.EXCEL_DOWNLOAD);
+    }
+
+    @Test
+    @DisplayName("사업별 사용자 간단 목록 조회 시 활성 사용자 id와 name 목록을 응답한다")
+    void findAllUsersByBusinessId_returnsSimpleUsers() {
+        // Given
+        List<BusinessUserSimpleDto> items = List.of(
+                new BusinessUserSimpleDto(1L, "Kim"),
+                new BusinessUserSimpleDto(2L, "Lee"));
+        when(userAuthorityListQueryPort.findAllUsersByBusinessId(10L)).thenReturn(items);
+
+        // When
+        List<BusinessUserSimpleDto> result = userAuthorityQueryService.findAllUsersByBusinessId(10L);
+
+        // Then
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getId()).isEqualTo(1L);
+        assertThat(result.get(0).getName()).isEqualTo("Kim");
+        verify(userAuthorityListQueryPort).findAllUsersByBusinessId(10L);
     }
 
     private UserAuthorityListItemDto createItem(Long userId, Long businessId, String userName) {

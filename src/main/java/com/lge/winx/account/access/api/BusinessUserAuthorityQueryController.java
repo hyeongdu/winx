@@ -1,7 +1,9 @@
 package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.BusinessUserAuthorityListQueryRequest;
+import com.lge.winx.account.access.api.dto.BusinessUserSimpleResponse;
 import com.lge.winx.account.access.api.dto.UserAuthorityListItemResponse;
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.application.port.UserAuthorityQueryUseCase;
@@ -71,6 +73,19 @@ public class BusinessUserAuthorityQueryController {
         List<UserAuthorityListItemDto> list =
                 userAuthorityQueryUseCase.getBusinessUserAuthoritiesForExcel(businessId, toQuery(businessId, request), pageable);
         return BaseResDto.success(list.stream().map(UserAuthorityListItemResponse::from).toList());
+    }
+
+    @Operation(
+            summary = "사업별 사용자 간단 목록 조회",
+            description = "해당 사업에 USER_AUTHORITY 이력이 있는 활성 사용자 목록을 id, name 형태로 조회합니다. "
+                    + "USER_AUTHORITY.use_flag 와 AUTHORITY.use_flag 는 무시하고, User.isActive = true 인 사용자만 포함합니다.")
+    @GetMapping("/users")
+    public BaseResDto<List<BusinessUserSimpleResponse>> getBusinessUsers(
+            @Parameter(description = "사업 ID", example = "1")
+            @NotNull @Positive @PathVariable("businessId") Long businessId
+    ) {
+        List<BusinessUserSimpleDto> result = userAuthorityQueryUseCase.findAllUsersByBusinessId(businessId);
+        return BaseResDto.success(result.stream().map(BusinessUserSimpleResponse::from).toList());
     }
 
     private UserAuthorityListQuery toQuery(Long businessId, BusinessUserAuthorityListQueryRequest request) {

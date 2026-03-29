@@ -9,6 +9,7 @@ import static com.lge.winx.common.persistence.entity.QDepartment.department;
 import static com.lge.winx.common.persistence.entity.QLegalEntity.legalEntity;
 import static com.lge.winx.common.persistence.entity.QPosition.position;
 
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.persistence.port.UserAuthorityListQueryPort;
@@ -56,6 +57,25 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
     public List<UserAuthorityListItemDto> findUserAuthorities(UserAuthorityListQuery query, Sort sort) {
         return baseQuery(query)
                 .orderBy(toOrderSpecifiers(sort))
+                .fetch();
+    }
+
+    @Override
+    public List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId) {
+        if (businessId == null) {
+            return List.of();
+        }
+        return queryFactory
+                .selectDistinct(Projections.constructor(
+                        BusinessUserSimpleDto.class,
+                        user.id,
+                        user.name))
+                .from(userAuthority)
+                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
+                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
+                        .and(nodeBusiness.isActive.isTrue()))
+                .where(nodeBusiness.id.eq(businessId))
+                .orderBy(user.name.asc(), user.id.asc())
                 .fetch();
     }
 
