@@ -18,6 +18,7 @@ public class MeasurePotentialHistoryMapper {
         history.setNodeMeasureId(command.getNodeMeasureId());
         history.setMeasureAccountCode(command.getMeasureAccountCode());
         history.setMeasureAccountName(command.getMeasureAccountName());
+        history.setCurrencyCode(command.getCurrencyCode());
         history.setVersion(command.getVersion());
         history.setIsChanged(command.isChanged());
         history.setIsChangedMeasureAccountCode(command.isChangedMeasureAccountCode());

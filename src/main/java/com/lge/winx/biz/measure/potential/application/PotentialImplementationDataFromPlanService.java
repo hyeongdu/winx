@@ -14,7 +14,10 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryC
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.measurelog.application.component.MeasurePotentialHistoryVersionResolver;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.biz.measure.potential.application.port.PotentialImplementationDataFromPlanUseCase;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -38,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PotentialImplementationDataFromPlanService implements PotentialImplementationDataFromPlanUseCase {
 
     private final MeasurePotentialHistoryVersionResolver measurePotentialHistoryVersionResolver;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
@@ -59,6 +63,9 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
                 plans.size(),
                 implBeforeCount);
 
+        String currencyCode = nodeMeasureQueryPort.findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId))
+                .getCurrencyCode();
         int planCopyVersion = measurePotentialHistoryVersionResolver.nextVersionForMeasure(nodeMeasureId);
         int potentialHeadersWritten = 0;
         int detailHistoryRowsWritten = 0;
@@ -69,7 +76,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
             potential = measurePotentialCommandPort.save(potential);
 
             // 2. potential당 history 헤더 1건 (같은 버전 공유)
-            MeasurePotentialHistory history = toPotentialHistory(potential, regId, now, planCopyVersion);
+            MeasurePotentialHistory history = toPotentialHistory(potential, regId, now, planCopyVersion, currencyCode);
             MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
             potentialHeadersWritten++;
 
@@ -116,12 +123,13 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
     }
 
     private static MeasurePotentialHistory toPotentialHistory(
-            MeasurePotential potential, String regId, LocalDateTime now, int version) {
+            MeasurePotential potential, String regId, LocalDateTime now, int version, String currencyCode) {
         MeasurePotentialHistory h = new MeasurePotentialHistory();
         h.setMeasurePotentialId(potential.getId());
         h.setNodeMeasureId(potential.getNodeMeasureId());
         h.setMeasureAccountCode(potential.getMeasureAccountCode());
         h.setMeasureAccountName(potential.getMeasureAccountName());
+        h.setCurrencyCode(currencyCode);
         h.setVersion(version);
         h.setIsChanged(Boolean.FALSE);
         h.setIsChangedMeasureAccountCode(Boolean.FALSE);
