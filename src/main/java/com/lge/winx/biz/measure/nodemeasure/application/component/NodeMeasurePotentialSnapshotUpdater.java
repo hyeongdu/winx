@@ -85,6 +85,11 @@ public class NodeMeasurePotentialSnapshotUpdater {
         return result;
     }
 
+    /**
+     * 통화 변경 시: 이미 존재하던 {@link MeasurePotentialDetail} 전건에 from→to 환율만 적용한다.
+     * 플랜 금액을 실행으로 복사하지 않는다. 신규 계정(실행에 없음)은 {@link #processChanges}의 insert 이후
+     * 요청 detail 금액 그대로 적재된다(환율 미적용).
+     */
     private void applyCurrencyChange(Long measureId, NodeMeasure measure, String fromCurrencyCode, String toCurrencyCode,
             String regId) {
         List<MeasurePotentialDetail> details = getPotentialDetails(measureId, fromCurrencyCode, toCurrencyCode, regId);
@@ -144,6 +149,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
         }
     }
 
+    /** 실행에 없던 신규 계정: 요청 detailList 금액을 그대로 저장(통화 변경 시에도 환율 재적용 없음). */
     private void insertNewPotential(Long measureId, PotentialPlanChangeSnapshot current, String regId) {
         List<MeasurePotential> existing = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
         if (isPotentialDuplicate(existing, current.getAccountCode(), current.getAccountName())) {
