@@ -46,32 +46,17 @@ class MeasureIntermediateAccountValidatorTest {
     }
 
     @Test
-    @DisplayName("OH Measure 헤더: NOT_APPLICABLE_CHILD(AC0007)는 활성 lookup에 있으면 허용(level 무관)")
+    @DisplayName("OH Measure 헤더: NOT_APPLICABLE_CHILD(AC0007)는 lookup 목록과 무관하게 허용")
     void validateMeasureOhAccountCode_notApplicableChild_ok() {
         String c = MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode();
-        when(lookUpCodeQueryPort.getActiveMeasureAccount(10L))
-                .thenReturn(List.of(account(c, 1)));
         validator.validateMeasureOhAccountCode(10L, c);
     }
 
     @Test
-    @DisplayName("OH Measure 헤더: NOT_APPLICABLE도 활성 lookup에 있으면 허용")
+    @DisplayName("OH Measure 헤더: NOT_APPLICABLE(AC0001)도 lookup 목록과 무관하게 허용")
     void validateMeasureOhAccountCode_notApplicableParent_ok() {
         String c = MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode();
-        when(lookUpCodeQueryPort.getActiveMeasureAccount(10L))
-                .thenReturn(List.of(account(c, 1)));
         validator.validateMeasureOhAccountCode(10L, c);
-    }
-
-    @Test
-    @DisplayName("OH Measure 헤더: lookup에 없는 NA 코드는 거부")
-    void validateMeasureOhAccountCode_notApplicable_notInLookup_throws() {
-        when(lookUpCodeQueryPort.getActiveMeasureAccount(10L)).thenReturn(List.of());
-        assertThatThrownBy(() -> validator.validateMeasureOhAccountCode(
-                        10L, MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode()))
-                .isInstanceOf(CustomApiException.class)
-                .extracting(e -> ((CustomApiException) e).getErrorCode())
-                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
     }
 
     @Test

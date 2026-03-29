@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Measure OH 헤더({@link #validateMeasureOhAccountCode})와 Potential/실행({@link #validate})을 구분한다.
- * <p>OH Measure의 {@code measureAccountCode}는 Not Applicable(AC0001/AC0007) 허용(활성 lookup에 있으면 됨, level 무관).
+ * <p>OH Measure의 {@code measureAccountCode}는 Not Applicable(AC0001/AC0007)을 시스템 코드로 항상 허용(lookup·사업별 목록과 무관).
  * Potential Plan·실행 Potential 쪽 코드에는 Not Applicable·기타(KPIs) 부모 등 금지 목록을 적용한다.
  * 일반 중계정은 lookup 상 {@code level = 2}만 허용. AC0052(기타 KPI 자식)는 행 단위 이름을 쓰므로 레벨 검증 생략.
  * IL1 임시저장 Potential Plan: 일반 중계정은 동일 코드 중복 불가, AC0052(기타 KPI 자식)는 동일 코드·이름 조합 중복 불가(이름은 trim 후 비교, 빈 이름끼리도 중복).
@@ -53,7 +53,7 @@ public class MeasureIntermediateAccountValidator {
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     /**
-     * OH Measure 헤더 {@code measureAccountCode}: Not Applicable 부모·자식(AC0001/AC0007) 허용(활성 lookup 존재만 확인).
+     * OH Measure 헤더 {@code measureAccountCode}: Not Applicable 부모·자식(AC0001/AC0007)은 lookup 목록에 없어도 허용.
      * 기타(KPIs) 부모(AC0000)는 OH 헤더에도 사용하지 않음. 그 외는 중계정(level 2)만 허용.
      */
     public void validateMeasureOhAccountCode(Long nodeBusinessId, String measureAccountCode) {
@@ -66,7 +66,6 @@ public class MeasureIntermediateAccountValidator {
                     "measureAccountCode: " + code);
         }
         if (NOT_APPLICABLE_CODE.equals(code) || NOT_APPLICABLE_CHILD_CODE.equals(code)) {
-            assertPresentInActiveLookup(nodeBusinessId, code);
             return;
         }
         if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
@@ -180,15 +179,6 @@ public class MeasureIntermediateAccountValidator {
             return OTHERS_KPIS_CHILD_CODE + "\u0001" + name + "\u0001" + yearPart;
         }
         return code + "\u0001" + yearPart;
-    }
-
-    private void assertPresentInActiveLookup(Long nodeBusinessId, String code) {
-        List<MeasureAccount> active = lookUpCodeQueryPort.getActiveMeasureAccount(nodeBusinessId);
-        boolean found = active.stream().anyMatch(a -> code.equals(a.getCode()));
-        if (!found) {
-            throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID,
-                    "measureAccountCode: " + code);
-        }
     }
 
     /** 활성 lookup에 있고 {@code level = 2}인 코드만 허용 — 부모(level 1) 및 미등록 코드는 전부 거부 */
