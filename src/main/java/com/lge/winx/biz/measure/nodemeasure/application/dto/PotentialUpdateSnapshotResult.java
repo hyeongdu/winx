@@ -18,12 +18,17 @@ public class PotentialUpdateSnapshotResult {
     private final Map<Long, MeasurePotential> newPotentialById;
     private final Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId;
     private final Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId;
+    @Builder.Default
+    private final boolean currencyChanged = false;
 
     /**
      * 저장 전·후 활성 potential/detail 스냅샷에 실질적인 차이가 있으면 true.
      * 변경이 없으면 potential 히스토리를 남기지 않기 위한 판별에 사용한다.
      */
     public boolean hasPotentialOrDetailChanges() {
+        if (currencyChanged) {
+            return true;
+        }
         Map<Long, MeasurePotential> oldP = oldPotentialById != null ? oldPotentialById : Map.of();
         Map<Long, MeasurePotential> newP = newPotentialById != null ? newPotentialById : Map.of();
         Map<Long, List<MeasurePotentialDetail>> oldD =

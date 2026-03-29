@@ -60,8 +60,10 @@ public class NodeMeasurePotentialSnapshotUpdater {
 
         NodeMeasure measure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + measureId));
-
-        if (fromCurrencyCode != null && toCurrencyCode != null && !fromCurrencyCode.equals(toCurrencyCode)) {
+        boolean currencyChanged = fromCurrencyCode != null && toCurrencyCode != null && !fromCurrencyCode.equals(toCurrencyCode);
+        log.info("[potential-snapshot] updatePotential | measureId={} from={} to={} currencyChanged={} changeCount={}",
+                measureId, fromCurrencyCode, toCurrencyCode, currencyChanged, changes != null ? changes.size() : 0);
+        if (currencyChanged) {
             applyCurrencyChange(measureId, measure, fromCurrencyCode, toCurrencyCode, regId);
         }
         if (changes != null && !changes.isEmpty()) {
@@ -70,13 +72,17 @@ public class NodeMeasurePotentialSnapshotUpdater {
 
         Map<Long, MeasurePotential> newPotentialById = snapshotPotentialById(measureId);
         Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetailsByPotentialId(newPotentialById);
-        return PotentialUpdateSnapshotResult.builder()
+        PotentialUpdateSnapshotResult result = PotentialUpdateSnapshotResult.builder()
                 .measureId(measureId)
                 .oldPotentialById(oldPotentialById)
                 .newPotentialById(newPotentialById)
                 .oldDetailsByPotentialId(oldDetailsByPotentialId)
                 .newDetailsByPotentialId(newDetailsByPotentialId)
+                .currencyChanged(currencyChanged)
                 .build();
+        log.info("[potential-snapshot] updatePotential done | measureId={} hasDiff={}",
+                measureId, result.hasPotentialOrDetailChanges());
+        return result;
     }
 
     private void applyCurrencyChange(Long measureId, NodeMeasure measure, String fromCurrencyCode, String toCurrencyCode,
