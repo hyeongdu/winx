@@ -9,6 +9,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
+
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
@@ -20,7 +22,10 @@ import lombok.RequiredArgsConstructor;
 /**
  * Measure 계정 코드가 {@code measure_account.level = 2}(중계정)인 활성 계정인지 검증한다.
  * <p>lookup 상 {@code level = 1}(대계정·부모)은 모두 불가. Not Applicable 부모·자식·기타(KPIs) 부모 등
- * 시스템에서 막는 코드는 별도 금지 목록으로 먼저 거절한다. AC0052(기타 KPI 자식)는 행 단위 이름을 쓰므로 레벨 검증 생략.</p>
+ * 시스템에서 막는 코드는 별도 금지 목록으로 먼저 거절한다. AC0052(기타 KPI 자식)는 행 단위 이름을 쓰므로 레벨 검증 생략.
+ * IL1 임시저장 Potential Plan: 일반 중계정은 동일 코드 중복 불가, AC0052(기타 KPI 자식)는 동일 코드·이름 조합 중복 불가(이름은 trim 후 비교, 빈 이름끼리도 중복).
+ * 실행 Potential 저장: {@link #validate}는 코드 목록만 검사한다. 동일 연도에 같은 계정(일반은 코드만, AC0052는 코드+이름)이 두 줄 오면 안 되며
+ * {@link #assertNoDuplicatePotentialExecutionRowsPerYear(List)}로 검사한다(연도가 다르면 같은 코드 여러 줄 허용).</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -42,8 +47,11 @@ public class MeasureIntermediateAccountValidator {
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     /**
+     * 중계정·금지 코드·lookup 레벨 검증. 실행 Potential 요청에서는 연도별로 같은 코드가 여러 줄일 수 있으므로
+     * “요청 전체에서 코드 중복”은 검사하지 않는다(연도+계정 단위 중복은 {@link #assertNoDuplicatePotentialExecutionRowsPerYear}).
+     *
      * @param nodeBusinessId 노드 사업 ID (lookup Fallback에 사용, null 허용)
-     * @param accountCodes 검증할 계정 코드 나열 (null·빈 문자열·AC0052는 건너뜀)
+     * @param accountCodes 검증할 계정 코드 나열 (null·빈 문자열 무시, AC0052는 레벨 검증 생략)
      */
     public void validate(Long nodeBusinessId, Iterable<String> accountCodes) {
         if (accountCodes == null) {
@@ -68,6 +76,81 @@ public class MeasureIntermediateAccountValidator {
             return;
         }
         assertEachIsActiveIntermediate(nodeBusinessId, toCheckLevel);
+    }
+
+    /**
+     * IL1 임시저장 Potential Plan 행만 대상.
+     * <ul>
+     *   <li>AC0052(기타 KPI 자식)가 아니면: 동일 계정 코드가 두 줄 이상이면 안 됨</li>
+     *   <li>AC0052면: trim한 accountName 기준으로 중복 불가(이름 미입력은 빈 문자열로 통일해 서로 중복)</li>
+     * </ul>
+     * Measure 헤더의 measureAccountCode와 plan accountCode가 같아도 됨(검사 대상은 plan 행만).
+     */
+    public void assertNoDuplicatePotentialPlanAccounts(List<PotentialPlanAccountCheckRow> planRows) {
+        if (planRows == null || planRows.isEmpty()) {
+            return;
+        }
+        Set<String> seenNonOthersKpisChildCodes = new HashSet<>();
+        Set<String> seenOthersKpisChildNames = new HashSet<>();
+        for (PotentialPlanAccountCheckRow row : planRows) {
+            if (row == null || !StringUtils.hasText(row.accountCode())) {
+                continue;
+            }
+            String code = row.accountCode().trim();
+            if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
+                String nameKey = row.accountName() != null ? row.accountName().trim() : "";
+                if (!seenOthersKpisChildNames.add(nameKey)) {
+                    throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE,
+                            "measureAccountCode: " + code + ", measureAccountName: " + nameKey);
+                }
+                continue;
+            }
+            if (!seenNonOthersKpisChildCodes.add(code)) {
+                throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE,
+                        "measureAccountCode: " + code);
+            }
+        }
+    }
+
+    /**
+     * 실행 Potential 저장 요청: 같은 {@code year} 안에 동일 계정이 두 줄 이상이면 안 됨.
+     * <ul>
+     *   <li>일반: 키 = trim(measureAccountCode) + 연도</li>
+     *   <li>AC0052: 키 = 코드 + trim(measureAccountName) + 연도 (이름 미입력은 빈 문자열로 통일)</li>
+     * </ul>
+     * {@code measureAccountCode}가 비어 있으면 해당 행은 중복 판정에서 제외(다른 검증에서 처리).
+     */
+    public void assertNoDuplicatePotentialExecutionRowsPerYear(List<SavePotentialExecutionItemRequest> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        Set<String> seen = new HashSet<>();
+        for (SavePotentialExecutionItemRequest item : items) {
+            if (item == null) {
+                continue;
+            }
+            String key = potentialExecutionRowDedupeKey(item);
+            if (key == null) {
+                continue;
+            }
+            if (!seen.add(key)) {
+                throw new CustomApiException(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE,
+                        "measureAccountCode+year: " + key.replace('\u0001', '|'));
+            }
+        }
+    }
+
+    private static String potentialExecutionRowDedupeKey(SavePotentialExecutionItemRequest item) {
+        if (!StringUtils.hasText(item.getMeasureAccountCode())) {
+            return null;
+        }
+        String code = item.getMeasureAccountCode().trim();
+        String yearPart = item.getYear() != null ? item.getYear().toString() : "null";
+        if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
+            String name = item.getMeasureAccountName() != null ? item.getMeasureAccountName().trim() : "";
+            return OTHERS_KPIS_CHILD_CODE + "\u0001" + name + "\u0001" + yearPart;
+        }
+        return code + "\u0001" + yearPart;
     }
 
     /** 활성 lookup에 있고 {@code level = 2}인 코드만 허용 — 부모(level 1) 및 미등록 코드는 전부 거부 */

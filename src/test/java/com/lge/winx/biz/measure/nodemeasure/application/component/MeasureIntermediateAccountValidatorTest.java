@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
@@ -42,6 +43,115 @@ class MeasureIntermediateAccountValidatorTest {
         when(lookUpCodeQueryPort.getActiveMeasureAccount(10L))
                 .thenReturn(List.of(account("ACC-1", 2)));
         validator.validate(10L, List.of("ACC-1"));
+    }
+
+    @Test
+    @DisplayName("Potential Plan: AC0052 외 동일 코드 두 줄이면 DUPLICATE")
+    void assertNoDuplicatePotentialPlanAccounts_duplicateCode_throws() {
+        assertThatThrownBy(() -> validator.assertNoDuplicatePotentialPlanAccounts(List.of(
+                        new PotentialPlanAccountCheckRow("ACC-1", null),
+                        new PotentialPlanAccountCheckRow("ACC-1", null))))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+    }
+
+    @Test
+    @DisplayName("Potential Plan: AC0052는 서로 다른 이름이면 동일 코드 여러 줄 허용")
+    void assertNoDuplicatePotentialPlanAccounts_othersKpisChild_distinctNames_ok() {
+        String c = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        validator.assertNoDuplicatePotentialPlanAccounts(
+                List.of(new PotentialPlanAccountCheckRow(c, "A"), new PotentialPlanAccountCheckRow(c, "B")));
+    }
+
+    @Test
+    @DisplayName("Potential Plan: AC0052 동일 이름(trim 동치)이면 DUPLICATE")
+    void assertNoDuplicatePotentialPlanAccounts_othersKpisChild_sameName_throws() {
+        String c = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        assertThatThrownBy(() -> validator.assertNoDuplicatePotentialPlanAccounts(
+                        List.of(new PotentialPlanAccountCheckRow(c, "  동일  "), new PotentialPlanAccountCheckRow(c, "동일"))))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+    }
+
+    @Test
+    @DisplayName("Potential Plan: AC0052 이름 둘 다 비어 있으면 DUPLICATE")
+    void assertNoDuplicatePotentialPlanAccounts_othersKpisChild_blankNames_throws() {
+        String c = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        assertThatThrownBy(() -> validator.assertNoDuplicatePotentialPlanAccounts(
+                        List.of(new PotentialPlanAccountCheckRow(c, null), new PotentialPlanAccountCheckRow(c, "  "))))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+    }
+
+    @Test
+    @DisplayName("validate는 코드 목록만 보고, 동일 코드가 여러 번 있어도 통과(실행 저장은 연도별 중복은 별도 검사)")
+    void validate_allowsDuplicateCodeInIterable() {
+        when(lookUpCodeQueryPort.getActiveMeasureAccount(10L))
+                .thenReturn(List.of(account("ACC-1", 2)));
+        validator.validate(10L, List.of("ACC-1", "ACC-1"));
+    }
+
+    @Test
+    @DisplayName("실행 Potential: 같은 연도·같은 measureAccountCode 두 줄이면 DUPLICATE")
+    void assertNoDuplicatePotentialExecutionRowsPerYear_sameCodeSameYear_throws() {
+        SavePotentialExecutionItemRequest a = new SavePotentialExecutionItemRequest();
+        a.setMeasureAccountCode("ACC-1");
+        a.setYear(2024);
+        SavePotentialExecutionItemRequest b = new SavePotentialExecutionItemRequest();
+        b.setMeasureAccountCode("ACC-1");
+        b.setYear(2024);
+        assertThatThrownBy(() -> validator.assertNoDuplicatePotentialExecutionRowsPerYear(List.of(a, b)))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
+    }
+
+    @Test
+    @DisplayName("실행 Potential: 같은 코드라도 연도가 다르면 허용")
+    void assertNoDuplicatePotentialExecutionRowsPerYear_sameCodeDiffYear_ok() {
+        SavePotentialExecutionItemRequest a = new SavePotentialExecutionItemRequest();
+        a.setMeasureAccountCode("ACC-1");
+        a.setYear(2024);
+        SavePotentialExecutionItemRequest b = new SavePotentialExecutionItemRequest();
+        b.setMeasureAccountCode("ACC-1");
+        b.setYear(2025);
+        validator.assertNoDuplicatePotentialExecutionRowsPerYear(List.of(a, b));
+    }
+
+    @Test
+    @DisplayName("실행 Potential: AC0052는 같은 연도에 이름이 다르면 허용")
+    void assertNoDuplicatePotentialExecutionRowsPerYear_othersKpisChild_distinctNames_ok() {
+        String c = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        SavePotentialExecutionItemRequest a = new SavePotentialExecutionItemRequest();
+        a.setMeasureAccountCode(c);
+        a.setMeasureAccountName("KPI-A");
+        a.setYear(2024);
+        SavePotentialExecutionItemRequest b = new SavePotentialExecutionItemRequest();
+        b.setMeasureAccountCode(c);
+        b.setMeasureAccountName("KPI-B");
+        b.setYear(2024);
+        validator.assertNoDuplicatePotentialExecutionRowsPerYear(List.of(a, b));
+    }
+
+    @Test
+    @DisplayName("실행 Potential: AC0052 같은 연도·같은 이름(trim 동치)이면 DUPLICATE")
+    void assertNoDuplicatePotentialExecutionRowsPerYear_othersKpisChild_sameName_throws() {
+        String c = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        SavePotentialExecutionItemRequest a = new SavePotentialExecutionItemRequest();
+        a.setMeasureAccountCode(c);
+        a.setMeasureAccountName("  동일  ");
+        a.setYear(2024);
+        SavePotentialExecutionItemRequest b = new SavePotentialExecutionItemRequest();
+        b.setMeasureAccountCode(c);
+        b.setMeasureAccountName("동일");
+        b.setYear(2024);
+        assertThatThrownBy(() -> validator.assertNoDuplicatePotentialExecutionRowsPerYear(List.of(a, b)))
+                .isInstanceOf(CustomApiException.class)
+                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_DUPLICATE);
     }
 
     @Test

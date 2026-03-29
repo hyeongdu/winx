@@ -16,6 +16,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySave
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
+import com.lge.winx.biz.measure.nodemeasure.application.component.PotentialPlanAccountCheckRow;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialPlanUpdateUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskPlanDateUpdateUseCase;
@@ -44,7 +45,6 @@ import com.lge.winx.shared.exception.CustomApiException;
 import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -488,12 +488,12 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         Long measureId = measure.getId();
         log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
+        measureIntermediateAccountValidator.assertNoDuplicatePotentialPlanAccounts(
+                toPotentialPlanCheckRows(request.getPotentialPlanList()));
         measureIntermediateAccountValidator.validate(
                 measure.getNodeBusinessId(), collectAccountCodesForIntermediateValidation(request));
         // TASK 목록 trackingId 중복 검증(같은 measure 내 중복 불가)
         validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
-        // POTENTIAL 목록 (accountCode + accountName) 중복 검증
-        validatePotentialPlanListAccountNoDuplicate(request.getPotentialPlanList());
         // 1) MEASURE 임시저장 컬럼 업데이트
         applyMeasureTemporarySave(request, measureId, regId);
         // 2) TASK 계획 저장(기존 있으면 diff 저장, 없으면 일괄 insert)
@@ -508,14 +508,36 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         if (StringUtils.hasText(request.getMeasureAccountCode())) {
             codes.add(request.getMeasureAccountCode());
         }
-        if (request.getPotentialPlanList() != null) {
-            for (PotentialPlanItemRequest plan : request.getPotentialPlanList()) {
-                if (plan != null && StringUtils.hasText(plan.getAccountCode())) {
-                    codes.add(plan.getAccountCode());
-                }
+        codes.addAll(collectPotentialPlanAccountCodesOnly(request));
+        return codes;
+    }
+
+    /** Potential Plan 행의 accountCode만 (중계정 검증용) */
+    private List<String> collectPotentialPlanAccountCodesOnly(SaveNodeMeasureTemporaryIL1Request request) {
+        List<String> codes = new ArrayList<>();
+        if (request.getPotentialPlanList() == null) {
+            return codes;
+        }
+        for (PotentialPlanItemRequest plan : request.getPotentialPlanList()) {
+            if (plan != null && StringUtils.hasText(plan.getAccountCode())) {
+                codes.add(plan.getAccountCode());
             }
         }
         return codes;
+    }
+
+    private List<PotentialPlanAccountCheckRow> toPotentialPlanCheckRows(List<PotentialPlanItemRequest> planList) {
+        if (planList == null || planList.isEmpty()) {
+            return List.of();
+        }
+        List<PotentialPlanAccountCheckRow> rows = new ArrayList<>();
+        for (PotentialPlanItemRequest plan : planList) {
+            if (plan == null) {
+                continue;
+            }
+            rows.add(new PotentialPlanAccountCheckRow(plan.getAccountCode(), plan.getAccountName()));
+        }
+        return rows;
     }
 
     /** MEASURE 임시저장: IL1 스키마 기준 measure 컬럼 업데이트 */
@@ -552,28 +574,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             return;
         }
         measurePotentialPlanCommandPort.insertAll(measureId, potentialCommands, regId);
-    }
-
-    /**
-     * 한 Measure에 속한 Potential plan 간 (accountCode + accountName) 조합 중복 불가.
-     * 기타 KPI(OTHERS_KPIS_CHILD)는 accountName으로 항목을 구분하므로 같은 name이 두 번 들어오면 거부한다.
-     * 일반 account는 accountCode만으로 비교한다(accountName=null).
-     */
-    private void validatePotentialPlanListAccountNoDuplicate(List<PotentialPlanItemRequest> potentialPlanList) {
-        if (potentialPlanList == null || potentialPlanList.isEmpty()) {
-            return;
-        }
-        Set<String> seen = new HashSet<>();
-        for (PotentialPlanItemRequest item : potentialPlanList) {
-            if (item == null || item.getAccountCode() == null) {
-                continue;
-            }
-            String key = item.getAccountCode() + "|" + (item.getAccountName() != null ? item.getAccountName() : "");
-            if (!seen.add(key)) {
-                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
-                        "Potential plan accountCode/accountName 중복: " + key);
-            }
-        }
     }
 
     /**
