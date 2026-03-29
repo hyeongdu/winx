@@ -10,10 +10,12 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRe
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
+import com.lge.winx.biz.measure.potential.application.port.PotentialPlanCurrencyChangeUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -52,6 +54,9 @@ class PotentialExecutionSaveServiceTest {
 
         @Mock
         private NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
+
+        @Mock
+        private PotentialPlanCurrencyChangeUseCase potentialPlanCurrencyChangeUseCase;
 
         @InjectMocks
         private PotentialExecutionSaveService potentialExecutionSaveService;
@@ -399,6 +404,75 @@ class PotentialExecutionSaveServiceTest {
                 PotentialUpdateSnapshotResult snapshot = snapshotCaptor.getValue();
                 assertThat(snapshot.getOldPotentialById()).containsKeys(10L, 20L);
                 assertThat(snapshot.getNewPotentialById()).containsKeys(10L, 20L);
+        }
+
+        // ── currency 변경 테스트 ──────────────────────────────────────────────────
+
+        /** currency 변경 테스트용 공통 measure + request 세팅 */
+        private NodeMeasure measureWithCurrency(Long id, String currencyCode) {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(id);
+                measure.setNodeBusinessId(10L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                measure.setCurrencyCode(currencyCode);
+                measure.setStartYear(2024);
+                measure.setEndYear(2026);
+                when(nodeMeasureQueryPort.findById(id)).thenReturn(Optional.of(measure));
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(id)).thenReturn(List.of());
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(any())).thenReturn(List.of());
+                return measure;
+        }
+
+        @Test
+        @DisplayName("currency가 변경되면 applyPlanCurrencyChange가 from/to 올바른 값으로 1회 호출된다")
+        void savePotentials_currencyChanged_callsApplyPlanCurrencyChange() {
+                Long nodeMeasureId = 1L;
+                measureWithCurrency(nodeMeasureId, "KRW");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(nodeMeasureId);
+                request.setCurrency("USD");
+                request.setPotentials(List.of());
+
+                potentialExecutionSaveService.savePotentials(request);
+
+                verify(potentialPlanCurrencyChangeUseCase, times(1)).applyPlanCurrencyChange(
+                                eq(nodeMeasureId),
+                                eq(10L),
+                                eq(CurrencyCode.KRW),
+                                eq(CurrencyCode.USD));
+        }
+
+        @Test
+        @DisplayName("currency가 동일하면 applyPlanCurrencyChange는 호출되지 않는다")
+        void savePotentials_sameCurrency_doesNotCallApplyPlanCurrencyChange() {
+                Long nodeMeasureId = 1L;
+                measureWithCurrency(nodeMeasureId, "KRW");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(nodeMeasureId);
+                request.setCurrency("KRW");
+                request.setPotentials(List.of());
+
+                potentialExecutionSaveService.savePotentials(request);
+
+                verify(potentialPlanCurrencyChangeUseCase, never()).applyPlanCurrencyChange(any(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("request currency가 null이면 applyPlanCurrencyChange는 호출되지 않는다")
+        void savePotentials_nullCurrency_doesNotCallApplyPlanCurrencyChange() {
+                Long nodeMeasureId = 1L;
+                measureWithCurrency(nodeMeasureId, "KRW");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(nodeMeasureId);
+                request.setCurrency(null);
+                request.setPotentials(List.of());
+
+                potentialExecutionSaveService.savePotentials(request);
+
+                verify(potentialPlanCurrencyChangeUseCase, never()).applyPlanCurrencyChange(any(), any(), any(), any());
         }
 
         // ── measureAccountCode 검증 테스트 ─────────────────────────────────────────

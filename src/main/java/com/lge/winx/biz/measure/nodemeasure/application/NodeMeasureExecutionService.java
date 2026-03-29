@@ -5,7 +5,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmountResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
@@ -61,7 +61,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         return response;
     }
 
-    private List<SpecificationTaskResponse> toTaskResponses(Long nodeMeasureId) {
+    private List<ExecutionSectionTaskResponse> toTaskResponses(Long nodeMeasureId) {
         List<MeasureTask> tasks = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
         if (tasks == null || tasks.isEmpty()) {
             return Collections.emptyList();
@@ -71,8 +71,8 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 .toList();
     }
 
-    private SpecificationTaskResponse toTaskResponse(MeasureTask task) {
-        SpecificationTaskResponse response = new SpecificationTaskResponse();
+    private ExecutionSectionTaskResponse toTaskResponse(MeasureTask task) {
+        ExecutionSectionTaskResponse response = new ExecutionSectionTaskResponse();
         response.setId(task.getId());
         response.setMeasureId(task.getNodeMeasureId());
         response.setTrackingId(String.valueOf(task.getTrackingId()));
@@ -80,8 +80,10 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setStatusCode(task.getTaskStatusCode());
         response.setStatusName(ComTaskStatusCode.fromCode(task.getTaskStatusCode()).getName());
         response.setIssuesRemark(task.getRemarks());
-        response.setStartDate(task.getStartDate());
-        response.setEndDate(task.getEndDate());
+        response.setPlanStartDate(task.getPlanStartDate());
+        response.setPlanEndDate(task.getPlanEndDate());
+        response.setActFcStartDate(task.getStartDate());
+        response.setActFcEndDate(task.getEndDate());
         return response;
     }
 
