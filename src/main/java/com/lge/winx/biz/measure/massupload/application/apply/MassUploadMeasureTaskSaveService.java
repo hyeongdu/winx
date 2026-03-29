@@ -103,13 +103,15 @@ public class MassUploadMeasureTaskSaveService {
 
         Map<Integer, MeasureTask> newByTrackingId = toTrackingIdMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
-        taskHistoryRecorder.recordHistory(
-                TaskUpdateSnapshotResult.builder()
-                        .measureId(nodeMeasureId)
-                        .oldTaskByTrackingId(oldByTrackingId)
-                        .newTaskByTrackingId(newByTrackingId)
-                        .build(),
-                measure, userId, now);
+        if (isAnyTaskChanged(oldByTrackingId, newByTrackingId)) {
+            taskHistoryRecorder.recordHistory(
+                    TaskUpdateSnapshotResult.builder()
+                            .measureId(nodeMeasureId)
+                            .oldTaskByTrackingId(oldByTrackingId)
+                            .newTaskByTrackingId(newByTrackingId)
+                            .build(),
+                    measure, userId, now);
+        }
 
         log.info("[MassUpload] measure task plan columns saved (IL2 plan step) | nodeMeasureId={} rowCount={}", nodeMeasureId, rows.size());
     }
