@@ -38,8 +38,8 @@ final class MassUploadValidationContext {
     /** 동일 사업 내 tracking_id → Measure (검증 전 1회 배치 로드, N+1 방지) */
     final Map<String, NodeMeasure> measuresByTrackingId;
 
-    /** Initiative 이름 → Initiative ID (신규 Measure name 중복 검증용) */
-    final Map<String, Long> initiativeNameToId;
+    /** Workstream이름|Project이름|Initiative이름 → Initiative ID (신규 Measure name 중복 검증용) */
+    final Map<String, Long> initiativePathToId;
 
     // ----- Sheet-only validation outputs -----
     final Set<String> duplicateMeasureIds;
@@ -67,7 +67,7 @@ final class MassUploadValidationContext {
         this.frequencyNameToCode = b.frequencyNameToCode;
         this.customizedNameToCode = b.customizedNameToCode;
         this.measuresByTrackingId = b.measuresByTrackingId;
-        this.initiativeNameToId = b.initiativeNameToId;
+        this.initiativePathToId = b.initiativePathToId;
 
         this.duplicateMeasureIds = b.duplicateMeasureIds;
         this.taskDuplicateKeyRows = b.taskDuplicateKeyRows;
@@ -103,7 +103,7 @@ final class MassUploadValidationContext {
         Map<String, String> frequencyNameToCode = Map.of();
         Map<String, String> customizedNameToCode = Map.of();
         Map<String, NodeMeasure> measuresByTrackingId = Map.of();
-        Map<String, Long> initiativeNameToId = new HashMap<>();
+        Map<String, Long> initiativePathToId = new HashMap<>();
 
         Set<String> duplicateMeasureIds = Set.of();
         Set<String> taskDuplicateKeyRows = Set.of();
@@ -165,8 +165,8 @@ final class MassUploadValidationContext {
             return this;
         }
 
-        Builder initiativeNameToId(Map<String, Long> v) {
-            this.initiativeNameToId = v != null ? v : new HashMap<>();
+        Builder initiativePathToId(Map<String, Long> v) {
+            this.initiativePathToId = v != null ? v : new HashMap<>();
             return this;
         }
 
