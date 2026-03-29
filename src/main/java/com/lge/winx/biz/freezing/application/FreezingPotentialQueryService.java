@@ -1,5 +1,7 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.freezing.api.dto.res.FreezingPotentialHistoryRes;
 import com.lge.winx.biz.freezing.application.port.FreezingPotentialQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.FreezingPotential;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FreezingPotentialQueryService implements FreezingPotentialQueryUseCase {
 
     private final FreezingPotentialRepository freezingPotentialRepository;
+    private final UserQueryPort userQueryPort;
 
     @Override
     @Transactional(readOnly = true)
@@ -40,7 +43,9 @@ public class FreezingPotentialQueryService implements FreezingPotentialQueryUseC
     }
 
     private FreezingPotentialHistoryRes convertToResDto(FreezingPotential entity) {
-        String registererName = entity.getRegId() != null ? entity.getRegId() : "알수없음";
+        String registererName = userQueryPort.findByUserCode(entity.getRegId())
+                .map(User::getName)
+                .orElse("알수없음");
 
         return FreezingPotentialHistoryRes.builder()
                 .id(entity.getId())

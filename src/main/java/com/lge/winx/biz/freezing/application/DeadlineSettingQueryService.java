@@ -1,5 +1,7 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.freezing.api.dto.res.DeadlineSettingHistoryRes;
 import com.lge.winx.biz.freezing.application.port.DeadlineSettingQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase {
 
         private final DeadlineSettingRepository deadlineSettingRepository;
+        private final UserQueryPort userQueryPort;
 
         @Override
         @Transactional(readOnly = true)
@@ -42,7 +45,7 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
         }
 
         private DeadlineSettingHistoryRes convertToResDto(DeadlineSetting entity) {
-                String registererName = entity.getRegId() != null ? entity.getRegId() : "알수없음";
+                String registererName = userQueryPort.findByUserCode(entity.getRegId()).map(User::getName).orElse("알수없음");
                 String statusDisplay = Boolean.TRUE.equals(entity.getIsActive()) ? "활성" : "종료";
                 String deadlineDisplay = "";
 
