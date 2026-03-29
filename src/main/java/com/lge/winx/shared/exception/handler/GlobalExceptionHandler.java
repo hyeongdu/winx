@@ -66,7 +66,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e, HttpServletRequest req) {
         BaseErrorCode errorCode = BaseErrorCode.INVALID_REQUEST;
         logException(req, errorCode, e);
-        return new ResponseEntity<>(BaseResDto.error(errorCode), errorCode.getHttpStatus());
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(err -> errorCode.getValue() + " [" + err.getField() + ": " + err.getDefaultMessage() + "]")
+                .orElse(errorCode.getValue());
+        return new ResponseEntity<>(BaseResDto.error(errorCode, msg), errorCode.getHttpStatus());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

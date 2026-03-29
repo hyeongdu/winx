@@ -26,6 +26,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDeta
 import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -184,16 +185,28 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
      * <p>그 외 일부 필드는 command 생성 시 기존 measure로 보강 가능.</p>
      */
     private void validateAllDataRequiredForIL0Request(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
-        if (!hasInitiativeForSave(request, measure)
-                || !StringUtils.hasText(request.getDepartmentCode())
-                || !hasTextOrMeasureField(request.getLegalEntityCode(), measure.getMeasureLegalEntityCode())
-                || !hasTextOrMeasureField(request.getCostCenterCode(), measure.getMeasureCostCenterCode())
-                || !hasOwnerForSave(request, measure)
-                || !hasYearOrMeasure(request.getStartYear(), measure.getStartYear())
-                || !hasYearOrMeasure(request.getEndYear(), measure.getEndYear())
-                || !StringUtils.hasText(request.getName())
-                || !hasTextOrMeasureField(request.getMeasureTypeCode(), measure.getMeasureTypeCode())) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        invalidRequestIf(!hasInitiativeForSave(request, measure), "initiativeId");
+        invalidRequestIf(!StringUtils.hasText(request.getDepartmentCode()), "departmentCode");
+        invalidRequestIf(
+                !hasTextOrMeasureField(request.getLegalEntityCode(), measure.getMeasureLegalEntityCode()),
+                "legalEntityCode");
+        invalidRequestIf(
+                !hasTextOrMeasureField(request.getCostCenterCode(), measure.getMeasureCostCenterCode()),
+                "costCenterCode");
+        invalidRequestIf(!hasOwnerForSave(request, measure), "measureOwnerId");
+        invalidRequestIf(!hasYearOrMeasure(request.getStartYear(), measure.getStartYear()), "startYear");
+        invalidRequestIf(!hasYearOrMeasure(request.getEndYear(), measure.getEndYear()), "endYear");
+        invalidRequestIf(!StringUtils.hasText(request.getName()), "name");
+        invalidRequestIf(
+                !hasTextOrMeasureField(request.getMeasureTypeCode(), measure.getMeasureTypeCode()),
+                "measureTypeCode");
+    }
+
+    private static void invalidRequestIf(boolean violation, String fieldHint) {
+        if (violation) {
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    BaseErrorCode.INVALID_REQUEST.getValue() + " [" + fieldHint + "]");
         }
     }
 
@@ -214,6 +227,20 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     }
 
     /**
+     * 통화: 요청에 유효한 코드가 없으면 DB measure 값, measure 도 없거나 빈 값이면 KRW.
+     */
+    private static void resolveCurrencyForTemporarySave(NodeMeasureTemporarySaveCommand command, NodeMeasure measure) {
+        if (StringUtils.hasText(command.getCurrencyCode())) {
+            return;
+        }
+        if (StringUtils.hasText(measure.getCurrencyCode())) {
+            command.setCurrencyCode(measure.getCurrencyCode().trim());
+            return;
+        }
+        command.setCurrencyCode(CurrencyCode.KRW.getCode());
+    }
+
+    /**
      * initiative ID 결정.
      * 요청이 null이면 measure 기존값 사용. 값이 있으면 동일 사업 소속인지 검증 후 반환.
      */
@@ -225,9 +252,13 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         }
         // initiative 존재 여부 및 동일 사업 소속 검증
         InitiativeContextDto context = initiativeContextQueryPort.findContextByInitiativeId(initiativeId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+                .orElseThrow(() -> new CustomApiException(
+                        BaseErrorCode.INVALID_REQUEST,
+                        BaseErrorCode.INVALID_REQUEST.getValue() + " [initiativeId: 존재하지 않음]"));
         if (!Objects.equals(context.getBusinessId(), measure.getNodeBusinessId())) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+            throw new CustomApiException(
+                    BaseErrorCode.INVALID_REQUEST,
+                    BaseErrorCode.INVALID_REQUEST.getValue() + " [initiativeId: 해당 measure 사업과 불일치]");
         }
         return initiativeId;
     }
@@ -256,9 +287,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             NodeMeasure measure,
             PeriodPolicy periodPolicy) {
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
-        if (command.getCurrencyCode() == null && measure.getCurrencyCode() != null) {
-            command.setCurrencyCode(measure.getCurrencyCode());
-        }
+        resolveCurrencyForTemporarySave(command, measure);
         log.info(
                 "IL0 temp save lookup/fx fields. measureId={}, measureTypeCode={}, requestCurrencyRaw={}, commandCurrencyCode={}",
                 measure.getId(), command.getMeasureTypeCode(), request.getCurrency(), command.getCurrencyCode());
