@@ -1,5 +1,7 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.freezing.api.dto.res.FreezingOverallHistoryRes;
 import com.lge.winx.biz.freezing.application.port.FreezingOverallQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.FreezingOverall;
@@ -24,6 +26,7 @@ import com.lge.winx.biz.freezing.application.type.FreezingOverallStatus;
 public class FreezingOverallQueryService implements FreezingOverallQueryUseCase {
 
     private final FreezingOverallRepository freezingOverallRepository;
+    private final UserQueryPort userQueryPort;
 
     @Override
     @Transactional(readOnly = true)
@@ -80,9 +83,8 @@ public class FreezingOverallQueryService implements FreezingOverallQueryUseCase 
             pausedStatus = entity.getPausedDtm().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         }
 
-        String updaterName = entity.getUpdId() != null ? entity.getUpdId() : entity.getRegId();
-        if (updaterName == null)
-            updaterName = "알수없음";
+        String userCode = entity.getUpdId() != null ? entity.getUpdId() : entity.getRegId();
+        String updaterName = userQueryPort.findByUserCode(userCode).map(User::getName).orElse("알수없음");
 
         return FreezingOverallHistoryRes.builder()
                 .id(entity.getId())
