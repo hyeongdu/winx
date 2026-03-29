@@ -3,7 +3,6 @@ package com.lge.winx.biz.measure.massupload.application;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
-import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
@@ -85,8 +84,6 @@ public class MassUploadApplyService {
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
     /** 사업 소속 모듈/WS/프로젝트/이니셔티브 조회 */
     private final NodeTreeQueryPort nodeTreeQueryPort;
-    /** 트리에 WS·Project·Initiative 없을 때 생성 */
-    private final NodeCreateUseCase nodeCreateUseCase;
     /** Measure Type·Account·Frequency·Customized 등 lookup 엔티티 */
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     /** Legal Entity·Task Status 등 공통 코드 맵 */
@@ -389,7 +386,7 @@ public class MassUploadApplyService {
                     module.getModuleControllerId(),
                     module.getBoardCoachId(),
                     null);
-            NodeCreateResult res = nodeCreateUseCase.create(cmd);
+            NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
             workstream = nodeTreeQueryPort.findWorkstreamsByModuleIds(List.of(module.getId())).stream()
                     .filter(w -> w.getId().equals(res.getId()))
                     .findFirst()
@@ -420,7 +417,7 @@ public class MassUploadApplyService {
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
                         null);
-                NodeCreateResult res = nodeCreateUseCase.create(cmd);
+                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
                 project = nodeTreeQueryPort.findProjectsByWorkstreamIds(List.of(workstreamId)).stream()
                         .filter(p -> p.getId().equals(res.getId()))
                         .findFirst()
@@ -451,7 +448,7 @@ public class MassUploadApplyService {
                         project.getModuleControllerId(),
                         project.getBoardCoachId(),
                         null);
-                NodeCreateResult res = nodeCreateUseCase.create(cmd);
+                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
                 initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
                         .filter(i -> i.getId().equals(res.getId()))
                         .findFirst()
@@ -477,7 +474,7 @@ public class MassUploadApplyService {
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
                         null);
-                NodeCreateResult res = nodeCreateUseCase.create(cmd);
+                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
                 initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
                         .filter(i -> i.getId().equals(res.getId()))
                         .findFirst()
