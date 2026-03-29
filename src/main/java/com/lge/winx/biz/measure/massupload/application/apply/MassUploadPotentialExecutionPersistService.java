@@ -395,6 +395,10 @@ public class MassUploadPotentialExecutionPersistService {
                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
     }
 
+    /**
+     * JPA 1차 캐시로 인한 before 스냅샷 오염 방지: entity 참조 대신 비교 필드만 복사한 새 객체로 저장.
+     * 이후 applyPotentialUpdateAndSave 에서 원본 entity를 수정해도 before 스냅샷은 불변으로 유지된다.
+     */
     private Map<Long, List<MeasurePotentialDetail>> snapshotDetails(List<MeasurePotential> potentials) {
         if (potentials.isEmpty()) {
             return Map.of();
@@ -402,6 +406,28 @@ public class MassUploadPotentialExecutionPersistService {
         List<Long> ids = potentials.stream().map(MeasurePotential::getId).toList();
         return measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids)
                 .stream()
+                .map(MassUploadPotentialExecutionPersistService::snapshotDetail)
                 .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
+    }
+
+    private static MeasurePotentialDetail snapshotDetail(MeasurePotentialDetail d) {
+        MeasurePotentialDetail s = new MeasurePotentialDetail();
+        s.setId(d.getId());
+        s.setMeasurePotentialId(d.getMeasurePotentialId());
+        s.setYear(d.getYear());
+        s.setAmountJan(d.getAmountJan());
+        s.setAmountFeb(d.getAmountFeb());
+        s.setAmountMar(d.getAmountMar());
+        s.setAmountApr(d.getAmountApr());
+        s.setAmountMay(d.getAmountMay());
+        s.setAmountJun(d.getAmountJun());
+        s.setAmountJul(d.getAmountJul());
+        s.setAmountAug(d.getAmountAug());
+        s.setAmountSep(d.getAmountSep());
+        s.setAmountOct(d.getAmountOct());
+        s.setAmountNov(d.getAmountNov());
+        s.setAmountDec(d.getAmountDec());
+        s.setTotalAmount(d.getTotalAmount());
+        return s;
     }
 }
