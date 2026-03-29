@@ -49,6 +49,9 @@ public class MailService implements SendTemplateMailUseCase {
     private final TemplateEngine templateEngine;
     private final UserQueryPort userQueryPort;
 
+    @Value("${spring.mail.enabled:true}")
+    private boolean mailEnabled;
+
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
@@ -72,6 +75,10 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public boolean send(String to, String subject, MailTemplate template, Object data) {
+        if (!mailEnabled) {
+            log.debug("[Mail] 메일 발송 비활성화(mail.enabled=false). to={}, template={}", to, template.getTemplateName());
+            return false;
+        }
         String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
         String templateName = template.getTemplateName();
 
@@ -97,6 +104,10 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public boolean send(List<String> toList, List<String> ccList, String subject, MailTemplate template, Object data) {
+        if (!mailEnabled) {
+            log.debug("[Mail] 메일 발송 비활성화(mail.enabled=false). toList={}, template={}", toList, template.getTemplateName());
+            return false;
+        }
         String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
         String htmlBody = processTemplate(template, data, resolvedSubject);
         List<String> validTo = filterValidEmails(toList);
