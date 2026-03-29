@@ -83,7 +83,7 @@ public class MailService implements SendTemplateMailUseCase {
         String templateName = template.getTemplateName();
 
         // TODO: DB 확정 후 제거. 그때는 아래 한 줄 주석 처리하고 actualTo = to 사용
-        String actualTo = TEMP_OVERRIDE_TO;
+        String actualTo = to;
 
         log.info("[Mail] 템플릿 메일 발송 → to={} (actualTo={}), template={}, subject={}", to, actualTo, templateName, resolvedSubject);
 
@@ -117,10 +117,11 @@ public class MailService implements SendTemplateMailUseCase {
         }
         List<String> validCc = ccList != null ? filterValidEmails(ccList) : null;
         // TODO: DB 확정 후 제거. 단건 send(String)과 동일하게 임시 수신자 1곳으로만 발송(일배치·To+CC 메일 포함)
-        String actualTo = TEMP_OVERRIDE_TO;
-        log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={} (actualTo={} 단일발송), template={}, subject={}",
-                validTo, validCc, actualTo, template.getTemplateName(), resolvedSubject);
-        return sendMessage(List.of(actualTo), null, resolvedSubject, htmlBody);
+        List<String> real_ccList = ccList;
+        List<String> real_toList = toList;
+        log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={}, template={}, subject={}",
+                validTo, validCc,  template.getTemplateName(), resolvedSubject);
+        return sendMessage(real_toList, real_ccList, resolvedSubject, htmlBody);
     }
 
     @Override
