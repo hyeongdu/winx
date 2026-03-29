@@ -12,7 +12,7 @@ import lombok.Getter;
 @Schema(description = "실행 Potential 수정 이력 응답 DTO")
 public class PotentialHistoryItemResponse {
 
-    @Schema(description = "히스토리Id")
+    @Schema(description = "히스토리Id (동일 버전에 헤더가 여러 건이면 null — 각 행은 accountCodes[].historyId 참고)")
     private Long historyId;
 
     @Schema(description = "버전")
@@ -44,11 +44,17 @@ public class PotentialHistoryItemResponse {
 
     @Getter
     @Builder
-    @Schema(description = "계정 명 및 변경 여부")
+    @Schema(description = "버전 내 개별 이력 헤더(연도·금액 스냅샷 단위) 요약")
     public static class AccountCodeItem {
+        @Schema(description = "이 이력 헤더 PK (measure_potential_history.id)")
+        private Long historyId;
+        @Schema(description = "실행 Potential ID")
+        private Long measurePotentialId;
+        @Schema(description = "해당 헤더에 detail_history가 1건일 때만 연도. 여러 연도가 한 헤더에 묶이면 null (상세 API 참고)")
+        private Integer year;
         @Schema(description = "계정 명")
         private String accountName;
-        @Schema(description = "변경 여부")
+        @Schema(description = "해당 스냅샷에서 금액·계정 등 무엇이든 변경된 경우 true (헤더 is_changed)")
         private Boolean isChanged;
     }
 }

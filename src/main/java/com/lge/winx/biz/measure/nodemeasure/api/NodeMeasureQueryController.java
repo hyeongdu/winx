@@ -195,6 +195,17 @@ public class NodeMeasureQueryController {
         return BaseResDto.success(potentialExecutionHistoryUseCase.getPotentialDetailHistory(potentialId));
     }
 
+    @GetMapping("/{id}/execution/potentials/history/by-version")
+    @Operation(
+            summary = "실행 Potential 이력 상세 조회 (nodeMeasureId + version)",
+            description = "path의 id는 nodeMeasureId. 해당 measure의 주어진 이력 버전에 캡처된 모든 Potential(계정)의 헤더·연도별 상세를 반환한다.")
+    public BaseResDto<List<PotentialDetailHistoryResponse>> getExecutionPotentialHistoryByVersion(
+            @Parameter(description = "node measure ID", required = true) @PathVariable Long id,
+            @Parameter(description = "이력 버전 번호", required = true) @RequestParam int version) {
+        return BaseResDto.success(
+                potentialExecutionHistoryUseCase.getPotentialHistoryDetailByNodeMeasureAndVersion(id, version));
+    }
+
     @GetMapping("/{id}/attachments/assumptions")
     @Operation(summary = "Measure assumption 첨부파일 목록 조회", description = "attachment_type_code=02 첨부파일 목록을 반환")
     public BaseResDto<List<NodeMeasureAssumptionAttachmentResponse>> getAssumptionAttachments(

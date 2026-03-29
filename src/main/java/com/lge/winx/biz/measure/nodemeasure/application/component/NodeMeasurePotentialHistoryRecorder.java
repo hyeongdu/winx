@@ -71,23 +71,21 @@ public class NodeMeasurePotentialHistoryRecorder {
             boolean isPotentialNew = (historyVersion != 0) && (oldPotential == null);
             Map<Long, MeasurePotentialDetail> oldDetails = toDetailMap(
                     snapshots.getOldDetailsByPotentialId().get(potentialId));
-            for (MeasurePotentialDetail newDetail : snapshots.getNewDetailsByPotentialId().getOrDefault(potentialId, List.of())) {
-                MeasurePotentialDetail oldDetail = oldDetails.getOrDefault(newDetail.getId(), null);
-                // v0: detail도 자기 자신을 baseline으로 사용 → is_changed=false
-                MeasurePotentialDetail detailBaseline = (historyVersion == 0) ? newDetail : oldDetail;
-                boolean isNew = (historyVersion != 0) && (oldDetail == null);
-                potentialHistoryRecorder.recordFromDetail(
-                        historyVersion,
-                        potentialBaseline,
-                        detailBaseline,
-                        newDetail,
-                        measure,
-                        requesterId,
-                        now,
-                        isNew,
-                        isPotentialNew);
-                detailCaptureRows++;
+            List<MeasurePotentialDetail> newDetails =
+                    snapshots.getNewDetailsByPotentialId().getOrDefault(potentialId, List.of());
+            if (newDetails.isEmpty()) {
+                continue;
             }
+            potentialHistoryRecorder.recordPotentialWithAllDetails(
+                    historyVersion,
+                    potentialBaseline,
+                    oldDetails,
+                    newDetails,
+                    measure,
+                    requesterId,
+                    now,
+                    isPotentialNew);
+            detailCaptureRows += newDetails.size();
         }
         log.info(
                 "[measure-capture] POTENTIAL HISTORY WRITE done measureId={} requesterId={} version={} detailHistoryRowsWritten={}",

@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCo
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
 import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -225,7 +226,7 @@ public class MassUploadPotentialExecutionPersistService {
         detail.setAmountOct(item.getAmountOct());
         detail.setAmountNov(item.getAmountNov());
         detail.setAmountDec(item.getAmountDec());
-        detail.setTotalAmount(item.getTotalAmount());
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(item));
         detail.setRegId(userId);
         detail.setRegDtm(now);
         detail.setUpdId(userId);
@@ -289,7 +290,7 @@ public class MassUploadPotentialExecutionPersistService {
         detail.setAmountOct(item.getAmountOct());
         detail.setAmountNov(item.getAmountNov());
         detail.setAmountDec(item.getAmountDec());
-        detail.setTotalAmount(item.getTotalAmount());
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(item));
         detail.setRegId(userId);
         detail.setRegDtm(now);
         detail.setUpdId(userId);
@@ -326,7 +327,7 @@ public class MassUploadPotentialExecutionPersistService {
             orig.setAmountOct(req.getAmountOct());
             orig.setAmountNov(req.getAmountNov());
             orig.setAmountDec(req.getAmountDec());
-            orig.setTotalAmount(req.getTotalAmount());
+            orig.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(req));
             orig.setUpdId(userId);
             orig.setUpdDtm(now);
             measurePotentialDetailCommandPort.save(orig);

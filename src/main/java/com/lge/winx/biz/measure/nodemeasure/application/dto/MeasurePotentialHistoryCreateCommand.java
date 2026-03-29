@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import lombok.Builder;
 import lombok.Getter;
@@ -222,6 +223,38 @@ public class MeasurePotentialHistoryCreateCommand {
                 .regId(regId)
                 .regDtm(regDtm)
                 .detail(detailCommand)
+                .build();
+    }
+
+    /**
+     * 동일 potential·동일 버전에서 연도(detail)마다 생성한 command들의 <b>헤더</b>만 OR 병합한다.
+     * detail은 비우며, 각 command의 {@link #getDetail()} 은 호출부에서 별도로 저장한다.
+     */
+    public static MeasurePotentialHistoryCreateCommand mergeHeaderOnly(List<MeasurePotentialHistoryCreateCommand> commands) {
+        if (commands == null || commands.isEmpty()) {
+            throw new IllegalArgumentException("commands must not be empty");
+        }
+        MeasurePotentialHistoryCreateCommand first = commands.get(0);
+        boolean mergedChanged = false;
+        boolean mergedCode = false;
+        boolean mergedName = false;
+        for (MeasurePotentialHistoryCreateCommand c : commands) {
+            mergedChanged |= c.isChanged();
+            mergedCode |= c.isChangedMeasureAccountCode();
+            mergedName |= c.isChangedMeasureAccountName();
+        }
+        return MeasurePotentialHistoryCreateCommand.builder()
+                .measurePotentialId(first.getMeasurePotentialId())
+                .nodeMeasureId(first.getNodeMeasureId())
+                .measureAccountCode(first.getMeasureAccountCode())
+                .measureAccountName(first.getMeasureAccountName())
+                .version(first.getVersion())
+                .isChanged(mergedChanged)
+                .isChangedMeasureAccountCode(mergedCode)
+                .isChangedMeasureAccountName(mergedName)
+                .regId(first.getRegId())
+                .regDtm(first.getRegDtm())
+                .detail(null)
                 .build();
     }
 

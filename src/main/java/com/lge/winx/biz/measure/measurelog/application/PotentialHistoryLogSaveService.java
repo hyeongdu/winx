@@ -20,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -108,6 +111,72 @@ public class PotentialHistoryLogSaveService implements PotentialHistoryLogSaveUs
             measurePotentialDetailHistoryCommandPort.save(detailHistory);
         }
 
+        measureLogCommandPort.save(
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                ComMeasureLogTargetCode.POTENTIAL.getCode(),
+                logTypeCode,
+                savedHistory.getId(),
+                version);
+    }
+
+    @Override
+    public void savePotentialHistoryAndLogForPotential(
+            MeasurePotential potentialBaseline,
+            Map<Long, MeasurePotentialDetail> oldDetailsById,
+            List<MeasurePotentialDetail> newDetails,
+            boolean isPotentialNew,
+            int version,
+            NodeMeasure measure,
+            String requesterId,
+            LocalDateTime now) {
+
+        if (newDetails == null || newDetails.isEmpty()) {
+            return;
+        }
+
+        Map<Long, MeasurePotentialDetail> oldMap = oldDetailsById != null ? oldDetailsById : Map.of();
+        List<MeasurePotentialHistoryCreateCommand> perDetail = new ArrayList<>();
+        boolean anyNewDetailRow = false;
+        boolean anyExistingDetailRow = false;
+
+        for (MeasurePotentialDetail newDetail : newDetails) {
+            MeasurePotentialDetail oldDetail = oldMap.get(newDetail.getId());
+            MeasurePotentialDetail detailBaseline = (version == 0) ? newDetail : oldDetail;
+            boolean isNewDetailRow = (version != 0) && (oldDetail == null);
+            if (isNewDetailRow) {
+                anyNewDetailRow = true;
+            } else {
+                anyExistingDetailRow = true;
+            }
+
+            MeasurePotentialHistoryCreateCommand cmd = MeasurePotentialHistoryCreateCommand.of(
+                    potentialBaseline,
+                    detailBaseline,
+                    newDetail,
+                    version,
+                    requesterId,
+                    now,
+                    isPotentialNew);
+            perDetail.add(cmd);
+        }
+
+        MeasurePotentialHistoryCreateCommand headerCmd = MeasurePotentialHistoryCreateCommand.mergeHeaderOnly(perDetail);
+        MeasurePotentialHistory history = measurePotentialHistoryMapper.toHistoryEntity(headerCmd);
+        MeasurePotentialHistory savedHistory = measurePotentialHistoryCommandPort.save(history);
+
+        for (MeasurePotentialHistoryCreateCommand c : perDetail) {
+            MeasurePotentialHistoryCreateCommand.DetailCommand detailCmd = c.getDetail();
+            if (detailCmd != null) {
+                MeasurePotentialDetailHistory detailHistory = measurePotentialHistoryMapper
+                        .toDetailHistoryEntity(savedHistory.getId(), detailCmd, requesterId, now);
+                measurePotentialDetailHistoryCommandPort.save(detailHistory);
+            }
+        }
+
+        String logTypeCode = (anyNewDetailRow && !anyExistingDetailRow)
+                ? ComMeasureLogTypeCode.POTENTIAL_CREATE.getCode()
+                : ComMeasureLogTypeCode.POTENTIAL_UPDATE.getCode();
         measureLogCommandPort.save(
                 measure.getId(),
                 measure.getMeasureLevelCode(),

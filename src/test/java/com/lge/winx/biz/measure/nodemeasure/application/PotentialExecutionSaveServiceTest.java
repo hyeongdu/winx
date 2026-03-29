@@ -117,6 +117,69 @@ class PotentialExecutionSaveServiceTest {
 
                 verify(potentialHistoryRecorder, times(1)).recordHistory(
                                 any(PotentialUpdateSnapshotResult.class), eq("user1"), eq(mockNow));
+                assertThat(itemReq.getId()).isEqualTo(100L);
+        }
+
+        @Test
+        @DisplayName("id가 null인 항목이 같은 계정이면 potential 1개에 연도별 detail만 추가한다")
+        void savePotentials_twoNullIdsSameAccount_onePotentialTwoDetails() {
+                Long nodeMeasureId = 1L;
+
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(nodeMeasureId);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(nodeMeasureId)).thenReturn(Optional.of(measure));
+
+                MeasurePotential savedPotential = new MeasurePotential();
+                savedPotential.setId(100L);
+                savedPotential.setTrackingId(1);
+                savedPotential.setMeasureAccountCode("ACC-1");
+                savedPotential.setMeasureAccountName("A");
+
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
+                                .thenReturn(List.of())
+                                .thenReturn(List.of(savedPotential));
+
+                when(measurePotentialQueryPort.save(any(MeasurePotential.class))).thenReturn(savedPotential);
+                when(measurePotentialQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId))
+                                .thenReturn(Optional.empty());
+
+                MeasurePotentialDetail d2024 = new MeasurePotentialDetail();
+                d2024.setId(200L);
+                d2024.setMeasurePotentialId(100L);
+                d2024.setYear(2024);
+                MeasurePotentialDetail d2025 = new MeasurePotentialDetail();
+                d2025.setId(201L);
+                d2025.setMeasurePotentialId(100L);
+                d2025.setYear(2025);
+                when(measurePotentialDetailCommandPort.save(any(MeasurePotentialDetail.class)))
+                                .thenReturn(d2024, d2025);
+
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(100L)))
+                                .thenReturn(List.of(d2024, d2025));
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialId(100L)).thenReturn(List.of(d2024));
+
+                SavePotentialExecutionItemRequest y2024 = new SavePotentialExecutionItemRequest();
+                y2024.setYear(2024);
+                y2024.setMeasureAccountCode("ACC-1");
+                y2024.setMeasureAccountName("A");
+                SavePotentialExecutionItemRequest y2025 = new SavePotentialExecutionItemRequest();
+                y2025.setYear(2025);
+                y2025.setMeasureAccountCode("ACC-1");
+                y2025.setMeasureAccountName("A");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(nodeMeasureId);
+                request.setPotentials(List.of(y2024, y2025));
+
+                potentialExecutionSaveService.savePotentials(request);
+
+                verify(measurePotentialQueryPort, times(1)).save(any(MeasurePotential.class));
+                verify(measurePotentialDetailCommandPort, times(2)).save(any(MeasurePotentialDetail.class));
+                assertThat(y2024.getId()).isEqualTo(100L);
+                assertThat(y2025.getId()).isEqualTo(100L);
+                assertThat(y2024.getDetailId()).isEqualTo(200L);
+                assertThat(y2025.getDetailId()).isEqualTo(201L);
         }
 
         @Test
@@ -401,19 +464,31 @@ class PotentialExecutionSaveServiceTest {
 
                 MeasurePotential potential = new MeasurePotential();
                 potential.setId(10L);
-                when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(potential));
-                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L))).thenReturn(List.of());
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L))
+                                .thenReturn(List.of(potential))
+                                .thenReturn(List.of(potential));
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L)))
+                                .thenReturn(List.of())
+                                .thenReturn(List.of());
                 when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of());
+
+                MeasurePotentialDetail inserted = new MeasurePotentialDetail();
+                inserted.setId(300L);
+                inserted.setMeasurePotentialId(10L);
+                when(measurePotentialDetailCommandPort.save(any(MeasurePotentialDetail.class))).thenReturn(inserted);
 
                 SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
                 item.setId(10L);
+                item.setYear(2024);
                 item.setMeasureAccountCode(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode());
+                item.setMeasureAccountName("child");
 
                 SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
                 request.setNodeMeasureId(1L);
                 request.setPotentials(List.of(item));
 
-                // 예외 없이 정상 실행
                 potentialExecutionSaveService.savePotentials(request);
+
+                verify(measurePotentialDetailCommandPort, times(1)).save(any(MeasurePotentialDetail.class));
         }
 }

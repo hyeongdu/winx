@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.potential.persistence.adapter;
 
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;
 import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
@@ -136,7 +137,7 @@ public class MeasurePotentialPlanCommandAdapter implements MeasurePotentialPlanC
         entity.setAmountOct(cmd.getAmountOct());
         entity.setAmountNov(cmd.getAmountNov());
         entity.setAmountDec(cmd.getAmountDec());
-        entity.setTotalAmount(cmd.getTotalAmount());
+        entity.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(cmd));
         entity.setUpdId(updId);
         entity.setUpdDtm(AppClock.nowDateTime());
     }
@@ -157,7 +158,7 @@ public class MeasurePotentialPlanCommandAdapter implements MeasurePotentialPlanC
         entity.setAmountOct(cmd.getAmountOct());
         entity.setAmountNov(cmd.getAmountNov());
         entity.setAmountDec(cmd.getAmountDec());
-        entity.setTotalAmount(cmd.getTotalAmount());
+        entity.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(cmd));
         entity.setRegId(regId);
         entity.setRegDtm(AppClock.nowDateTime());
         return entity;

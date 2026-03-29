@@ -5,6 +5,8 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -57,5 +59,19 @@ public interface PotentialHistoryLogSaveUseCase {
             boolean isNew,
             boolean isPotentialNew,
             int version);
+
+    /**
+     * 동일 버전·동일 potential에 대해 헤더 1건({@code measure_potential_history})만 두고,
+     * 연도별 스냅샷은 {@code measure_potential_detail_history}로만 여러 건 저장한다.
+     */
+    void savePotentialHistoryAndLogForPotential(
+            MeasurePotential potentialBaseline,
+            Map<Long, MeasurePotentialDetail> oldDetailsById,
+            List<MeasurePotentialDetail> newDetails,
+            boolean isPotentialNew,
+            int version,
+            NodeMeasure measure,
+            String requesterId,
+            LocalDateTime now);
 
 }

@@ -9,6 +9,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.component.MeasurePotenti
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -23,6 +24,7 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,7 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * IL2 이상 노드 측정에 대해 Potential 실행(금액) 저장을 처리한다.
- * 요청 항목은 id 유무로 신규/갱신을 나누고, 요청에 없는 기존 활성 Potential은 soft-delete 한다.
+ * {@code id}가 null이면 신규 potential을 만들되, 동일 요청·DB에 이미 같은 계정(헤더)이 있으면 그 potential에 연도(detail) 행만 추가한다.
+ * {@code id}가 있으면 해당 potential에 대해 {@code detailId} 또는 {@code year}로 detail을 찾아 갱신하고, 없으면 detail 행을 추가한다.
+ * 요청에 없는 기존 활성 Potential은 soft-delete 한다.
  * 반영 전·후 스냅샷으로 {@link NodeMeasurePotentialHistoryRecorder}에 이력을 남긴다
  * (스냅샷 간 실질 변경이 없으면 이력을 남기지 않는다).
  */
@@ -112,9 +116,24 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 Map<Long, MeasurePotential> potentialMap = activeBefore.stream()
                                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
 
+                Map<String, MeasurePotential> accountKeyToPotential = new HashMap<>();
+                for (MeasurePotential p : activeBefore) {
+                        accountKeyToPotential.put(accountDedupeKey(p), p);
+                }
+
                 for (SavePotentialExecutionItemRequest item : request.getPotentials()) {
                         if (item.getId() == null) {
-                                createPotentialExecution(measure, item, userId, now);
+                                String key = accountDedupeKey(item);
+                                MeasurePotential existing = accountKeyToPotential.get(key);
+                                if (existing != null) {
+                                        processPotentialExecution(existing, item, userId, now);
+                                        item.setId(existing.getId());
+                                        potentialMap.putIfAbsent(existing.getId(), existing);
+                                } else {
+                                        MeasurePotential created = createPotentialExecution(measure, item, userId, now);
+                                        accountKeyToPotential.put(key, created);
+                                        potentialMap.put(created.getId(), created);
+                                }
                         } else {
                                 MeasurePotential potential = getValidPotential(potentialMap, item.getId());
                                 processPotentialExecution(potential, item, userId, now);
@@ -179,6 +198,27 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
         private static final String OTHERS_KPIS_CHILD_CODE = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
 
         /**
+         * {@link #validateNoDuplicateAccountCodes} 와 동일 규칙으로, 한 실행 Potential(헤더)을 식별하는 키.
+         * AC0052는 이름(null은 빈 문자열로 통일)까지 포함해 자식 행을 구분한다.
+         */
+        private static String accountDedupeKey(MeasurePotential p) {
+                String code = p.getMeasureAccountCode();
+                if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
+                        return OTHERS_KPIS_CHILD_CODE + "\u0001" + (p.getMeasureAccountName() != null ? p.getMeasureAccountName() : "");
+                }
+                return code != null ? code : "";
+        }
+
+        private static String accountDedupeKey(SavePotentialExecutionItemRequest item) {
+                String code = item.getMeasureAccountCode();
+                if (OTHERS_KPIS_CHILD_CODE.equals(code)) {
+                        return OTHERS_KPIS_CHILD_CODE + "\u0001"
+                                        + (item.getMeasureAccountName() != null ? item.getMeasureAccountName() : "");
+                }
+                return code != null ? code : "";
+        }
+
+        /**
          * 저장 후 활성 목록 기준으로 중복 검증.
          * AC0052인 경우 measureAccountName 기준, 그 외는 measureAccountCode 기준으로 중복 여부 확인.
          */
@@ -218,11 +258,10 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
         /**
          * id가 없는 요청 항목: {@link MeasurePotential}·{@link MeasurePotentialDetail}을 신규 저장하고,
-         * 생성된 detail id를 요청 객체에 되돌려 넣는다. trackingId는 노드 내 최대값+1로 부여한다.
+         * 생성된 potential/detail id를 요청 객체에 되돌려 넣는다. trackingId는 노드 내 최대값+1로 부여한다.
          */
-        private void createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
+        private MeasurePotential createPotentialExecution(NodeMeasure measure, SavePotentialExecutionItemRequest item,
                         String userId, LocalDateTime now) {
-                // 1. MeasurePotential 신규 생성
                 MeasurePotential potential = new MeasurePotential();
                 potential.setNodeMeasureId(measure.getId());
                 potential.setMeasureAccountCode(item.getMeasureAccountCode());
@@ -240,9 +279,19 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 MeasurePotential savedPotential = measurePotentialQueryPort.save(potential);
 
-                // 2. MeasurePotentialDetail 신규 생성
+                MeasurePotentialDetail savedDetail = insertNewDetailRow(savedPotential.getId(), item, userId, now);
+                item.setDetailId(savedDetail.getId());
+                item.setId(savedPotential.getId());
+                return savedPotential;
+        }
+
+        private MeasurePotentialDetail insertNewDetailRow(
+                        Long measurePotentialId,
+                        SavePotentialExecutionItemRequest item,
+                        String userId,
+                        LocalDateTime now) {
                 MeasurePotentialDetail detail = new MeasurePotentialDetail();
-                detail.setMeasurePotentialId(savedPotential.getId());
+                detail.setMeasurePotentialId(measurePotentialId);
                 detail.setYear(item.getYear());
                 detail.setAmountJan(item.getAmountJan());
                 detail.setAmountFeb(item.getAmountFeb());
@@ -256,14 +305,12 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 detail.setAmountOct(item.getAmountOct());
                 detail.setAmountNov(item.getAmountNov());
                 detail.setAmountDec(item.getAmountDec());
-                detail.setTotalAmount(item.getTotalAmount());
+                detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(item));
                 detail.setRegId(userId);
                 detail.setRegDtm(now);
                 detail.setUpdId(userId);
                 detail.setUpdDtm(now);
-
-                MeasurePotentialDetail savedDetail = measurePotentialDetailCommandPort.save(detail);
-                item.setDetailId(savedDetail.getId());
+                return measurePotentialDetailCommandPort.save(detail);
         }
 
         /**
@@ -278,12 +325,30 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 List<MeasurePotentialDetail> originalDetails = measurePotentialDetailQueryPort
                                 .findByMeasurePotentialId(potential.getId());
 
-                MeasurePotentialDetail originalDetail = originalDetails.stream()
-                                .filter(d -> d.getId().equals(item.getDetailId()))
-                                .findFirst()
-                                .orElse(null);
+                final MeasurePotentialDetail originalDetail;
+                if (item.getDetailId() != null) {
+                        originalDetail = originalDetails.stream()
+                                        .filter(d -> d.getId().equals(item.getDetailId()))
+                                        .findFirst()
+                                        .orElse(null);
+                        if (originalDetail == null) {
+                                throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+                        }
+                } else {
+                        originalDetail = originalDetails.stream()
+                                        .filter(d -> Objects.equals(d.getYear(), item.getYear()))
+                                        .findFirst()
+                                        .orElse(null);
+                }
 
-                applyPotentialUpdateAndSave(originalDetail, item, userId, now);
+                if (originalDetail != null) {
+                        applyPotentialUpdateAndSave(originalDetail, item, userId, now);
+                        item.setDetailId(originalDetail.getId());
+                        return;
+                }
+
+                MeasurePotentialDetail saved = insertNewDetailRow(potential.getId(), item, userId, now);
+                item.setDetailId(saved.getId());
         }
 
         /** 활성 목록 맵에서 id로 Potential을 찾지 못하면 INVALID_REQUEST */
@@ -315,7 +380,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         orig.setAmountOct(req.getAmountOct());
                         orig.setAmountNov(req.getAmountNov());
                         orig.setAmountDec(req.getAmountDec());
-                        orig.setTotalAmount(req.getTotalAmount());
+                        orig.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(req));
                         orig.setUpdId(userId);
                         orig.setUpdDtm(now);
                         measurePotentialDetailCommandPort.save(orig);

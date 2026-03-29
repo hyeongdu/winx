@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.shared.persistence.mapper;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import org.springframework.stereotype.Component;
@@ -52,7 +53,7 @@ public class MeasurePotentialDetailMapper {
         detail.setAmountOct(item.getAmountOct());
         detail.setAmountNov(item.getAmountNov());
         detail.setAmountDec(item.getAmountDec());
-        detail.setTotalAmount(item.getTotalAmount());
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(item));
         detail.setRegId(userId);
         detail.setRegDtm(now);
         detail.setUpdId(userId);

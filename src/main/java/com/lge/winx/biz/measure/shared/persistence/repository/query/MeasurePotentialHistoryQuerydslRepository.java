@@ -32,6 +32,16 @@ public class MeasurePotentialHistoryQuerydslRepository {
                 .fetch();
     }
 
+    /** 특정 측정·특정 버전에 캡처된 모든 Potential 이력 헤더 (계정별 1행씩). */
+    public List<MeasurePotentialHistory> findAllByNodeMeasureIdAndVersion(Long nodeMeasureId, Integer version) {
+        return queryFactory
+                .selectFrom(measurePotentialHistory)
+                .where(measurePotentialHistory.nodeMeasureId.eq(nodeMeasureId)
+                        .and(measurePotentialHistory.version.eq(version)))
+                .orderBy(measurePotentialHistory.measurePotentialId.asc())
+                .fetch();
+    }
+
     public List<MeasurePotentialHistory> findAllHistoryByNodeMeasureId(Long nodeMeasureId) {
         return queryFactory
                 .selectFrom(measurePotentialHistory)

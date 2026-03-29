@@ -5,7 +5,6 @@ import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialDe
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialHistoryRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.MeasurePotentialHistoryQuerydslRepository;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
 import java.util.Collection;
 import java.util.List;
@@ -36,6 +35,11 @@ public class MeasurePotentialHistoryQueryAdapter implements MeasurePotentialHist
     @Override
     public List<MeasurePotentialHistory> findAllByMeasurePotentialId(Long potentialId) {
         return measurePotentialHistoryQuerydslRepository.findAllByMeasurePotentialId(potentialId);
+    }
+
+    @Override
+    public List<MeasurePotentialHistory> findAllByNodeMeasureIdAndVersion(Long nodeMeasureId, Integer version) {
+        return measurePotentialHistoryQuerydslRepository.findAllByNodeMeasureIdAndVersion(nodeMeasureId, version);
     }
 
     @Override

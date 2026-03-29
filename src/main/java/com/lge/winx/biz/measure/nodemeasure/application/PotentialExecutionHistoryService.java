@@ -14,6 +14,8 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQ
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +65,21 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                 .collect(Collectors.toSet());
         Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodeSet);
 
+        List<Long> historyIds = allHistory.stream().map(MeasurePotentialHistory::getId).toList();
+        Map<Long, List<MeasurePotentialDetailHistory>> detailRowsByHistoryId =
+                measurePotentialHistoryQueryPort.findDetailsByHistoryIds(historyIds).stream()
+                        .filter(d -> d.getMeasurePotentialHistoryId() != null)
+                        .collect(Collectors.groupingBy(MeasurePotentialDetailHistory::getMeasurePotentialHistoryId));
+        Map<Long, Integer> yearByHistoryId = new HashMap<>();
+        for (Map.Entry<Long, List<MeasurePotentialDetailHistory>> e : detailRowsByHistoryId.entrySet()) {
+            List<MeasurePotentialDetailHistory> rows = e.getValue();
+            if (rows.size() == 1) {
+                yearByHistoryId.put(e.getKey(), rows.get(0).getYear());
+            } else {
+                yearByHistoryId.put(e.getKey(), null);
+            }
+        }
+
         List<PotentialHistoryItemResponse> allResponses = new ArrayList<>(
                 allHistory.stream()
                         .collect(Collectors.groupingBy(
@@ -70,7 +87,8 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                                 LinkedHashMap::new,
                                 Collectors.toList()))
                         .entrySet().stream()
-                        .map(entry -> toGroupedResponse(entry.getValue(), userMap, accountMap))
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(entry -> toGroupedResponse(entry.getValue(), userMap, accountMap, yearByHistoryId))
                         .toList());
 
         int start = (int) pageable.getOffset();
@@ -85,7 +103,18 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
     public List<PotentialDetailHistoryResponse> getPotentialDetailHistory(Long potentialId) {
         List<MeasurePotentialHistory> histories = measurePotentialHistoryQueryPort
                 .findAllByMeasurePotentialId(potentialId);
+        return mapHistoriesToDetailResponses(histories);
+    }
 
+    @Override
+    public List<PotentialDetailHistoryResponse> getPotentialHistoryDetailByNodeMeasureAndVersion(
+            Long nodeMeasureId, int version) {
+        List<MeasurePotentialHistory> histories = measurePotentialHistoryQueryPort
+                .findAllByNodeMeasureIdAndVersion(nodeMeasureId, version);
+        return mapHistoriesToDetailResponses(histories);
+    }
+
+    private List<PotentialDetailHistoryResponse> mapHistoriesToDetailResponses(List<MeasurePotentialHistory> histories) {
         if (histories.isEmpty()) {
             return List.of();
         }
@@ -152,13 +181,13 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
 
         return PotentialDetailHistoryResponse.builder()
                 .historyId(history.getId())
+                .measurePotentialId(history.getMeasurePotentialId())
                 .version(history.getVersion())
                 .potentialChangeType(changeType)
                 .modifiedAt(history.getRegDtm())
                 .modifiedBy(modifiedBy)
                 .accountName(accountName)
-                .isChanged(Boolean.TRUE.equals(history.getIsChangedMeasureAccountCode())
-                        || Boolean.TRUE.equals(history.getIsChangedMeasureAccountName()))
+                .isChanged(snapshotChanged(history))
                 .details(details)
                 .build();
     }
@@ -189,9 +218,16 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
     private PotentialHistoryItemResponse toGroupedResponse(
             List<MeasurePotentialHistory> group,
             Map<Long, String> userMap,
-            Map<String, MeasureAccount> accountMap) {
+            Map<String, MeasureAccount> accountMap,
+            Map<Long, Integer> yearByHistoryId) {
 
-        MeasurePotentialHistory first = group.get(0);
+        List<MeasurePotentialHistory> ordered = group.stream()
+                .sorted(Comparator
+                        .comparing(MeasurePotentialHistory::getMeasurePotentialId, Comparator.nullsLast(Long::compareTo))
+                        .thenComparing(MeasurePotentialHistory::getId, Comparator.nullsLast(Long::compareTo)))
+                .toList();
+
+        MeasurePotentialHistory first = ordered.get(0);
 
         ComPotentialChangeTypeCode code = (first.getVersion() != null && first.getVersion() == 0)
                 ? ComPotentialChangeTypeCode.INITIAL_REGISTRATION
@@ -209,15 +245,20 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
             }
         }
 
-        List<PotentialHistoryItemResponse.AccountCodeItem> accountCodes = group.stream()
+        List<PotentialHistoryItemResponse.AccountCodeItem> accountCodes = ordered.stream()
                 .map(h -> PotentialHistoryItemResponse.AccountCodeItem.builder()
+                        .historyId(h.getId())
+                        .measurePotentialId(h.getMeasurePotentialId())
+                        .year(yearByHistoryId.get(h.getId()))
                         .accountName(resolveAccountName(h, accountMap))
-                        .isChanged(h.getIsChangedMeasureAccountCode())
+                        .isChanged(snapshotChanged(h))
                         .build())
                 .collect(Collectors.toList());
 
+        Long representativeHistoryId = ordered.size() == 1 ? first.getId() : null;
+
         return PotentialHistoryItemResponse.builder()
-                .historyId(first.getId())
+                .historyId(representativeHistoryId)
                 .version(first.getVersion())
                 .trackingId(null)
                 .measureAccountCode(null)
@@ -228,5 +269,12 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                 .details(null)
                 .accountCodes(accountCodes)
                 .build();
+    }
+
+    /** 헤더에 저장된 스냅샷 단위 변경 여부 (금액·연도·계정 등). */
+    private static boolean snapshotChanged(MeasurePotentialHistory h) {
+        return Boolean.TRUE.equals(h.getIsChanged())
+                || Boolean.TRUE.equals(h.getIsChangedMeasureAccountCode())
+                || Boolean.TRUE.equals(h.getIsChangedMeasureAccountName());
     }
 }

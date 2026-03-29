@@ -4,6 +4,7 @@ import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanSaveCommand;
 import com.lge.winx.biz.measure.potential.persistence.port.MeasurePotentialPlanCommandPort;
@@ -161,7 +162,7 @@ public class MassUploadMeasurePotentialPlanPersistService {
         cmd.setAmountOct(item.getAmountOct());
         cmd.setAmountNov(item.getAmountNov());
         cmd.setAmountDec(item.getAmountDec());
-        cmd.setTotalAmount(item.getTotalAmount());
+        cmd.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(cmd));
         return cmd;
     }
 }

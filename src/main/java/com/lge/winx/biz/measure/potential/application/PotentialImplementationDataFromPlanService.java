@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistor
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialCommandPort;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryCommandPort;
@@ -26,9 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 01→02 PLAN 승인 완료 시 potential plan → implementation potential/detail 반영 및 초기 이력 적재.
- * <p><b>실행 저장({@code NodeMeasurePotentialHistoryRecorder})과 달리</b> potential당
- * {@link MeasurePotentialHistory} 헤더는 <b>1건</b>이고, 같은 {@code measure_potential_history_id}에
- * detail 이력을 여러 건 붙인다. (실행 쪽은 detail마다 헤더 1건씩 쌓는 전량 캡처 패턴.)</p>
+ * <p>potential당 {@link MeasurePotentialHistory} 헤더 <b>1건</b>, 같은 {@code measure_potential_history_id}에
+ * 연도별 {@link MeasurePotentialDetailHistory}를 여러 건 둔다. 실행 저장({@link com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder})도 동일한
+ * 헤더 1건 + detail 이력 N건 패턴이다.</p>
  */
 @Slf4j
 @Service
@@ -148,7 +149,7 @@ public class PotentialImplementationDataFromPlanService implements PotentialImpl
         d.setAmountOct(planDetail.getAmountOct());
         d.setAmountNov(planDetail.getAmountNov());
         d.setAmountDec(planDetail.getAmountDec());
-        d.setTotalAmount(planDetail.getTotalAmount());
+        d.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(planDetail));
         d.setRegId(regId);
         d.setRegDtm(now);
         d.setUpdId(regId);

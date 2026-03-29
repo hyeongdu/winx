@@ -6,6 +6,8 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +47,27 @@ public class PotentialHistoryRecorder {
             boolean isPotentialNew) {
         potentialHistoryLogSaveUseCase.savePotentialHistoryAndLog(
                 potential, originalDetail, newDetail, measure, requesterId, now, isNew, isPotentialNew, version);
+    }
+
+    /** potential당 헤더 1건 + 연도별 detail_history 여러 건. */
+    public void recordPotentialWithAllDetails(
+            int version,
+            MeasurePotential potentialBaseline,
+            Map<Long, MeasurePotentialDetail> oldDetailsById,
+            List<MeasurePotentialDetail> newDetails,
+            NodeMeasure measure,
+            String requesterId,
+            LocalDateTime now,
+            boolean isPotentialNew) {
+        potentialHistoryLogSaveUseCase.savePotentialHistoryAndLogForPotential(
+                potentialBaseline,
+                oldDetailsById,
+                newDetails,
+                isPotentialNew,
+                version,
+                measure,
+                requesterId,
+                now);
     }
 
 }

@@ -16,6 +16,8 @@ public interface MeasurePotentialHistoryQueryPort {
 
     List<MeasurePotentialHistory> findAllByMeasurePotentialId(Long potentialId);
 
+    List<MeasurePotentialHistory> findAllByNodeMeasureIdAndVersion(Long nodeMeasureId, Integer version);
+
     List<MeasurePotentialHistory> findAllHistoryByNodeMeasureId(Long nodeMeasureId);
 
     Page<MeasurePotentialHistory> findHistoryByMeasurePotentialIds(Collection<Long> measurePotentialIds, Pageable pageable);

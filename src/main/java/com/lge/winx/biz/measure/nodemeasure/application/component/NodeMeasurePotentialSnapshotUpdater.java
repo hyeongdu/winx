@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application.component;
 
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
@@ -232,7 +233,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
         detail.setAmountOct(req.getAmountOct());
         detail.setAmountNov(req.getAmountNov());
         detail.setAmountDec(req.getAmountDec());
-        detail.setTotalAmount(req.getTotalAmount());
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(req));
         detail.setRegId(regId);
         detail.setRegDtm(now);
         return detail;
@@ -254,7 +255,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
                 .amountOct(req.getAmountOct())
                 .amountNov(req.getAmountNov())
                 .amountDec(req.getAmountDec())
-                .totalAmount(req.getTotalAmount())
+                .totalAmount(PotentialMonthlyTotalUtil.sumMonthly(req))
                 .build();
     }
 
@@ -271,7 +272,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
         detail.setAmountOct(a.getAmountOct());
         detail.setAmountNov(a.getAmountNov());
         detail.setAmountDec(a.getAmountDec());
-        detail.setTotalAmount(a.getTotalAmount());
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(a));
     }
 
     private static PotentialDetailAmounts fromDetail(MeasurePotentialDetail d) {
@@ -290,7 +291,7 @@ public class NodeMeasurePotentialSnapshotUpdater {
                 .amountOct(d.getAmountOct())
                 .amountNov(d.getAmountNov())
                 .amountDec(d.getAmountDec())
-                .totalAmount(d.getTotalAmount())
+                .totalAmount(PotentialMonthlyTotalUtil.sumMonthly(d))
                 .build();
     }
 

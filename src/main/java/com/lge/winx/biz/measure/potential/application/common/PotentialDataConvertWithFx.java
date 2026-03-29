@@ -60,7 +60,7 @@ public class PotentialDataConvertWithFx {
         out.setAmountNov(multiply(amounts.getAmountNov(), getMonthRate(rate, 11)));
         out.setAmountDec(multiply(amounts.getAmountDec(), getMonthRate(rate, 12)));
         // 12개월 합계 재계산
-        out.setTotalAmount(sumMonthly(out));
+        out.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(out));
         return out;
     }
 
@@ -188,25 +188,9 @@ public class PotentialDataConvertWithFx {
         return amount.multiply(rate != null ? rate : BigDecimal.ONE).setScale(AMOUNT_SCALE, ROUNDING);
     }
 
-    /** 12개월 합계 (scale 2, HALF_UP) */
+    /** 12개월 합계 (scale 2, HALF_UP). {@link PotentialMonthlyTotalUtil#sumMonthly(PotentialDetailAmounts)} 위임. */
     public BigDecimal sumMonthly(PotentialDetailAmounts amounts) {
-        if (amounts == null) {
-            return null;
-        }
-        BigDecimal sum = BigDecimal.ZERO;
-        if (amounts.getAmountJan() != null) sum = sum.add(amounts.getAmountJan());
-        if (amounts.getAmountFeb() != null) sum = sum.add(amounts.getAmountFeb());
-        if (amounts.getAmountMar() != null) sum = sum.add(amounts.getAmountMar());
-        if (amounts.getAmountApr() != null) sum = sum.add(amounts.getAmountApr());
-        if (amounts.getAmountMay() != null) sum = sum.add(amounts.getAmountMay());
-        if (amounts.getAmountJun() != null) sum = sum.add(amounts.getAmountJun());
-        if (amounts.getAmountJul() != null) sum = sum.add(amounts.getAmountJul());
-        if (amounts.getAmountAug() != null) sum = sum.add(amounts.getAmountAug());
-        if (amounts.getAmountSep() != null) sum = sum.add(amounts.getAmountSep());
-        if (amounts.getAmountOct() != null) sum = sum.add(amounts.getAmountOct());
-        if (amounts.getAmountNov() != null) sum = sum.add(amounts.getAmountNov());
-        if (amounts.getAmountDec() != null) sum = sum.add(amounts.getAmountDec());
-        return sum.setScale(AMOUNT_SCALE, ROUNDING);
+        return PotentialMonthlyTotalUtil.sumMonthly(amounts);
     }
 
     /** plan_potential_detail 엔티티 → 공통 금액 DTO */

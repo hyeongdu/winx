@@ -15,6 +15,9 @@ public class PotentialDetailHistoryResponse {
     @Schema(description = "히스토리 ID")
     private Long historyId;
 
+    @Schema(description = "실행 Potential ID (measure_potential.id)")
+    private Long measurePotentialId;
+
     @Schema(description = "버전")
     private Integer version;
 
@@ -30,7 +33,7 @@ public class PotentialDetailHistoryResponse {
     @Schema(description = "계정 명")
     private String accountName;
 
-    @Schema(description = "변경 여부 (계정 코드 또는 계정 명 변경 시 true)")
+    @Schema(description = "해당 스냅샷에서 금액·계정 등 변경이 있었으면 true (헤더 is_changed 및 계정 변경 플래그)")
     private Boolean isChanged;
 
     @Schema(description = "연도별 금액 상세 목록")
