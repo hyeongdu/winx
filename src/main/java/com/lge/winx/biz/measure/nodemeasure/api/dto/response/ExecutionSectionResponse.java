@@ -16,7 +16,7 @@ import lombok.Setter;
 public class ExecutionSectionResponse {
 
     @Schema(description = "Task 목록")
-    private List<SpecificationTaskResponse> tasks;
+    private List<ExecutionSectionTaskResponse> tasks;
 
     @Schema(description = "Financial Effect 목록 (PLAN / ACTFC 행)")
     private List<RealizationRowResponse> financialEffects;
