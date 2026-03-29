@@ -78,10 +78,31 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     public Long saveTemporary(SaveNodeMeasureTemporaryRequest request) {
         // 요청자 식별자(수정자 ID)
         String updId = ContextInfoUtil.getContextMemberNoToString();
-        log.info("NodeMeasure IL0 API temporary save start. measureId={}, updId={}", request.getMeasureId(), updId);
+        log.info(
+                "IL0 temp save start: measureId={}, updId={}, reqInitiativeId={}, reqDept={}, reqLe={}, reqCc={}, reqOwnerId={}, reqYears={}-{}, currencyRawPresent={}",
+                request.getMeasureId(),
+                updId,
+                request.getInitiativeId(),
+                request.getDepartmentCode(),
+                request.getLegalEntityCode(),
+                request.getCostCenterCode(),
+                request.getMeasureOwnerId(),
+                request.getStartYear(),
+                request.getEndYear(),
+                StringUtils.hasText(request.getCurrency()));
 
         // measure 존재 여부 조회, 없으면 예외
         NodeMeasure measure = getMeasureOrThrow(request.getMeasureId());
+        log.info(
+                "IL0 temp save: loaded measure id={}, level={}, nodeBusinessId={}, dbInitiativeId={}, dbCc={}, dbCurrency={}, dbYears={}-{}",
+                measure.getId(),
+                measure.getMeasureLevelCode(),
+                measure.getNodeBusinessId(),
+                measure.getNodeInitiativeId(),
+                measure.getMeasureCostCenterCode(),
+                measure.getCurrencyCode(),
+                measure.getStartYear(),
+                measure.getEndYear());
         // 레벨별 접근 권한 검증(IL0=owner/PMO/Admin, IL1+=PMO/Admin만)
         validateTemporarySavePermissionByLevel(measure);
 
@@ -136,10 +157,27 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             Long initiativeId,
             PeriodPolicy periodPolicy,
             String updId) {
+        log.info(
+                "applyTemporarySave: measureId={}, initiativeId={}, periodPolicy={}, nameLength={}",
+                request.getMeasureId(),
+                initiativeId,
+                periodPolicy,
+                request.getName() != null ? request.getName().length() : null);
         validateNameNotDuplicate(request, measure, initiativeId);
         NodeMeasureTemporarySaveCommand command = buildTemporarySaveCommand(request, initiativeId, measure, periodPolicy);
+        log.info(
+                "applyTemporarySave: command ready measureId={}, le={}, cc={}, dept={}, ownerId={}, years={}-{}, currency={}",
+                request.getMeasureId(),
+                command.getLegalEntityCode(),
+                command.getCostCenterCode(),
+                command.getDepartmentCode(),
+                command.getMeasureOwnerId(),
+                command.getStartYear(),
+                command.getEndYear(),
+                command.getCurrencyCode());
         // IL0 스키마 기준 임시저장 update
         nodeMeasureCommandPort.updateTemporaryForIL0(request.getMeasureId(), command, updId);
+        log.info("applyTemporarySave: updateTemporaryForIL0 done measureId={}", request.getMeasureId());
         // initiative 변경 시 node_measure_history에 MOVE_NODE 이력 적재(measure_log 미적재)
         saveInitiativeChangeHistoryIfNeeded(measure, initiativeId, request.getMeasureId(), updId);
     }
@@ -147,7 +185,12 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     /** measure 조회. 없으면 INVALID_REQUEST */
     private NodeMeasure getMeasureOrThrow(Long measureId) {
         return nodeMeasureQueryPort.findById(measureId)
-                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+                .orElseThrow(() -> {
+                    log.warn("IL0 temp save: measure not found measureId={}", measureId);
+                    return new CustomApiException(
+                            BaseErrorCode.INVALID_REQUEST,
+                            BaseErrorCode.INVALID_REQUEST.getValue() + " [measureId: 존재하지 않음]");
+                });
     }
 
     /**
@@ -183,27 +226,34 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
      * <p>{@code departmentCode}는 이 검증에서만 요청 필수. IL0 measure는 비필수이며 {@link #buildTemporarySaveCommand}에서
      * 미입력·공백 시 기존값 유지.</p>
      * <p>그 외 일부 필드는 command 생성 시 기존 measure로 보강 가능.</p>
+     * <p>{@code costCenterCode}는 요청·DB 모두 비어 있어도 허용(null 유지). 둘 중 하나만 있으면 {@link #buildTemporarySaveCommand}에서 반영.</p>
      */
     private void validateAllDataRequiredForIL0Request(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
-        invalidRequestIf(!hasInitiativeForSave(request, measure), "initiativeId");
-        invalidRequestIf(!StringUtils.hasText(request.getDepartmentCode()), "departmentCode");
+        Long mid = request.getMeasureId();
+        invalidRequestIf(!hasInitiativeForSave(request, measure), "initiativeId", mid);
+        invalidRequestIf(!StringUtils.hasText(request.getDepartmentCode()), "departmentCode", mid);
         invalidRequestIf(
                 !hasTextOrMeasureField(request.getLegalEntityCode(), measure.getMeasureLegalEntityCode()),
-                "legalEntityCode");
-        invalidRequestIf(
-                !hasTextOrMeasureField(request.getCostCenterCode(), measure.getMeasureCostCenterCode()),
-                "costCenterCode");
-        invalidRequestIf(!hasOwnerForSave(request, measure), "measureOwnerId");
-        invalidRequestIf(!hasYearOrMeasure(request.getStartYear(), measure.getStartYear()), "startYear");
-        invalidRequestIf(!hasYearOrMeasure(request.getEndYear(), measure.getEndYear()), "endYear");
-        invalidRequestIf(!StringUtils.hasText(request.getName()), "name");
+                "legalEntityCode",
+                mid);
+        if (!hasTextOrMeasureField(request.getCostCenterCode(), measure.getMeasureCostCenterCode())) {
+            log.warn(
+                    "IL0 temp save: costCenterCode missing on request and measure (will persist null if command stays empty) measureId={}",
+                    mid);
+        }
+        invalidRequestIf(!hasOwnerForSave(request, measure), "measureOwnerId", mid);
+        invalidRequestIf(!hasYearOrMeasure(request.getStartYear(), measure.getStartYear()), "startYear", mid);
+        invalidRequestIf(!hasYearOrMeasure(request.getEndYear(), measure.getEndYear()), "endYear", mid);
+        invalidRequestIf(!StringUtils.hasText(request.getName()), "name", mid);
         invalidRequestIf(
                 !hasTextOrMeasureField(request.getMeasureTypeCode(), measure.getMeasureTypeCode()),
-                "measureTypeCode");
+                "measureTypeCode",
+                mid);
     }
 
-    private static void invalidRequestIf(boolean violation, String fieldHint) {
+    private void invalidRequestIf(boolean violation, String fieldHint, Long measureId) {
         if (violation) {
+            log.warn("IL0 temp save IL1+ validation failed: fieldHint={}, measureId={}", fieldHint, measureId);
             throw new CustomApiException(
                     BaseErrorCode.INVALID_REQUEST,
                     BaseErrorCode.INVALID_REQUEST.getValue() + " [" + fieldHint + "]");
@@ -229,15 +279,24 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     /**
      * 통화: 요청에 유효한 코드가 없으면 DB measure 값, measure 도 없거나 빈 값이면 KRW.
      */
-    private static void resolveCurrencyForTemporarySave(NodeMeasureTemporarySaveCommand command, NodeMeasure measure) {
+    private void resolveCurrencyForTemporarySave(NodeMeasureTemporarySaveCommand command, NodeMeasure measure) {
         if (StringUtils.hasText(command.getCurrencyCode())) {
+            log.info(
+                    "IL0 temp save currency: source=REQUEST measureId={}, code={}",
+                    measure.getId(),
+                    command.getCurrencyCode());
             return;
         }
         if (StringUtils.hasText(measure.getCurrencyCode())) {
             command.setCurrencyCode(measure.getCurrencyCode().trim());
+            log.info(
+                    "IL0 temp save currency: source=DB_MEASURE measureId={}, code={}",
+                    measure.getId(),
+                    command.getCurrencyCode());
             return;
         }
         command.setCurrencyCode(CurrencyCode.KRW.getCode());
+        log.info("IL0 temp save currency: source=DEFAULT_KRW measureId={}", measure.getId());
     }
 
     /**
@@ -248,18 +307,35 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         Long initiativeId = request.getInitiativeId();
         // 요청에 initiative 없으면 measure 기존 initiative 사용
         if (initiativeId == null) {
+            log.info(
+                    "resolveInitiativeId: request null, using measure.nodeInitiativeId={} measureId={}",
+                    measure.getNodeInitiativeId(),
+                    measure.getId());
             return measure.getNodeInitiativeId();
         }
         // initiative 존재 여부 및 동일 사업 소속 검증
         InitiativeContextDto context = initiativeContextQueryPort.findContextByInitiativeId(initiativeId)
-                .orElseThrow(() -> new CustomApiException(
-                        BaseErrorCode.INVALID_REQUEST,
-                        BaseErrorCode.INVALID_REQUEST.getValue() + " [initiativeId: 존재하지 않음]"));
+                .orElseThrow(() -> {
+                    log.warn(
+                            "resolveInitiativeId: initiative not found initiativeId={}, measureId={}",
+                            initiativeId,
+                            measure.getId());
+                    return new CustomApiException(
+                            BaseErrorCode.INVALID_REQUEST,
+                            BaseErrorCode.INVALID_REQUEST.getValue() + " [initiativeId: 존재하지 않음]");
+                });
         if (!Objects.equals(context.getBusinessId(), measure.getNodeBusinessId())) {
+            log.warn(
+                    "resolveInitiativeId: business mismatch initiativeId={}, initiativeBusinessId={}, measureBusinessId={}, measureId={}",
+                    initiativeId,
+                    context.getBusinessId(),
+                    measure.getNodeBusinessId(),
+                    measure.getId());
             throw new CustomApiException(
                     BaseErrorCode.INVALID_REQUEST,
                     BaseErrorCode.INVALID_REQUEST.getValue() + " [initiativeId: 해당 measure 사업과 불일치]");
         }
+        log.info("resolveInitiativeId: ok initiativeId={}, measureId={}", initiativeId, measure.getId());
         return initiativeId;
     }
 
@@ -271,6 +347,10 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         }
         // 동일 initiative 하위에 동일 name 존재 시 MEASURE_EXIST
         if (nodeMeasureQueryPort.existsByNodeInitiativeIdAndName(initiativeId, request.getName())) {
+            log.warn(
+                    "validateNameNotDuplicate: duplicate name under initiative initiativeId={}, measureId={}",
+                    initiativeId,
+                    measure.getId());
             throw new CustomApiException(BaseErrorCode.MEASURE_EXIST);
         }
     }
@@ -289,8 +369,11 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
         resolveCurrencyForTemporarySave(command, measure);
         log.info(
-                "IL0 temp save lookup/fx fields. measureId={}, measureTypeCode={}, requestCurrencyRaw={}, commandCurrencyCode={}",
-                measure.getId(), command.getMeasureTypeCode(), request.getCurrency(), command.getCurrencyCode());
+                "IL0 temp save after merge: measureId={}, measureTypeCode={}, requestCurrencyRaw={}, resolvedCurrencyCode={}",
+                measure.getId(),
+                command.getMeasureTypeCode(),
+                request.getCurrency(),
+                command.getCurrencyCode());
         // Measure IL0만: department 미입력·공백이면 기존값 유지. IL1+는 validateAllDataRequiredForIL0Request 에서 요청 필수.
         if (MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode())
                 && !StringUtils.hasText(command.getDepartmentCode())) {
