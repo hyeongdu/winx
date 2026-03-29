@@ -83,7 +83,7 @@ public class DashboardQueryController {
         return dashboardModuleTrendsQueryUseCase.getModuleTrends(businessId, year, months, currency);
     }
 
-    @GetMapping("/progress-view")
+    @GetMapping("/progress-view/old")
     @Operation(
             summary = "Progress View 대시보드 조회",
             description = "Progress View의 도넛/월별 스택 차트 데이터를 조회합니다. "
@@ -169,7 +169,7 @@ public class DashboardQueryController {
     }
 
 
-    @GetMapping("/progress-view/new")
+    @GetMapping("/progress-view")
     @Operation(summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)")
     public ProgressViewV2Response getProgressViewV2(
             @Parameter(description = "사업 ID", example = "1")
