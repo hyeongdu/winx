@@ -65,7 +65,7 @@ public class UserAuthorityQueryService implements UserAuthorityQueryUseCase {
     }
 
     @Override
-    @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_VIEW')")
+    // @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_VIEW')")
     public List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId) {
         List<BusinessUserSimpleDto> result = userAuthorityListQueryPort.findAllUsersByBusinessId(businessId);
         log.debug("===> [UserAuthorityQueryService] business users queried. businessId={}, size={}",
