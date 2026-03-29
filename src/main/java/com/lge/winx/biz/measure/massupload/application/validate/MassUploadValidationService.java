@@ -16,6 +16,8 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureType;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
+import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeTreeQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadHeader;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadCellUtil;
@@ -34,6 +36,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -286,7 +289,7 @@ public class MassUploadValidationService {
                 if (!isIl1OrIl2StatusAllowed(measureRow, rowNum, MeasureLevelCode.IL1.equals(newRowLevel) || MeasureLevelCode.IL2.equals(newRowLevel), out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (!isNewMeasureNameAvailable(measureRow, rowNum, ctx.initiativeNameToId, seenNewMeasureNameKeys, out.getNotAppliedItems(), null, rowMappingCode)) {
+                if (!isNewMeasureNameAvailable(measureRow, rowNum, ctx.initiativePathToId, seenNewMeasureNameKeys, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
                 out.addApplied(MassUploadAppliedItemDto.builder()
@@ -328,14 +331,37 @@ public class MassUploadValidationService {
         MassUploadSheetOnlyValidator.SheetOnlyOutput sheetOut =
                 runSheetOnlyValidation(nodeBusinessId, map, parseResult, out, measuresByTrackingId);
 
-        // Phase C: 신규 Measure 이름 중복 검증용 Initiative name → ID 맵 (1회 배치 조회)
-        Map<String, Long> initiativeNameToId = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId)
-                .stream()
-                .filter(i -> Boolean.TRUE.equals(i.getIsActive()))
-                .collect(Collectors.toMap(
-                        i -> i.getName().trim().toLowerCase(),
-                        NodeInitiative::getId,
-                        (a, b) -> a));
+        // Phase C: 신규 Measure 이름 중복 검증용 Initiative 전체 경로(Workstream|Project|Initiative) → ID 맵 (1회 배치 조회)
+        // Initiative 이름만으로는 사업 내 유일성을 보장할 수 없으므로 상위 노드 이름을 포함한 복합 키를 사용한다.
+        List<NodeModule> modulesForPath = nodeTreeQueryPort.findModulesByBusinessId(nodeBusinessId);
+        List<Long> moduleIdsForPath = modulesForPath.stream().map(NodeModule::getId).toList();
+        List<NodeWorkstream> workstreamsForPath = nodeTreeQueryPort.findWorkstreamsByModuleIds(moduleIdsForPath);
+        Map<Long, String> workstreamNameById = workstreamsForPath.stream()
+                .filter(w -> w.getName() != null)
+                .collect(Collectors.toMap(NodeWorkstream::getId, w -> w.getName().trim().toLowerCase()));
+        List<Long> workstreamIdsForPath = workstreamsForPath.stream().map(NodeWorkstream::getId).toList();
+        List<NodeProject> projectsForPath = nodeTreeQueryPort.findProjectsByWorkstreamIds(workstreamIdsForPath);
+        Map<Long, NodeProject> projectById = projectsForPath.stream()
+                .collect(Collectors.toMap(NodeProject::getId, p -> p));
+
+        Map<String, Long> initiativePathToId = new HashMap<>();
+        for (NodeInitiative ini : nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId)) {
+            if (!Boolean.TRUE.equals(ini.getIsActive())) {
+                continue;
+            }
+            String wsName;
+            String projName;
+            if (ini.getNodeProjectId() != null) {
+                NodeProject proj = projectById.get(ini.getNodeProjectId());
+                projName = (proj != null && proj.getName() != null) ? proj.getName().trim().toLowerCase() : "";
+                wsName = (proj != null) ? workstreamNameById.getOrDefault(proj.getNodeWorkstreamId(), "") : "";
+            } else {
+                projName = "";
+                wsName = workstreamNameById.getOrDefault(ini.getNodeWorkstreamId(), "");
+            }
+            String pathKey = wsName + "|" + projName + "|" + ini.getName().trim().toLowerCase();
+            initiativePathToId.putIfAbsent(pathKey, ini.getId());
+        }
 
         // A 산출(맵/Set) + B 산출(중복·통화·기간 키)을 한 컨텍스트로 묶어 이후 키 루프에서 사용
         return MassUploadValidationContext.builder()
@@ -351,7 +377,7 @@ public class MassUploadValidationService {
                 .frequencyNameToCode(lookups.frequencyNameToCode())
                 .customizedNameToCode(lookups.customizedNameToCode())
                 // — 신규 Measure 이름 중복 검증용 (Phase C) —
-                .initiativeNameToId(initiativeNameToId)
+                .initiativePathToId(initiativePathToId)
                 // — 시트 전용 검증 스냅샷 (Phase B) —
                 .duplicateMeasureIds(sheetOut.duplicateMeasureIds())
                 .taskDuplicateKeyRows(sheetOut.taskDuplicateKeyRows())
@@ -701,7 +727,7 @@ public class MassUploadValidationService {
     /**
      * 신규 Measure 이름 중복 검증: 시트 내 중복 + DB 중복.
      * <ol>
-     *   <li>Initiative 이름 → ID 맵에서 initiativeId 를 찾아 (initiativeId|measureName) 키를 구성한다.</li>
+     *   <li>Workstream·Project·Initiative 이름 조합 → ID 맵에서 initiativeId 를 찾아 (initiativeId|measureName) 키를 구성한다.</li>
      *   <li>이번 업로드에서 이미 본 키면 MEASURE_NAME_DUPLICATE_IN_SHEET → notApplied, false 반환.</li>
      *   <li>처음 보는 키면 seenKeys에 추가한 뒤 DB를 조회한다.</li>
      *   <li>DB에 동일 이름이 이미 있으면 MEASURE_NAME_DUPLICATE_WITH_DB → notApplied, false 반환.</li>
@@ -709,18 +735,23 @@ public class MassUploadValidationService {
      * Initiative 또는 Measure Name 셀이 비어 있으면 다른 검증에서 이미 필수값 오류로 처리되므로 여기서는 true 반환.
      */
     private boolean isNewMeasureNameAvailable(MeasureUploadRowDto measureRow, int rowNum,
-                                              Map<String, Long> initiativeNameToId,
+                                              Map<String, Long> initiativePathToId,
                                               Set<String> seenKeys,
                                               List<MassUploadNotAppliedItemDto> notAppliedItems,
                                               String rowTrackingId,
                                               String rowMappingCode) {
+        String workstreamName = cell(measureRow, MassUploadHeader.WORKSTREAM);
+        String projectName = cell(measureRow, MassUploadHeader.PROJECT);
         String initiativeName = cell(measureRow, MassUploadHeader.INITIATIVE);
         String measureName = cell(measureRow, MassUploadHeader.MEASURE_NAME);
         if (initiativeName == null || initiativeName.isBlank()
                 || measureName == null || measureName.isBlank()) {
             return true;
         }
-        Long initiativeId = initiativeNameToId != null ? initiativeNameToId.get(initiativeName.trim().toLowerCase()) : null;
+        String wsKey = (workstreamName != null) ? workstreamName.trim().toLowerCase() : "";
+        String projKey = (projectName != null) ? projectName.trim().toLowerCase() : "";
+        String pathKey = wsKey + "|" + projKey + "|" + initiativeName.trim().toLowerCase();
+        Long initiativeId = initiativePathToId != null ? initiativePathToId.get(pathKey) : null;
         if (initiativeId == null) {
             // Initiative 자체가 존재하지 않으면 다른 검증 단계에서 처리되므로 여기서는 통과
             return true;
