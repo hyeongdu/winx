@@ -59,14 +59,18 @@ public class MassUploadIl2MeasureGroupApplyProcessor implements MassUploadMeasur
 
     private void applyTaskThenPotential(Long nodeBusinessId, String mapKey, String trackingId, NodeMeasure measure,
                                        MeasureTaskPotentialDto dto, ApplyContext ctx, String updId, NodeMeasure before) {
-        log.debug("[MassUpload] IL2: plan/imple task+potential | key={} trackingId={} taskRows={} potentialRows={}",
+        log.info("[MassUpload][DIAG] IL2 applyTaskThenPotential start | key={} trackingId={} taskRows={} potentialRows={}",
                 mapKey, trackingId,
                 dto.getTaskRows() != null ? dto.getTaskRows().size() : 0,
                 dto.getPotentialRows() != null ? dto.getPotentialRows().size() : 0);
         applyPlanTaskRows(nodeBusinessId, trackingId, dto);
+        log.info("[MassUpload][DIAG] IL2 plan task done | key={}", mapKey);
         applyImplementationTaskRows(nodeBusinessId, trackingId, dto);
+        log.info("[MassUpload][DIAG] IL2 impl task done | key={}", mapKey);
         applyPlanPotentialRows(trackingId, measure, dto, ctx);
+        log.info("[MassUpload][DIAG] IL2 plan potential done | key={}", mapKey);
         applyImplementationPotentialRows(trackingId, measure, dto, ctx);
+        log.info("[MassUpload][DIAG] IL2 impl potential done | key={}", mapKey);
 
         if (before != null) {
             NodeMeasure after = reload(nodeBusinessId, trackingId);
