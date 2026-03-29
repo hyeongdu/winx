@@ -488,10 +488,12 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         Long measureId = measure.getId();
         log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
+        measureIntermediateAccountValidator.validateMeasureOhAccountCode(
+                measure.getNodeBusinessId(), request.getMeasureAccountCode());
         measureIntermediateAccountValidator.assertNoDuplicatePotentialPlanAccounts(
                 toPotentialPlanCheckRows(request.getPotentialPlanList()));
         measureIntermediateAccountValidator.validate(
-                measure.getNodeBusinessId(), collectAccountCodesForIntermediateValidation(request));
+                measure.getNodeBusinessId(), collectPotentialPlanAccountCodesOnly(request));
         // TASK 목록 trackingId 중복 검증(같은 measure 내 중복 불가)
         validateTaskPlanListTrackingIdsNoDuplicate(request.getTaskPlanList());
         // 1) MEASURE 임시저장 컬럼 업데이트
@@ -501,15 +503,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         // 3) POTENTIAL 계획/상세 저장(기존 있으면 diff 저장, 없으면 일괄 insert)
         applyPotentialTemporarySave(request, measureId, regId);
         log.info("applyCommonTemporarySave done: measureId={}", measureId);
-    }
-
-    private List<String> collectAccountCodesForIntermediateValidation(SaveNodeMeasureTemporaryIL1Request request) {
-        List<String> codes = new ArrayList<>();
-        if (StringUtils.hasText(request.getMeasureAccountCode())) {
-            codes.add(request.getMeasureAccountCode());
-        }
-        codes.addAll(collectPotentialPlanAccountCodesOnly(request));
-        return codes;
     }
 
     /** Potential Plan 행의 accountCode만 (중계정 검증용) */
