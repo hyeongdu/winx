@@ -5,17 +5,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
-import com.lge.winx.biz.measure.potential.application.port.PotentialPlanCurrencyChangeUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
-import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -23,6 +25,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -31,10 +34,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,9 +57,11 @@ class PotentialExecutionSaveServiceTest {
         private NodeMeasurePotentialHistoryRecorder potentialHistoryRecorder;
 
         @Mock
-        private PotentialPlanCurrencyChangeUseCase potentialPlanCurrencyChangeUseCase;
+        private UserBusinessRoleResolver userBusinessRoleResolver;
 
-        @InjectMocks
+        @Mock
+        private LookUpCodeQueryPort lookUpCodeQueryPort;
+
         private PotentialExecutionSaveService potentialExecutionSaveService;
 
         private MockedStatic<ContextInfoUtil> mockContextInfoUtil;
@@ -73,6 +76,31 @@ class PotentialExecutionSaveServiceTest {
                 mockNow = LocalDateTime.of(2024, 1, 1, 12, 0);
                 mockAppClock = mockStatic(AppClock.class);
                 mockAppClock.when(AppClock::nowDateTime).thenReturn(mockNow);
+
+                when(lookUpCodeQueryPort.getActiveMeasureAccount(org.mockito.ArgumentMatchers.any()))
+                                .thenReturn(sampleIntermediateAccounts("ACC-1", "ACC-2", "A00001"));
+
+                MeasureIntermediateAccountValidator accountValidator =
+                                new MeasureIntermediateAccountValidator(lookUpCodeQueryPort);
+                potentialExecutionSaveService = new PotentialExecutionSaveService(
+                                measurePotentialQueryPort,
+                                measurePotentialDetailQueryPort,
+                                measurePotentialDetailCommandPort,
+                                nodeMeasureQueryPort,
+                                potentialHistoryRecorder,
+                                accountValidator,
+                                userBusinessRoleResolver);
+        }
+
+        private static List<MeasureAccount> sampleIntermediateAccounts(String... codes) {
+                return Arrays.stream(codes)
+                                .map(c -> {
+                                        MeasureAccount a = new MeasureAccount();
+                                        a.setCode(c);
+                                        a.setLevel(2);
+                                        return a;
+                                })
+                                .toList();
         }
 
         @AfterEach
@@ -406,75 +434,6 @@ class PotentialExecutionSaveServiceTest {
                 assertThat(snapshot.getNewPotentialById()).containsKeys(10L, 20L);
         }
 
-        // ── currency 변경 테스트 ──────────────────────────────────────────────────
-
-        /** currency 변경 테스트용 공통 measure + request 세팅 */
-        private NodeMeasure measureWithCurrency(Long id, String currencyCode) {
-                NodeMeasure measure = new NodeMeasure();
-                measure.setId(id);
-                measure.setNodeBusinessId(10L);
-                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
-                measure.setCurrencyCode(currencyCode);
-                measure.setStartYear(2024);
-                measure.setEndYear(2026);
-                when(nodeMeasureQueryPort.findById(id)).thenReturn(Optional.of(measure));
-                when(measurePotentialQueryPort.findActiveByNodeMeasureId(id)).thenReturn(List.of());
-                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(any())).thenReturn(List.of());
-                return measure;
-        }
-
-        @Test
-        @DisplayName("currency가 변경되면 applyPlanCurrencyChange가 from/to 올바른 값으로 1회 호출된다")
-        void savePotentials_currencyChanged_callsApplyPlanCurrencyChange() {
-                Long nodeMeasureId = 1L;
-                measureWithCurrency(nodeMeasureId, "KRW");
-
-                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
-                request.setNodeMeasureId(nodeMeasureId);
-                request.setCurrency("USD");
-                request.setPotentials(List.of());
-
-                potentialExecutionSaveService.savePotentials(request);
-
-                verify(potentialPlanCurrencyChangeUseCase, times(1)).applyPlanCurrencyChange(
-                                eq(nodeMeasureId),
-                                eq(10L),
-                                eq(CurrencyCode.KRW),
-                                eq(CurrencyCode.USD));
-        }
-
-        @Test
-        @DisplayName("currency가 동일하면 applyPlanCurrencyChange는 호출되지 않는다")
-        void savePotentials_sameCurrency_doesNotCallApplyPlanCurrencyChange() {
-                Long nodeMeasureId = 1L;
-                measureWithCurrency(nodeMeasureId, "KRW");
-
-                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
-                request.setNodeMeasureId(nodeMeasureId);
-                request.setCurrency("KRW");
-                request.setPotentials(List.of());
-
-                potentialExecutionSaveService.savePotentials(request);
-
-                verify(potentialPlanCurrencyChangeUseCase, never()).applyPlanCurrencyChange(any(), any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("request currency가 null이면 applyPlanCurrencyChange는 호출되지 않는다")
-        void savePotentials_nullCurrency_doesNotCallApplyPlanCurrencyChange() {
-                Long nodeMeasureId = 1L;
-                measureWithCurrency(nodeMeasureId, "KRW");
-
-                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
-                request.setNodeMeasureId(nodeMeasureId);
-                request.setCurrency(null);
-                request.setPotentials(List.of());
-
-                potentialExecutionSaveService.savePotentials(request);
-
-                verify(potentialPlanCurrencyChangeUseCase, never()).applyPlanCurrencyChange(any(), any(), any(), any());
-        }
-
         // ── measureAccountCode 검증 테스트 ─────────────────────────────────────────
 
         private SavePotentialExecutionRequest requestWithAccountCode(String accountCode) {
@@ -521,6 +480,27 @@ class PotentialExecutionSaveServiceTest {
         void savePotentials_othersKpisCode_throwsException() {
                 SavePotentialExecutionRequest request = requestWithAccountCode(
                                 MeasureAccountExcludedFromManagement.OTHERS_KPIS.getCode());
+
+                assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
+                                .isInstanceOf(CustomApiException.class)
+                                .extracting(e -> ((CustomApiException) e).getErrorCode())
+                                .isEqualTo(BaseErrorCode.POTENTIAL_ACCOUNT_CODE_INVALID);
+        }
+
+        @Test
+        @DisplayName("lookup에 없는 중계정 코드는 거부된다")
+        void savePotentials_unknownIntermediateCode_throwsException() {
+                NodeMeasure measure = new NodeMeasure();
+                measure.setId(1L);
+                measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
+                when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure));
+
+                SavePotentialExecutionItemRequest item = new SavePotentialExecutionItemRequest();
+                item.setMeasureAccountCode("UNKNOWN-CODE");
+
+                SavePotentialExecutionRequest request = new SavePotentialExecutionRequest();
+                request.setNodeMeasureId(1L);
+                request.setPotentials(List.of(item));
 
                 assertThatThrownBy(() -> potentialExecutionSaveService.savePotentials(request))
                                 .isInstanceOf(CustomApiException.class)
