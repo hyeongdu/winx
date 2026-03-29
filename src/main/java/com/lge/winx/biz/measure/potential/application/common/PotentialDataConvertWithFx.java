@@ -4,15 +4,17 @@ import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts
 import com.lge.winx.biz.measure.potential.application.dto.PotentialPlanDetailSaveCommand;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
+import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
+import com.lge.winx.fx.api.dto.ExchangeRateQueryRequest;
+import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
+import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.fx.persistence.entity.ExchangeRate;
-import com.lge.winx.fx.persistence.port.ExchangeRateQueryPort;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +31,7 @@ public class PotentialDataConvertWithFx {
 
     private static final int AMOUNT_SCALE = 2;
 
-    private final ExchangeRateQueryPort exchangeRateQueryPort;
+    private final ExchangeRateQueryUseCase exchangeRateQueryUseCase;
     private static final RoundingMode ROUNDING = RoundingMode.HALF_UP;
 
     /**
@@ -133,29 +135,48 @@ public class PotentialDataConvertWithFx {
         log.info(
                 "FX convertList start. nodeBusinessId={}, yearRange={}-{}, fromCurrency={}, toCurrency={}, inputRows={}",
                 nodeBusinessId, startYear, endYear, fromCurrencyCode, toCurrencyCode, inputList.size());
-        // 연도·통화쌍별 환율 조회 (exchangeType null → fx adapter 기본값)
-        List<ExchangeRate> rates = exchangeRateQueryPort.findRatesWithFallback(
-                nodeBusinessId, startYear, endYear,
-                fromCurrencyCode, toCurrencyCode, null);
-        Map<Integer, ExchangeRate> yearToRate = rates.stream().collect(Collectors.toMap(ExchangeRate::getYear, r -> r));
+        // ExchangeRateQueryUseCase 경유: direct/reverse/cross-rate/default 전체 fallback 처리
+        ExchangeRateQueryRequest fxRequest = ExchangeRateQueryRequest.builder()
+                .nodeBusinessId(nodeBusinessId)
+                .startYear(startYear)
+                .endYear(endYear)
+                .fromCurrency(CurrencyCode.fromCode(fromCurrencyCode))
+                .toCurrency(CurrencyCode.fromCode(toCurrencyCode))
+                .build();
+        ExchangeRateQueryResponse fxResponse = exchangeRateQueryUseCase.getExchangeRates(fxRequest);
+        Map<Integer, ExchangeRate> yearToRate = fxResponse.getByYear().stream()
+                .collect(Collectors.toMap(ExchangeRateByYearResponse::getYear, PotentialDataConvertWithFx::toSyntheticRate));
         log.info(
-                "FX convertList rates resolved. nodeBusinessId={}, fromCurrency={}, toCurrency={}, dbRows={}, distinctYearsWithRate={}",
-                nodeBusinessId, fromCurrencyCode, toCurrencyCode, rates.size(), yearToRate.size());
+                "FX convertList rates resolved. nodeBusinessId={}, fromCurrency={}, toCurrency={}, distinctYearsWithRate={}",
+                nodeBusinessId, fromCurrencyCode, toCurrencyCode, yearToRate.size());
 
         List<PotentialDetailAmounts> result = new ArrayList<>();
-        Set<Integer> missingYearLogged = new HashSet<>();
         for (PotentialDetailAmounts in : inputList) {
             ExchangeRate rate = in.getYear() != null ? yearToRate.get(in.getYear()) : null;
-            if (in.getYear() != null && rate == null && missingYearLogged.add(in.getYear())) {
-                log.warn(
-                        "FX convertList: no exchange_rate row for year {} (from={}, to={}, nodeBusinessId={}). Monthly factors default to 1.0.",
-                        in.getYear(), fromCurrencyCode, toCurrencyCode, nodeBusinessId);
-            }
             // 단건 환율 적용 (id 유지)
             result.add(convert(in, rate));
         }
         log.info("FX convertList done. outputRows={}", result.size());
         return result;
+    }
+
+    /** ExchangeRateByYearResponse → ExchangeRate 합성 (convertList 내부 변환용) */
+    private static ExchangeRate toSyntheticRate(ExchangeRateByYearResponse r) {
+        ExchangeRate e = new ExchangeRate();
+        e.setYear(r.getYear());
+        e.setJan(r.getJan());
+        e.setFeb(r.getFeb());
+        e.setMar(r.getMar());
+        e.setApr(r.getApr());
+        e.setMay(r.getMay());
+        e.setJun(r.getJun());
+        e.setJul(r.getJul());
+        e.setAug(r.getAug());
+        e.setSep(r.getSep());
+        e.setOct(r.getOct());
+        e.setNov(r.getNov());
+        e.setDec(r.getDec());
+        return e;
     }
 
     /** 해당 월(1~12) 환율. rate 또는 해당 월이 null이면 1 */

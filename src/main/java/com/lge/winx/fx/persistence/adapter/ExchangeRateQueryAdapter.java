@@ -31,9 +31,12 @@ public class ExchangeRateQueryAdapter implements ExchangeRateQueryPort {
 
         String resolvedExchangeType = exchangeType != null ? exchangeType : DEFAULT_EXCHANGE_TYPE;
 
+        log.info("FX rate query params | nodeBusinessId={} startYear={} endYear={} from={} to={} exchangeType={}",
+                nodeBusinessId, startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedExchangeType);
         List<ExchangeRate> list = nodeBusinessId == null
                 ? exchangeRateJpaRepository.findGlobalRates(startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedExchangeType)
                 : exchangeRateJpaRepository.findRatesWithFallback(startYear, endYear, fromCurrencyCode, toCurrencyCode, resolvedExchangeType, nodeBusinessId);
+        log.info("FX rate query result | rawList={}", list.stream().map(e -> "id=" + e.getId() + " year=" + e.getYear() + " from=" + e.getFromCurrencyCode() + " to=" + e.getToCurrencyCode() + " type=" + e.getExchangeTypeCode() + " bizId=" + e.getNodeBusinessId()).toList());
 
         // 연도별 1건만: node_business_id 있음(전용) 우선, 없음(글로벌) 후순
         Comparator<ExchangeRate> businessFirst = Comparator.comparing(
