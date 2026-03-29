@@ -84,6 +84,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         log.info("saveTemporary start: measureId={}, requesterId={}", request.getMeasureId(), regId);
         // measure 존재 여부 조회, 없으면 예외
         NodeMeasure measure = getMeasureOrThrow(request.getMeasureId());
+        log.info("measure: {}", measure);
         // 레벨별 접근 권한 검증(IL1=measureOwner 또는 PMO/Admin, IL2 이상=PMO/Admin만)
         validateTemporarySavePermissionByLevel(measure);
         // IL1 임시저장 API는 IL0에서 호출 불가
@@ -169,6 +170,9 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     /** IL2 이상: 수정·추가된 Task Plan만 Map<taskPlanId, prev/current>로 구성해 계획일 업데이트 UseCase 호출. remarks 제외, action·startDate·endDate 변경 건만 포함. */
     private void updateTaskPlanDatesForIL2(Long measureId, List<TaskPlanItemRequest> taskPlanList,
             Map<Long, TaskPlanDateSnapshot> taskPlanFrozenBeforeSave) {
+
+        log.info("updateTaskPlanDatesForIL2 start: measureId={}, taskPlanRequestCount={}, frozenBeforeSaveCount={}, currencyChanged={}",
+                 measureId, taskPlanList, taskPlanFrozenBeforeSave);
         if (taskPlanList == null || taskPlanList.isEmpty()) {
             return;
         }
@@ -302,7 +306,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         }
         Map<Long, PotentialPlanChangeDto> changes = buildPotentialPlanChanges(
                 measureId, potentialPlanList, existingPotentialPlansBeforeSave);
-        if (changes.isEmpty()) {
+        if (changes.isEmpty() && Objects.equals(fromCurrencyCode, toCurrencyCode)) {
             return;
         }
         log.info("updatePotentialPlansForIL2: measureId={}, fromCurrencyCode={}, toCurrencyCode={}, changeCount={}",
