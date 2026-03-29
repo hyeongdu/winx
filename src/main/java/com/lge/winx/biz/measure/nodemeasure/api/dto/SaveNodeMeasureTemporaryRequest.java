@@ -23,7 +23,7 @@ public class SaveNodeMeasureTemporaryRequest {
     @Schema(description = "Legal Entity 코드")
     private String legalEntityCode;
 
-    @Schema(description = "Cost Center 코드")
+    @Schema(description = "Cost Center 코드. 미입력 시 DB 기존값 유지, 요청·DB 모두 없으면 null 유지")
     private String costCenterCode;
 
     @Schema(description = "Department 코드. Measure IL0: 선택(미입력·공백 시 DB 기존값 유지). Measure IL1 이상: 요청 필수")

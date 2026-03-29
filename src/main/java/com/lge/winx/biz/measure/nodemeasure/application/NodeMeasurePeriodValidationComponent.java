@@ -4,11 +4,13 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveNodeMeasureTemporaryRequ
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * Measure 기간(startYear/endYear) 검증 공통 컴포넌트.
  */
+@Slf4j
 @Component
 public class NodeMeasurePeriodValidationComponent {
 
@@ -19,6 +21,11 @@ public class NodeMeasurePeriodValidationComponent {
         Integer requestStartYear = request.getStartYear();
         Integer measureStartYear = measure.getStartYear();
         if (requestStartYear != null && measureStartYear != null && !requestStartYear.equals(measureStartYear)) {
+            log.warn(
+                    "measure period validation failed: startYear change not allowed. measureId={}, requestStartYear={}, measureStartYear={}",
+                    measure.getId(),
+                    requestStartYear,
+                    measureStartYear);
             throw new CustomApiException(
                     BaseErrorCode.INVALID_REQUEST,
                     BaseErrorCode.INVALID_REQUEST.getValue() + " [startYear: IL0 제외 레벨에서는 변경 불가]");
@@ -32,6 +39,11 @@ public class NodeMeasurePeriodValidationComponent {
         Integer requestEndYear = request.getEndYear();
         Integer measureEndYear = measure.getEndYear();
         if (requestEndYear != null && measureEndYear != null && requestEndYear < measureEndYear) {
+            log.warn(
+                    "measure period validation failed: endYear reduction not allowed. measureId={}, requestEndYear={}, measureEndYear={}",
+                    measure.getId(),
+                    requestEndYear,
+                    measureEndYear);
             throw new CustomApiException(
                     BaseErrorCode.INVALID_REQUEST,
                     BaseErrorCode.INVALID_REQUEST.getValue() + " [endYear: IL2 이상에서는 축소 불가]");
