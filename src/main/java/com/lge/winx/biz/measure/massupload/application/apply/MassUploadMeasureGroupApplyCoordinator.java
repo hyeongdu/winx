@@ -70,10 +70,12 @@ public class MassUploadMeasureGroupApplyCoordinator {
         MassUploadMeasureLevelGroupApplyProcessor processor = processorByLevel.get(levelCode);
         if (processor != null) {
             log.debug("[MassUpload] existing measure group | key={} trackingId={} level={}", mapKey, trackingId, levelCode);
+            // sync 전 값 스냅샷 — JPA 1차 캐시로 인해 entity를 직접 넘기면 sync 후 before도 같이 변경됨
+            NodeMeasure beforeSnapshot = snapshotMeasure(before.get());
             massUploadMeasureSheetRowSyncService.syncExistingMeasureSheet(
                     nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, levelCode);
-            // Measure 시트는 위에서 반영됨 — 여기서는 Task/Potential만. before는 IL2 변경 감지 이력 기록에 사용
-            processor.applyForExistingMeasure(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, before.get());
+            // Measure 시트는 위에서 반영됨 — 여기서는 Task/Potential만. beforeSnapshot은 IL2 변경 감지 이력 기록에 사용
+            processor.applyForExistingMeasure(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, beforeSnapshot);
             return;
         }
         // IL3/IL4·레벨 미설정: Mass Upload는 IL0~IL2만 지원 — DB 행은 건드리지 않음(시트 반영·Task/Potential 모두 스킵)
@@ -132,6 +134,23 @@ public class MassUploadMeasureGroupApplyCoordinator {
         measure = measureOpt.get();
 
         processor.applyAfterNewMeasure(nodeBusinessId, mapKey, newTrackingId, measure, dto, ctx, updId);
+    }
+
+    /**
+     * IL2 이력 비교용 — entity 참조 대신 비교 필드 값만 복사한 새 객체를 반환한다.
+     * JPA 1차 캐시로 인해 entity를 직접 참조하면 {@link MassUploadMeasureSheetRowSyncService#syncExistingMeasureSheet}
+     * 가 실행된 뒤 before 스냅샷도 같이 변경되어 {@link MassUploadIl2ExistingMeasureHistoryRecorder#record}
+     * 가 항상 변경 없음으로 판단하는 문제를 방지한다.
+     */
+    private static NodeMeasure snapshotMeasure(NodeMeasure m) {
+        NodeMeasure s = new NodeMeasure();
+        s.setId(m.getId());
+        s.setMeasureOwnerId(m.getMeasureOwnerId());
+        s.setDescription(m.getDescription());
+        s.setMeasureFrequencyCode(m.getMeasureFrequencyCode());
+        s.setMeasureCustomizedCode(m.getMeasureCustomizedCode());
+        s.setAssumptionOfMeasure(m.getAssumptionOfMeasure());
+        return s;
     }
 
     /**

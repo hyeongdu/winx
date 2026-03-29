@@ -82,7 +82,7 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
-        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+        Map<Integer, MeasureTask> oldByTrackingId = toSnapshotMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
@@ -132,8 +132,8 @@ public class MassUploadMeasureTaskSaveService {
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
         Map<Integer, MeasureTaskPlan> planByTracking = indexTaskPlansByTrackingId(nodeMeasureId);
 
-        // before 스냅샷
-        Map<Integer, MeasureTask> oldByTrackingId = toTrackingIdMap(
+        // before 스냅샷 — entity 참조가 아닌 값 복사본으로 저장 (JPA 1차 캐시로 인한 오염 방지)
+        Map<Integer, MeasureTask> oldByTrackingId = toSnapshotMap(
                 measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId));
 
         for (MassUploadTaskSheetParsedRow r : rows) {
@@ -243,6 +243,35 @@ public class MassUploadMeasureTaskSaveService {
     private static String resolveUserId() {
         String u = ContextInfoUtil.getContextMemberNoToString();
         return (u != null && !u.isBlank()) ? u : SYSTEM_ID;
+    }
+
+    /**
+     * entity 참조 대신 비교에 필요한 필드값만 복사한 새 객체로 맵을 만든다.
+     * JPA 1차 캐시로 인해 entity를 직접 참조하면, 이후 수정 시 before 스냅샷도 같이 변경되어
+     * isAnyTaskChanged 가 항상 false를 반환하는 문제를 방지한다.
+     */
+    private Map<Integer, MeasureTask> toSnapshotMap(List<MeasureTask> tasks) {
+        Map<Integer, MeasureTask> map = new LinkedHashMap<>();
+        for (MeasureTask t : tasks) {
+            if (t.getTrackingId() != null) {
+                map.put(t.getTrackingId(), snapshotTask(t));
+            }
+        }
+        return map;
+    }
+
+    private static MeasureTask snapshotTask(MeasureTask t) {
+        MeasureTask s = new MeasureTask();
+        s.setTrackingId(t.getTrackingId());
+        s.setAction(t.getAction());
+        s.setRemarks(t.getRemarks());
+        s.setTaskStatusCode(t.getTaskStatusCode());
+        s.setPlanStartDate(t.getPlanStartDate());
+        s.setPlanEndDate(t.getPlanEndDate());
+        s.setStartDate(t.getStartDate());
+        s.setEndDate(t.getEndDate());
+        s.setDiffEndDay(t.getDiffEndDay());
+        return s;
     }
 
     private Map<Integer, MeasureTask> toTrackingIdMap(List<MeasureTask> tasks) {
