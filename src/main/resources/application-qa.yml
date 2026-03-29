@@ -11,6 +11,7 @@ spring:
       username: winx_app
       password: winxq25#App
   mail:
+    enabled: true
     host: lgekrhqsy01.lge.com
     port: 25
     username: yonghyun.mun@lge.com
