@@ -169,7 +169,9 @@ public class NodeMeasureQueryController {
     }
 
     @GetMapping("/{id}/execution/tasks/history")
-    @Operation(summary = "실행 Task 수정 이력 조회 (id)", description = "실행 Task 수정 이력 페이징 조회")
+    @Operation(
+            summary = "실행 Task 수정 이력 조회 (id)",
+            description = "실행 Task 수정 이력 페이징 조회. 같은 버전 스냅샷이라도 추적 필드가 바뀐 행(is_changed=true)만 반환한다.")
     public Page<TaskHistoryItemResponse> getExecutionTaskHistory(@PathVariable Long id, Pageable pageable) {
         return taskExecutionHistoryUseCase.getTaskHistory(id, pageable);
     }

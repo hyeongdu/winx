@@ -23,6 +23,12 @@ public class MeasureTaskHistoryQueryAdapter implements MeasureTaskHistoryQueryPo
     }
 
     @Override
+    public Page<MeasureTaskHistory> findChangedByMeasureTaskIds(Collection<Long> measureTaskIds, Pageable pageable) {
+        return measureTaskHistoryRepository.findByMeasureTaskIdInAndIsChangedTrueOrderByVersionAscIdAsc(
+                measureTaskIds, pageable);
+    }
+
+    @Override
     public Optional<Integer> findMaxVersionByMeasureTaskId(Long measureTaskId) {
         return measureTaskHistoryRepository.findMaxVersionByMeasureTaskId(measureTaskId);
     }

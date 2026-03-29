@@ -154,7 +154,7 @@ class TaskExecutionQueryServiceTest {
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of(task1, task2));
-                        given(measureTaskHistoryQueryPort.findByMeasureTaskIds(eq(List.of(101L, 102L)), any()))
+                        given(measureTaskHistoryQueryPort.findChangedByMeasureTaskIds(eq(List.of(101L, 102L)), any()))
                                         .willReturn(new PageImpl<>(List.of(history1, history2), pageable, 2));
 
                         // when
@@ -185,8 +185,6 @@ class TaskExecutionQueryServiceTest {
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of());
-                        given(measureTaskHistoryQueryPort.findByMeasureTaskIds(eq(List.of()), any()))
-                                        .willReturn(Page.empty(pageable));
 
                         // when
                         Page<TaskHistoryItemResponse> result = taskExecutionHistoryService.getTaskHistory(nodeMeasureId,
@@ -233,6 +231,7 @@ class TaskExecutionQueryServiceTest {
                 history.setPlanEndDate(planEndDate);
                 history.setRegDtm(regDtm);
                 history.setRegId(regId);
+                history.setIsChanged(true);
                 return history;
         }
 }

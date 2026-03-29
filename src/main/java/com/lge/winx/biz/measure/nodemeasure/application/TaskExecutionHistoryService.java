@@ -37,7 +37,13 @@ public class TaskExecutionHistoryService implements TaskExecutionHistoryUseCase 
                                 .map(MeasureTask::getId)
                                 .toList();
 
-                Page<MeasureTaskHistory> historyPage = measureTaskHistoryQueryPort.findByMeasureTaskIds(taskIds, pageable);
+                if (taskIds.isEmpty()) {
+                        return Page.empty(pageable);
+                }
+
+                // Potential 이력과 달리 Task는 버전당 전체 스냅샷이 아니라 is_changed=true 인 행만 노출
+                Page<MeasureTaskHistory> historyPage =
+                                measureTaskHistoryQueryPort.findChangedByMeasureTaskIds(taskIds, pageable);
 
                 Set<Long> userIds = historyPage.getContent().stream()
                                 .map(MeasureTaskHistory::getRegId)
