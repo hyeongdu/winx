@@ -2,7 +2,6 @@ package com.lge.winx.biz.measure.massupload.application;
 
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
-import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
@@ -41,7 +40,6 @@ import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
-import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -386,15 +384,7 @@ public class MassUploadApplyService {
                     module.getModuleControllerId(),
                     module.getBoardCoachId(),
                     null);
-            NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
-            workstream = nodeTreeQueryPort.findWorkstreamsByModuleIds(List.of(module.getId())).stream()
-                    .filter(w -> w.getId().equals(res.getId()))
-                    .findFirst()
-                    .orElseThrow(() -> {
-                        String msg = "Workstream not found after create: id=" + res.getId();
-                        log.error("[MassUpload] {}", msg);
-                        return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
-                    });
+            workstream = massUploadGroupApplyTransactionExecutor.createWorkstream(cmd, module.getId());
             ctx.getWorkstreamByKey().put(wsKey, workstream);
         }
         Long workstreamId = workstream.getId();
@@ -417,15 +407,7 @@ public class MassUploadApplyService {
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
                         null);
-                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
-                project = nodeTreeQueryPort.findProjectsByWorkstreamIds(List.of(workstreamId)).stream()
-                        .filter(p -> p.getId().equals(res.getId()))
-                        .findFirst()
-                        .orElseThrow(() -> {
-                            String msg = "Project not found after create: id=" + res.getId();
-                            log.error("[MassUpload] {}", msg);
-                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
-                        });
+                project = massUploadGroupApplyTransactionExecutor.createProject(cmd, workstreamId);
                 ctx.getProjectByKey().put(prjKey, project);
             }
             projectId = project.getId();
@@ -448,15 +430,7 @@ public class MassUploadApplyService {
                         project.getModuleControllerId(),
                         project.getBoardCoachId(),
                         null);
-                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
-                initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
-                        .filter(i -> i.getId().equals(res.getId()))
-                        .findFirst()
-                        .orElseThrow(() -> {
-                            String msg = "Initiative not found after create: id=" + res.getId();
-                            log.error("[MassUpload] {}", msg);
-                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
-                        });
+                initiative = massUploadGroupApplyTransactionExecutor.createInitiative(cmd, nodeBusinessId);
                 ctx.getInitiativeByProjectKey().put(iniKey, initiative);
             }
         } else {
@@ -474,15 +448,7 @@ public class MassUploadApplyService {
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
                         null);
-                NodeCreateResult res = massUploadGroupApplyTransactionExecutor.createNodeInNewTransaction(cmd);
-                initiative = nodeTreeQueryPort.findInitiativesByBusinessId(nodeBusinessId).stream()
-                        .filter(i -> i.getId().equals(res.getId()))
-                        .findFirst()
-                        .orElseThrow(() -> {
-                            String msg = "Initiative not found after create: id=" + res.getId();
-                            log.error("[MassUpload] {}", msg);
-                            return new CustomApiException(BaseErrorCode.ETC_ERROR, msg);
-                        });
+                initiative = massUploadGroupApplyTransactionExecutor.createInitiative(cmd, nodeBusinessId);
                 ctx.getInitiativeByWorkstreamKey().put(iniKey, initiative);
             }
         }
