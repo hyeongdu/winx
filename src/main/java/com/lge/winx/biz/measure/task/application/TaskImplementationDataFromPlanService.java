@@ -1,6 +1,6 @@
 package com.lge.winx.biz.measure.task.application;
 
-import com.lge.winx.biz.measure.nodemeasure.application.MeasureTaskSnapshotUtil;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureTaskSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;

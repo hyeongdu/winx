@@ -5,6 +5,7 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasurePotentialSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionSaveUseCase;
@@ -95,8 +96,9 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
                 List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-                Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
-                Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
+                Map<Long, MeasurePotential> oldPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeBefore);
+                Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId =
+                        snapshotDetailsCopied(activeBefore);
 
                 log.info(
                                 "[measure-capture] POTENTIAL BEFORE source=executionSave measureId={} requesterId={} dbActiveCount={} snapshotPotentialCount={} potentialIds={} detailRowCount={}",
@@ -138,8 +140,9 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 // after 스냅샷: 업데이트 후 전체 활성 potential 상태 캡처 (soft-delete된 항목 제외)
                 List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
                 validateNoDuplicateAccountCodes(activeAfter);
-                Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
-                Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
+                Map<Long, MeasurePotential> newPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeAfter);
+                Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId =
+                        snapshotDetailsCopied(activeAfter);
 
                 PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
                                 .measureId(nodeMeasureId)
@@ -319,19 +322,12 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 }
         }
 
-        private Map<Long, MeasurePotential> toPotentialMap(List<MeasurePotential> potentials) {
-                return potentials.stream()
-                                .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
-        }
-
-        /** 활성 Potential 목록에 대한 detail을 potentialId별로 묶어 조회한다. */
-        private Map<Long, List<MeasurePotentialDetail>> snapshotDetails(List<MeasurePotential> potentials) {
+        private Map<Long, List<MeasurePotentialDetail>> snapshotDetailsCopied(List<MeasurePotential> potentials) {
                 if (potentials.isEmpty()) {
                         return Map.of();
                 }
                 List<Long> ids = potentials.stream().map(MeasurePotential::getId).toList();
-                return measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids)
-                                .stream()
-                                .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
+                return MeasurePotentialSnapshotUtil.detailsGroupedByPotentialId(
+                                measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids));
         }
 }

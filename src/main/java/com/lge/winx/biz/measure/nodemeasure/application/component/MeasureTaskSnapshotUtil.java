@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.nodemeasure.application;
+package com.lge.winx.biz.measure.nodemeasure.application.component;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import java.util.LinkedHashMap;
@@ -7,6 +7,7 @@ import java.util.Map;
 
 /**
  * Task 저장 전·후 스냅샷은 동일 영속 엔티티를 가리키면 갱신 후 값이 섞이므로, 비교용으로 얕은 복사본을 담는다.
+ * <p>노드 측정 저장, Mass Upload, task 구현 반영 등 서로 다른 진입점에서 동일 규칙으로 공유한다.</p>
  */
 public final class MeasureTaskSnapshotUtil {
 

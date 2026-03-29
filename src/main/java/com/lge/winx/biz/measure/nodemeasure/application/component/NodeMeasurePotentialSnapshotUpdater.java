@@ -20,7 +20,6 @@ import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -314,59 +313,17 @@ public class NodeMeasurePotentialSnapshotUpdater {
     }
 
     private Map<Long, MeasurePotential> snapshotPotentialById(Long measureId) {
-        Map<Long, MeasurePotential> map = new LinkedHashMap<>();
-        for (MeasurePotential p : measurePotentialQueryPort.findActiveByNodeMeasureId(measureId)) {
-            map.put(p.getId(), copyPotential(p));
-        }
-        return map;
+        return MeasurePotentialSnapshotUtil.mapPotentialById(
+                measurePotentialQueryPort.findActiveByNodeMeasureId(measureId));
     }
 
     private Map<Long, List<MeasurePotentialDetail>> snapshotDetailsByPotentialId(Map<Long, MeasurePotential> potentialById) {
-        Map<Long, List<MeasurePotentialDetail>> map = new LinkedHashMap<>();
         if (potentialById.isEmpty()) {
-            return map;
+            return Map.of();
         }
         List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(
                 potentialById.keySet().stream().toList());
-        for (Long potentialId : potentialById.keySet()) {
-            List<MeasurePotentialDetail> copied = details.stream()
-                    .filter(d -> Objects.equals(d.getMeasurePotentialId(), potentialId))
-                    .map(this::copyDetail)
-                    .toList();
-            map.put(potentialId, copied);
-        }
-        return map;
-    }
-
-    private MeasurePotential copyPotential(MeasurePotential src) {
-        MeasurePotential p = new MeasurePotential();
-        p.setId(src.getId());
-        p.setNodeMeasureId(src.getNodeMeasureId());
-        p.setMeasureAccountCode(src.getMeasureAccountCode());
-        p.setMeasureAccountName(src.getMeasureAccountName());
-        p.setIsActive(src.getIsActive());
-        return p;
-    }
-
-    private MeasurePotentialDetail copyDetail(MeasurePotentialDetail src) {
-        MeasurePotentialDetail d = new MeasurePotentialDetail();
-        d.setId(src.getId());
-        d.setMeasurePotentialId(src.getMeasurePotentialId());
-        d.setYear(src.getYear());
-        d.setAmountJan(src.getAmountJan());
-        d.setAmountFeb(src.getAmountFeb());
-        d.setAmountMar(src.getAmountMar());
-        d.setAmountApr(src.getAmountApr());
-        d.setAmountMay(src.getAmountMay());
-        d.setAmountJun(src.getAmountJun());
-        d.setAmountJul(src.getAmountJul());
-        d.setAmountAug(src.getAmountAug());
-        d.setAmountSep(src.getAmountSep());
-        d.setAmountOct(src.getAmountOct());
-        d.setAmountNov(src.getAmountNov());
-        d.setAmountDec(src.getAmountDec());
-        d.setTotalAmount(src.getTotalAmount());
-        return d;
+        return MeasurePotentialSnapshotUtil.detailsGroupedByPotentialId(potentialById.keySet(), details);
     }
 }
 

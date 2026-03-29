@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.nodemeasure.application.component;
 
-import com.lge.winx.biz.measure.nodemeasure.application.MeasureTaskSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskPlanDateChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;

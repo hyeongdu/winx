@@ -115,10 +115,14 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         String toCurrencyCode = resolveCurrencyCode(request.getCurrency());
         // measure 업데이트 전에 변경 여부 감지 (이력 UseCase는 호출 전에 이미 업데이트되므로 비교 불가)
         MeasureTemporarySaveChangeFlags changeFlags = detectMeasureFieldChanges(measure, request, toCurrencyCode);
-        // TASK 연동용: 저장 전 기존 plan 스냅샷 (수정 건 prev 비교용)
+        // TASK 연동용: 저장 전 기존 plan 목록 + 값 스냅샷 (수정 건 prev 비교용)
         List<MeasureTaskPlan> existingPlansBeforeSave = measureTaskPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
                 ? measureTaskPlanQueryPort.findByNodeMeasureId(measure.getId())
                 : Collections.emptyList();
+        // applyCommonTemporarySave 가 같은 영속 컨텍스트의 MeasureTaskPlan 을 갱신하면, 저장 후에는
+        // existingPlansBeforeSave 의 엔티티 참조도 이미 새 값으로 바뀌어 수정 건이 "변경 없음"으로 판정된다.
+        // 반드시 저장 직전에 DTO로 필드값만 복사해 둔다.
+        Map<Long, TaskPlanDateSnapshot> taskPlanFrozenBeforeSave = freezeTaskPlanSnapshots(existingPlansBeforeSave);
         // POTENTIAL 연동용: 저장 전 기존 potential plan 스냅샷 (수정 건 prev 비교용)
         List<MeasurePotentialPlan> existingPotentialPlansBeforeSave =
                 measurePotentialPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
@@ -136,7 +140,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         recordTemporarySaveHistoryLogIfNeeded(measure, request, regId, changeFlags, isVersionManaged);
 
         // TASK - UPDATE[ACT/FC] 연동: 수정·추가 건만 Map<taskPlanId, prev/current>로 UseCase 호출 (action·startDate·endDate 변경 건만)
-        updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList(), existingPlansBeforeSave);
+        updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList(), taskPlanFrozenBeforeSave);
 
         // POTENTIAL - UPDATE[ACT/FC] 연동: measureId·from/to 통화·수정·추가 건 Map 한 번에 UseCase 호출 (accountCode/accountName 변경 시 수정, 신규 시 detailList 포함)
         String fromCurrencyCode = measure.getCurrencyCode();
@@ -164,12 +168,12 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
     /** IL2 이상: 수정·추가된 Task Plan만 Map<taskPlanId, prev/current>로 구성해 계획일 업데이트 UseCase 호출. remarks 제외, action·startDate·endDate 변경 건만 포함. */
     private void updateTaskPlanDatesForIL2(Long measureId, List<TaskPlanItemRequest> taskPlanList,
-            List<MeasureTaskPlan> existingPlansBeforeSave) {
+            Map<Long, TaskPlanDateSnapshot> taskPlanFrozenBeforeSave) {
         if (taskPlanList == null || taskPlanList.isEmpty()) {
             return;
         }
         Map<Long, TaskPlanDateChangeDto> changes = buildTaskPlanDateChanges(
-                measureId, taskPlanList, existingPlansBeforeSave);
+                measureId, taskPlanList, taskPlanFrozenBeforeSave);
         if (changes.isEmpty()) {
             return;
         }
@@ -184,14 +188,11 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
      *   <li>신규 건: prev=null, current만 설정. 저장 후 생성된 plan의 taskPlanId는 trackingId로 매칭해 사용</li>
      * </ul>
      * remarks는 plan에서 받지 않으므로 비교·전달 대상에 포함하지 않음.
+     * <p>수정 건 prev는 반드시 {@code taskPlanFrozenBeforeSave}를 쓴다. (저장 후에는 영속 엔티티가 이미 갱신되어 동일 참조로는 비교 불가)</p>
      */
     private Map<Long, TaskPlanDateChangeDto> buildTaskPlanDateChanges(Long measureId,
-            List<TaskPlanItemRequest> taskPlanList, List<MeasureTaskPlan> existingPlansBeforeSave) {
-        Set<Long> existingIds = existingPlansBeforeSave.stream()
-                .map(MeasureTaskPlan::getId)
-                .collect(Collectors.toSet());
-        Map<Long, MeasureTaskPlan> existingById = existingPlansBeforeSave.stream()
-                .collect(Collectors.toMap(MeasureTaskPlan::getId, p -> p));
+            List<TaskPlanItemRequest> taskPlanList, Map<Long, TaskPlanDateSnapshot> taskPlanFrozenBeforeSave) {
+        Set<Long> existingIds = taskPlanFrozenBeforeSave.keySet();
 
         List<MeasureTaskPlan> afterSavePlans = measureTaskPlanQueryPort.findByNodeMeasureId(measureId);
         List<MeasureTaskPlan> newPlans = afterSavePlans.stream()
@@ -203,16 +204,18 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
             Long taskPlanId = item.getTaskPlanId();
 
             if (isExistingPlan(taskPlanId, existingIds)) {
-                MeasureTaskPlan prevPlan = existingById.get(taskPlanId);
-
-                if (!isTaskPlanChanged(prevPlan, item)) {
+                TaskPlanDateSnapshot prevSnap = taskPlanFrozenBeforeSave.get(taskPlanId);
+                if (prevSnap == null) {
                     continue;
                 }
 
-                TaskPlanDateSnapshot prev = snapshotFromPlan(prevPlan);
+                if (!isTaskPlanChanged(prevSnap, item)) {
+                    continue;
+                }
+
                 TaskPlanDateSnapshot current = snapshotFromRequest(item, taskPlanId);
                 TaskPlanDateChangeDto dto = new TaskPlanDateChangeDto();
-                dto.setPrev(prev);
+                dto.setPrev(copyTaskPlanDateSnapshot(prevSnap));
                 dto.setCurrent(current);
                 result.put(taskPlanId, dto);
             } else {
@@ -238,6 +241,30 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return s;
     }
 
+    /** 저장 전 plan 행의 action·일자·trackingId 를 엔티티와 분리된 DTO 맵으로 고정한다. */
+    private Map<Long, TaskPlanDateSnapshot> freezeTaskPlanSnapshots(List<MeasureTaskPlan> plans) {
+        Map<Long, TaskPlanDateSnapshot> map = new LinkedHashMap<>();
+        if (plans == null) {
+            return map;
+        }
+        for (MeasureTaskPlan p : plans) {
+            if (p != null && p.getId() != null) {
+                map.put(p.getId(), snapshotFromPlan(p));
+            }
+        }
+        return map;
+    }
+
+    private static TaskPlanDateSnapshot copyTaskPlanDateSnapshot(TaskPlanDateSnapshot src) {
+        TaskPlanDateSnapshot s = new TaskPlanDateSnapshot();
+        s.setTaskPlanId(src.getTaskPlanId());
+        s.setAction(src.getAction());
+        s.setStartDate(src.getStartDate());
+        s.setEndDate(src.getEndDate());
+        s.setTrackingId(src.getTrackingId());
+        return s;
+    }
+
     private TaskPlanDateSnapshot snapshotFromRequest(TaskPlanItemRequest req, Long taskPlanId) {
         TaskPlanDateSnapshot s = new TaskPlanDateSnapshot();
         s.setTaskPlanId(taskPlanId);
@@ -252,7 +279,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         return taskPlanId != null && existingIds.contains(taskPlanId);
     }
 
-    private boolean isTaskPlanChanged(MeasureTaskPlan prev, TaskPlanItemRequest req) {
+    private boolean isTaskPlanChanged(TaskPlanDateSnapshot prev, TaskPlanItemRequest req) {
         return !Objects.equals(prev.getAction(), req.getName())
                 || !Objects.equals(prev.getStartDate(), req.getStartDate())
                 || !Objects.equals(prev.getEndDate(), req.getEndDate());

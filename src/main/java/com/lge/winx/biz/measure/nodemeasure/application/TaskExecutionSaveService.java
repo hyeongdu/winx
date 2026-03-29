@@ -4,6 +4,7 @@ import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveTaskExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureTaskSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;

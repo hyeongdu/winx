@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.massupload.application.apply;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.application.component.MeasurePotentialSnapshotUtil;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -72,8 +73,8 @@ public class MassUploadPotentialExecutionPersistService {
 
         // before 스냅샷 (1회)
         List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
-        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
+        Map<Long, MeasurePotential> oldPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeBefore);
+        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetailsCopied(activeBefore);
 
         // 기존 계정 → Potential 맵 (배치 내 신규 생성분도 즉시 추가하여 같은 계정의 2번째 연도부터 Detail로 처리)
         Map<String, MeasurePotential> potentialByAccountKey = new LinkedHashMap<>();
@@ -97,8 +98,8 @@ public class MassUploadPotentialExecutionPersistService {
 
         // after 스냅샷 → 실질 변경이 있을 때만 히스토리 기록(NodeMeasurePotentialHistoryRecorder)
         List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
-        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
+        Map<Long, MeasurePotential> newPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeAfter);
+        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetailsCopied(activeAfter);
 
         PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
                 .measureId(nodeMeasureId)
@@ -134,8 +135,8 @@ public class MassUploadPotentialExecutionPersistService {
 
         // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
         List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        Map<Long, MeasurePotential> oldPotentialById = toPotentialMap(activeBefore);
-        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetails(activeBefore);
+        Map<Long, MeasurePotential> oldPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeBefore);
+        Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId = snapshotDetailsCopied(activeBefore);
 
         Map<Long, MeasurePotential> potentialMap = activeBefore.stream()
                 .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
@@ -151,8 +152,8 @@ public class MassUploadPotentialExecutionPersistService {
 
         // after 스냅샷: 업데이트 후 전체 활성 potential 상태 캡처
         List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        Map<Long, MeasurePotential> newPotentialById = toPotentialMap(activeAfter);
-        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetails(activeAfter);
+        Map<Long, MeasurePotential> newPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeAfter);
+        Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetailsCopied(activeAfter);
 
         PotentialUpdateSnapshotResult snapshots = PotentialUpdateSnapshotResult.builder()
                 .measureId(nodeMeasureId)
@@ -332,44 +333,12 @@ public class MassUploadPotentialExecutionPersistService {
         }
     }
 
-    private Map<Long, MeasurePotential> toPotentialMap(List<MeasurePotential> potentials) {
-        return potentials.stream()
-                .collect(Collectors.toMap(MeasurePotential::getId, p -> p));
-    }
-
-    /**
-     * JPA 1차 캐시로 인한 before 스냅샷 오염 방지: entity 참조 대신 비교 필드만 복사한 새 객체로 저장.
-     * 이후 applyPotentialUpdateAndSave 에서 원본 entity를 수정해도 before 스냅샷은 불변으로 유지된다.
-     */
-    private Map<Long, List<MeasurePotentialDetail>> snapshotDetails(List<MeasurePotential> potentials) {
+    private Map<Long, List<MeasurePotentialDetail>> snapshotDetailsCopied(List<MeasurePotential> potentials) {
         if (potentials.isEmpty()) {
             return Map.of();
         }
         List<Long> ids = potentials.stream().map(MeasurePotential::getId).toList();
-        return measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids)
-                .stream()
-                .map(MassUploadPotentialExecutionPersistService::snapshotDetail)
-                .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
-    }
-
-    private static MeasurePotentialDetail snapshotDetail(MeasurePotentialDetail d) {
-        MeasurePotentialDetail s = new MeasurePotentialDetail();
-        s.setId(d.getId());
-        s.setMeasurePotentialId(d.getMeasurePotentialId());
-        s.setYear(d.getYear());
-        s.setAmountJan(d.getAmountJan());
-        s.setAmountFeb(d.getAmountFeb());
-        s.setAmountMar(d.getAmountMar());
-        s.setAmountApr(d.getAmountApr());
-        s.setAmountMay(d.getAmountMay());
-        s.setAmountJun(d.getAmountJun());
-        s.setAmountJul(d.getAmountJul());
-        s.setAmountAug(d.getAmountAug());
-        s.setAmountSep(d.getAmountSep());
-        s.setAmountOct(d.getAmountOct());
-        s.setAmountNov(d.getAmountNov());
-        s.setAmountDec(d.getAmountDec());
-        s.setTotalAmount(d.getTotalAmount());
-        return s;
+        return MeasurePotentialSnapshotUtil.detailsGroupedByPotentialId(
+                measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(ids));
     }
 }
