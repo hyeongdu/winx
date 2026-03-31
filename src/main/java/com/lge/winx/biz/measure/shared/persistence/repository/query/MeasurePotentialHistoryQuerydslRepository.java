@@ -46,7 +46,7 @@ public class MeasurePotentialHistoryQuerydslRepository {
         return queryFactory
                 .selectFrom(measurePotentialHistory)
                 .where(measurePotentialHistory.nodeMeasureId.eq(nodeMeasureId))
-                .orderBy(measurePotentialHistory.version.asc())
+                .orderBy(measurePotentialHistory.version.desc())
                 .fetch();
     }
 
