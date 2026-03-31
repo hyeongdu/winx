@@ -137,6 +137,9 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
         // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
         applyCommonTemporarySave(request, measure, regId);
+        // applyMeasureTemporarySave() is a bulk update path. Keep managed entity in sync
+        // so subsequent reads in the same transaction use the new currency.
+        measure.setCurrencyCode(toCurrencyCode);
 
         // MEASURE - UPDATE[ACT/FC] 연동
         // frequency/customized/description/assumption 4개 필드 변경 시에만 이력·로그 UseCase 호출
@@ -148,6 +151,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
 
         // POTENTIAL - UPDATE[ACT/FC] 연동: measureId·from/to 통화·수정·추가 건 Map 한 번에 UseCase 호출 (accountCode/accountName 변경 시 수정, 신규 시 detailList 포함)
         String fromCurrencyCode = measure.getCurrencyCode();
+        log.info("updatePotentialPlansForIL2 currency trace(before-call): measureId={}, fromCurrencyCode={}, toCurrencyCode={}",
+                measure.getId(), fromCurrencyCode, toCurrencyCode);
         updatePotentialPlansForIL2(measure.getId(), fromCurrencyCode, toCurrencyCode,
                 request.getPotentialPlanList(), existingPotentialPlansBeforeSave);
 

@@ -94,9 +94,9 @@ public enum MassUploadErrorCode {
     MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS("MEASURE_CURRENCY_MISMATCH_BETWEEN_SHEETS", "Measure Upload와 Potential Upload의 통화(Currency)가 일치하지 않습니다.", "Potential 시트 그룹 내 통화를 통일하거나, 기존 Measure와 맞춰 주세요."),
     /**
      * 기존 Measure의 DB 통화와 Potential 시트 통화 불일치.
-     * Plan Potential(measure_potential_plan)에 데이터가 있으면 변경 불가. 비어 있으면 적용 단계에서 Measure 통화 갱신 가능.
+     * 기존 Measure(IL1/IL2)는 통화 변경을 허용하지 않는다.
      */
-    MEASURE_CURRENCY_MISMATCH_WITH_DB("MEASURE_CURRENCY_MISMATCH_WITH_DB", "DB에 저장된 Measure 통화와 Potential 시트의 통화가 일치하지 않습니다.", "통화를 맞추거나, Plan Potential 데이터가 없을 때만 시트 통화로 갱신할 수 있습니다."),
+    MEASURE_CURRENCY_MISMATCH_WITH_DB("MEASURE_CURRENCY_MISMATCH_WITH_DB", "DB에 저장된 Measure 통화와 Potential 시트의 통화가 일치하지 않습니다.", "기존 Measure(IL1/IL2)의 통화 변경은 허용되지 않습니다. DB 통화와 동일하게 입력하세요."),
     /** Potential 행에 Currency가 비어 있음 */
     POTENTIAL_CURRENCY_REQUIRED("POTENTIAL_CURRENCY_REQUIRED", "Potential Upload 행에 Currency가 필요합니다.", "해당 행에 Currency를 입력하세요."),
     /** Potential Currency 셀 값을 통화 코드로 해석할 수 없음 */

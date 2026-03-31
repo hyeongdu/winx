@@ -25,7 +25,6 @@ import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelPars
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
 import com.lge.winx.biz.measure.massupload.application.constants.MassUploadErrorCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeResolver;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
@@ -91,7 +90,6 @@ public class MassUploadValidationService {
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
-    private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
 
     /**
@@ -456,7 +454,6 @@ public class MassUploadValidationService {
 
     /**
      * 기존 Measure: Potential 시트 통화(정규화)가 DB {@code node_measure.currency_code}와 다르면 에러.
-     * Plan Potential({@code measure_potential_plan})에 활성 데이터가 없으면 적용 단계에서 통화 갱신 가능하므로 통과.
      */
     private void validatePotentialCurrencyAgainstDb(
             String key,
@@ -494,9 +491,6 @@ public class MassUploadValidationService {
             return;
         }
         if (unified.equalsIgnoreCase(dbCur.trim())) {
-            return;
-        }
-        if (measurePotentialPlanQueryPort.findActiveByNodeMeasureId(m.getId()).isEmpty()) {
             return;
         }
         for (PotentialUploadRowDto row : rows) {
