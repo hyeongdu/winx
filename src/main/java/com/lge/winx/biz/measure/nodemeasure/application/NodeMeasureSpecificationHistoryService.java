@@ -74,7 +74,7 @@ public class NodeMeasureSpecificationHistoryService implements NodeMeasureSpecif
             }
         });
 
-        log.debug("Result: {}", page.getContent());
+//        log.debug("Result: {}", page.getContent());
 
         return page;
     }
