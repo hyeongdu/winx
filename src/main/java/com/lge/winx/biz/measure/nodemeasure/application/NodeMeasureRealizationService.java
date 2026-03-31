@@ -5,11 +5,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
+import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
@@ -47,7 +43,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
 
     @Override
     public RealizationSectionResponse getRealization(Long id, String lang) {
-        nodeMeasureRepository.findById(id)
+        NodeMeasure nodeMeasure = nodeMeasureRepository.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
 
         List<MeasureTask> activeTasks = measureTaskQueryPort.findActiveByNodeMeasureId(id);
@@ -67,7 +63,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         response.setRealizationStartPoint(resolveRealizationStartPoint(activeTasks));
         response.setCumulativeMonths(sumCumulativeMonths(activeTasks));
         response.setCumulativeProfitEffect(formatMoney(sumAllRealization(realizationDetails)));
-        response.setCurrency(CURRENCY_KRW);
+        response.setCurrency(nodeMeasure.getCurrencyCode());
         response.setRows(List.of(
                 toRow(PotentialRowType.PLAN, planValues),
                 toRow(PotentialRowType.REALIZATION, realizationValues),
