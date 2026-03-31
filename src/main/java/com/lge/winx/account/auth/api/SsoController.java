@@ -38,6 +38,9 @@ public class SsoController {
     @Value("${sso.bypass:false}")
     private boolean ssoBypass;
 
+    @Value("${sso.redirect-url-for-token-expired:/}")
+    private String ssoRedirectUrl;
+
     private final SsoLoginUseCase ssoLoginUseCase;
     private final BypassLoginUseCase bypassLoginUseCase;
     private final TokenRefreshUseCase tokenRefreshUseCase;
@@ -85,10 +88,19 @@ public class SsoController {
     @PostMapping("/token/refresh")
     public ResponseEntity<Void> refreshToken(
             @CookieValue(value = COOKIE_REFRESH_TOKEN, required = false) String refreshToken) {
-        TokenResult result = tokenRefreshUseCase.refresh(refreshToken);
-        return ResponseEntity.ok()
-                .headers(buildTokenCookieHeaders(result.accessToken(), result.refreshToken()))
-                .build();
+        try {
+            TokenResult result = tokenRefreshUseCase.refresh(refreshToken);
+            return ResponseEntity.ok()
+                    .headers(buildTokenCookieHeaders(result.accessToken(), result.refreshToken()))
+                    .build();
+        } catch (CustomApiException e) {
+            if (environment.matchesProfiles("local | dev | stg")) {
+                throw e;
+            }
+            return ResponseEntity.status(302)
+                    .header(HttpHeaders.LOCATION, ssoRedirectUrl)
+                    .build();
+        }
     }
 
     private HttpHeaders buildTokenCookieHeaders(String accessToken, String refreshToken) {
