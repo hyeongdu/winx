@@ -107,10 +107,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 CurrencyCode.fromCode(measure.getCurrencyCode()),
                                 CurrencyCode.fromCode(requestCurrency));
                 }
-
-                // currency는 dirty checking으로 저장 (변경된 경우에만 UPDATE 발생)
-                measure.setCurrencyCode(requestCurrency);
-
+                
                 measureIntermediateAccountValidator.validate(
                                 measure.getNodeBusinessId(),
                                 request.getPotentials().stream()
