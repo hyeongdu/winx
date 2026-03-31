@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
  * 레벨별 승인 프로세스 (IL1~IL4).
  * 목표 레벨(toMeasureLevelCode) 기준: 01=IL1, 02=IL2, 03=IL3, 04=IL4 (MeasureLevelCode.code).
  * IL0→IL1 승인요청=IL1 / IL1→IL2=IL2 / IL2→IL3=IL3 / IL3→IL4=IL4.
- * IL1: PMO 단일 / IL2: Controller → Module Leader → PMO 순차 / IL3, IL4: Controller 단일.
+ * IL1: PMO 단일 / IL2: Controller → Module Leader → PMO 순차 / IL3: Controller → Module Leader 순차 / IL4: Controller 단일.
  */
 @Getter
 @RequiredArgsConstructor
@@ -20,7 +20,7 @@ public enum LevelApprovalProcess {
 
     IL1("01", "IL1", "Identification", Collections.singletonList(MeasureApproverRole.PMO)),
     IL2("02", "IL2", "Detailing", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER, MeasureApproverRole.PMO)),
-    IL3("03", "IL3", "Implementation", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
+    IL3("03", "IL3", "Implementation", Arrays.asList(MeasureApproverRole.CONTROLLER, MeasureApproverRole.MODULE_LEADER)),
     IL4("04", "IL4", "Realization", Collections.singletonList(MeasureApproverRole.CONTROLLER)),
     ;
 

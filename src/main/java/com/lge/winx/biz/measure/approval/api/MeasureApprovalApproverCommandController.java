@@ -80,7 +80,7 @@ public class MeasureApprovalApproverCommandController {
         return BaseResDto.success(validationErrors);
     }
 
-    @Operation(summary = "레벨상향 승인 취소 처리", description = "순차 승인(IL1→IL2)에서만 가능")
+    @Operation(summary = "레벨상향 승인 취소 처리", description = "순차 승인(IL1→IL2, IL2→IL3)에서만 가능. IL2→IL3은 Controller(1차 승인)만 가능")
     @PostMapping("/level-up/approval-cancel")
     public BaseResDto<List<ApproverCommandValidationErrorResponse>> cancelLevelUpApproval(@RequestBody @Valid ApproverCommandRequest request) {
         List<ApproverCommandValidationErrorResponse> validationErrors = levelUpApproveCancelUseCase.execute(request);

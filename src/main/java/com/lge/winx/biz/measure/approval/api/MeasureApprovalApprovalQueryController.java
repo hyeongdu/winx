@@ -31,13 +31,13 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v2/measures/approvals/list")
 @RequiredArgsConstructor
-@Tag(name = "V2 Measure Approval Query", description = "승인 목록 조회 API (필터·페이징, 요청취소 제외, 멀티셀렉트 가능하도록 적용용)")
+@Tag(name = "V2 Measure Approval Query", description = "승인 목록 조회 API (필터·페이징, 요청취소/승인취소 제외, 멀티셀렉트 가능하도록 적용용)")
 public class MeasureApprovalApprovalQueryController {
 
     private final MeasureApprovalApprovalQueryUseCase measureApprovalApprovalQueryUseCase;
     private final MeasureApprovalApprovalExportUseCase measureApprovalApprovalExportUseCase;
 
-    @Operation(summary = "전체 승인 요청 목록 조회", description = "비즈니스 소속 검증 후, PMO/Admin이면 해당 비즈니스 전체, 아니면 본인 소속 measure만 조회. 필터·페이징·멀티셀렉트. 요청취소(02) 제외. 응답에 businessId, requestId, approvalId, measureTrackingId, 승인자/owner 이름·직급·부서, 승인/요청 코멘트 포함.", security = @SecurityRequirement(name = "bearerAuth"))
+    @Operation(summary = "전체 승인 요청 목록 조회", description = "비즈니스 소속 검증 후, PMO/Admin이면 해당 비즈니스 전체, 아니면 본인 소속 measure만 조회. 필터·페이징·멀티셀렉트. 요청취소(02), 승인취소(04) 제외. 레벨 상향은 IL0→IL1, IL1→IL2, IL2→IL3, IL3→IL4 경로만 조회하며, IL2는 Controller→Module Leader→PMO 순차, IL3는 Controller→Module Leader 순차, IL1·IL4는 단일 승인. 응답에 businessId, requestId, approvalId, measureTrackingId, 승인자/owner 이름·직급·부서, 승인/요청 코멘트 포함.", security = @SecurityRequirement(name = "bearerAuth"))
     @GetMapping
     public BaseResDto<Page<ApprovalListItemResponse>> getAllApprovals(
             @ParameterObject ApprovalListRequest request,

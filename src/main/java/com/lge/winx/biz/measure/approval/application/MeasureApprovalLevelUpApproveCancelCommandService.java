@@ -36,7 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 레벨상향 승인 취소 UseCase 구현.
- * 순차 승인(IL2)에서만 가능. approval=REQUEST, 본인이 승인(APPROVED)한 approver가 있고, 다음 승인자가 REQUEST일 때만 취소 가능.
+ * 순차 승인(IL2/IL3)에서만 가능. approval=REQUEST, 본인이 승인(APPROVED)한 approver가 있고, 다음 승인자가 REQUEST일 때만 취소 가능.
+ * 단, IL3(IL2 -> IL3)는 Controller 1차 승인(order=1)만 승인취소 가능.
  * 처리: 승인 취소 이력/로그 기록 → 본인 approver를 승인취소(03)로 기록 → 다음 승인자 approver는 삭제하지 않고 05(SKIPPED_BY_APPROVAL_CANCEL)로 변경.
  */
 @Slf4j
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureApprovalLevelUpApproveCancelCommandService implements MeasureApprovalLevelUpApproveCancelUseCase {
 
     private static final String IL2_LEVEL_CODE = LevelApprovalProcess.IL2.getLevelCode();
+    private static final String IL3_LEVEL_CODE = LevelApprovalProcess.IL3.getLevelCode();
 
     private final MeasureApprovalLevelUpQueryPort levelUpQueryPort;
     private final MeasureApprovalCommandPort measureApprovalCommandPort;
@@ -88,7 +90,7 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
      * 승인 취소 가능 여부 검증.
      * <ul>
      *   <li>approval: 존재, 타입=LEVEL_UP, 상태=REQUEST</li>
-     *   <li>순차 승인(IL2)만 허용</li>
+     *   <li>순차 승인(IL2/IL3)만 허용 (IL3는 1차 Controller 승인만 취소 가능)</li>
      *   <li>본인이 승인(APPROVED)한 approver 존재, 그 다음 순서에 REQUEST 상태 approver 존재(마지막 승인자는 취소 불가)</li>
      * </ul>
      */
@@ -106,8 +108,9 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
 
         MeasureLevelApproval levelApproval = levelUpQueryPort.findLevelApprovalByMeasureApprovalId(approvalId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_NOT_FOUND));
-        if (!IL2_LEVEL_CODE.equals(levelApproval.getToMeasureLevelCode())) {
-            log.error("승인 취소 불가: 순차 승인(IL1 -> IL2)에서만 가능 approvalId={} toLevelCode={}", approvalId, levelApproval.getToMeasureLevelCode());
+        String toLevelCode = levelApproval.getToMeasureLevelCode();
+        if (!IL2_LEVEL_CODE.equals(toLevelCode) && !IL3_LEVEL_CODE.equals(toLevelCode)) {
+            log.error("승인 취소 불가: 순차 승인(IL1 -> IL2, IL2 -> IL3)에서만 가능 approvalId={} toLevelCode={}", approvalId, toLevelCode);
             throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
         }
 
@@ -122,6 +125,10 @@ public class MeasureApprovalLevelUpApproveCancelCommandService implements Measur
                 });
 
         Integer myOrder = myApprovedApprover.getApprovalOrder();
+        if (IL3_LEVEL_CODE.equals(toLevelCode) && !Integer.valueOf(1).equals(myOrder)) {
+            log.error("승인 취소 불가: IL2 -> IL3는 1차 승인자(Controller)만 승인취소 가능 approvalId={} myOrder={}", approvalId, myOrder);
+            throw new CustomApiException(BaseErrorCode.APPROVAL_UNAUTHORIZED_APPROVER);
+        }
         boolean hasNextRequestApprover = approvers.stream()
                 .anyMatch(a -> a.getApprovalOrder() != null && a.getApprovalOrder() > myOrder
                         && ComApprovalApproverStatusCode.REQUEST.getCode().equals(a.getApprovalApproverStatusCode()));

@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.persistence.repository;
 
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
+import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import jakarta.persistence.EntityManager;
@@ -65,12 +66,16 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         }
         Map<String, Object> params = new HashMap<>();
         params.put("businessId", filter.getBusinessId());
+        params.put("requestCancelledStatus", ComApprovalStatusCode.CANCELLED.getCode());
+        params.put("approvalCancelledStatus", ComApprovalStatusCode.APPROVAL_CANCELLED.getCode());
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
-                        "where m.nodeBusinessId = :businessId ");
+                        "where m.nodeBusinessId = :businessId " +
+                        "and a.approvalStatusCode <> :requestCancelledStatus " +
+                        "and a.approvalStatusCode <> :approvalCancelledStatus ");
         if (filter.isRestrictToMyMeasures() && filter.getContextUserId() != null) {
             jpql.append(" and ( " +
                     " (m.boardCoachId = :contextUserId) " +
