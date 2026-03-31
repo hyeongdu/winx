@@ -12,7 +12,7 @@ import lombok.ToString;
  * 승인 목록 조회 필터 (Application → Port/Repository 전달용).
  * <p>
  * 서비스에서 권한 분기 후 설정한 restrictToMyMeasures, contextUserId와 요청의 필터 목록을 담는다.
- * 요청취소(02) 제외는 Repository JPQL에서 처리.
+ * 요청취소(02), 승인취소(04) 제외는 Repository JPQL에서 처리.
  * </p>
  */
 @Getter
@@ -39,7 +39,7 @@ public class ApprovalListQueryFilter {
     private List<Long> approverIds;
     /** 요청구분 코드 목록 (00:레벨상향, 01:DROP, 02:권한이관) */
     private List<String> approvalTypeCodes;
-    /** 승인상태 코드 목록 (02 요청취소는 Repository에서 제외) */
+    /** 승인상태 코드 목록 (02 요청취소, 04 승인취소는 Repository에서 제외) */
     private List<String> approvalStatusCodes;
     /** Measure 레벨 코드 목록 (레벨상향 from/to) */
     private List<String> measureLevelCodes;

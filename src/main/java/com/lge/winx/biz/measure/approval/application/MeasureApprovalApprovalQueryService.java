@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 전체 승인 요청 조회 Service (Approval Query).
  * <ul>
- *   <li>요청취소(02) 건은 Port/Repository 단에서 제외되어 조회됨.</li>
+ *   <li>요청취소(02), 승인취소(04) 건은 Port/Repository 단에서 제외되어 조회됨.</li>
  *   <li>1) 사업 소속 검증: 요청의 businessId에 대해 context 사용자가 해당 사업에 속해 있는지 확인. 미소속이면 접근 거부.</li>
  *   <li>2) 권한 분기: 해당 사업에서 PMO 또는 Admin 역할이 하나라도 있으면 해당 사업 전체 승인 건 조회(restrictToMyMeasures=false).
  *       그 외(일반 사용자)는 본인이 measure_owner / module_leader / module_controller / board_coach 중 하나인 Measure에 대한 승인 건만 조회(restrictToMyMeasures=true).</li>

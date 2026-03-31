@@ -47,7 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li><b>IL1</b>: PMO 단일 승인 → 즉시 승인 완료 + 레벨 반영</li>
  *   <li><b>IL2</b>: Controller → Module Leader → PMO 순차 승인 → 마지막 차례에서 승인 완료 + 레벨 반영</li>
- *   <li><b>IL3, IL4</b>: Controller 단일 승인 → 즉시 승인 완료 + 레벨 반영</li>
+ *   <li><b>IL3</b>: Controller → Module Leader 순차 승인 → 마지막 차례에서 승인 완료 + 레벨 반영</li>
+ *   <li><b>IL4</b>: Controller 단일 승인 → 즉시 승인 완료 + 레벨 반영</li>
  * </ul>
  * <p>
  * <b>권한</b>: 해당 사업의 PMO/ADMIN 이거나, 현재 차례({@code measure_approver} REQUEST) 승인자여야 함.
@@ -355,15 +356,34 @@ public class MeasureApprovalLevelUpApproveCommandService implements MeasureAppro
     }
 
     /**
-     * IL3: Controller 단일 승인 — 즉시 승인 완료 및 레벨 반영.
+     * IL3: Controller → Module Leader 순차 승인.
+     * <ul>
+     *   <li>다음 순서 승인자가 있으면: 현재 행 APPROVED, 다음 행 REQUEST로 추가, Measure 수정 시각만 갱신(레벨은 아직 미반영)</li>
+     *   <li>마지막(Module Leader) 승인이면: {@link #completeApprovalAndRequestLevelUp}으로 승인 완료 + 레벨 반영</li>
+     * </ul>
      */
     private void processApproveLevelUpIl3(MeasureApproval approval, MeasureLevelApproval levelApproval,
                                          NodeMeasure measure, MeasureApprover currentApprover, Long actualApproverIdLong, String comment) {
+        Long approvalId = approval.getId();
         Long nodeMeasureId = approval.getNodeMeasureId();
         measureApprovalCommandPort.updateApproverAsApproved(currentApprover.getId(), actualApproverIdLong);
-        recordApprovalHistoryAndLog(approval.getId(), currentApprover, nodeMeasureId, levelApproval, comment);
-        approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
-        completeApprovalAndRequestLevelUp(approval.getId(), measure, levelApproval.getToMeasureLevelCode());
+        LevelApprovalProcess process = LevelApprovalProcess.IL3;
+        Integer order = currentApprover.getApprovalOrder();
+        if (order == null) {
+            log.error("승인 불가: approval_order 없음 approvalId={} approverId={}", approvalId, currentApprover.getId());
+            throw new CustomApiException(BaseErrorCode.APPROVAL_NOT_IN_REQUEST_STATUS);
+        }
+        Optional<Long> nextApproverId = process.getNextApproverId(measure, order);
+        if (nextApproverId.isPresent()) {
+            measureApprovalCommandPort.saveApproverForRequest(approvalId, nextApproverId.get(), order + 1);
+            recordApprovalHistoryAndLog(approvalId, currentApprover, nodeMeasureId, levelApproval, comment);
+            approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
+            nodeMeasureUpdateTimePort.updateTime(nodeMeasureId);
+        } else {
+            recordApprovalHistoryAndLog(approvalId, currentApprover, nodeMeasureId, levelApproval, comment);
+            approvalMyApprovalsSystemLogRecorder.recordApproveLevelUp(measure, levelApproval);
+            completeApprovalAndRequestLevelUp(approvalId, measure, levelApproval.getToMeasureLevelCode());
+        }
     }
 
     /**
