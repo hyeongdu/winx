@@ -87,7 +87,7 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                                 LinkedHashMap::new,
                                 Collectors.toList()))
                         .entrySet().stream()
-                        .sorted(Map.Entry.comparingByKey())
+                        .sorted(Map.Entry.<Integer, List<MeasurePotentialHistory>>comparingByKey().reversed())
                         .map(entry -> toGroupedResponse(entry.getValue(), userMap, accountMap, yearByHistoryId))
                         .toList());
 
