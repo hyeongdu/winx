@@ -54,11 +54,12 @@ public class NodeMeasurePotentialHistoryRecorder {
         int historyVersion = potentialHistoryRecorder.openVersion(measureId);
         int detailCaptureRows = 0;
         log.info(
-                "[measure-capture] POTENTIAL HISTORY WRITE start measureId={} requesterId={} version={} afterPotentialKeyCount={}",
+                "[measure-capture] POTENTIAL HISTORY WRITE start measureId={} requesterId={} version={} afterPotentialKeyCount={} measureCurrency={}",
                 measureId,
                 requesterId,
                 historyVersion,
-                newN);
+                newN,
+                measure.getCurrencyCode());
 
         for (Map.Entry<Long, MeasurePotential> e : snapshots.getNewPotentialById().entrySet()) {
             Long potentialId = e.getKey();

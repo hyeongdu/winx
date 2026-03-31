@@ -1,9 +1,29 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
@@ -14,29 +34,19 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionReques
 import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasurePotentialHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
+import com.lge.winx.biz.measure.potential.application.port.PotentialPlanCurrencyChangeUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.*;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailCommandPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class PotentialExecutionSaveServiceTest {
@@ -61,6 +71,9 @@ class PotentialExecutionSaveServiceTest {
 
         @Mock
         private LookUpCodeQueryPort lookUpCodeQueryPort;
+
+        @Mock
+        private PotentialPlanCurrencyChangeUseCase potentialPlanCurrencyChangeUseCase;
 
         private PotentialExecutionSaveService potentialExecutionSaveService;
 
@@ -89,7 +102,8 @@ class PotentialExecutionSaveServiceTest {
                                 nodeMeasureQueryPort,
                                 potentialHistoryRecorder,
                                 accountValidator,
-                                userBusinessRoleResolver);
+                                userBusinessRoleResolver,
+                                potentialPlanCurrencyChangeUseCase);
         }
 
         private static List<MeasureAccount> sampleIntermediateAccounts(String... codes) {

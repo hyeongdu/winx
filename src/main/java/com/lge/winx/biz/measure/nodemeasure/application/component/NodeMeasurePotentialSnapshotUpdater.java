@@ -1,13 +1,20 @@
 package com.lge.winx.biz.measure.nodemeasure.application.component;
 
-import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.springframework.stereotype.Component;
+
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanUpdateCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialUpdateSnapshotResult;
-import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
 import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
@@ -15,18 +22,14 @@ import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialDetailRepository;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialDetailRepository;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -61,11 +64,14 @@ public class NodeMeasurePotentialSnapshotUpdater {
         NodeMeasure measure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + measureId));
         boolean currencyChanged = fromCurrencyCode != null && toCurrencyCode != null && !fromCurrencyCode.equals(toCurrencyCode);
-        log.info("[potential-snapshot] updatePotential | measureId={} from={} to={} currencyChanged={} changeCount={}",
-                measureId, fromCurrencyCode, toCurrencyCode, currencyChanged, changes != null ? changes.size() : 0);
-        if (currencyChanged) {
-            applyCurrencyChange(measureId, measure, fromCurrencyCode, toCurrencyCode, regId);
-        }
+        log.info(
+                "[potential-snapshot] updatePotential | measureId={} commandFrom={} commandTo={} measureCurrency={} currencyChanged={} changeCount={}",
+                measureId,
+                fromCurrencyCode,
+                toCurrencyCode,
+                measure.getCurrencyCode(),
+                currencyChanged,
+                changes != null ? changes.size() : 0);
         if (changes != null && !changes.isEmpty()) {
             processChanges(measureId, measure, changes, regId);
         }
