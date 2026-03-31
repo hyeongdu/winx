@@ -50,6 +50,8 @@ public class JwtProvider {
             throw new IllegalArgumentException(errorMessage);
         }
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+        log.info("[JwtProvider] Access token expiration: {}ms ({}s)", expiration, expiration / 1000);
+        log.info("[JwtProvider] Refresh token expiration: {}ms ({}s)", refreshExpiration, refreshExpiration / 1000);
     }
 
     public String generateToken(String userId, String sessionId) {
