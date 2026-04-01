@@ -24,6 +24,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "and n.nodeBusinessId = :businessId " +
                         "and n.measureStatusCode = :measureStatusCode " +
                         "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
                         "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) "
                         +
                         "order by n.id")
@@ -38,6 +39,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "where n.nodeBusinessId = :businessId " +
                         "and n.measureStatusCode = :measureStatusCode " +
                         "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
                         "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%'))) "
                         +
                         "order by n.id")

@@ -1,10 +1,17 @@
 package com.lge.winx.biz.archiving.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListRequest;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListResponse;
 import com.lge.winx.biz.archiving.application.port.ArchivingListUseCase;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
+import com.lge.winx.biz.archiving.persistence.entity.Archiving;
 import com.lge.winx.common.enums.AttachmentTypeCode;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +29,7 @@ public class ArchivingListService implements ArchivingListUseCase {
     private final com.lge.winx.biz.archiving.persistence.port.ArchivingQueryPort archivingQueryPort;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
     public org.springframework.data.domain.Page<ArchivingListResponse> getArchivingList(ArchivingListRequest request) {
@@ -32,14 +40,16 @@ public class ArchivingListService implements ArchivingListUseCase {
         int size = request.getSize() != null ? request.getSize() : 10;
         org.springframework.data.domain.PageRequest pageRequest = org.springframework.data.domain.PageRequest.of(page, size);
 
-        org.springframework.data.domain.Page<com.lge.winx.biz.archiving.persistence.entity.Archiving> archivingPage = 
+        org.springframework.data.domain.Page<com.lge.winx.biz.archiving.persistence.entity.Archiving> archivingPage =
                 archivingQueryPort.findArchivingList(request.getNodeBusinessId(), request.getKeyword(), request.getCreator(), pageRequest);
+
+        Map<String, String> regNameByRegId = resolveRegNames(archivingPage.getContent());
 
         return archivingPage.map(entity -> new ArchivingListResponse(
                 entity.getId(),
                 entity.getName(),
                 entity.getRegDtm(),
-                entity.getRegId()
+                regNameByRegId.getOrDefault(entity.getRegId(), entity.getRegId())
         ));
     }
 
@@ -52,11 +62,12 @@ public class ArchivingListService implements ArchivingListUseCase {
             throw new RuntimeException("해당 아카이브 정보를 찾을 수 없습니다. ID: " + archivingId);
         }
 
+        String regName = resolveRegName(entity.getRegId());
         return new ArchivingListResponse(
                 entity.getId(),
                 entity.getName(),
                 entity.getRegDtm(),
-                entity.getRegId()
+                regName
         );
     }
 
@@ -85,6 +96,42 @@ public class ArchivingListService implements ArchivingListUseCase {
         } catch (Exception e) {
             log.error("Archive 데이터 로드/파싱 실패 - ID: {}", archivingId, e);
             throw new RuntimeException("Archive 데이터 로드 중 오류가 발생했습니다.", e);
+        }
+    }
+
+    private Map<String, String> resolveRegNames(List<Archiving> entities) {
+        List<Long> userIds = entities.stream()
+                .map(Archiving::getRegId)
+                .filter(Objects::nonNull)
+                .map(id -> {
+                    try { return Long.parseLong(id); }
+                    catch (NumberFormatException e) { return null; }
+                })
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        if (userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        return userExistenceUseCase.findAllById(userIds).stream()
+                .collect(Collectors.toMap(
+                        user -> String.valueOf(user.getId()),
+                        user -> user.getName() != null && !user.getName().isBlank()
+                                ? user.getName() : String.valueOf(user.getId())));
+    }
+
+    private String resolveRegName(String regId) {
+        if (regId == null) return null;
+        try {
+            Long userId = Long.parseLong(regId);
+            return userExistenceUseCase.findById(userId)
+                    .map(user -> user.getName() != null && !user.getName().isBlank()
+                            ? user.getName() : regId)
+                    .orElse(regId);
+        } catch (NumberFormatException e) {
+            return regId;
         }
     }
 }
