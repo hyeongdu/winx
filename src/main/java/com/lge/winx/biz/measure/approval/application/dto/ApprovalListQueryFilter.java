@@ -45,4 +45,8 @@ public class ApprovalListQueryFilter {
     private List<String> measureLevelCodes;
     /** 연도. measure의 [startYear, endYear]에 포함되면 해당 measure 포함 */
     private Integer year;
+    /** 키워드 검색. measureTrackingId/measureName/부서명(ko,en) OR 조건 */
+    private String keyword;
+    /** owner name 키워드 전처리 결과 사용자 ID 목록. 비어있으면 owner OR 조건을 추가하지 않음 */
+    private List<Long> keywordOwnerIds;
 }

@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>1) 사업 소속 검증: 요청의 businessId에 대해 context 사용자가 해당 사업에 속해 있는지 확인. 미소속이면 접근 거부.</li>
  *   <li>2) 권한 분기: 해당 사업에서 PMO 또는 Admin 역할이 하나라도 있으면 해당 사업 전체 승인 건 조회(restrictToMyMeasures=false).
  *       그 외(일반 사용자)는 본인이 measure_owner / module_leader / module_controller / board_coach 중 하나인 Measure에 대한 승인 건만 조회(restrictToMyMeasures=true).</li>
- *   <li>3) 정렬: requestDate 외 필드는 허용하지 않으며, 기본은 requestDate 내림차순.</li>
+ *   <li>3) 정렬: requestDate/measureId(measureTrackingId)/measureTrackingId/measureName/department/approvalTypeCode/measureLevelCode 허용, 기본은 requestDate 내림차순.</li>
  * </ul>
  */
 @Slf4j
@@ -39,7 +39,15 @@ public class MeasureApprovalApprovalQueryService implements MeasureApprovalAppro
     private final ApprovalListItemEnricher approvalListItemEnricher;
 
     /** 정렬 허용 필드. 이 목록에 없는 property로 정렬 요청 시 검증 단계에서 예외 발생 */
-    private static final List<String> ALLOWED_SORT_FIELDS = List.of("requestDate");
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of(
+            "requestDate",
+            "measureId",
+            "measureTrackingId",
+            "measureName",
+            "department",
+            "approvalTypeCode",
+            "measureLevelCode"
+    );
 
     @Override
     public Page<ApprovalListItemDto> getAllApprovals(ApprovalListRequest request, Pageable pageable) {

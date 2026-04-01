@@ -2,11 +2,13 @@ package com.lge.winx.biz.measure.approval.application.component;
 
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListRequest;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class ApprovalListQueryFilterResolver {
 
     private final UserBusinessRoleResolver userBusinessRoleResolver;
+    private final UserQueryPort userQueryPort;
 
     /**
      * 요청 DTO를 검증하고 조회용 필터로 변환.
@@ -44,6 +47,11 @@ public class ApprovalListQueryFilterResolver {
         boolean isPmoOrAdmin = roleCodeOpt
                 .filter(roleCode -> Role.PMO.getCode().equals(roleCode) || Role.ADMIN.getCode().equals(roleCode))
                 .isPresent();
+        String keyword = request.getKeyword() != null ? request.getKeyword().trim() : null;
+        if (keyword != null && keyword.isEmpty()) {
+            keyword = null;
+        }
+        List<Long> keywordOwnerIds = keyword != null ? userQueryPort.findIdsByNameContaining(keyword) : List.of();
         return ApprovalListQueryFilter.builder()
                 .businessId(businessId)
                 .contextUserId(contextUserId)
@@ -56,6 +64,8 @@ public class ApprovalListQueryFilterResolver {
                 .approvalStatusCodes(request.getApprovalStatusCodes())
                 .measureLevelCodes(request.getMeasureLevelCodes())
                 .year(request.getYear())
+                .keyword(keyword)
+                .keywordOwnerIds(keywordOwnerIds)
                 .build();
     }
 }
