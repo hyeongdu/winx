@@ -11,7 +11,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNameCheckPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeMoveService implements NodeMoveUseCase {
 
     private final NodeMoveNodeQueryPort nodeMoveNodeQueryPort;
-    private final NodeMoveNameCheckPort nodeMoveNameCheckPort;
+    private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
     private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
@@ -102,8 +102,8 @@ public class NodeMoveService implements NodeMoveUseCase {
             NodeBusiness business = nodeMoveNodeQueryPort.findBusinessById(command.getToParentId())
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), business.getId(), business.getIsActive());
-            if (nodeMoveNameCheckPort.existsModuleNameByBusinessId(command.getBusinessId(), module.getName(), module.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(command.getBusinessId(), module.getName(), module.getId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             module.moveToBusiness(updId, updDtm);
             return true;
@@ -120,8 +120,8 @@ public class NodeMoveService implements NodeMoveUseCase {
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MOVE_TARGET_NOT_FOUND));
             validateTargetBusinessAndActive(command.getBusinessId(), folder.getNodeBusinessId(), folder.getIsActive());
 
-            if (nodeMoveNameCheckPort.existsModuleNameByFolderId(command.getToParentId(), module.getName(), module.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsModuleNameByFolderId(command.getToParentId(), module.getName(), module.getId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             module.moveToFolder(command.getToParentId(), updId, updDtm);
             return true;
@@ -151,8 +151,8 @@ public class NodeMoveService implements NodeMoveUseCase {
         validateTargetBusinessAndActive(command.getBusinessId(), targetModule.getNodeBusinessId(), targetModule.getIsActive());
         validateTmpTarget(targetModule.getIsTmp());
         
-        if (nodeMoveNameCheckPort.existsWorkstreamNameByModuleId(command.getToParentId(), workstream.getName(), workstream.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+        if (nodeNameDuplicateCheckPort.existsWorkstreamNameByModuleId(command.getToParentId(), workstream.getName(), workstream.getId())) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         workstream.moveToModule(command.getToParentId(), updId, updDtm);
         // moveWorkstream target parent is module, so parentId itself is the toModuleId.
@@ -186,8 +186,8 @@ public class NodeMoveService implements NodeMoveUseCase {
         validateTmpTarget(targetWorkstream.getIsTmp());
         Long toModuleId = targetWorkstream.getNodeModuleId();
         
-        if (nodeMoveNameCheckPort.existsProjectNameByWorkstreamId(command.getToParentId(), project.getName(), project.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+        if (nodeNameDuplicateCheckPort.existsProjectNameByWorkstreamId(command.getToParentId(), project.getName(), project.getId())) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         project.moveToWorkstream(command.getToParentId(), updId, updDtm);
 
@@ -217,8 +217,8 @@ public class NodeMoveService implements NodeMoveUseCase {
             validateTmpTarget(targetProject.getIsTmp());
             Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
             Long toModuleId = requireModuleIdByWorkstreamId(targetProject.getNodeWorkstreamId());
-            if (nodeMoveNameCheckPort.existsInitiativeNameByProjectId(command.getToParentId(), initiative.getName(), initiative.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByProjectId(command.getToParentId(), initiative.getName(), initiative.getId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             initiative.moveToProject(command.getToParentId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
@@ -240,8 +240,8 @@ public class NodeMoveService implements NodeMoveUseCase {
             validateTmpTarget(targetWorkstream.getIsTmp());
             Long fromModuleId = requireModuleIdByInitiativeId(initiative.getId());
             Long toModuleId = targetWorkstream.getNodeModuleId();
-            if (nodeMoveNameCheckPort.existsInitiativeNameByWorkstreamId(command.getToParentId(), initiative.getName(), initiative.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByWorkstreamId(command.getToParentId(), initiative.getName(), initiative.getId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             initiative.moveToWorkstream(command.getToParentId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
@@ -276,8 +276,8 @@ public class NodeMoveService implements NodeMoveUseCase {
         validateTmpTarget(targetInitiative.getIsTmp());
         Long toModuleId = requireModuleIdByInitiativeId(targetInitiative.getId());
 
-        if (nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME);
+        if (nodeNameDuplicateCheckPort.existsMeasureNameByInitiativeId(command.getToParentId(), measure.getName(), measure.getId())) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         Long beforePmoId = measure.getPmoId();
         Long beforeModuleLeaderId = measure.getModuleLeaderId();

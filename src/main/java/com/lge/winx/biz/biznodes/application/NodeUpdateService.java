@@ -9,6 +9,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeUpdatePort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureNameUpdateUseCase;
 import com.lge.winx.shared.AppClock;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NodeUpdateService implements NodeUpdateUseCase {
 
     private final NodeUpdatePort nodeUpdatePort;
+    private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final MeasureNameUpdateUseCase measureNameUpdateUseCase;
 
@@ -62,11 +64,11 @@ public class NodeUpdateService implements NodeUpdateUseCase {
 
         Long folderId = module.getNodeFolderId();
         if (folderId != null) {
-            if (nodeUpdatePort.existsModuleNameByFolderId(folderId, command.getName(), module.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsModuleNameByFolderId(folderId, command.getName(), module.getId())) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
-        } else if (nodeUpdatePort.existsModuleNameByBusinessId(businessId, command.getName(), module.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+        } else if (nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(businessId, command.getName(), module.getId())) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         module.rename(command.getName(), updId, updDtm);
     }
@@ -77,9 +79,9 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         Long businessId = requireBusinessId(workstream.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
 
-        if (nodeUpdatePort.existsWorkstreamNameByModuleId(
+        if (nodeNameDuplicateCheckPort.existsWorkstreamNameByModuleId(
                 workstream.getNodeModuleId(), command.getName(), workstream.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         workstream.rename(command.getName(), updId, updDtm);
     }
@@ -90,9 +92,9 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         Long businessId = requireBusinessId(project.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
 
-        if (nodeUpdatePort.existsProjectNameByWorkstreamId(
+        if (nodeNameDuplicateCheckPort.existsProjectNameByWorkstreamId(
                 project.getNodeWorkstreamId(), command.getName(), project.getId())) {
-            throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         project.rename(command.getName(), updId, updDtm);
     }
@@ -104,14 +106,14 @@ public class NodeUpdateService implements NodeUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
 
         if (initiative.getNodeProjectId() != null) {
-            if (nodeUpdatePort.existsInitiativeNameByProjectId(
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByProjectId(
                     initiative.getNodeProjectId(), command.getName(), initiative.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
         } else if (initiative.getNodeWorkstreamId() != null) {
-            if (nodeUpdatePort.existsInitiativeNameByWorkstreamId(
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByWorkstreamId(
                     initiative.getNodeWorkstreamId(), command.getName(), initiative.getId())) {
-                throw new CustomApiException(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME);
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
         } else {
             throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND);

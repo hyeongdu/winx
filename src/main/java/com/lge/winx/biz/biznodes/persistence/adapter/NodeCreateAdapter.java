@@ -7,7 +7,6 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeCreatePort;
-import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNameCheckPort;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeBusinessRepository;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeFolderRepository;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeInitiativeRepository;
@@ -28,7 +27,6 @@ public class NodeCreateAdapter implements NodeCreatePort {
     private final NodeWorkstreamRepository nodeWorkstreamRepository;
     private final NodeProjectRepository nodeProjectRepository;
     private final NodeInitiativeRepository nodeInitiativeRepository;
-    private final NodeMoveNameCheckPort nodeMoveNameCheckPort; // ✅ 재활용
 
     @Override
     public Optional<NodeBusiness> findBusiness(Long businessId) {
@@ -79,40 +77,5 @@ public class NodeCreateAdapter implements NodeCreatePort {
     public Long saveInitiative(NodeInitiative initiative) {
         return nodeInitiativeRepository.save(initiative).getId();
     }
-
-    // ✅ Create는 id가 없으므로 excludeId를 -1L로 넘겨 사실상 전체 검사
-    @Override
-    public boolean existsModuleNameByFolderId(Long folderId, String name) {
-        return nodeMoveNameCheckPort.existsModuleNameByFolderId(folderId, name, -1L);
-    }
-
-    @Override
-    public boolean existsModuleNameByBusinessId(Long businessId, String name) {
-        return nodeMoveNameCheckPort.existsModuleNameByBusinessId(businessId, name, -1L);
-    }
-
-    @Override
-    public boolean existsWorkstreamNameByModuleId(Long moduleId, String name) {
-        return nodeMoveNameCheckPort.existsWorkstreamNameByModuleId(moduleId, name, -1L);
-    }
-
-    @Override
-    public boolean existsProjectNameByWorkstreamId(Long workstreamId, String name) {
-        return nodeMoveNameCheckPort.existsProjectNameByWorkstreamId(workstreamId, name, -1L);
-    }
-
-    @Override
-    public boolean existsInitiativeNameByProjectId(Long projectId, String name) {
-        return nodeMoveNameCheckPort.existsInitiativeNameByProjectId(projectId, name, -1L);
-    }
-
-    @Override
-    public boolean existsInitiativeNameByWorkstreamId(Long workstreamId, String name) {
-        return nodeMoveNameCheckPort.existsInitiativeNameByWorkstreamId(workstreamId, name, -1L);
-    }
-
-    @Override
-    public boolean existsMeasureNameByInitiativeId(Long initiativeId, String name) {
-        return nodeMoveNameCheckPort.existsMeasureNameByInitiativeId(initiativeId, name, -1L);
-    }
 }
+

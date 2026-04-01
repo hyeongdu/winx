@@ -15,6 +15,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteHistoryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureRestoreUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -46,6 +47,7 @@ public class NodeRestoreService implements NodeRestoreUseCase {
     private final NodeDeleteHistoryPort nodeDeleteHistoryPort;
     private final MeasureRestoreUseCase measureRestoreUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
@@ -120,12 +122,12 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         validateBusinessMatch(businessId, module.getNodeBusinessId());
 
         if (module.getNodeFolderId() != null) {
-            if (nodeDeleteQueryPort.existsActiveModuleNameByFolderId(
+            if (nodeNameDuplicateCheckPort.existsModuleNameByFolderId(
                     module.getNodeFolderId(), module.getName(), nodeId)) {
-                throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
-        } else if (nodeDeleteQueryPort.existsActiveModuleNameByBusinessId(businessId, module.getName(), nodeId)) {
-            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+        } else if (nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(businessId, module.getName(), nodeId)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         ctx.activateFolderIfPresent(module.getNodeFolderId());
@@ -136,9 +138,9 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         NodeWorkstream workstream = ctx.getWorkstream(nodeId);
         validateBusinessMatch(businessId, workstream.getNodeBusinessId());
 
-        if (nodeDeleteQueryPort.existsActiveWorkstreamNameByModuleId(
+        if (nodeNameDuplicateCheckPort.existsWorkstreamNameByModuleId(
                 workstream.getNodeModuleId(), workstream.getName(), nodeId)) {
-            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeModule module = ctx.getModule(workstream.getNodeModuleId());
@@ -151,9 +153,9 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         NodeProject project = ctx.getProject(nodeId);
         validateBusinessMatch(businessId, project.getNodeBusinessId());
 
-        if (nodeDeleteQueryPort.existsActiveProjectNameByWorkstreamId(
+        if (nodeNameDuplicateCheckPort.existsProjectNameByWorkstreamId(
                 project.getNodeWorkstreamId(), project.getName(), nodeId)) {
-            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeWorkstream workstream = ctx.getWorkstream(project.getNodeWorkstreamId());
@@ -169,14 +171,14 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         validateBusinessMatch(businessId, initiative.getNodeBusinessId());
 
         if (initiative.getNodeProjectId() != null) {
-            if (nodeDeleteQueryPort.existsActiveInitiativeNameByProjectId(
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByProjectId(
                     initiative.getNodeProjectId(), initiative.getName(), nodeId)) {
-                throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
         } else if (initiative.getNodeWorkstreamId() != null) {
-            if (nodeDeleteQueryPort.existsActiveInitiativeNameByWorkstreamId(
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByWorkstreamId(
                     initiative.getNodeWorkstreamId(), initiative.getName(), nodeId)) {
-                throw new CustomApiException(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME);
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
         }
 

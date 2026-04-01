@@ -11,11 +11,4 @@ public interface NodeUpdatePort {
     Optional<NodeWorkstream> findWorkstreamById(Long id);
     Optional<NodeProject> findProjectById(Long id);
     Optional<NodeInitiative> findInitiativeById(Long id);
-
-    boolean existsModuleNameByBusinessId(Long businessId, String name, Long excludeId);
-    boolean existsModuleNameByFolderId(Long folderId, String name, Long excludeId);
-    boolean existsWorkstreamNameByModuleId(Long moduleId, String name, Long excludeId);
-    boolean existsProjectNameByWorkstreamId(Long workstreamId, String name, Long excludeId);
-    boolean existsInitiativeNameByWorkstreamId(Long workstreamId, String name, Long excludeId);
-    boolean existsInitiativeNameByProjectId(Long projectId, String name, Long excludeId);
 }

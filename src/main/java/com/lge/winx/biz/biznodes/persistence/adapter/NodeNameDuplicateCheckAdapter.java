@@ -1,6 +1,6 @@
 package com.lge.winx.biz.biznodes.persistence.adapter;
 
-import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNameCheckPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeInitiativeRepository;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeModuleRepository;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeProjectRepository;
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class NodeMoveNameCheckAdapter implements NodeMoveNameCheckPort {
+public class NodeNameDuplicateCheckAdapter implements NodeNameDuplicateCheckPort {
 
     private final NodeModuleRepository nodeModuleRepository;
     private final NodeWorkstreamRepository nodeWorkstreamRepository;
