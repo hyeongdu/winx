@@ -1,5 +1,6 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
@@ -78,8 +79,10 @@ public class NoticePageService implements NoticePageUseCase {
             return Collections.emptyList();
         }
 
+        Map<String, String> regNameByRegId = resolveRegNames(notices);
+
         return notices.stream()
-                .map(this::toTopSummaryDto)
+                .map(notice -> toTopSummaryDto(notice, regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId())))
                 .toList();
     }
 
@@ -160,11 +163,11 @@ public class NoticePageService implements NoticePageUseCase {
         return dto;
     }
 
-    private NoticeTopSummaryDto toTopSummaryDto(Notice notice) {
+    private NoticeTopSummaryDto toTopSummaryDto(Notice notice, String regName) {
         NoticeTopSummaryDto dto = new NoticeTopSummaryDto();
         dto.setId(notice.getId());
         dto.setTitle(notice.getTitle());
-        dto.setRegName(notice.getRegId()); // 작성자(등록자) 매핑
+        dto.setRegName(regName);
         dto.setRegDtm(notice.getRegDtm());
         return dto;
     }
