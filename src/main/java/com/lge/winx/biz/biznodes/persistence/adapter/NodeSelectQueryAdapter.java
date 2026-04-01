@@ -32,26 +32,26 @@ public class NodeSelectQueryAdapter implements NodeSelectQueryPort {
 
     @Override
     public List<NodeModule> findModulesByBusinessId(Long businessId) {
-        return nodeModuleRepository.findByNodeBusinessIdAndIsActiveTrueAndIsTmpFalse(businessId);
+        return nodeModuleRepository.findByNodeBusinessIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(businessId);
     }
 
     @Override
     public List<NodeWorkstream> findWorkstreamsByModuleId(Long moduleId) {
-        return nodeWorkstreamRepository.findByNodeModuleIdAndIsActiveTrueAndIsTmpFalse(moduleId);
+        return nodeWorkstreamRepository.findByNodeModuleIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(moduleId);
     }
 
     @Override
     public List<NodeProject> findProjectsByWorkstreamId(Long workstreamId) {
-        return nodeProjectRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(workstreamId);
+        return nodeProjectRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(workstreamId);
     }
 
     @Override
     public List<NodeInitiative> findInitiativesByWorkstreamId(Long workstreamId) {
-        return nodeInitiativeRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(workstreamId);
+        return nodeInitiativeRepository.findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(workstreamId);
     }
 
     @Override
     public List<NodeInitiative> findInitiativesByProjectId(Long projectId) {
-        return nodeInitiativeRepository.findByNodeProjectIdAndIsActiveTrueAndIsTmpFalse(projectId);
+        return nodeInitiativeRepository.findByNodeProjectIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(projectId);
     }
 }
