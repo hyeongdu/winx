@@ -46,7 +46,6 @@
         <!-- 애플리케이션 기본 로그 레벨 -->
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
-            <appender-ref ref="ROLLING_FILE"/>
         </root>
 
         <!-- (선택) 스프링 웹 요청/응답 디버깅은 필요할 때만 -->
