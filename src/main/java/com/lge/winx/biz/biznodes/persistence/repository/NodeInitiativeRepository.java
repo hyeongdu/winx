@@ -14,10 +14,10 @@ public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, 
 
     List<NodeInitiative> findByNodeWorkstreamIdInAndIsActiveTrue(List<Long> nodeWorkstreamIds);
     List<NodeInitiative> findByNodeWorkstreamIdAndIsActiveTrue(Long nodeWorkstreamId);
-    List<NodeInitiative> findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalse(Long nodeWorkstreamId);
+    List<NodeInitiative> findByNodeWorkstreamIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(Long nodeWorkstreamId);
 
     List<NodeInitiative> findByNodeProjectIdInAndIsActiveTrue(List<Long> nodeProjectIds);
-    List<NodeInitiative> findByNodeProjectIdAndIsActiveTrueAndIsTmpFalse(Long nodeProjectId);
+    List<NodeInitiative> findByNodeProjectIdAndIsActiveTrueAndIsTmpFalseOrderByNameAsc(Long nodeProjectId);
 
     @Query("select i.id from NodeInitiative i where i.nodeWorkstreamId in :nodeWorkstreamIds and i.isActive = true")
     List<Long> findIdsByNodeWorkstreamIdInAndIsActiveTrue(@Param("nodeWorkstreamIds") List<Long> nodeWorkstreamIds);
