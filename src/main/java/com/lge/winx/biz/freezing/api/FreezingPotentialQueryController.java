@@ -1,7 +1,8 @@
 package com.lge.winx.biz.freezing.api;
 
 import com.lge.winx.biz.freezing.api.dto.res.FreezingPotentialHistoryRes;
-import com.lge.winx.biz.freezing.application.port.FreezingPotentialQueryUseCase;
+import com.lge.winx.biz.freezing.application.port.FreezingPotentialCurrentQueryUseCase;
+import com.lge.winx.biz.freezing.application.port.FreezingPotentialHistoryQueryUseCase;
 import com.lge.winx.shared.paging.PageRes;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,15 +20,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v2/measure/freezing-potentials")
 public class FreezingPotentialQueryController {
 
-    private final FreezingPotentialQueryUseCase freezingPotentialQueryUseCase;
+    private final FreezingPotentialHistoryQueryUseCase freezingPotentialHistoryQueryUseCase;
+    private final FreezingPotentialCurrentQueryUseCase freezingPotentialCurrentQueryUseCase;
 
     @Operation(summary = "마감 기준월 설정 이력 조회", description = "페이징 처리된 마감 기준월 설정 이력을 최신순으로 조회합니다.")
     @GetMapping
     public ResponseEntity<PageRes<List<FreezingPotentialHistoryRes>>> getHistory(
             @org.springframework.data.web.PageableDefault(size = 10, page = 0) Pageable pageable,
             @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
-        PageRes<List<FreezingPotentialHistoryRes>> response = freezingPotentialQueryUseCase.getHistory(pageable,
-                nodeBusinessId);
+        PageRes<List<FreezingPotentialHistoryRes>> response = freezingPotentialHistoryQueryUseCase.getHistory(
+                pageable, nodeBusinessId);
         return ResponseEntity.ok(response);
     }
 
@@ -35,7 +37,7 @@ public class FreezingPotentialQueryController {
     @GetMapping("/current")
     public ResponseEntity<FreezingPotentialHistoryRes> getCurrentFreezingPotential(
             @org.springframework.web.bind.annotation.RequestParam("nodeBusinessId") Long nodeBusinessId) {
-        FreezingPotentialHistoryRes response = freezingPotentialQueryUseCase.getCurrent(nodeBusinessId);
+        FreezingPotentialHistoryRes response = freezingPotentialCurrentQueryUseCase.getCurrent(nodeBusinessId);
         return ResponseEntity.ok(response);
     }
 }
