@@ -93,7 +93,6 @@ public enum BaseErrorCode {
     NODE_CREATE_BUSINESS_MISMATCH(310, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_UPDATE_UNAUTHORIZED(311, "노드 수정 권한이 없습니다.", HttpStatus.FORBIDDEN),
     NODE_UPDATE_NOT_FOUND(312, "노드 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
-    NODE_UPDATE_DUPLICATE_NAME(313, "해당 상위 노드에 동일한 이름이 있습니다.", HttpStatus.CONFLICT),
     NODE_UPDATE_BUSINESS_MISMATCH(314, "사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_UPDATE_UNSUPPORTED_TYPE(315, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
     NODE_DELETE_UNAUTHORIZED(316, "노드 삭제 권한이 없습니다.", HttpStatus.FORBIDDEN),
@@ -112,7 +111,6 @@ public enum BaseErrorCode {
     NODE_MOVE_BUSINESS_MISMATCH(329, "이동 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_UNSUPPORTED_TYPE(330, "이동을 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_INVALID_PARENT_TYPE(331, "이동 대상 부모 타입이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
-    NODE_MOVE_DUPLICATE_NAME(332, "이동 대상 부모 아래 동일한 이름이 이미 존재합니다.", HttpStatus.CONFLICT),
     NODE_MOVE_INACTIVE_SOURCE(333, "비활성 노드는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_INACTIVE_TARGET(334, "비활성 부모 노드로 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_TMP_NOT_ALLOWED(335, "임시 노드(is_tmp=true)는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
@@ -138,8 +136,7 @@ public enum BaseErrorCode {
     NODE_UPDATE_ALREADY_DELETED(353, "이미 삭제(비활성화)된 노드입니다.", HttpStatus.BAD_REQUEST),
     NODE_UPDATE_TMP_DENIED(354, "임시 노드는 수정할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_DELETE_TMP_DENIED(355, "임시 노드는 삭제할 수 없습니다.", HttpStatus.BAD_REQUEST),
-    NODE_CREATE_DUPLICATE_NAME(356, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
-    NODE_RESTORE_DUPLICATE_NAME(357, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
+    NODE_DUPLICATE_NAME(356, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

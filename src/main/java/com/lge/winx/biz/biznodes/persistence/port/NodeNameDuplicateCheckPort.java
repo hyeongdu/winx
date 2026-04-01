@@ -1,6 +1,6 @@
 package com.lge.winx.biz.biznodes.persistence.port;
 
-public interface NodeMoveNameCheckPort {
+public interface NodeNameDuplicateCheckPort {
     boolean existsModuleNameByBusinessId(Long businessId, String name, Long excludeId);
     boolean existsModuleNameByFolderId(Long folderId, String name, Long excludeId);
     boolean existsWorkstreamNameByModuleId(Long moduleId, String name, Long excludeId);

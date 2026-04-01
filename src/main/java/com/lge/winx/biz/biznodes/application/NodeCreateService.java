@@ -14,6 +14,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeCreatePort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.CreateNodeMeasureRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
@@ -39,6 +40,7 @@ public class NodeCreateService implements NodeCreateUseCase {
     private final CandidateQueryUseCase candidateQueryUseCase;
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
+    private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_CREATE')")
@@ -111,11 +113,11 @@ public class NodeCreateService implements NodeCreateUseCase {
         Long nodeFolderId = command.getParentType() == NodeType.BUSINESS ? null : command.getParentId();
 
         if (nodeFolderId != null) {
-            if (nodeCreatePort.existsModuleNameByFolderId(nodeFolderId, command.getName())) {
-                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsModuleNameByFolderId(nodeFolderId, command.getName(), -1L)) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
-        } else if (nodeCreatePort.existsModuleNameByBusinessId(businessId, command.getName())) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        } else if (nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(businessId, command.getName(), -1L)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeModule module = NodeModule.create(
@@ -132,8 +134,8 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createWorkstream(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-        if (nodeCreatePort.existsWorkstreamNameByModuleId(command.getParentId(), command.getName())) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        if (nodeNameDuplicateCheckPort.existsWorkstreamNameByModuleId(command.getParentId(), command.getName(), -1L)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeWorkstream workstream = NodeWorkstream.create(
@@ -150,8 +152,8 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private Long createProject(NodeCreateCommand command, Long businessId, String regId, LocalDateTime regDtm) {
-        if (nodeCreatePort.existsProjectNameByWorkstreamId(command.getParentId(), command.getName())) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        if (nodeNameDuplicateCheckPort.existsProjectNameByWorkstreamId(command.getParentId(), command.getName(), -1L)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeProject project = NodeProject.create(
@@ -172,11 +174,11 @@ public class NodeCreateService implements NodeCreateUseCase {
         Long nodeProjectId = command.getParentType() == NodeType.PROJECT ? command.getParentId() : null;
 
         if (nodeProjectId != null) {
-            if (nodeCreatePort.existsInitiativeNameByProjectId(nodeProjectId, command.getName())) {
-                throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+            if (nodeNameDuplicateCheckPort.existsInitiativeNameByProjectId(nodeProjectId, command.getName(), -1L)) {
+                throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
-        } else if (nodeCreatePort.existsInitiativeNameByWorkstreamId(nodeWorkstreamId, command.getName())) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME);
+        } else if (nodeNameDuplicateCheckPort.existsInitiativeNameByWorkstreamId(nodeWorkstreamId, command.getName(), -1L)) {
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
         NodeInitiative initiative = NodeInitiative.create(

@@ -41,37 +41,5 @@ public class NodeUpdateAdapter implements NodeUpdatePort {
     public Optional<NodeInitiative> findInitiativeById(Long id) {
         return nodeInitiativeRepository.findByIdAndIsActiveTrue(id);
     }
-
-    @Override
-    public boolean existsModuleNameByBusinessId(Long businessId, String name, Long excludeId) {
-        return nodeModuleRepository.existsByNodeBusinessIdAndNameAndIdNot(businessId, name, excludeId);
-    }
-
-    @Override
-    public boolean existsModuleNameByFolderId(Long folderId, String name, Long excludeId) {
-        return nodeModuleRepository.existsByNodeFolderIdAndNameAndIdNot(folderId, name, excludeId);
-    }
-
-    @Override
-    public boolean existsWorkstreamNameByModuleId(Long moduleId, String name, Long excludeId) {
-        return nodeWorkstreamRepository.existsByNodeModuleIdAndNameAndIdNot(moduleId, name, excludeId);
-    }
-
-    @Override
-    public boolean existsProjectNameByWorkstreamId(Long workstreamId, String name, Long excludeId) {
-        return nodeProjectRepository.existsByNodeWorkstreamIdAndNameAndIdNot(
-                workstreamId, name, excludeId);
-    }
-
-    @Override
-    public boolean existsInitiativeNameByWorkstreamId(Long workstreamId, String name, Long excludeId) {
-        return nodeInitiativeRepository.existsByNodeWorkstreamIdAndNameAndIdNot(
-                workstreamId, name, excludeId);
-    }
-
-    @Override
-    public boolean existsInitiativeNameByProjectId(Long projectId, String name, Long excludeId) {
-        return nodeInitiativeRepository.existsByNodeProjectIdAndNameAndIdNot(
-                projectId, name, excludeId);
-    }
 }
+
