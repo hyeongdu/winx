@@ -25,6 +25,14 @@ public class UserQueryAdapter implements UserQueryPort {
     }
 
     @Override
+    public List<Long> findIdsByNameContaining(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        return userJpaRepository.findIdsByNameContaining(keyword.trim());
+    }
+
+    @Override
     public Optional<User> findByEmail(String email) {
         if (email == null || email.isBlank()) {
             return Optional.empty();
