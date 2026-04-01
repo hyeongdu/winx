@@ -5,8 +5,6 @@ import com.lge.winx.shared.paging.PageRes;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 
-public interface FreezingPotentialQueryUseCase {
+public interface FreezingPotentialHistoryQueryUseCase {
     PageRes<List<FreezingPotentialHistoryRes>> getHistory(Pageable pageable, Long nodeBusinessId);
-
-    FreezingPotentialHistoryRes getCurrent(Long nodeBusinessId);
 }
