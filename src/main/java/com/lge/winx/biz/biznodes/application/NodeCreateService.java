@@ -94,7 +94,7 @@ public class NodeCreateService implements NodeCreateUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
         }
         if (!candidateQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, candidateType)) {
-            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
+            throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
         }
     }
 
