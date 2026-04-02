@@ -2,7 +2,6 @@ package com.lge.winx.biz.measure.dashboard.persistence.query;
 
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
-import com.lge.winx.account.user.persistence.entity.QUser;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringMailTargetQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasureSubmission;
 import com.querydsl.core.Tuple;
@@ -24,10 +23,6 @@ public class SubmissionMonitoringMailTargetQueryAdapter implements SubmissionMon
             return List.of();
         }
 
-        QUser owner = new QUser("owner");
-        QUser pmo = new QUser("pmo");
-        QUser moduleLeader = new QUser("moduleLeader");
-        QUser moduleController = new QUser("moduleController");
         QMeasureSubmission measureSubmission = QMeasureSubmission.measureSubmission;
 
         List<Tuple> tuples = queryFactory
@@ -36,18 +31,11 @@ public class SubmissionMonitoringMailTargetQueryAdapter implements SubmissionMon
                         nodeMeasure.trackingId,
                         nodeMeasure.isActive,
                         nodeMeasure.measureOwnerId,
-                        owner.email,
-                        pmo.email,
-                        moduleLeader.email,
-                        moduleController.email,
+                        nodeMeasure.pmoId,
+                        nodeMeasure.moduleLeaderId,
+                        nodeMeasure.moduleControllerId,
                         measureSubmission.id)
                 .from(nodeMeasure)
-                .leftJoin(owner).on(owner.id.eq(nodeMeasure.measureOwnerId), owner.isActive.isTrue())
-                .leftJoin(pmo).on(pmo.id.eq(nodeMeasure.pmoId), pmo.isActive.isTrue())
-                .leftJoin(moduleLeader).on(moduleLeader.id.eq(nodeMeasure.moduleLeaderId), moduleLeader.isActive.isTrue())
-                .leftJoin(moduleController).on(
-                        moduleController.id.eq(nodeMeasure.moduleControllerId),
-                        moduleController.isActive.isTrue())
                 .leftJoin(measureSubmission).on(
                         measureSubmission.nodeMeasureId.eq(nodeMeasure.id),
                         measureSubmission.year.eq(year),
@@ -64,10 +52,9 @@ public class SubmissionMonitoringMailTargetQueryAdapter implements SubmissionMon
                     tuple.get(nodeMeasure.trackingId),
                     tuple.get(nodeMeasure.isActive),
                     tuple.get(nodeMeasure.measureOwnerId),
-                    tuple.get(owner.email),
-                    tuple.get(pmo.email),
-                    tuple.get(moduleLeader.email),
-                    tuple.get(moduleController.email),
+                    tuple.get(nodeMeasure.pmoId),
+                    tuple.get(nodeMeasure.moduleLeaderId),
+                    tuple.get(nodeMeasure.moduleControllerId),
                     tuple.get(measureSubmission.id) != null));
         }
         return rows;

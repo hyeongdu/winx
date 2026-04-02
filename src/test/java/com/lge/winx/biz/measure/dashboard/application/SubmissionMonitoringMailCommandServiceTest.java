@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderRequest;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringMailTargetQueryPort;
@@ -41,6 +43,9 @@ class SubmissionMonitoringMailCommandServiceTest {
     @Mock
     private SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
 
+    @Mock
+    private UserExistenceUseCase userExistenceUseCase;
+
     @InjectMocks
     private SubmissionMonitoringMailCommandService submissionMonitoringMailCommandService;
 
@@ -57,11 +62,16 @@ class SubmissionMonitoringMailCommandServiceTest {
                         "M0011",
                         true,
                         101L,
-                        "owner@lge.com",
-                        "pmo@lge.com",
-                        "leader@lge.com",
-                        "controller@lge.com",
+                        102L,
+                        103L,
+                        104L,
                         false)));
+        when(userExistenceUseCase.findAllById(any()))
+                .thenReturn(List.of(
+                        activeUser(101L, "owner@lge.com"),
+                        activeUser(102L, "pmo@lge.com"),
+                        activeUser(103L, "leader@lge.com"),
+                        activeUser(104L, "controller@lge.com")));
         when(sendTemplateMailUseCase.send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), eq("제출 독촉"), any(), any()))
                 .thenReturn(false);
 
@@ -91,11 +101,11 @@ class SubmissionMonitoringMailCommandServiceTest {
                         "M0021",
                         true,
                         201L,
-                        "owner@lge.com",
                         null,
                         null,
                         null,
                         true)));
+        when(userExistenceUseCase.findAllById(any())).thenReturn(List.of(activeUser(201L, "owner@lge.com")));
 
         // When
         SubmissionMonitoringMailReminderResponse response =
@@ -124,11 +134,11 @@ class SubmissionMonitoringMailCommandServiceTest {
                         "M0031",
                         true,
                         301L,
-                        "   ",
-                        "pmo@lge.com",
+                        null,
                         null,
                         null,
                         false)));
+        when(userExistenceUseCase.findAllById(any())).thenReturn(List.of(activeUser(301L, "   ")));
 
         // When
         SubmissionMonitoringMailReminderResponse response =
@@ -142,6 +152,66 @@ class SubmissionMonitoringMailCommandServiceTest {
         verify(sendTemplateMailUseCase, never())
                 .send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), any(String.class), any(), any());
         verify(submissionMonitoringUpdateSystemLogUseCase).save(10L, 0);
+    }
+
+    @Test
+    @DisplayName("Owner 사용자가 조회되지 않으면 OWNER_USER_NOT_FOUND 로 제외한다")
+    void sendMailReminders_whenOwnerUserMissing_excludesMeasureWithOwnerUserNotFound() {
+        // Given
+        SubmissionMonitoringMailReminderRequest request = createRequest(List.of(32L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
+        when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(32L)), any(Integer.class), any(Integer.class)))
+                .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
+                        32L,
+                        "M0032",
+                        true,
+                        302L,
+                        null,
+                        null,
+                        null,
+                        false)));
+        when(userExistenceUseCase.findAllById(any())).thenReturn(List.of());
+
+        // When
+        SubmissionMonitoringMailReminderResponse response =
+                submissionMonitoringMailCommandService.sendMailReminders(request);
+
+        // Then
+        assertThat(response.getExcludedMeasureCount()).isEqualTo(1);
+        assertThat(response.getExcludedMeasures().get(0).getReasonCode()).isEqualTo("OWNER_USER_NOT_FOUND");
+        verify(sendTemplateMailUseCase, never())
+                .send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), any(String.class), any(), any());
+    }
+
+    @Test
+    @DisplayName("Owner 사용자가 비활성이면 OWNER_USER_INACTIVE 로 제외한다")
+    void sendMailReminders_whenOwnerUserInactive_excludesMeasureWithOwnerUserInactive() {
+        // Given
+        SubmissionMonitoringMailReminderRequest request = createRequest(List.of(33L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
+        when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(33L)), any(Integer.class), any(Integer.class)))
+                .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
+                        33L,
+                        "M0033",
+                        true,
+                        303L,
+                        null,
+                        null,
+                        null,
+                        false)));
+        when(userExistenceUseCase.findAllById(any())).thenReturn(List.of(inactiveUser(303L, "owner@lge.com")));
+
+        // When
+        SubmissionMonitoringMailReminderResponse response =
+                submissionMonitoringMailCommandService.sendMailReminders(request);
+
+        // Then
+        assertThat(response.getExcludedMeasureCount()).isEqualTo(1);
+        assertThat(response.getExcludedMeasures().get(0).getReasonCode()).isEqualTo("OWNER_USER_INACTIVE");
+        verify(sendTemplateMailUseCase, never())
+                .send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), any(String.class), any(), any());
     }
 
     @Test
@@ -170,5 +240,20 @@ class SubmissionMonitoringMailCommandServiceTest {
         request.setSubject("제출 독촉");
         request.setContent("내용");
         return request;
+    }
+    private User activeUser(Long id, String email) {
+        User user = new User();
+        user.setId(id);
+        user.setEmail(email);
+        user.setIsActive(true);
+        return user;
+    }
+
+    private User inactiveUser(Long id, String email) {
+        User user = new User();
+        user.setId(id);
+        user.setEmail(email);
+        user.setIsActive(false);
+        return user;
     }
 }

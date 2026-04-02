@@ -11,10 +11,9 @@ public interface SubmissionMonitoringMailTargetQueryPort {
         private final String trackingId;
         private final Boolean active;
         private final Long ownerUserId;
-        private final String ownerEmail;
-        private final String pmoEmail;
-        private final String moduleLeaderEmail;
-        private final String moduleControllerEmail;
+        private final Long pmoUserId;
+        private final Long moduleLeaderUserId;
+        private final Long moduleControllerUserId;
         private final boolean submitted;
 
         public SubmissionMonitoringMailTargetRow(
@@ -22,19 +21,17 @@ public interface SubmissionMonitoringMailTargetQueryPort {
                 String trackingId,
                 Boolean active,
                 Long ownerUserId,
-                String ownerEmail,
-                String pmoEmail,
-                String moduleLeaderEmail,
-                String moduleControllerEmail,
+                Long pmoUserId,
+                Long moduleLeaderUserId,
+                Long moduleControllerUserId,
                 boolean submitted) {
             this.nodeMeasureId = nodeMeasureId;
             this.trackingId = trackingId;
             this.active = active;
             this.ownerUserId = ownerUserId;
-            this.ownerEmail = ownerEmail;
-            this.pmoEmail = pmoEmail;
-            this.moduleLeaderEmail = moduleLeaderEmail;
-            this.moduleControllerEmail = moduleControllerEmail;
+            this.pmoUserId = pmoUserId;
+            this.moduleLeaderUserId = moduleLeaderUserId;
+            this.moduleControllerUserId = moduleControllerUserId;
             this.submitted = submitted;
         }
 
@@ -46,13 +43,11 @@ public interface SubmissionMonitoringMailTargetQueryPort {
 
         public Long getOwnerUserId() { return ownerUserId; }
 
-        public String getOwnerEmail() { return ownerEmail; }
+        public Long getPmoUserId() { return pmoUserId; }
 
-        public String getPmoEmail() { return pmoEmail; }
+        public Long getModuleLeaderUserId() { return moduleLeaderUserId; }
 
-        public String getModuleLeaderEmail() { return moduleLeaderEmail; }
-
-        public String getModuleControllerEmail() { return moduleControllerEmail; }
+        public Long getModuleControllerUserId() { return moduleControllerUserId; }
 
         public boolean isSubmitted() { return submitted; }
     }
