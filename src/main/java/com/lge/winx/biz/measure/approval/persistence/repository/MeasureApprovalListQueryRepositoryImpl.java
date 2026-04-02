@@ -72,7 +72,6 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
-                        "left join Department d on d.code = m.departmentCode " +
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
                         "where m.nodeBusinessId = :businessId " +
@@ -131,8 +130,6 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
             jpql.append(" and (");
             jpql.append(" lower(m.name) like :keyword ");
             jpql.append(" or lower(m.trackingId) like :keyword ");
-            jpql.append(" or lower(d.name) like :keyword ");
-            jpql.append(" or lower(d.nameEn) like :keyword ");
             if (filter.getKeywordOwnerIds() != null && !filter.getKeywordOwnerIds().isEmpty()) {
                 jpql.append(" or m.measureOwnerId in :keywordOwnerIds ");
                 params.put("keywordOwnerIds", filter.getKeywordOwnerIds());
