@@ -17,8 +17,8 @@ public class SystemLogQueryAdapter implements SystemLogQueryPort {
     private final SystemLogListQueryRepository systemLogListQueryRepository;
 
     @Override
-    public Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable) {
-        return systemLogListQueryRepository.findAll(filter, pageable);
+    public Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable, String lang) {
+        return systemLogListQueryRepository.findAll(filter, pageable, lang);
     }
 
     @Override

@@ -29,8 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 시스템 로그 조회 API.
  * <ul>
  *   <li>필수: nodeBusinessId.</li>
- *   <li>선택 필터: userId, measureTrackingId, measureName, systemLogMenuTypeCode, systemLogActionTypeCode, regDtmStart, regDtmEnd (null이면 미적용).</li>
- *   <li>페이지네이션: page, size, sort (기본 reg_dtm 내림차순).</li>
+ *   <li>선택 필터: userId, measureTrackingId, measureName, keyword(통합 검색), systemLogMenuTypeCode, systemLogActionTypeCode, regDtmStart, regDtmEnd (null이면 미적용).</li>
+ *   <li>페이지네이션: page, size, sort (기본 reg_dtm 내림차순). sort 허용: regDtm, measureTrackingId/nodeMeasureTrackingId, measureName/nodeMeasureName, logDetail(lang 반영), ip, 메뉴·액션(systemLogMenuTypeCode/menuTypeCode/systemLogMenuTypeName/menuTypeName 등 — com_code left join 후 표시명 기준, 동일 코드 2차 정렬).</li>
  * </ul>
  */
 @RestController
@@ -42,7 +42,7 @@ public class SystemLogQueryController {
     private final SystemLogQueryUseCase systemLogQueryUseCase;
     private final SystemLogExportUseCase systemLogExportUseCase;
 
-    @Operation(summary = "시스템 로그 목록 조회", description = "nodeBusinessId 필수. lang으로 다국어(log_detail/메뉴·액션 명) 선택. userId/measureTrackingId/measureName/메뉴·액션코드/시작일·종료일 선택 필터.")
+    @Operation(summary = "시스템 로그 목록 조회", description = "nodeBusinessId 필수. lang으로 다국어(log_detail/메뉴·액션 명) 선택. keyword는 Measure 이름·trackingId 부분 일치 및 사용자 이름 부분 일치 시 Owner(reg)/등록자(reg_id) 매칭(승인 목록과 동일). userId/measureTrackingId/measureName 등과 AND 조합.")
     @GetMapping
     public BaseResDto<Page<SystemLogListItemResponse>> getSystemLogs(
             @Parameter(description = "Business ID", required = true)
@@ -55,6 +55,8 @@ public class SystemLogQueryController {
             @RequestParam(required = false) String measureTrackingId,
             @Parameter(description = "Measure Name (부분 일치)")
             @RequestParam(required = false) String measureName,
+            @Parameter(description = "통합 검색: Measure 이름·trackingId LIKE, 사용자 이름 LIKE 시 Owner·등록자 ID 매칭")
+            @RequestParam(required = false) String keyword,
             @Parameter(description = "메뉴 타입 코드 (system_log_menu_type_code)")
             @RequestParam(required = false) String systemLogMenuTypeCode,
             @Parameter(description = "액션 타입 코드 (system_log_action_type_code)")
@@ -71,6 +73,7 @@ public class SystemLogQueryController {
                 .userId(userId)
                 .measureTrackingId(measureTrackingId)
                 .measureName(measureName)
+                .keyword(keyword)
                 .systemLogMenuTypeCode(systemLogMenuTypeCode)
                 .systemLogActionTypeCode(systemLogActionTypeCode)
                 .regDtmStart(regDtmStart == null ? null : LocalDateTime.of(regDtmStart, LocalTime.MIN))
@@ -88,6 +91,7 @@ public class SystemLogQueryController {
             @Parameter(description = "사용자 ID (reg_id)") @RequestParam(required = false) String userId,
             @Parameter(description = "Measure Tracking ID (부분 일치)") @RequestParam(required = false) String measureTrackingId,
             @Parameter(description = "Measure Name (부분 일치)") @RequestParam(required = false) String measureName,
+            @Parameter(description = "통합 검색 (목록과 동일)") @RequestParam(required = false) String keyword,
             @Parameter(description = "메뉴 타입 코드") @RequestParam(required = false) String systemLogMenuTypeCode,
             @Parameter(description = "액션 타입 코드") @RequestParam(required = false) String systemLogActionTypeCode,
             @Parameter(description = "시작일 (reg_dtm 이상)", example = "2025-01-01") @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate regDtmStart,
@@ -98,6 +102,7 @@ public class SystemLogQueryController {
                 .userId(userId)
                 .measureTrackingId(measureTrackingId)
                 .measureName(measureName)
+                .keyword(keyword)
                 .systemLogMenuTypeCode(systemLogMenuTypeCode)
                 .systemLogActionTypeCode(systemLogActionTypeCode)
                 .regDtmStart(regDtmStart == null ? null : LocalDateTime.of(regDtmStart, LocalTime.MIN))

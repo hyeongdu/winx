@@ -37,7 +37,7 @@ public class ApprovalListRequest {
     private List<String> measureLevelCodes;
     @Schema(description = "연도. measure startYear~endYear 구간에 포함되면 조회")
     private Integer year;
-    @Schema(description = "키워드 검색. measureTrackingId/measureName/measureOwnerName/부서명(ko,en) 중 하나라도 포함되면 조회")
+    @Schema(description = "키워드 검색. measureTrackingId/measureName/measureOwnerName(이름 부분 일치 사용자 ID) 중 하나라도 일치하면 조회")
     private String keyword;
     @Schema(description = "언어 (ko/en). com_code 명칭 치환에 사용")
     private String lang;

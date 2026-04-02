@@ -1,6 +1,7 @@
 package com.lge.winx.biz.syslog.application.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -26,6 +27,13 @@ public class SystemLogListFilter {
     private String measureTrackingId;
     /** Measure Name (node_measure.name, 부분 일치) */
     private String measureName;
+    /**
+     * 통합 검색어: node_measure.name / tracking_id 부분 일치(LIKE), 이름 부분 일치 사용자는 Measure Owner·등록자(reg_id)로 매칭.
+     * {@link com.lge.winx.biz.syslog.application.component.SystemLogListKeywordEnricher}에서 keywordOwnerIds를 채운 뒤 조회한다.
+     */
+    private String keyword;
+    /** {@link com.lge.winx.account.user.persistence.port.UserQueryPort#findIdsByNameContaining(String)} 결과 (keyword 있을 때만) */
+    private List<Long> keywordOwnerIds;
     /** 메뉴 타입 코드 (system_log_menu_type_code) */
     private String systemLogMenuTypeCode;
     /** 액션 타입 코드 (system_log_action_type_code) */
