@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.shared.persistence.dto;
 
+import com.lge.winx.shared.AppClock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import lombok.Getter;
@@ -15,8 +16,8 @@ public class MeasureTaskBriefDto {
         this.action = action;
         this.startDate = startDate;
         this.endDate = endDate;
-        this.days = (startDate != null && endDate != null)
-                ? (int) ChronoUnit.DAYS.between(startDate, endDate)
+        this.days = endDate != null
+                ? (int) ChronoUnit.DAYS.between(endDate, AppClock.today())
                 : 0;
     }
 }

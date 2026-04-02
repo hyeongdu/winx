@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
+import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -127,13 +128,16 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 List<MeasureTask> tasks = entityManager.createQuery(
                                 "select t from MeasureTask t " +
                                                 "where t.nodeMeasureId in :ids " +
+                                                "and t.taskStatusCode = :statusCode " +
                                                 "and not exists (" +
                                                 "  select 1 from MeasureTask t2 " +
                                                 "  where t2.nodeMeasureId = t.nodeMeasureId " +
-                                                "    and (t2.regDtm > t.regDtm or (t2.regDtm = t.regDtm and t2.id > t.id))" +
+                                                "    and t2.taskStatusCode = :statusCode " +
+                                                "    and t2.trackingId < t.trackingId" +
                                                 ")",
                                 MeasureTask.class)
                                 .setParameter("ids", ids)
+                                .setParameter("statusCode", ComTaskStatusCode.STARTED.getCode())
                                 .getResultList();
 
                 return tasks.stream()

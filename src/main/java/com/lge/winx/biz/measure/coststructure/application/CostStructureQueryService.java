@@ -4,6 +4,7 @@ import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureSearchRequest;
 import com.lge.winx.biz.measure.coststructure.api.dto.request.CostStructureSearchRequest.DisplayType;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAccount1RowResponse;
+import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureAmountsResponse;
 import com.lge.winx.biz.measure.coststructure.api.dto.response.CostStructureResponse;
 import com.lge.winx.biz.measure.coststructure.application.port.CostStructureQueryUseCase;
 import com.lge.winx.biz.measure.coststructure.domain.CostStructureMeasureData;
@@ -196,32 +197,12 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
             List<CostStructureMeasureData> dataList, DisplayType displayType) {
 
         if (displayType == DisplayType.BOTH) {
-            MonthlyAmounts planSubtotal = sumAmounts(dataList, true);
-            MonthlyAmounts actfcSubtotal = sumAmounts(dataList, false);
-            builder
-                    .totalAmountPlan(planSubtotal.total()).totalAmountActfc(actfcSubtotal.total())
-                    .amountJanPlan(planSubtotal.jan()).amountJanActfc(actfcSubtotal.jan())
-                    .amountFebPlan(planSubtotal.feb()).amountFebActfc(actfcSubtotal.feb())
-                    .amountMarPlan(planSubtotal.mar()).amountMarActfc(actfcSubtotal.mar())
-                    .amountAprPlan(planSubtotal.apr()).amountAprActfc(actfcSubtotal.apr())
-                    .amountMayPlan(planSubtotal.may()).amountMayActfc(actfcSubtotal.may())
-                    .amountJunPlan(planSubtotal.jun()).amountJunActfc(actfcSubtotal.jun())
-                    .amountJulPlan(planSubtotal.jul()).amountJulActfc(actfcSubtotal.jul())
-                    .amountAugPlan(planSubtotal.aug()).amountAugActfc(actfcSubtotal.aug())
-                    .amountSepPlan(planSubtotal.sep()).amountSepActfc(actfcSubtotal.sep())
-                    .amountOctPlan(planSubtotal.oct()).amountOctActfc(actfcSubtotal.oct())
-                    .amountNovPlan(planSubtotal.nov()).amountNovActfc(actfcSubtotal.nov())
-                    .amountDecPlan(planSubtotal.dec()).amountDecActfc(actfcSubtotal.dec());
+            builder.plan(toAmountsResponse(sumAmounts(dataList, true)))
+                   .actfc(toAmountsResponse(sumAmounts(dataList, false)));
+        } else if (displayType == DisplayType.PLAN) {
+            builder.plan(toAmountsResponse(sumAmounts(dataList, true)));
         } else {
-            MonthlyAmounts subtotal = sumAmounts(dataList, displayType == DisplayType.PLAN);
-            builder
-                    .totalAmount(subtotal.total())
-                    .amountJan(subtotal.jan()).amountFeb(subtotal.feb())
-                    .amountMar(subtotal.mar()).amountApr(subtotal.apr())
-                    .amountMay(subtotal.may()).amountJun(subtotal.jun())
-                    .amountJul(subtotal.jul()).amountAug(subtotal.aug())
-                    .amountSep(subtotal.sep()).amountOct(subtotal.oct())
-                    .amountNov(subtotal.nov()).amountDec(subtotal.dec());
+            builder.actfc(toAmountsResponse(sumAmounts(dataList, false)));
         }
     }
 
@@ -251,33 +232,12 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
             List<CostStructureAccount1RowResponse> account2Rows, DisplayType displayType) {
 
         if (displayType == DisplayType.BOTH) {
-            MonthlyAmounts planTotal = sumFromAccount2Rows(account2Rows, true);
-            MonthlyAmounts actfcTotal = sumFromAccount2Rows(account2Rows, false);
-            builder
-                    .totalAmountPlan(planTotal.total()).totalAmountActfc(actfcTotal.total())
-                    .amountJanPlan(planTotal.jan()).amountJanActfc(actfcTotal.jan())
-                    .amountFebPlan(planTotal.feb()).amountFebActfc(actfcTotal.feb())
-                    .amountMarPlan(planTotal.mar()).amountMarActfc(actfcTotal.mar())
-                    .amountAprPlan(planTotal.apr()).amountAprActfc(actfcTotal.apr())
-                    .amountMayPlan(planTotal.may()).amountMayActfc(actfcTotal.may())
-                    .amountJunPlan(planTotal.jun()).amountJunActfc(actfcTotal.jun())
-                    .amountJulPlan(planTotal.jul()).amountJulActfc(actfcTotal.jul())
-                    .amountAugPlan(planTotal.aug()).amountAugActfc(actfcTotal.aug())
-                    .amountSepPlan(planTotal.sep()).amountSepActfc(actfcTotal.sep())
-                    .amountOctPlan(planTotal.oct()).amountOctActfc(actfcTotal.oct())
-                    .amountNovPlan(planTotal.nov()).amountNovActfc(actfcTotal.nov())
-                    .amountDecPlan(planTotal.dec()).amountDecActfc(actfcTotal.dec());
+            builder.plan(toAmountsResponse(sumFromAccount2Rows(account2Rows, true)))
+                   .actfc(toAmountsResponse(sumFromAccount2Rows(account2Rows, false)));
+        } else if (displayType == DisplayType.PLAN) {
+            builder.plan(toAmountsResponse(sumFromAccount2Rows(account2Rows, true)));
         } else {
-            boolean isPlan = displayType == DisplayType.PLAN;
-            MonthlyAmounts total = sumFromAccount2Rows(account2Rows, isPlan);
-            builder
-                    .totalAmount(total.total())
-                    .amountJan(total.jan()).amountFeb(total.feb())
-                    .amountMar(total.mar()).amountApr(total.apr())
-                    .amountMay(total.may()).amountJun(total.jun())
-                    .amountJul(total.jul()).amountAug(total.aug())
-                    .amountSep(total.sep()).amountOct(total.oct())
-                    .amountNov(total.nov()).amountDec(total.dec());
+            builder.actfc(toAmountsResponse(sumFromAccount2Rows(account2Rows, false)));
         }
     }
 
@@ -287,40 +247,37 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
      */
     private MonthlyAmounts sumFromAccount2Rows(
             List<CostStructureAccount1RowResponse> account2Rows, boolean isPlan) {
+        return new MonthlyAmounts(
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getTotalAmount)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountJan)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountFeb)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountMar)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountApr)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountMay)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountJun)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountJul)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountAug)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountSep)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountOct)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountNov)),
+                sumBd(account2Rows, r -> monthly(isPlan ? r.getPlan() : r.getActfc(), CostStructureAmountsResponse::getAmountDec))
+        );
+    }
 
-        if (isPlan) {
-            return new MonthlyAmounts(
-                    sumBd(account2Rows, r -> coalesce(r.getTotalAmountPlan(), r.getTotalAmount())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJanPlan(), r.getAmountJan())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountFebPlan(), r.getAmountFeb())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountMarPlan(), r.getAmountMar())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountAprPlan(), r.getAmountApr())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountMayPlan(), r.getAmountMay())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJunPlan(), r.getAmountJun())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJulPlan(), r.getAmountJul())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountAugPlan(), r.getAmountAug())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountSepPlan(), r.getAmountSep())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountOctPlan(), r.getAmountOct())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountNovPlan(), r.getAmountNov())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountDecPlan(), r.getAmountDec()))
-            );
-        } else {
-            return new MonthlyAmounts(
-                    sumBd(account2Rows, r -> coalesce(r.getTotalAmountActfc(), r.getTotalAmount())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJanActfc(), r.getAmountJan())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountFebActfc(), r.getAmountFeb())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountMarActfc(), r.getAmountMar())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountAprActfc(), r.getAmountApr())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountMayActfc(), r.getAmountMay())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJunActfc(), r.getAmountJun())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountJulActfc(), r.getAmountJul())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountAugActfc(), r.getAmountAug())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountSepActfc(), r.getAmountSep())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountOctActfc(), r.getAmountOct())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountNovActfc(), r.getAmountNov())),
-                    sumBd(account2Rows, r -> coalesce(r.getAmountDecActfc(), r.getAmountDec()))
-            );
-        }
+    private BigDecimal monthly(CostStructureAmountsResponse amounts, Function<CostStructureAmountsResponse, BigDecimal> getter) {
+        return amounts != null ? getter.apply(amounts) : BigDecimal.ZERO;
+    }
+
+    private CostStructureAmountsResponse toAmountsResponse(MonthlyAmounts amounts) {
+        return CostStructureAmountsResponse.builder()
+                .totalAmount(amounts.total())
+                .amountJan(amounts.jan()).amountFeb(amounts.feb())
+                .amountMar(amounts.mar()).amountApr(amounts.apr())
+                .amountMay(amounts.may()).amountJun(amounts.jun())
+                .amountJul(amounts.jul()).amountAug(amounts.aug())
+                .amountSep(amounts.sep()).amountOct(amounts.oct())
+                .amountNov(amounts.nov()).amountDec(amounts.dec())
+                .build();
     }
 
     // ── 합계 행 헬퍼 ─────────────────────────────────────────────────────
@@ -370,9 +327,5 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
                 .map(getter)
                 .filter(v -> v != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private BigDecimal coalesce(BigDecimal first, BigDecimal second) {
-        return first != null ? first : second;
     }
 }
