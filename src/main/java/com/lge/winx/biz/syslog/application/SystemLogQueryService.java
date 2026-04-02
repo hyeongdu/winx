@@ -27,7 +27,7 @@ public class SystemLogQueryService implements SystemLogQueryUseCase {
 
     @Override
     public Page<SystemLogListItemResponse> getSystemLogs(SystemLogListFilter filter, Pageable pageable, String lang) {
-        Page<SystemLog> page = systemLogQueryPort.findAll(filter, pageable);
+        Page<SystemLog> page = systemLogQueryPort.findAll(filter, pageable, lang);
         List<SystemLog> content = page.getContent();
         if (content.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, page.getTotalElements());

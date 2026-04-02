@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -29,14 +30,14 @@ public class SystemLogListQueryRepositoryImpl implements SystemLogListQueryRepos
             " and (:regDtmEnd is null or sl.regDtm <= :regDtmEnd) ";
 
     @Override
-    public Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable) {
+    public Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable, String lang) {
         if (filter == null || filter.getNodeBusinessId() == null) {
             return new PageImpl<>(List.of(), pageable, 0L);
         }
         String measureTrackingIdPattern = toLikePattern(filter.getMeasureTrackingId());
         String measureNamePattern = toLikePattern(filter.getMeasureName());
 
-        String orderBy = buildOrderBy(pageable);
+        String orderBy = buildOrderBy(pageable, lang);
         List<SystemLog> content = entityManager.createQuery(
                         "select sl" + BASE_FROM + BASE_WHERE + orderBy, SystemLog.class)
                 .setParameter("nodeBusinessId", filter.getNodeBusinessId())
@@ -99,13 +100,43 @@ public class SystemLogListQueryRepositoryImpl implements SystemLogListQueryRepos
         return "%" + value.trim() + "%";
     }
 
-    private String buildOrderBy(Pageable pageable) {
+    private String buildOrderBy(Pageable pageable, String lang) {
         if (pageable.getSort().isUnsorted()) {
             return " order by sl.regDtm desc ";
         }
         String orderBy = pageable.getSort().stream()
-                .map(order -> "sl." + order.getProperty() + " " + order.getDirection().name().toLowerCase())
+                .map(order -> toOrderExpression(order, lang))
+                .filter(expr -> expr != null && !expr.isBlank())
                 .collect(Collectors.joining(", "));
+        if (orderBy.isBlank()) {
+            return " order by sl.regDtm desc ";
+        }
         return " order by " + orderBy + " ";
+    }
+
+    private String toOrderExpression(Sort.Order order, String lang) {
+        String direction = order.getDirection().name().toLowerCase();
+        String property = order.getProperty();
+        if ("regDtm".equals(property)) {
+            return "sl.regDtm " + direction;
+        }
+        if ("measureTrackingId".equals(property) || "nodeMeasureTrackingId".equals(property)) {
+            return "nm.trackingId " + direction;
+        }
+        if ("measureName".equals(property) || "nodeMeasureName".equals(property)) {
+            return "nm.name " + direction;
+        }
+        if ("logDetail".equals(property)) {
+            return resolveLogDetailOrderExpression(lang) + " " + direction;
+        }
+        return null;
+    }
+
+    private String resolveLogDetailOrderExpression(String lang) {
+        boolean useEn = lang != null && lang.trim().toLowerCase().startsWith("en");
+        if (useEn) {
+            return "coalesce(nullif(sl.logDetailEn, ''), sl.logDetail)";
+        }
+        return "coalesce(nullif(sl.logDetail, ''), sl.logDetailEn)";
     }
 }

@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface SystemLogListQueryRepository {
 
-    Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable);
+    Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable, String lang);
 
     /** 페이징 없이 필터 조건에 맞는 전체 목록 조회 (엑셀 다운로드용). reg_dtm desc 정렬. */
     List<SystemLog> findAllForExport(SystemLogListFilter filter);

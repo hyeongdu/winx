@@ -12,7 +12,7 @@ import org.springframework.data.domain.Pageable;
  */
 public interface SystemLogQueryPort {
 
-    Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable);
+    Page<SystemLog> findAll(SystemLogListFilter filter, Pageable pageable, String lang);
 
     /** 페이징 없이 전체 목록 조회 (엑셀 다운로드용). */
     List<SystemLog> findAllForExport(SystemLogListFilter filter);
