@@ -48,8 +48,7 @@ public class TargetUploadQueryService implements TargetUploadQueryUseCase {
         return moduleTargetQueryPort.findTargetUploadList(
                         request.businessId(),
                         request.moduleId(),
-                        request.startYear(),
-                        request.endYear())
+                        request.year())
                 .stream()
                 .map(TargetUploadItemResponse::from)
                 .toList();

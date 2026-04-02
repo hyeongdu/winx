@@ -24,8 +24,7 @@ public class ModuleTargetQueryAdapter implements ModuleTargetQueryPort {
     public List<ModuleTargetRow> findTargetUploadList(
             Long businessId,
             Long moduleId,
-            Integer startYear,
-            Integer endYear) {
+            Integer year) {
         List<Tuple> rows = queryFactory
                 .select(
                         moduleTarget.id,
@@ -54,8 +53,7 @@ public class ModuleTargetQueryAdapter implements ModuleTargetQueryPort {
                         nodeModule.isActive.isTrue(),
                         nodeModule.isTmp.isFalse(),
                         eqModuleId(moduleId),
-                        goeStartYear(startYear),
-                        loeEndYear(endYear))
+                        eqYear(year))
                 .orderBy(nodeModule.name.asc(), moduleTarget.year.asc(), moduleTarget.id.asc())
                 .fetch();
 
@@ -126,11 +124,7 @@ public class ModuleTargetQueryAdapter implements ModuleTargetQueryPort {
         return moduleId == null ? null : moduleTarget.nodeModuleId.eq(moduleId);
     }
 
-    private BooleanExpression goeStartYear(Integer startYear) {
-        return startYear == null ? null : moduleTarget.year.goe(startYear);
-    }
-
-    private BooleanExpression loeEndYear(Integer endYear) {
-        return endYear == null ? null : moduleTarget.year.loe(endYear);
+    private BooleanExpression eqYear(Integer year) {
+        return year == null ? null : moduleTarget.year.eq(year);
     }
 }

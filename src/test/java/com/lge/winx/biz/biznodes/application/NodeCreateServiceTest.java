@@ -1,10 +1,8 @@
 package com.lge.winx.biz.biznodes.application;
 
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
@@ -12,6 +10,7 @@ import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryU
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.port.NodeCreatePort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -51,20 +50,17 @@ class NodeCreateServiceTest {
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
-    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-    @Mock
     private CandidateQueryUseCase candidateQueryUseCase;
     @Mock
     private NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     @Mock
     private InitiativeContextQueryUseCase initiativeContextQueryUseCase;
+    @Mock
+    private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
 
     @BeforeEach
     void setUp() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
-        given(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).willReturn(false);
-        given(userBusinessRoleQueryUseCase.findRoleCode(USER_ID, BUSINESS_ID))
-                .willReturn(Optional.of(Role.PMO.getCode()));
         given(candidateQueryUseCase.isEligibleForStaffing(anyLong(), eq(BUSINESS_ID), any(CandidateType.class)))
                 .willReturn(true);
     }
@@ -76,7 +72,7 @@ class NodeCreateServiceTest {
             // Given
             contextInfoUtil.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(USER_ID);
             NodeCreateCommand command = moduleCommand(NodeType.BUSINESS, BUSINESS_ID, "테스트모듈");
-            given(nodeCreatePort.existsModuleNameByBusinessId(BUSINESS_ID, command.getName())).willReturn(false);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, command.getName(), -1L)).willReturn(false);
             given(nodeCreatePort.saveModule(any())).willReturn(SAVED_ID);
 
             // When
@@ -97,12 +93,12 @@ class NodeCreateServiceTest {
             // Given
             contextInfoUtil.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(USER_ID);
             NodeCreateCommand command = moduleCommand(NodeType.BUSINESS, BUSINESS_ID, "테스트모듈");
-            given(nodeCreatePort.existsModuleNameByBusinessId(BUSINESS_ID, command.getName())).willReturn(true);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, command.getName(), -1L)).willReturn(true);
 
             // When Then
             assertThatThrownBy(() -> nodeCreateService.create(command))
                     .isInstanceOfSatisfying(CustomApiException.class,
-                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_CREATE_DUPLICATE_NAME));
+                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_DUPLICATE_NAME));
             verify(nodeCreatePort, never()).saveModule(any());
         }
     }
@@ -116,7 +112,7 @@ class NodeCreateServiceTest {
             Long folderId = 30L;
             NodeCreateCommand command = moduleCommand(NodeType.FOLDER, folderId, "테스트모듈");
             given(nodeCreatePort.findFolder(folderId)).willReturn(Optional.of(mockFolder(folderId, BUSINESS_ID)));
-            given(nodeCreatePort.existsModuleNameByFolderId(folderId, command.getName())).willReturn(false);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByFolderId(folderId, command.getName(), -1L)).willReturn(false);
             given(nodeCreatePort.saveModule(any())).willReturn(SAVED_ID);
 
             // When
@@ -124,7 +120,7 @@ class NodeCreateServiceTest {
 
             // Then
             assertThat(result.getId()).isEqualTo(SAVED_ID);
-            verify(nodeCreatePort).existsModuleNameByFolderId(folderId, command.getName());
+            verify(nodeNameDuplicateCheckPort).existsModuleNameByFolderId(folderId, command.getName(), -1L);
         }
     }
 

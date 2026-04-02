@@ -9,8 +9,7 @@ public interface ModuleTargetQueryPort {
     List<ModuleTargetRow> findTargetUploadList(
             Long businessId,
             Long moduleId,
-            Integer startYear,
-            Integer endYear);
+            Integer year);
 
     Optional<ModuleTargetRow> findTargetUploadDetail(
             Long businessId,

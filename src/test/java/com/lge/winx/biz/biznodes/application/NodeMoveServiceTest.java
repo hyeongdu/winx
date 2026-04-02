@@ -1,17 +1,14 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
-import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
-import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNameCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeMoveNodeQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureImpactQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureMoveHistorySaveUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -31,12 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,22 +48,17 @@ class NodeMoveServiceTest {
     @Mock
     private NodeMoveNodeQueryPort nodeMoveNodeQueryPort;
     @Mock
-    private NodeMoveNameCheckPort nodeMoveNameCheckPort;
-    @Mock
     private MeasureImpactQueryUseCase measureImpactQueryUseCase;
     @Mock
     private MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
-    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
 
     @BeforeEach
     void setUp() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
-        given(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).willReturn(false);
-        given(userBusinessRoleQueryUseCase.findRoleCode(USER_ID, BUSINESS_ID))
-                .willReturn(Optional.of(Role.PMO.getCode()));
     }
 
     @Test
@@ -81,7 +71,7 @@ class NodeMoveServiceTest {
             NodeBusiness business = mockBusiness(BUSINESS_ID);
             given(nodeMoveNodeQueryPort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
             given(nodeMoveNodeQueryPort.findBusinessById(BUSINESS_ID)).willReturn(Optional.of(business));
-            given(nodeMoveNameCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, module.getName(), NODE_ID))
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, module.getName(), NODE_ID))
                     .willReturn(false);
 
             // When Then
@@ -101,13 +91,13 @@ class NodeMoveServiceTest {
             NodeBusiness business = mockBusiness(BUSINESS_ID);
             given(nodeMoveNodeQueryPort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
             given(nodeMoveNodeQueryPort.findBusinessById(BUSINESS_ID)).willReturn(Optional.of(business));
-            given(nodeMoveNameCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, module.getName(), NODE_ID))
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, module.getName(), NODE_ID))
                     .willReturn(true);
 
             // When Then
             assertThatThrownBy(() -> nodeMoveService.move(moveCommand(NodeType.MODULE, NodeType.BUSINESS, BUSINESS_ID)))
                     .isInstanceOfSatisfying(CustomApiException.class,
-                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_MOVE_DUPLICATE_NAME));
+                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_DUPLICATE_NAME));
         }
     }
 
@@ -122,7 +112,7 @@ class NodeMoveServiceTest {
             NodeFolder folder = mockFolder(TARGET_ID, BUSINESS_ID);
             given(nodeMoveNodeQueryPort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
             given(nodeMoveNodeQueryPort.findFolderById(TARGET_ID)).willReturn(Optional.of(folder));
-            given(nodeMoveNameCheckPort.existsModuleNameByFolderId(TARGET_ID, module.getName(), NODE_ID))
+            given(nodeNameDuplicateCheckPort.existsModuleNameByFolderId(TARGET_ID, module.getName(), NODE_ID))
                     .willReturn(false);
 
             // When Then
@@ -151,17 +141,6 @@ class NodeMoveServiceTest {
         given(module.getIsActive()).willReturn(true);
         given(module.getIsTmp()).willReturn(false);
         return module;
-    }
-
-    private NodeWorkstream mockWorkstream(Long id, Long businessId, Long moduleId) {
-        NodeWorkstream workstream = mock(NodeWorkstream.class);
-        given(workstream.getId()).willReturn(id);
-        given(workstream.getNodeBusinessId()).willReturn(businessId);
-        given(workstream.getNodeModuleId()).willReturn(moduleId);
-        given(workstream.getName()).willReturn("테스트워크스트림");
-        given(workstream.getIsActive()).willReturn(true);
-        given(workstream.getIsTmp()).willReturn(false);
-        return workstream;
     }
 
     private NodeBusiness mockBusiness(Long id) {
