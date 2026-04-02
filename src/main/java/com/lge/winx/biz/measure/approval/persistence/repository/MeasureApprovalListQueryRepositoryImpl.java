@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -35,7 +36,7 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
     public Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter) {
         String orderBy = pageable.getSort().isSorted()
                 ? pageable.getSort().stream()
-                        .map(o -> "a." + o.getProperty() + " " + o.getDirection().name().toLowerCase())
+                        .map(this::toOrderByClause)
                         .reduce((a, b) -> a + ", " + b)
                         .orElse("a.requestDate desc")
                 : "a.requestDate desc";
@@ -71,6 +72,7 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
+                        "left join Department d on d.code = m.departmentCode " +
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
                         "where m.nodeBusinessId = :businessId " +
@@ -125,8 +127,37 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
             jpql.append(" and m.startYear <= :year and (m.endYear is null or m.endYear >= :year) ");
             params.put("year", filter.getYear());
         }
+        if (filter.getKeyword() != null && !filter.getKeyword().trim().isEmpty()) {
+            jpql.append(" and (");
+            jpql.append(" lower(m.name) like :keyword ");
+            jpql.append(" or lower(m.trackingId) like :keyword ");
+            jpql.append(" or lower(d.name) like :keyword ");
+            jpql.append(" or lower(d.nameEn) like :keyword ");
+            if (filter.getKeywordOwnerIds() != null && !filter.getKeywordOwnerIds().isEmpty()) {
+                jpql.append(" or m.measureOwnerId in :keywordOwnerIds ");
+                params.put("keywordOwnerIds", filter.getKeywordOwnerIds());
+            }
+            jpql.append(") ");
+            params.put("keyword", "%" + filter.getKeyword().trim().toLowerCase() + "%");
+        }
         jpql.append(" order by ").append(orderBy);
         return new JpqlAndParams(jpql.toString(), params);
+    }
+
+    private String toOrderByClause(Sort.Order order) {
+        String direction = order.getDirection().name().toLowerCase();
+        String property = order.getProperty();
+        String expression = switch (property) {
+            case "requestDate" -> "a.requestDate";
+            case "measureId", "measureTrackingId" -> "m.trackingId";
+            case "measureName" -> "m.name";
+            case "department" -> "m.departmentCode";
+            case "measureLevelCode" -> "a.measureLevelCode";
+            case "approvalTypeCode" ->
+                    "case a.approvalTypeCode when '00' then 3 when '01' then 2 when '02' then 1 else 0 end";
+            default -> throw new CustomApiException(BaseErrorCode.INVALID_ORDER_BY);
+        };
+        return expression + " " + direction;
     }
 
     /** 동일 조건의 전체 건수 조회. order by 구간을 제거한 JPQL로 count(distinct a) 실행 */
