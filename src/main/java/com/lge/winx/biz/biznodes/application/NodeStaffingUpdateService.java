@@ -176,7 +176,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
     private void validateEligibleStaffingUser(Long userId, Long businessId, CandidateType candidateType) {
         if (!candidateQueryUseCase.isEligibleForStaffing(userId, businessId, candidateType)) {
-            throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
+            throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
         }
     }
 

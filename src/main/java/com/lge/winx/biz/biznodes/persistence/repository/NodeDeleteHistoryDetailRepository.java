@@ -9,5 +9,4 @@ public interface NodeDeleteHistoryDetailRepository extends JpaRepository<NodeDel
 
     List<NodeDeleteHistoryDetail> findByNodeDeleteHistoryIdIn(List<Long> nodeDeleteHistoryIds);
 
-    long countByNodeDeleteHistoryId(Long nodeDeleteHistoryId);
 }
