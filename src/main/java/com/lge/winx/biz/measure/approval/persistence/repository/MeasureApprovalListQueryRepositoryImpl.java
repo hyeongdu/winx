@@ -23,8 +23,19 @@ import org.springframework.stereotype.Repository;
  * JPQL로 MeasureApproval + NodeMeasure + MeasureLevelApproval(레벨상향 시) 조인 후,
  * 필터 조건에 따라 페이징 조회.
  * <p>
- * restrictToMyMeasures 시 역할별 단계 가시성: 2번째 승인자(Leader)는 1번(Controller) 승인 전엔 목록·count에 안 뜨도록
- * 현재 차례 승인자(ap)를 left join 하여 controller=order 1만, leader=order 2만 조회.
+ * restrictToMyMeasures 시 역할별 단계 가시성: Controller/Leader는
+ * {@code measure_approver}에 요청(00) 상태 행이 있을 때만 해당 {@code approval_order} 구간으로 노출한다.
+ * 대기 행이 없을 때(승인 완료 등) {@code ap.id is null}로 통과시키면 동일 measure의 모든 이력이 뜨므로 사용하지 않는다.
+ * 헤더 승인취소(04)이고 본인이 취소 처리한 approver 행(03)이 있는 경우는 예외로 포함한다.
+ * </p>
+ * <p>
+ * {@code approvalStatusCodes}가 있으면 필터는 DB 헤더({@code a.approvalStatusCode})가 아니라
+ * {@link com.lge.winx.biz.measure.approval.persistence.adapter.MeasureApprovalListQueryAdapter}에서
+ * 목록 응답에 쓰는 표시용 상태( effectiveStatus + Controller/Leader 순차 승인 시 본인 단계 승인 표시 )와 동일한 기준으로 적용한다.
+ * </p>
+ * <p>
+ * {@code approverIds}가 있으면, 동일 Adapter에서 한 행에 대해 고르는 표시 승인자({@code displayApprover})의
+ * 사용자 ID({@code coalesce(actualApproverId, approverId)})만 필터에 일치시킨다.
  * </p>
  */
 @Repository
@@ -32,6 +43,78 @@ import org.springframework.stereotype.Repository;
 public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalListQueryRepository {
 
     private final EntityManager entityManager;
+
+    /**
+     * PMO/Admin 여부에 따라 measure_approver 단계를 반영한 "표시용 기준 상태" (Adapter의 effectiveStatus 와 동일).
+     */
+    private static final String EFFECTIVE_STATUS_FOR_DISPLAY_JPQL =
+            "CASE "
+                    + "WHEN :viewerIsPmoOrAdmin = false THEN a.approvalStatusCode "
+                    + "WHEN NOT EXISTS (SELECT 1 FROM MeasureApprover maE0 WHERE maE0.measureApprovalId = a.id) THEN a.approvalStatusCode "
+                    + "WHEN EXISTS (SELECT 1 FROM MeasureApprover maE1 WHERE maE1.measureApprovalId = a.id AND maE1.approvalApproverStatusCode = '00') THEN '00' "
+                    + "WHEN NOT EXISTS (SELECT 1 FROM MeasureApprover maE2 WHERE maE2.measureApprovalId = a.id AND maE2.approvalApproverStatusCode <> '01') "
+                    + "AND EXISTS (SELECT 1 FROM MeasureApprover maE3 WHERE maE3.measureApprovalId = a.id) THEN '01' "
+                    + "ELSE a.approvalStatusCode "
+                    + "END";
+
+    /**
+     * Adapter {@code toRawItem}: showingViewerApprovedRow 이면 '01', 아니면 effectiveStatus.
+     */
+    private static String displayApprovalStatusForListJpql() {
+        return "CASE WHEN ("
+                + ":viewerIsPmoOrAdmin = false AND :contextUserId IS NOT NULL AND ("
+                + EFFECTIVE_STATUS_FOR_DISPLAY_JPQL
+                + ") <> '01' AND EXISTS (SELECT 1 FROM MeasureApprover apv WHERE apv.measureApprovalId = a.id AND apv.approvalApproverStatusCode = '01' AND apv.actualApproverId = :contextUserId) AND "
+                + "(m.moduleControllerId = :contextUserId OR m.moduleLeaderId = :contextUserId)"
+                + ") THEN '01' ELSE ("
+                + EFFECTIVE_STATUS_FOR_DISPLAY_JPQL
+                + ") END";
+    }
+
+    /**
+     * Adapter {@code MeasureApprovalListQueryAdapter#toRawItemList} 의 displayApprover 선택과 동치인 행만
+     * {@code approverIds}에 매칭시키는 조건 (페이징 전에 적용).
+     */
+    private static String displayApproverMatchesApproverIdsConditionJpql() {
+        String effFullApproved =
+                "("
+                        + "(:viewerIsPmoOrAdmin = false AND a.approvalStatusCode = '01') "
+                        + "OR (:viewerIsPmoOrAdmin = true AND NOT EXISTS (SELECT 1 FROM MeasureApprover maE0a WHERE maE0a.measureApprovalId = a.id) AND a.approvalStatusCode = '01') "
+                        + "OR (:viewerIsPmoOrAdmin = true AND EXISTS (SELECT 1 FROM MeasureApprover maE1a WHERE maE1a.measureApprovalId = a.id) "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover maE2a WHERE maE2a.measureApprovalId = a.id AND maE2a.approvalApproverStatusCode = '00') "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover maE3a WHERE maE3a.measureApprovalId = a.id AND maE3a.approvalApproverStatusCode <> '01'))"
+                        + ")";
+        String viewerApprovedExists =
+                "EXISTS (SELECT 1 FROM MeasureApprover mv0 WHERE mv0.measureApprovalId = a.id AND mv0.approvalApproverStatusCode = '01' AND mv0.actualApproverId = :contextUserId)";
+        String maxViewerApprovedInList =
+                "EXISTS (SELECT 1 FROM MeasureApprover mav WHERE mav.measureApprovalId = a.id AND mav.approvalApproverStatusCode = '01' AND mav.actualApproverId = :contextUserId "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover mav2 WHERE mav2.measureApprovalId = a.id AND mav2.approvalApproverStatusCode = '01' AND mav2.actualApproverId = :contextUserId AND mav2.approvalOrder > mav.approvalOrder) "
+                        + "AND coalesce(mav.actualApproverId, mav.approverId) IN :approverIds)";
+        String lastApprovedInList =
+                "EXISTS (SELECT 1 FROM MeasureApprover mal WHERE mal.measureApprovalId = a.id AND mal.approvalApproverStatusCode = '01' "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover mal2 WHERE mal2.measureApprovalId = a.id AND mal2.approvalApproverStatusCode = '01' AND mal2.approvalOrder > mal.approvalOrder) "
+                        + "AND coalesce(mal.actualApproverId, mal.approverId) IN :approverIds)";
+        String currentRequestMaxInList =
+                "EXISTS (SELECT 1 FROM MeasureApprover mac WHERE mac.measureApprovalId = a.id AND mac.approvalApproverStatusCode = '00' "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover mac2 WHERE mac2.measureApprovalId = a.id AND mac2.approvalApproverStatusCode = '00' AND mac2.approvalOrder > mac.approvalOrder) "
+                        + "AND coalesce(mac.actualApproverId, mac.approverId) IN :approverIds)";
+        String useCurrentWaiterPath =
+                "(:viewerIsPmoOrAdmin = true OR NOT (m.moduleControllerId = :contextUserId OR m.moduleLeaderId = :contextUserId))";
+        String controllerOrLeaderOnMeasure =
+                "(m.moduleControllerId = :contextUserId OR m.moduleLeaderId = :contextUserId)";
+        String cancelledFallbackInList =
+                "(a.approvalStatusCode = '04' AND NOT EXISTS (SELECT 1 FROM MeasureApprover mr0 WHERE mr0.measureApprovalId = a.id AND mr0.approvalApproverStatusCode = '00') "
+                        + "AND EXISTS (SELECT 1 FROM MeasureApprover mcx WHERE mcx.measureApprovalId = a.id AND mcx.approvalApproverStatusCode = '03' "
+                        + "AND NOT EXISTS (SELECT 1 FROM MeasureApprover mcx2 WHERE mcx2.measureApprovalId = a.id AND mcx2.approvalApproverStatusCode = '03' AND mcx2.approvalOrder > mcx.approvalOrder) "
+                        + "AND coalesce(mcx.actualApproverId, mcx.approverId) IN :approverIds))";
+
+        return "("
+                + "(" + effFullApproved + " AND ((" + viewerApprovedExists + " AND " + maxViewerApprovedInList + ") OR (NOT " + viewerApprovedExists + " AND " + lastApprovedInList + "))) "
+                + "OR (NOT " + effFullApproved + " AND " + useCurrentWaiterPath + " AND " + currentRequestMaxInList + ") "
+                + "OR (NOT " + effFullApproved + " AND :viewerIsPmoOrAdmin = false AND " + controllerOrLeaderOnMeasure + " AND ((" + viewerApprovedExists + " AND " + maxViewerApprovedInList + ") OR (NOT " + viewerApprovedExists + " AND " + currentRequestMaxInList + "))) "
+                + "OR " + cancelledFallbackInList
+                + ")";
+    }
 
     @Override
     public Page<MeasureApproval> findAll(Pageable pageable, ApprovalListQueryFilter filter) {
@@ -74,7 +157,6 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
-                        "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
                         "where m.nodeBusinessId = :businessId " +
                         "and a.approvalStatusCode <> :requestCancelledStatus ");
         if (filter.getContextUserId() != null) {
@@ -91,8 +173,14 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
             jpql.append(" and ( " +
                     " (m.boardCoachId = :contextUserId) " +
                     " or (m.measureOwnerId = :contextUserId and (m.moduleControllerId is null or m.moduleControllerId <> :contextUserId) and (m.moduleLeaderId is null or m.moduleLeaderId <> :contextUserId)) " +
-                    " or (m.moduleControllerId = :contextUserId and (ap.id is null or ap.approvalOrder in (1, 2, 3))) " +
-                    " or (m.moduleLeaderId = :contextUserId and (ap.id is null or ap.approvalOrder in (2, 3))) " +
+                    " or (m.moduleControllerId = :contextUserId and ( " +
+                    "exists (select 1 from MeasureApprover apc where apc.measureApprovalId = a.id and apc.approvalApproverStatusCode = '00' and apc.approvalOrder in (1, 2, 3)) " +
+                    "or (a.approvalStatusCode = :approvalCancelledStatus and exists (select 1 from MeasureApprover apcx where apcx.measureApprovalId = a.id and apcx.approvalApproverStatusCode = :approverApprovalCancelledStatus and (apcx.actualApproverId = :contextUserId or apcx.approverId = :contextUserId))) " +
+                    ")) " +
+                    " or (m.moduleLeaderId = :contextUserId and ( " +
+                    "exists (select 1 from MeasureApprover apl where apl.measureApprovalId = a.id and apl.approvalApproverStatusCode = '00' and apl.approvalOrder in (2, 3)) " +
+                    "or (a.approvalStatusCode = :approvalCancelledStatus and exists (select 1 from MeasureApprover aplx where aplx.measureApprovalId = a.id and aplx.approvalApproverStatusCode = :approverApprovalCancelledStatus and (aplx.actualApproverId = :contextUserId or aplx.approverId = :contextUserId))) " +
+                    ")) " +
                     ") ");
             params.put("contextUserId", filter.getContextUserId());
         }
@@ -105,10 +193,9 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
             params.put("measureOwnerIds", filter.getMeasureOwnerIds());
         }
         if (filter.getApproverIds() != null && !filter.getApproverIds().isEmpty()) {
-            jpql.append(" and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id and ( " +
-                    " (ap.approvalApproverStatusCode = '00' and ap.approverId in :approverIds) " +
-                    " or (ap.approvalApproverStatusCode = '01' and ap.actualApproverId in :approverIds) " +
-                    " )) ");
+            params.put("viewerIsPmoOrAdmin", filter.isViewerIsPmoOrAdmin());
+            params.put("contextUserId", filter.getContextUserId());
+            jpql.append(" and ").append(displayApproverMatchesApproverIdsConditionJpql()).append(" ");
             params.put("approverIds", filter.getApproverIds());
         }
         List<String> typeCodes = filter.getApprovalTypeCodes() != null
@@ -122,7 +209,9 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                 ? filter.getApprovalStatusCodes().stream().map(String::trim).filter(s -> !s.isBlank()).toList()
                 : List.of();
         if (!statusCodes.isEmpty()) {
-            jpql.append(" and a.approvalStatusCode in :approvalStatusCodes ");
+            params.put("viewerIsPmoOrAdmin", filter.isViewerIsPmoOrAdmin());
+            params.put("contextUserId", filter.getContextUserId());
+            jpql.append(" and (").append(displayApprovalStatusForListJpql()).append(") in :approvalStatusCodes ");
             params.put("approvalStatusCodes", statusCodes);
         }
         if (filter.getMeasureLevelCodes() != null && !filter.getMeasureLevelCodes().isEmpty()) {
