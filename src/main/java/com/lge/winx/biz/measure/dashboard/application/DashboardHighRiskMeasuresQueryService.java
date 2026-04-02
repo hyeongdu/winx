@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskIdleResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskOverdueResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
@@ -13,6 +15,9 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +33,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
     private static final int DEFAULT_SIZE = 7;
 
     private final DashboardHighRiskMeasuresQueryPort dashboardHighRiskMeasuresQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
     private final DashboardShortfallCalculator dashboardShortfallCalculator;
 
@@ -38,11 +44,15 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
 
         List<DashboardHighRiskMeasuresQueryPort.IdleRow> rows =
                 dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(businessId, ctx.year(), ctx.size());
+        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+                rows.stream()
+                        .map(DashboardHighRiskMeasuresQueryPort.IdleRow::getOwnerId)
+                        .toList());
 
         HighRiskIdleResponse response = new HighRiskIdleResponse();
         response.setAsOf(ctx.now().toOffsetDateTime());
         response.setScope(scope(businessId, ctx.year(), ctx.size()));
-        response.setItems(rows.stream().map(this::toIdleItem).toList());
+        response.setItems(rows.stream().map(row -> toIdleItem(row, ownerNameMap)).toList());
         return response;
     }
 
@@ -63,6 +73,10 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
                 dashboardCurrencyConverter.newContext(businessId, ctx.year(), requestedCurrency);
         List<ShortfallResult> results =
                 dashboardShortfallCalculator.calculateTopShortfalls(planRows, potentialRows, fx, ctx.size());
+        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+                results.stream()
+                        .map(ShortfallResult::ownerId)
+                        .toList());
 
         // 3) 응답 조립
         HighRiskShortfallResponse response = new HighRiskShortfallResponse();
@@ -73,7 +87,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         scope.setCurrency(requestedCurrency.getCode());
         scope.setSize(ctx.size());
         response.setScope(scope);
-        response.setItems(results.stream().map(this::toShortfallItem).toList());
+        response.setItems(results.stream().map(result -> toShortfallItem(result, ownerNameMap)).toList());
         return response;
     }
 
@@ -84,11 +98,15 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
 
         List<DashboardHighRiskMeasuresQueryPort.OverdueRow> rows =
                 dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(businessId, ctx.year(), ctx.size());
+        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+                rows.stream()
+                        .map(DashboardHighRiskMeasuresQueryPort.OverdueRow::getOwnerId)
+                        .toList());
 
         HighRiskOverdueResponse response = new HighRiskOverdueResponse();
         response.setAsOf(ctx.now().toOffsetDateTime());
         response.setScope(scopeOverdue(businessId, ctx.year(), ctx.size()));
-        response.setItems(rows.stream().map(this::toOverdueItem).toList());
+        response.setItems(rows.stream().map(row -> toOverdueItem(row, ownerNameMap)).toList());
         return response;
     }
 
@@ -108,7 +126,9 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         return scope;
     }
 
-    private HighRiskIdleResponse.Item toIdleItem(DashboardHighRiskMeasuresQueryPort.IdleRow row) {
+    private HighRiskIdleResponse.Item toIdleItem(
+            DashboardHighRiskMeasuresQueryPort.IdleRow row,
+            Map<Long, String> ownerNameMap) {
         HighRiskIdleResponse.Item item = new HighRiskIdleResponse.Item();
         item.setNodeMeasureId(row.getNodeMeasureId());
         item.setTrackingId(row.getTrackingId());
@@ -116,37 +136,49 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setMeasureName(row.getMeasureName());
         item.setMeasureLevelCode(row.getMeasureLevelCode());
         item.setOwnerId(row.getOwnerId());
-        item.setOwnerName(row.getOwnerName());
+        item.setOwnerName(row.getOwnerId() != null ? ownerNameMap.get(row.getOwnerId()) : null);
         item.setLastUpdate(toOffsetDateTime(row.getLastUpdate()));
         return item;
     }
 
-    private HighRiskShortfallResponse.Item toShortfallItem(ShortfallResult result) {
+    private HighRiskShortfallResponse.Item toShortfallItem(
+            ShortfallResult result,
+            Map<Long, String> ownerNameMap) {
         HighRiskShortfallResponse.Item item = new HighRiskShortfallResponse.Item();
         item.setNodeMeasureId(result.nodeMeasureId());
         item.setTrackingId(result.trackingId());
         item.setModuleName(result.moduleName());
         item.setMeasureName(result.measureName());
         item.setOwnerId(result.ownerId());
-        item.setOwnerName(result.ownerName());
+        item.setOwnerName(result.ownerId() != null ? ownerNameMap.get(result.ownerId()) : null);
         item.setAnnualPlan(result.annualPlan());
         item.setAnnualPotential(result.annualPotential());
         item.setAnnualDiff(result.annualDiff());
         return item;
     }
 
-    private HighRiskOverdueResponse.Item toOverdueItem(DashboardHighRiskMeasuresQueryPort.OverdueRow row) {
+    private HighRiskOverdueResponse.Item toOverdueItem(
+            DashboardHighRiskMeasuresQueryPort.OverdueRow row,
+            Map<Long, String> ownerNameMap) {
         HighRiskOverdueResponse.Item item = new HighRiskOverdueResponse.Item();
         item.setNodeMeasureId(row.getNodeMeasureId());
         item.setTrackingId(row.getTrackingId());
         item.setModuleName(row.getModuleName());
         item.setMeasureName(row.getMeasureName());
         item.setOwnerId(row.getOwnerId());
-        item.setOwnerName(row.getOwnerName());
+        item.setOwnerName(row.getOwnerId() != null ? ownerNameMap.get(row.getOwnerId()) : null);
         item.setPlanEndDate(row.getPlanEndDate());
         item.setEndDate(row.getEndDate());
         item.setDiffEndDay(row.getDiffEndDay());
         return item;
+    }
+
+    private Map<Long, String> fetchOwnerNameMap(List<Long> ownerIds) {
+        return userExistenceUseCase.findAllById(ownerIds.stream()
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList()).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
     }
 
     /**

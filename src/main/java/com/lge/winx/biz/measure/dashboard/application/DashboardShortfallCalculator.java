@@ -31,7 +31,7 @@ public class DashboardShortfallCalculator {
                             meta.moduleName(),
                             meta.measureName(),
                             meta.ownerId(),
-                            meta.ownerName(),
+                            null,
                             annualPlan,
                             annualPotential);
                 })
@@ -88,16 +88,14 @@ public class DashboardShortfallCalculator {
             String trackingId,
             String moduleName,
             String measureName,
-            Long ownerId,
-            String ownerName) {
+            Long ownerId) {
         private static Metadata from(DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow row) {
             return new Metadata(
                     row.getNodeMeasureId(),
                     row.getTrackingId(),
                     row.getModuleName(),
                     row.getMeasureName(),
-                    row.getOwnerId(),
-                    row.getOwnerName());
+                    row.getOwnerId());
         }
     }
 }

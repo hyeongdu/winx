@@ -22,7 +22,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         private final String measureName;
         private final String measureLevelCode;
         private final Long ownerId;
-        private final String ownerName;
         private final LocalDateTime lastUpdate;
 
         public IdleRow(
@@ -32,7 +31,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
                 String measureName,
                 String measureLevelCode,
                 Long ownerId,
-                String ownerName,
                 LocalDateTime lastUpdate) {
             this.nodeMeasureId = nodeMeasureId;
             this.trackingId = trackingId;
@@ -40,7 +38,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
             this.measureName = measureName;
             this.measureLevelCode = measureLevelCode;
             this.ownerId = ownerId;
-            this.ownerName = ownerName;
             this.lastUpdate = lastUpdate;
         }
 
@@ -50,7 +47,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         public String getMeasureName() { return measureName; }
         public String getMeasureLevelCode() { return measureLevelCode; }
         public Long getOwnerId() { return ownerId; }
-        public String getOwnerName() { return ownerName; }
         public LocalDateTime getLastUpdate() { return lastUpdate; }
     }
 
@@ -60,7 +56,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         private final String moduleName;
         private final String measureName;
         private final Long ownerId;
-        private final String ownerName;
         private final String currencyCode;
         private final BigDecimal amountJan;
         private final BigDecimal amountFeb;
@@ -81,7 +76,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
                 String moduleName,
                 String measureName,
                 Long ownerId,
-                String ownerName,
                 String currencyCode,
                 BigDecimal amountJan,
                 BigDecimal amountFeb,
@@ -100,7 +94,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
             this.moduleName = moduleName;
             this.measureName = measureName;
             this.ownerId = ownerId;
-            this.ownerName = ownerName;
             this.currencyCode = currencyCode;
             this.amountJan = amountJan;
             this.amountFeb = amountFeb;
@@ -121,7 +114,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         public String getModuleName() { return moduleName; }
         public String getMeasureName() { return measureName; }
         public Long getOwnerId() { return ownerId; }
-        public String getOwnerName() { return ownerName; }
         public String getCurrencyCode() { return currencyCode; }
         public BigDecimal getAmountJan() { return amountJan; }
         public BigDecimal getAmountFeb() { return amountFeb; }
@@ -159,7 +151,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         private final String moduleName;
         private final String measureName;
         private final Long ownerId;
-        private final String ownerName;
         private final LocalDate planEndDate;
         private final LocalDate endDate;
         private final Integer diffEndDay;
@@ -170,7 +161,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
                 String moduleName,
                 String measureName,
                 Long ownerId,
-                String ownerName,
                 LocalDate planEndDate,
                 LocalDate endDate,
                 Integer diffEndDay) {
@@ -179,7 +169,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
             this.moduleName = moduleName;
             this.measureName = measureName;
             this.ownerId = ownerId;
-            this.ownerName = ownerName;
             this.planEndDate = planEndDate;
             this.endDate = endDate;
             this.diffEndDay = diffEndDay;
@@ -190,7 +179,6 @@ public interface DashboardHighRiskMeasuresQueryPort {
         public String getModuleName() { return moduleName; }
         public String getMeasureName() { return measureName; }
         public Long getOwnerId() { return ownerId; }
-        public String getOwnerName() { return ownerName; }
         public LocalDate getPlanEndDate() { return planEndDate; }
         public LocalDate getEndDate() { return endDate; }
         public Integer getDiffEndDay() { return diffEndDay; }
