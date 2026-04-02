@@ -38,7 +38,7 @@ public class TargetUploadController {
 
     @Operation(
             summary = "Target Upload 목록 조회",
-            description = "module/startYear/endYear 조건으로 module_target 목록을 조회합니다. 페이징은 적용하지 않습니다.")
+            description = "module/year 조건으로 module_target 목록을 조회합니다. 페이징은 적용하지 않습니다.")
     @GetMapping
     public BaseResDto<List<TargetUploadItemResponse>> getTargetUploadList(
             @ParameterObject @Valid TargetUploadSearchRequest request) {

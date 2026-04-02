@@ -1,13 +1,12 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeUpdatePort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureNameUpdateUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -44,15 +43,12 @@ class NodeUpdateServiceTest {
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
-    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     @Mock
     private MeasureNameUpdateUseCase measureNameUpdateUseCase;
 
     private void stubAuthorizedUser() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
-        given(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).willReturn(false);
-        given(userBusinessRoleQueryUseCase.findRoleCode(USER_ID, BUSINESS_ID))
-                .willReturn(Optional.of(Role.PMO.getCode()));
     }
 
     @Test
@@ -64,14 +60,14 @@ class NodeUpdateServiceTest {
             contextInfoUtil.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(USER_ID);
             NodeModule module = mockModule(BUSINESS_ID, null);
             given(nodeUpdatePort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
-            given(nodeUpdatePort.existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID)).willReturn(false);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID)).willReturn(false);
 
             // When
             NodeUpdateResult result = nodeUpdateService.update(updateCommand("새이름"));
 
             // Then
             assertThat(result.getName()).isEqualTo("새이름");
-            verify(nodeUpdatePort).existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID);
+            verify(nodeNameDuplicateCheckPort).existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID);
         }
     }
 
@@ -84,12 +80,12 @@ class NodeUpdateServiceTest {
             contextInfoUtil.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(USER_ID);
             NodeModule module = mockModule(BUSINESS_ID, null);
             given(nodeUpdatePort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
-            given(nodeUpdatePort.existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID)).willReturn(true);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, "새이름", NODE_ID)).willReturn(true);
 
             // When Then
             assertThatThrownBy(() -> nodeUpdateService.update(updateCommand("새이름")))
                     .isInstanceOfSatisfying(CustomApiException.class,
-                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_DUPLICATE_NAME));
+                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_DUPLICATE_NAME));
         }
     }
 
@@ -114,7 +110,7 @@ class NodeUpdateServiceTest {
             contextInfoUtil.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(USER_ID);
             NodeModule module = mockModule(BUSINESS_ID, null);
             given(nodeUpdatePort.findModuleById(NODE_ID)).willReturn(Optional.of(module));
-            given(nodeUpdatePort.existsModuleNameByBusinessId(BUSINESS_ID, "기존이름", NODE_ID)).willReturn(false);
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, "기존이름", NODE_ID)).willReturn(false);
 
             // When
             NodeUpdateResult result = nodeUpdateService.update(updateCommand("기존이름"));

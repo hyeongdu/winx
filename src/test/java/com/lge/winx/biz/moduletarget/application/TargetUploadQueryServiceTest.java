@@ -39,8 +39,8 @@ class TargetUploadQueryServiceTest {
     @DisplayName("Target Upload 목록 조회 시 검색 조건에 맞는 목록을 응답한다")
     void getTargetUploadList_returnsItemsBySearchCondition() {
         // Given
-        TargetUploadSearchRequest request = new TargetUploadSearchRequest(1L, 12L, 2025, 2026);
-        when(moduleTargetQueryPort.findTargetUploadList(1L, 12L, 2025, 2026))
+        TargetUploadSearchRequest request = new TargetUploadSearchRequest(1L, 12L, 2026);
+        when(moduleTargetQueryPort.findTargetUploadList(1L, 12L, 2026))
                 .thenReturn(List.of(createRow(101L, 12L, "Module A", 2026)));
 
         // When
@@ -50,15 +50,15 @@ class TargetUploadQueryServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getModuleTargetId()).isEqualTo(101L);
         assertThat(result.get(0).getModuleName()).isEqualTo("Module A");
-        verify(moduleTargetQueryPort).findTargetUploadList(1L, 12L, 2025, 2026);
+        verify(moduleTargetQueryPort).findTargetUploadList(1L, 12L, 2026);
     }
 
     @Test
     @DisplayName("Target Upload 엑셀 조회 시 목록을 응답하고 다운로드 로그를 남긴다")
     void getTargetUploadExcel_returnsItemsAndWritesExcelDownloadLog() {
         // Given
-        TargetUploadSearchRequest request = new TargetUploadSearchRequest(1L, null, 2026, 2026);
-        when(moduleTargetQueryPort.findTargetUploadList(1L, null, 2026, 2026))
+        TargetUploadSearchRequest request = new TargetUploadSearchRequest(1L, null, 2026);
+        when(moduleTargetQueryPort.findTargetUploadList(1L, null, 2026))
                 .thenReturn(List.of(createRow(102L, 13L, "Module B", 2026)));
 
         // When
@@ -67,7 +67,7 @@ class TargetUploadQueryServiceTest {
         // Then
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getModuleTargetId()).isEqualTo(102L);
-        verify(moduleTargetQueryPort).findTargetUploadList(1L, null, 2026, 2026);
+        verify(moduleTargetQueryPort).findTargetUploadList(1L, null, 2026);
         verify(targetUploadSystemLogUseCase).save(1L, SystemLogActionTypeCode.EXCEL_DOWNLOAD);
     }
 

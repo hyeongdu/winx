@@ -1,8 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.domain.NodeDeleteTableCode;
@@ -13,6 +11,7 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteHistoryPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureRestoreUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
@@ -60,14 +59,11 @@ class NodeRestoreServiceTest {
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
-    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
+    private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
 
     @BeforeEach
     void setUp() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
-        given(userBusinessRoleQueryUseCase.isSystemAdmin(USER_ID)).willReturn(false);
-        given(userBusinessRoleQueryUseCase.findRoleCode(USER_ID, BUSINESS_ID))
-                .willReturn(Optional.of(Role.PMO.getCode()));
     }
 
     @Test
@@ -92,7 +88,7 @@ class NodeRestoreServiceTest {
             given(nodeDeleteHistoryPort.findHistoryById(HISTORY_ID)).willReturn(Optional.of(history));
             given(nodeDeleteHistoryPort.findDetailsByHistoryId(HISTORY_ID)).willReturn(List.of(detail));
             given(nodeDeleteQueryPort.findModuleById(moduleId)).willReturn(Optional.of(module));
-            given(nodeDeleteQueryPort.existsActiveModuleNameByBusinessId(BUSINESS_ID, "테스트모듈", moduleId))
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, "테스트모듈", moduleId))
                     .willReturn(false);
 
             // When Then
@@ -122,13 +118,13 @@ class NodeRestoreServiceTest {
             given(nodeDeleteHistoryPort.findHistoryById(HISTORY_ID)).willReturn(Optional.of(history));
             given(nodeDeleteHistoryPort.findDetailsByHistoryId(HISTORY_ID)).willReturn(List.of(detail));
             given(nodeDeleteQueryPort.findModuleById(moduleId)).willReturn(Optional.of(module));
-            given(nodeDeleteQueryPort.existsActiveModuleNameByBusinessId(BUSINESS_ID, "테스트모듈", moduleId))
+            given(nodeNameDuplicateCheckPort.existsModuleNameByBusinessId(BUSINESS_ID, "테스트모듈", moduleId))
                     .willReturn(true);
 
             // When Then
             assertThatThrownBy(() -> nodeRestoreService.restore(restoreCommand(HISTORY_ID)))
                     .isInstanceOfSatisfying(CustomApiException.class,
-                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_RESTORE_DUPLICATE_NAME));
+                            exception -> assertThat(exception.getErrorCode()).isEqualTo(BaseErrorCode.NODE_DUPLICATE_NAME));
         }
     }
 
@@ -171,7 +167,7 @@ class NodeRestoreServiceTest {
             given(nodeDeleteHistoryPort.findDetailsByHistoryId(HISTORY_ID)).willReturn(List.of(detail));
             given(nodeMeasureQueryPort.findById(measureId)).willReturn(Optional.of(measure));
             given(nodeDeleteQueryPort.findInitiativeById(initiativeId)).willReturn(Optional.of(initiative));
-            given(nodeDeleteQueryPort.existsActiveInitiativeNameByWorkstreamId(workstreamId, "테스트이니셔티브", initiativeId))
+            given(nodeNameDuplicateCheckPort.existsInitiativeNameByWorkstreamId(workstreamId, "테스트이니셔티브", initiativeId))
                     .willReturn(false);
             given(nodeDeleteQueryPort.findWorkstreamById(workstreamId)).willReturn(Optional.of(workstream));
             given(nodeDeleteQueryPort.findModuleById(moduleId)).willReturn(Optional.of(module));
