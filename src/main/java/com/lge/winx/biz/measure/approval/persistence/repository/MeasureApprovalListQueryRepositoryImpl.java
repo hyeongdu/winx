@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.persistence.repository;
 
 import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
+import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -75,8 +76,17 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "left join MeasureApprover ap on ap.measureApprovalId = a.id and ap.approvalApproverStatusCode = '00' " +
                         "where m.nodeBusinessId = :businessId " +
-                        "and a.approvalStatusCode <> :requestCancelledStatus " +
-                        "and a.approvalStatusCode <> :approvalCancelledStatus ");
+                        "and a.approvalStatusCode <> :requestCancelledStatus ");
+        if (filter.getContextUserId() != null) {
+            params.put("approverApprovalCancelledStatus", ComApprovalApproverStatusCode.APPROVAL_CANCELLED.getCode());
+            params.put("cancelledByViewerId", filter.getContextUserId());
+            jpql.append("and ( a.approvalStatusCode <> :approvalCancelledStatus " +
+                    "or exists (select 1 from MeasureApprover acan where acan.measureApprovalId = a.id " +
+                    "and acan.approvalApproverStatusCode = :approverApprovalCancelledStatus " +
+                    "and acan.actualApproverId = :cancelledByViewerId) ) ");
+        } else {
+            jpql.append("and a.approvalStatusCode <> :approvalCancelledStatus ");
+        }
         if (filter.isRestrictToMyMeasures() && filter.getContextUserId() != null) {
             jpql.append(" and ( " +
                     " (m.boardCoachId = :contextUserId) " +

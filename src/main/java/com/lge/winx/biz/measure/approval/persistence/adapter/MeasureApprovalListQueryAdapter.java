@@ -166,6 +166,14 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                                     : currentApproverByApprovalId.get(a.getId());
                         }
                     }
+                    // 헤더 승인취소(04)일 때 REQUEST 행이 없어 displayApprover가 비는 경우 → 승인취소 처리된 approver 행(03)으로 표시
+                    if (displayApprover == null && ComApprovalStatusCode.APPROVAL_CANCELLED.getCode().equals(a.getApprovalStatusCode())) {
+                        displayApprover = approversForThis.stream()
+                                .filter(ap -> ComApprovalApproverStatusCode.APPROVAL_CANCELLED.getCode()
+                                        .equals(ap.getApprovalApproverStatusCode()))
+                                .reduce(MeasureApprovalListQueryAdapter::compareApprovalOrderMax)
+                                .orElse(null);
+                    }
                     return toRawItem(a, measureMap.get(a.getNodeMeasureId()), levelByApprovalId.get(a.getId()), displayApprover,
                             contextUserId, effectiveStatus, viewerIsPmoOrAdmin);
                 })
