@@ -23,6 +23,8 @@ public class NodeMeasureCreateCommand {
     private Long moduleLeaderId;
     private Long moduleControllerId;
     private Long boardCoachId;
+    private String departmentCode;
+    private String legalEntityCode;
 
     public static NodeMeasureCreateCommand of(CreateNodeMeasureRequest request,
                                               String trackingId,

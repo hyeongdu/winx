@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.biz.alarm.application.dto.MeasureCreatedStatusChangeAlarmNotifyCommand;
 import com.lge.winx.biz.alarm.application.port.MeasureCreatedStatusChangeAlarmNotifyUseCase;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
@@ -46,6 +47,7 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
     private final InitiativeOwnerContextQueryUseCase initiativeOwnerContextQueryUseCase;
     private final NodePathQueryPort nodePathQueryPort;
     private final MeasureCreatedStatusChangeAlarmNotifyUseCase measureCreatedStatusChangeAlarmNotifyUseCase;
+    private final UserExistenceUseCase userExistenceUseCase;
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
@@ -77,6 +79,12 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_LEVEL_CODE.getCode(),
                 INIT_MEASURE_STATUS_CODE.getCode()
         );
+
+        // 생성자의 User 정보에서 departmentCode, legalEntityCode를 조회해 command에 반영
+        var creator = userExistenceUseCase.findById(ContextInfoUtil.getContextMemberNoToLong())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
+        command.setDepartmentCode(creator.getDepartmentCode());
+        command.setLegalEntityCode(creator.getLegalEntityCode());
 
         Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
 

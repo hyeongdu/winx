@@ -22,6 +22,8 @@ public class NodeMeasureMapper {
         nodeMeasure.setModuleLeaderId(command.getModuleLeaderId());
         nodeMeasure.setModuleControllerId(command.getModuleControllerId());
         nodeMeasure.setBoardCoachId(command.getBoardCoachId());
+        nodeMeasure.setDepartmentCode(command.getDepartmentCode());
+        nodeMeasure.setMeasureLegalEntityCode(command.getLegalEntityCode());
         nodeMeasure.setMeasureStatusCode(command.getMeasureStatusCode());
         nodeMeasure.setIsActive(Boolean.TRUE);
         nodeMeasure.setRegId(regId);
