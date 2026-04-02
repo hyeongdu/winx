@@ -145,8 +145,8 @@ class NodeMeasureCommandServiceUnitTest {
                 .thenReturn(new InitiativeOwnerContextDto());
         when(trackingIdGenerator.generate()).thenReturn("M00001");
 
-        // 유저 조회 실패 시뮬레이션
-        when(userExistenceUseCase.findById(1L)).thenReturn(Optional.empty());
+        // 유저 조회 실패 시뮬레이션 (measureOwnerId = 2L)
+        when(userExistenceUseCase.findById(2L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> nodeMeasureCommandService.create(request))
@@ -175,10 +175,10 @@ class NodeMeasureCommandServiceUnitTest {
         when(trackingIdGenerator.generate()).thenReturn("M00002");
 
         User creator = new User();
-        creator.setId(1L);
+        creator.setId(2L);
         creator.setDepartmentCode("DEPT01");
         creator.setLegalEntityCode("LE01");
-        when(userExistenceUseCase.findById(1L)).thenReturn(Optional.of(creator));
+        when(userExistenceUseCase.findById(2L)).thenReturn(Optional.of(creator));
         when(nodeMeasureCommandPort.save(any(), anyString())).thenReturn(100L);
         when(nodePathQueryPort.findMeasurePath(anyLong())).thenReturn(Optional.empty());
 
@@ -222,8 +222,8 @@ class NodeMeasureCommandServiceUnitTest {
         when(trackingIdGenerator.generate()).thenReturn("M00003");
 
         User creator = new User();
-        creator.setId(1L);
-        when(userExistenceUseCase.findById(1L)).thenReturn(Optional.of(creator));
+        creator.setId(2L);
+        when(userExistenceUseCase.findById(2L)).thenReturn(Optional.of(creator));
         when(nodeMeasureCommandPort.save(any(), anyString())).thenReturn(200L);
 
         // TMP context로 보정된 initiativeId(14L)로 log용 조회

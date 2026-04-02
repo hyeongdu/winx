@@ -80,11 +80,11 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_STATUS_CODE.getCode()
         );
 
-        // 생성자의 User 정보에서 departmentCode, legalEntityCode를 조회해 command에 반영
-        var creator = userExistenceUseCase.findById(ContextInfoUtil.getContextMemberNoToLong())
+        // measureOwner의 User 정보에서 departmentCode, legalEntityCode를 조회해 command에 반영
+        var measureOwner = userExistenceUseCase.findById(request.getMeasureOwnerId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
-        command.setDepartmentCode(creator.getDepartmentCode());
-        command.setLegalEntityCode(creator.getLegalEntityCode());
+        command.setDepartmentCode(measureOwner.getDepartmentCode());
+        command.setLegalEntityCode(measureOwner.getLegalEntityCode());
 
         Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
 
