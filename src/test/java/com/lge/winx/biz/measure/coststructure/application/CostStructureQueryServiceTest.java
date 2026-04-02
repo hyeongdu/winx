@@ -186,7 +186,6 @@ class CostStructureQueryServiceTest {
         @Test
         @DisplayName("PLAN - KRW measure 1건 → account2 소계 금액 정확")
         void plan_krwMeasure_amountPreserved() {
-            // flat: [account1Header, account2Row(AC001), OperatingIncome, NonOperatingProfit, OrdinaryProfit] = 5건
             CostStructureMeasureData measure = krwMeasureOf("M-001", "AC001", bd(100), BigDecimal.ZERO);
 
             when(initiativeContextQueryPort.findInitiativeIdsByNode(any(), any(), any(), any(), any()))
@@ -201,8 +200,9 @@ class CostStructureQueryServiceTest {
             assertThat(result.getRows()).hasSize(5);
 
             CostStructureAccount1RowResponse account2Row = findByAccount2Code(result.getRows(), "AC001");
-            assertThat(account2Row.getTotalAmount()).isEqualByComparingTo(bd(1200));
-            assertThat(account2Row.getAmountJan()).isEqualByComparingTo(bd(100));
+            assertThat(account2Row.getPlan().getTotalAmount()).isEqualByComparingTo(bd(1200));
+            assertThat(account2Row.getPlan().getAmountJan()).isEqualByComparingTo(bd(100));
+            assertThat(account2Row.getActfc()).isNull();
         }
 
         @Test
@@ -221,8 +221,9 @@ class CostStructureQueryServiceTest {
 
             assertThat(result.getRows()).hasSize(5);
             CostStructureAccount1RowResponse account2Row = findByAccount2Code(result.getRows(), "AC001");
-            assertThat(account2Row.getTotalAmount()).isEqualByComparingTo(bd(2400));
-            assertThat(account2Row.getAmountJan()).isEqualByComparingTo(bd(200));
+            assertThat(account2Row.getActfc().getTotalAmount()).isEqualByComparingTo(bd(2400));
+            assertThat(account2Row.getActfc().getAmountJan()).isEqualByComparingTo(bd(200));
+            assertThat(account2Row.getPlan()).isNull();
         }
 
         @Test
@@ -241,9 +242,8 @@ class CostStructureQueryServiceTest {
 
             assertThat(result.getRows()).hasSize(5);
             CostStructureAccount1RowResponse account2Row = findByAccount2Code(result.getRows(), "AC001");
-            assertThat(account2Row.getTotalAmountPlan()).isEqualByComparingTo(bd(1200));
-            assertThat(account2Row.getTotalAmountActfc()).isEqualByComparingTo(bd(1800));
-            assertThat(account2Row.getTotalAmount()).isNull();
+            assertThat(account2Row.getPlan().getTotalAmount()).isEqualByComparingTo(bd(1200));
+            assertThat(account2Row.getActfc().getTotalAmount()).isEqualByComparingTo(bd(1800));
         }
     }
 
@@ -256,7 +256,6 @@ class CostStructureQueryServiceTest {
         @Test
         @DisplayName("USD measure 1건 (PLAN) → exchangeRateMapHelper.build 1회 호출, 월별 금액 × 환율 적용 검증")
         void plan_usdMeasure_exchangeRateApplied() {
-            // USD planMonthly = 100, rate = 1300 → 변환 후 월별 = 130,000, total = 1,560,000
             CostStructureMeasureData measure =
                     foreignMeasureOf("M-USD-001", "AC001", "USD", bd(100), BigDecimal.ZERO);
 
@@ -274,9 +273,9 @@ class CostStructureQueryServiceTest {
 
             assertThat(result.getRows()).hasSize(5);
             CostStructureAccount1RowResponse account2Row = findByAccount2Code(result.getRows(), "AC001");
-            assertThat(account2Row.getAmountJan()).isEqualByComparingTo(bd(130_000));
-            assertThat(account2Row.getAmountDec()).isEqualByComparingTo(bd(130_000));
-            assertThat(account2Row.getTotalAmount()).isEqualByComparingTo(bd(1_560_000));
+            assertThat(account2Row.getPlan().getAmountJan()).isEqualByComparingTo(bd(130_000));
+            assertThat(account2Row.getPlan().getAmountDec()).isEqualByComparingTo(bd(130_000));
+            assertThat(account2Row.getPlan().getTotalAmount()).isEqualByComparingTo(bd(1_560_000));
         }
 
         @Test
@@ -312,7 +311,6 @@ class CostStructureQueryServiceTest {
         @Test
         @DisplayName("같은 account1/account2의 measure 2건 → account2 소계 합산")
         void sameAccount_twoMeasures_account2SubtotalSummed() {
-            // flat: [account1Header(AC00), account2Row(AC001), OperatingIncome, NonOperatingProfit, OrdinaryProfit] = 5건
             CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", "AC00", "대분류",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC001", "AC00", "대분류",
@@ -336,18 +334,17 @@ class CostStructureQueryServiceTest {
 
             // account2 소계 월별 = 100 + 200 = 300
             CostStructureAccount1RowResponse account2Row = findByAccount2Code(result.getRows(), "AC001");
-            assertThat(account2Row.getAmountJan()).isEqualByComparingTo(bd(300));
-            assertThat(account2Row.getTotalAmount()).isEqualByComparingTo(bd(3600));
+            assertThat(account2Row.getPlan().getAmountJan()).isEqualByComparingTo(bd(300));
+            assertThat(account2Row.getPlan().getTotalAmount()).isEqualByComparingTo(bd(3600));
 
             // account1 소계도 동일
-            assertThat(account1Header.getAmountJan()).isEqualByComparingTo(bd(300));
-            assertThat(account1Header.getTotalAmount()).isEqualByComparingTo(bd(3600));
+            assertThat(account1Header.getPlan().getAmountJan()).isEqualByComparingTo(bd(300));
+            assertThat(account1Header.getPlan().getTotalAmount()).isEqualByComparingTo(bd(3600));
         }
 
         @Test
         @DisplayName("같은 account1, 다른 account2의 measure 2건 → account1 헤더 1개, account2 행 2개")
         void sameAccount1DifferentAccount2() {
-            // flat: [account1Header(AC00), account2(AC001), account2(AC002), OperatingIncome, NonOperatingProfit, OrdinaryProfit] = 6건
             CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", "AC00", "대분류",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC002", "AC00", "대분류",
@@ -369,15 +366,13 @@ class CostStructureQueryServiceTest {
             assertThat(account1Header.getAccount2Code()).isEmpty();
 
             // account1 소계 = 100 + 200 = 300 / 월
-            assertThat(account1Header.getAmountJan()).isEqualByComparingTo(bd(300));
-            assertThat(account1Header.getTotalAmount()).isEqualByComparingTo(bd(3600));
+            assertThat(account1Header.getPlan().getAmountJan()).isEqualByComparingTo(bd(300));
+            assertThat(account1Header.getPlan().getTotalAmount()).isEqualByComparingTo(bd(3600));
         }
 
         @Test
         @DisplayName("다른 account1의 measure 2건 → account1 헤더 2개")
         void differentAccount1() {
-            // flat: [account1Header(AC00), account2(AC001), account1Header(AC10), account2(AC002),
-            //        OperatingIncome, NonOperatingProfit, OrdinaryProfit] = 7건
             CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", "AC00", "대분류1",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC002", "AC10", "대분류2",
@@ -407,7 +402,6 @@ class CostStructureQueryServiceTest {
         @Test
         @DisplayName("PLAN - Operating Income 행 월별/연간 합계 정확")
         void plan_operatingIncomeVerified() {
-            // AC001: 100/월 (2건), AC002: 300/월 → Operating Income = 500/월, 6000/년
             CostStructureMeasureData measureA1 = krwMeasureOf("M-A1", "AC001", "AC00", "대분류",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData measureA2 = krwMeasureOf("M-A2", "AC001", "AC00", "대분류",
@@ -426,16 +420,15 @@ class CostStructureQueryServiceTest {
 
             CostStructureAccount1RowResponse operatingIncome =
                     findByAccount1Name(result.getRows(), "Operating Income");
-            assertThat(operatingIncome.getAmountJan()).isEqualByComparingTo(bd(500));
-            assertThat(operatingIncome.getAmountDec()).isEqualByComparingTo(bd(500));
-            assertThat(operatingIncome.getTotalAmount()).isEqualByComparingTo(bd(6000));
-            // PLAN 모드에서 BOTH 전용 필드는 null
-            assertThat(operatingIncome.getTotalAmountPlan()).isNull();
-            assertThat(operatingIncome.getTotalAmountActfc()).isNull();
+            assertThat(operatingIncome.getPlan().getAmountJan()).isEqualByComparingTo(bd(500));
+            assertThat(operatingIncome.getPlan().getAmountDec()).isEqualByComparingTo(bd(500));
+            assertThat(operatingIncome.getPlan().getTotalAmount()).isEqualByComparingTo(bd(6000));
+            // PLAN 모드에서 actfc는 null
+            assertThat(operatingIncome.getActfc()).isNull();
         }
 
         @Test
-        @DisplayName("BOTH - Operating Income 행 totalAmountPlan 및 totalAmountActfc 검증")
+        @DisplayName("BOTH - Operating Income 행 plan/actfc 금액 검증")
         void both_operatingIncomeVerified() {
             CostStructureMeasureData measure = krwMeasureOf("M-BOTH-001", "AC001", bd(100), bd(150));
 
@@ -450,17 +443,15 @@ class CostStructureQueryServiceTest {
 
             CostStructureAccount1RowResponse operatingIncome =
                     findByAccount1Name(result.getRows(), "Operating Income");
-            assertThat(operatingIncome.getTotalAmountPlan()).isEqualByComparingTo(bd(1200));
-            assertThat(operatingIncome.getTotalAmountActfc()).isEqualByComparingTo(bd(1800));
-            assertThat(operatingIncome.getTotalAmount()).isNull();
-            assertThat(operatingIncome.getAmountJanPlan()).isEqualByComparingTo(bd(100));
-            assertThat(operatingIncome.getAmountJanActfc()).isEqualByComparingTo(bd(150));
+            assertThat(operatingIncome.getPlan().getTotalAmount()).isEqualByComparingTo(bd(1200));
+            assertThat(operatingIncome.getActfc().getTotalAmount()).isEqualByComparingTo(bd(1800));
+            assertThat(operatingIncome.getPlan().getAmountJan()).isEqualByComparingTo(bd(100));
+            assertThat(operatingIncome.getActfc().getAmountJan()).isEqualByComparingTo(bd(150));
         }
 
         @Test
         @DisplayName("account1 소계가 하위 account2 소계의 합과 일치하고 Operating Income도 동일")
         void account1Subtotal_equalsSumOfAccount2Subtotals() {
-            // AC001=100/월, AC002=300/월 → account1 소계 = 400/월, Operating Income = 400/월
             CostStructureMeasureData measureA = krwMeasureOf("M-A", "AC001", "AC00", "대분류",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData measureB = krwMeasureOf("M-B", "AC002", "AC00", "대분류",
@@ -475,26 +466,21 @@ class CostStructureQueryServiceTest {
 
             CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
 
-            // [account1Header(AC00), account2(AC001), account2(AC002), OperatingIncome, NonOperatingProfit, OrdinaryProfit] = 6건
             assertThat(result.getRows()).hasSize(6);
 
             CostStructureAccount1RowResponse account1Header = result.getRows().get(0);
-            assertThat(account1Header.getAmountJan()).isEqualByComparingTo(bd(400));
-            assertThat(account1Header.getTotalAmount()).isEqualByComparingTo(bd(4800));
+            assertThat(account1Header.getPlan().getAmountJan()).isEqualByComparingTo(bd(400));
+            assertThat(account1Header.getPlan().getTotalAmount()).isEqualByComparingTo(bd(4800));
 
             CostStructureAccount1RowResponse operatingIncome =
                     findByAccount1Name(result.getRows(), "Operating Income");
-            assertThat(operatingIncome.getAmountJan()).isEqualByComparingTo(bd(400));
-            assertThat(operatingIncome.getTotalAmount()).isEqualByComparingTo(bd(4800));
+            assertThat(operatingIncome.getPlan().getAmountJan()).isEqualByComparingTo(bd(400));
+            assertThat(operatingIncome.getPlan().getTotalAmount()).isEqualByComparingTo(bd(4800));
         }
 
         @Test
         @DisplayName("AC0051 있을 때 - Operating Income 제외, AC0051 부모-자식 구조, Ordinary Profit 검증")
         void ac0051_operatingIncomeExcluded_parentChildAndOrdinaryCorrect() {
-            // AC001: 100/월, AC0051: 500/월 (부모: AC-OP, "비영업")
-            // Operating Income = 100/월 (AC001만)
-            // Non-Operating: account1Header(AC-OP) + account2Row(AC0051) 500/월
-            // Ordinary Profit = 600/월 (전체 합산)
             CostStructureMeasureData normalMeasure = krwMeasureOf("M-A", "AC001", "AC00", "영업비용",
                     bd(100), BigDecimal.ZERO);
             CostStructureMeasureData ac0051Measure = krwMeasureOf("M-B", "AC0051", "AC-OP", "비영업",
@@ -509,15 +495,12 @@ class CostStructureQueryServiceTest {
 
             CostStructureResponse result = service.getCostStructure(requestOf(DisplayType.PLAN));
 
-            // [account1Header(AC00), account2(AC001), OperatingIncome,
-            //  account1Header(AC-OP), account2(AC0051), OrdinaryProfit] = 6건
             assertThat(result.getRows()).hasSize(6);
 
             List<CostStructureAccount1RowResponse> rows = result.getRows();
 
             // 순서 검증
             assertThat(rows.get(2).getAccount1Name()).isEqualTo("Operating Income");
-            // AC0051 부모 헤더: 하드코딩 없이 enriched 데이터 그대로
             assertThat(rows.get(3).getAccount1Code()).isEqualTo("AC-OP");
             assertThat(rows.get(3).getAccount1Name()).isEqualTo("비영업");
             assertThat(rows.get(3).getAccount2Code()).isEmpty();
@@ -527,17 +510,17 @@ class CostStructureQueryServiceTest {
             // 금액 검증
             CostStructureAccount1RowResponse operatingIncome =
                     findByAccount1Name(result.getRows(), "Operating Income");
-            assertThat(operatingIncome.getAmountJan()).isEqualByComparingTo(bd(100));
-            assertThat(operatingIncome.getTotalAmount()).isEqualByComparingTo(bd(1200));
+            assertThat(operatingIncome.getPlan().getAmountJan()).isEqualByComparingTo(bd(100));
+            assertThat(operatingIncome.getPlan().getTotalAmount()).isEqualByComparingTo(bd(1200));
 
             // AC0051 부모 헤더 소계 = AC0051 합산
-            assertThat(rows.get(3).getAmountJan()).isEqualByComparingTo(bd(500));
-            assertThat(rows.get(3).getTotalAmount()).isEqualByComparingTo(bd(6000));
+            assertThat(rows.get(3).getPlan().getAmountJan()).isEqualByComparingTo(bd(500));
+            assertThat(rows.get(3).getPlan().getTotalAmount()).isEqualByComparingTo(bd(6000));
 
             CostStructureAccount1RowResponse ordinaryProfit =
                     findByAccount1Name(result.getRows(), "Ordinary Profit");
-            assertThat(ordinaryProfit.getAmountJan()).isEqualByComparingTo(bd(600));
-            assertThat(ordinaryProfit.getTotalAmount()).isEqualByComparingTo(bd(7200));
+            assertThat(ordinaryProfit.getPlan().getAmountJan()).isEqualByComparingTo(bd(600));
+            assertThat(ordinaryProfit.getPlan().getTotalAmount()).isEqualByComparingTo(bd(7200));
         }
     }
 }
