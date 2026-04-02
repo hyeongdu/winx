@@ -35,6 +35,8 @@ public class ApprovalListRawItem {
     private String fromMeasureLevelCode;
     /** 레벨상향 시 to 레벨 코드 (요청 레벨 표시용) */
     private String toMeasureLevelCode;
+    /** Measure의 "현재" 레벨 코드 (node_measure.measure_level_code) */
+    private String nodeMeasureCurrentLevelCode;
     private String approvalTypeCode;
     private String approvalStatusCode;
     /** 화면 표시용 승인자 사용자 ID (이름/직급은 Application에서 User 조회 후 보강) */
