@@ -48,6 +48,11 @@ public final class ApprovalListItemMapper {
                 .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
                 .map(MeasureLevelCode::getGateLevelName)
                 .orElse(null);
+        String nodeMeasureCurrentLevel = Optional.ofNullable(raw.getNodeMeasureCurrentLevelCode())
+                .flatMap(ApprovalListItemMapper::safeFromMeasureLevelCode)
+                .map(MeasureLevelCode::getGateLevelName)
+                .orElse(raw.getNodeMeasureCurrentLevelCode());
+        String nodeMeasureCurrentLevelCode = raw.getNodeMeasureCurrentLevelCode();
 
         User ownerUser = raw.getMeasureOwnerId() != null ? userMap.get(raw.getMeasureOwnerId()) : null;
         User approverUser = raw.getDisplayApproverUserId() != null ? userMap.get(raw.getDisplayApproverUserId()) : null;
@@ -75,6 +80,8 @@ public final class ApprovalListItemMapper {
                 .fromMeasureLevelName(fromMeasureLevelName)
                 .toMeasureLevelCode(raw.getToMeasureLevelCode())
                 .toMeasureLevelName(toMeasureLevelName)
+                .nodeMeasureCurrentLevel(nodeMeasureCurrentLevel)
+                .nodeMeasureCurrentLevelCode(nodeMeasureCurrentLevelCode)
                 .approvalStatusCode(raw.getApprovalStatusCode())
                 .approvalStatusName(approvalStatusName)
                 .currentApproverId(raw.getDisplayApproverUserId())

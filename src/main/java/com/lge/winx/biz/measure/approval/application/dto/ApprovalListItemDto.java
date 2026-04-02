@@ -70,6 +70,11 @@ public class ApprovalListItemDto {
     /** 목표 레벨 명 (measure_level.gate_level_name). 레벨업 시에만 값 있음 */
     private String toMeasureLevelName;
 
+    /** 해당 measure의 현재 레벨 (node_measure.measure_level_code → 게이트 레벨명(ILx)로 변환된 값) */
+    private String nodeMeasureCurrentLevel;
+    /** 해당 measure의 현재 레벨 코드 (node_measure.measure_level_code 원본) */
+    private String nodeMeasureCurrentLevelCode;
+
     /** 승인상태 코드 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02) 건은 조회 대상 아님 */
     private String approvalStatusCode;
     /** 승인상태 한글명 */

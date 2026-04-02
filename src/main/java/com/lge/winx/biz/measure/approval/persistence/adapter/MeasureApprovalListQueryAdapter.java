@@ -223,6 +223,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .measureDepartmentCode(m != null ? m.getDepartmentCode() : null)
                 .fromMeasureLevelCode(a.getMeasureLevelCode())
                 .toMeasureLevelCode(la != null ? la.getToMeasureLevelCode() : null)
+                .nodeMeasureCurrentLevelCode(m != null ? m.getMeasureLevelCode() : null)
                 .approvalTypeCode(a.getApprovalTypeCode())
                 .approvalStatusCode(displayApprovalStatusCode)
                 .displayApproverUserId(displayApproverUserId)

@@ -68,6 +68,11 @@ public class ApprovalListItemResponse {
     @Schema(description = "목표 레벨  명. 레벨업 시에만 값 있음", example = "IL2")
     private String toMeasureLevelName;
 
+    @Schema(description = "해당 measure의 현재 레벨 (node_measure.measure_level_code 기반). 게이트 레벨명(예: IL2)로 내려감", example = "IL2")
+    private String nodeMeasureCurrentLevel;
+    @Schema(description = "해당 measure의 현재 레벨 코드 (node_measure.measure_level_code 원본)", example = "02")
+    private String nodeMeasureCurrentLevelCode;
+
     @Schema(description = "승인상태 코드 (00:요청, 01:승인, 03:재검토, 04:승인취소)", example = "00")
     private String approvalStatusCode;
     @Schema(description = "승인상태 한글명")
@@ -129,6 +134,8 @@ public class ApprovalListItemResponse {
                 .fromMeasureLevelName(dto.getFromMeasureLevelName())
                 .toMeasureLevelCode(dto.getToMeasureLevelCode())
                 .toMeasureLevelName(dto.getToMeasureLevelName())
+                .nodeMeasureCurrentLevel(dto.getNodeMeasureCurrentLevel())
+                .nodeMeasureCurrentLevelCode(dto.getNodeMeasureCurrentLevelCode())
                 .approvalStatusCode(dto.getApprovalStatusCode())
                 .approvalStatusName(dto.getApprovalStatusName())
                 .approverUserId(dto.getCurrentApproverId())
