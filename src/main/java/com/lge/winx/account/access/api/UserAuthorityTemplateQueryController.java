@@ -1,5 +1,6 @@
 package com.lge.winx.account.access.api;
 
+import com.lge.winx.common.enums.ExcelUploadTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.core.io.ClassPathResource;
@@ -22,16 +23,16 @@ public class UserAuthorityTemplateQueryController {
             description = "사업/범사업 공통 User Information 등록용 엑셀 양식을 파일로 다운로드합니다.")
     @GetMapping("/template")
     public ResponseEntity<Resource> downloadUserInformationTemplate() {
-        Resource resource = new ClassPathResource("templates/excel/user_information_upload_template.xlsx");
+        ExcelUploadTemplate template = ExcelUploadTemplate.USER_INFORMATION;
+        Resource resource = new ClassPathResource(template.classpathPath());
 
         ContentDisposition contentDisposition = ContentDisposition.attachment()
-                .filename("user_information_upload_template.xlsx")
+                .filename(template.getFileName())
                 .build();
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
-                .contentType(MediaType.parseMediaType(
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .contentType(MediaType.parseMediaType(ExcelUploadTemplate.XLSX_MEDIA_TYPE))
                 .body(resource);
     }
 }

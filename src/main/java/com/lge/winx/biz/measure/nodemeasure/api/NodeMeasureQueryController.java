@@ -39,6 +39,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureOptionRe
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureAssumptionAttachmentResponse;
 import com.lge.winx.shared.res.BaseResDto;
 import com.lge.winx.common.enums.AttachmentTypeCode;
+import com.lge.winx.common.enums.ExcelUploadTemplate;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -51,7 +52,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -87,6 +91,22 @@ public class NodeMeasureQueryController {
     private final MeasureOwnerInfoUseCase measureOwnerInfoUseCase;
     private final NodeMeasureAssumptionAttachmentQueryUseCase nodeMeasureAssumptionAttachmentQueryUseCase;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
+
+    @Operation(
+            summary = "Measure Task 등록 엑셀 양식 다운로드",
+            description = "Measure Task 업로드용 엑셀 양식을 파일로 다운로드합니다.")
+    @GetMapping("/task/template")
+    public ResponseEntity<Resource> downloadMeasureTaskUploadTemplate() {
+        ExcelUploadTemplate template = ExcelUploadTemplate.MEASURE_TASK_UPLOAD;
+        Resource resource = new ClassPathResource(template.classpathPath());
+        ContentDisposition contentDisposition = ContentDisposition.attachment()
+                .filename(template.getFileName())
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
+                .contentType(MediaType.parseMediaType(ExcelUploadTemplate.XLSX_MEDIA_TYPE))
+                .body(resource);
+    }
 
     @GetMapping
     @Operation(summary = "Measure List 조회", description = "")
