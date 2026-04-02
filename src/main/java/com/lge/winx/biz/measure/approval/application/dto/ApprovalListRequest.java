@@ -27,11 +27,11 @@ public class ApprovalListRequest {
     private List<Long> measureIds;
     @Schema(description = "Measure Owner ID 목록. 복수 선택 가능")
     private List<Long> measureOwnerIds;
-    @Schema(description = "승인자 ID 목록 (현재 차례 승인자 member_no). 복수 선택 가능")
+    @Schema(description = "승인자 ID 목록 (member_no). 목록 한 행에 화면에 표시되는 승인자(displayApprover) 기준으로만 필터. 복수 선택 가능")
     private List<Long> approverIds;
     @Schema(description = "요청구분코드 (00:레벨상향, 01:DROP, 02:권한이관). 복수 선택 가능")
     private List<String> approvalTypeCodes;
-    @Schema(description = "승인상태 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02) 제외. 복수 선택 가능")
+    @Schema(description = "승인상태 (00:요청, 01:승인, 03:재검토, 04:승인취소). 요청취소(02) 제외. 복수 선택 가능. 목록 API에서는 응답에 보이는 표시용 상태 기준으로 필터(순차 승인 시 본인 단계만 승인한 경우 01로 간주)")
     private List<String> approvalStatusCodes;
     @Schema(description = "레벨 코드 (measure_level.code, 예: 01=IL1). 복수 선택 가능")
     private List<String> measureLevelCodes;
