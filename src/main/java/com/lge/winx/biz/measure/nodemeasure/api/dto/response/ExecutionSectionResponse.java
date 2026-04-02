@@ -30,6 +30,6 @@ public class ExecutionSectionResponse {
     @Schema(description = "Operation Income 월별 목록 (Potential 월별 합, AC0052 제외)")
     private List<ExecutionMonthlyAmountResponse> operationIncome;
 
-    @Schema(description = "GAP 월별 목록 (PotentialPlan 월별 합 - Potential 월별 합, AC0052 제외)")
+    @Schema(description = "GAP 월별 목록 (Potential 월별 합 - PotentialPlan 월별 합, AC0052 제외)")
     private List<ExecutionMonthlyAmountResponse> gap;
 }

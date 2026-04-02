@@ -58,10 +58,8 @@ class NodeMeasureExecutionServiceTest {
                 null, null, null, null, null, null);
 
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(p));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of(d));
         when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L))).thenReturn(List.of(d));
         when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of());
-//        when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(List.of())).thenReturn(List.of());
 
         ExecutionSectionResponse response = service.getExecution(1L, "ko");
 
@@ -102,12 +100,8 @@ class NodeMeasureExecutionServiceTest {
                 bd("5"), bd("15"), null, null, null, null, null, null, null, null, null, null);
 
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(excluded, p1, p2));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(20L)).thenReturn(List.of(excludedDetail));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of(d1));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(11L)).thenReturn(List.of(d2));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L, 11L))).thenReturn(List.of(d1, d2));
+        when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(20L, 10L, 11L))).thenReturn(List.of(excludedDetail, d1, d2));
         when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of());
-//        when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(List.of())).thenReturn(List.of());
 
         ExecutionSectionResponse response = service.getExecution(1L, "ko");
 
@@ -120,10 +114,10 @@ class NodeMeasureExecutionServiceTest {
     }
 
     /**
-     * gap: PotentialPlan 월별 합 - Potential 월별 합 (연도별)
+     * gap: Potential 월별 합 - PotentialPlan 월별 합 (연도별)
      */
     @Test
-    void getExecution_gap_isPlanMinusPotential_byYearMonth() {
+    void getExecution_gap_isPotentialMinusPlan_byYearMonth() {
         stubNodeMeasure(1L);
         stubNoTasks(1L);
         stubApprovalHistory(1L);
@@ -137,7 +131,6 @@ class NodeMeasureExecutionServiceTest {
                 bd("50"), bd("80"), null, null, null, null, null, null, null, null, null, null);
 
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(p));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of(pd));
         when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L))).thenReturn(List.of(pd));
         when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(plan));
         when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(List.of(30L))).thenReturn(List.of(pld));
@@ -147,8 +140,8 @@ class NodeMeasureExecutionServiceTest {
         assertThat(response.getGap()).hasSize(1);
         ExecutionMonthlyAmountResponse gap = response.getGap().get(0);
         assertThat(gap.getYear()).isEqualTo(2027);
-        assertThat(gap.getJan()).isEqualByComparingTo("40");  // 50 - 10
-        assertThat(gap.getFeb()).isEqualByComparingTo("60");  // 80 - 20
+        assertThat(gap.getJan()).isEqualByComparingTo("-40");  // 10 - 50
+        assertThat(gap.getFeb()).isEqualByComparingTo("-60");  // 20 - 80
         assertThat(gap.getMar()).isEqualByComparingTo("0");
     }
 
@@ -171,7 +164,6 @@ class NodeMeasureExecutionServiceTest {
                 bd("50"), null, null, null, null, null, null, null, null, null, null, null);
 
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(p));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of(pd));
         when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L))).thenReturn(List.of(pd));
         when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(excludedPlan, validPlan));
         when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(List.of(30L))).thenReturn(List.of(pld));
@@ -179,7 +171,7 @@ class NodeMeasureExecutionServiceTest {
         ExecutionSectionResponse response = service.getExecution(1L, "ko");
 
         ExecutionMonthlyAmountResponse gap = response.getGap().get(0);
-        assertThat(gap.getJan()).isEqualByComparingTo("40");  // 50 - 10 (AC0052 plan 제외)
+        assertThat(gap.getJan()).isEqualByComparingTo("-40");  // 10 - 50 (AC0052 plan 제외)
     }
 
     /**
@@ -198,10 +190,8 @@ class NodeMeasureExecutionServiceTest {
                 bd("200"), null, null, null, null, null, null, null, null, null, null, null);
 
         when(measurePotentialQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of(p));
-        when(measurePotentialDetailQueryPort.findByMeasurePotentialId(10L)).thenReturn(List.of(d2026, d2027));
         when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(List.of(10L))).thenReturn(List.of(d2026, d2027));
         when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(1L)).thenReturn(List.of());
-//        when(measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(List.of())).thenReturn(List.of());
 
         ExecutionSectionResponse response = service.getExecution(1L, "ko");
 

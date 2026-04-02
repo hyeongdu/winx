@@ -67,7 +67,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request);
-        log.info("page:{}", page.getContent().toString());
+        log.debug("page:{}", page.getContent().toString());
 
         List<Long> ownerIds = page.getContent().stream()
                 .map(NodeMeasureListItemDto::getMeasureOwnerId)

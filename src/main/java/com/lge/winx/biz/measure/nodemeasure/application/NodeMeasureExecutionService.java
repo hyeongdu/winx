@@ -25,6 +25,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -45,9 +47,26 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
 
+        String excludedCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+
+        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(id);
+        List<Long> allPotentialIds = potentials.stream().map(MeasurePotential::getId).toList();
+        List<MeasurePotentialDetail> potentialDetails = allPotentialIds.isEmpty()
+                ? Collections.emptyList()
+                : measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(allPotentialIds);
+
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(id);
+        List<Long> planIds = plans.stream()
+                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
+                .map(MeasurePotentialPlan::getId)
+                .toList();
+        List<MeasurePotentialPlanDetail> planDetails = planIds.isEmpty()
+                ? Collections.emptyList()
+                : measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(planIds);
+
         ExecutionSectionResponse response = new ExecutionSectionResponse();
         response.setTasks(toTaskResponses(id));
-        response.setFinancialEffects(toFinancialEffects(id));
+        response.setFinancialEffects(toFinancialEffects(potentials, potentialDetails));
         response.setApprovalHistories(measureApprovalHistoryQueryUseCase
                 // IL2 의 승인 히스토리만 추출한다.
                 .getApprovalHistoryByMeasureAndLevel(id, MeasureLevelCode.IL2.getCode(), lang)
@@ -55,7 +74,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 .map(ApprovalHistoryDto::from)
                 .toList());
         response.setCurrency(nodeMeasure.getCurrencyCode());
-        OperationIncomeResult result = calculateOperationIncomeAndGap(id);
+        OperationIncomeResult result = calculateOperationIncomeAndGap(potentials, potentialDetails, excludedCode, planDetails);
         response.setOperationIncome(result.operationIncome());
         response.setGap(result.gap());
         return response;
@@ -88,18 +107,17 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         return response;
     }
 
-    private List<RealizationRowResponse> toFinancialEffects(Long nodeMeasureId) {
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+    private List<RealizationRowResponse> toFinancialEffects(
+            List<MeasurePotential> potentials, List<MeasurePotentialDetail> potentialDetails) {
         if (potentials == null || potentials.isEmpty()) {
             return Collections.emptyList();
         }
+        Map<Long, List<MeasurePotentialDetail>> detailsByPotentialId = potentialDetails.stream()
+                .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
         List<RealizationRowResponse> results = new ArrayList<>();
         for (MeasurePotential potential : potentials) {
             List<MeasurePotentialDetail> details =
-                    measurePotentialDetailQueryPort.findByMeasurePotentialId(potential.getId());
-            if (details == null || details.isEmpty()) {
-                continue;
-            }
+                    detailsByPotentialId.getOrDefault(potential.getId(), Collections.emptyList());
             for (MeasurePotentialDetail detail : details) {
                 results.add(toFinancialEffect(potential, detail));
             }
@@ -107,27 +125,18 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         return results;
     }
 
-    private OperationIncomeResult calculateOperationIncomeAndGap(Long nodeMeasureId) {
-        String excludedCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
-
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        List<Long> potentialIds = potentials.stream()
+    private OperationIncomeResult calculateOperationIncomeAndGap(
+            List<MeasurePotential> potentials, List<MeasurePotentialDetail> allPotentialDetails,
+            String excludedCode, List<MeasurePotentialPlanDetail> planDetails) {
+        Set<Long> includedPotentialIds = potentials.stream()
                 .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
                 .map(MeasurePotential::getId)
+                .collect(Collectors.toSet());
+        List<MeasurePotentialDetail> filteredPotentialDetails = allPotentialDetails.stream()
+                .filter(d -> includedPotentialIds.contains(d.getMeasurePotentialId()))
                 .toList();
-        List<MeasurePotentialDetail> potentialDetails = potentialIds.isEmpty()
-                ? Collections.emptyList()
-                : measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(potentialIds);
-        Map<Integer, BigDecimal[]> potentialByYear = sumByYear(potentialDetails);
 
-        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
-        List<Long> planIds = plans.stream()
-                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
-                .map(MeasurePotentialPlan::getId)
-                .toList();
-        List<MeasurePotentialPlanDetail> planDetails = planIds.isEmpty()
-                ? Collections.emptyList()
-                : measurePotentialPlanDetailQueryPort.findByMeasurePotentialPlanIdIn(planIds);
+        Map<Integer, BigDecimal[]> potentialByYear = sumByYear(filteredPotentialDetails);
         Map<Integer, BigDecimal[]> planByYear = sumPlanByYear(planDetails);
 
         List<ExecutionMonthlyAmountResponse> operationIncome = toMonthlyList(potentialByYear);
@@ -169,11 +178,11 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
     private List<ExecutionMonthlyAmountResponse> calculateGapByYear(
             Map<Integer, BigDecimal[]> planByYear, Map<Integer, BigDecimal[]> potentialByYear) {
         Map<Integer, BigDecimal[]> gapMap = new LinkedHashMap<>();
-        planByYear.forEach((year, m) -> gapMap.put(year, m.clone()));
-        potentialByYear.forEach((year, potM) -> {
+        potentialByYear.forEach((year, m) -> gapMap.put(year, m.clone()));
+        planByYear.forEach((year, planM) -> {
             BigDecimal[] gapM = gapMap.computeIfAbsent(year, y -> newZeroArray());
             for (int i = 0; i < 12; i++) {
-                gapM[i] = gapM[i].subtract(potM[i]);
+                gapM[i] = gapM[i].subtract(planM[i]);
             }
         });
         return toMonthlyList(gapMap);
