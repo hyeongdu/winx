@@ -1,6 +1,7 @@
 package com.lge.winx.biz.syslog.application;
 
 import com.lge.winx.biz.syslog.api.dto.SystemLogListItemResponse;
+import com.lge.winx.biz.syslog.application.component.SystemLogListKeywordEnricher;
 import com.lge.winx.biz.syslog.application.dto.SystemLogListFilter;
 import com.lge.winx.biz.syslog.application.port.SystemLogExportUseCase;
 import com.lge.winx.biz.syslog.persistence.entity.SystemLog;
@@ -21,9 +22,11 @@ public class SystemLogExportService implements SystemLogExportUseCase {
 
     private final SystemLogQueryPort systemLogQueryPort;
     private final SystemLogListItemEnricher systemLogListItemEnricher;
+    private final SystemLogListKeywordEnricher systemLogListKeywordEnricher;
 
     @Override
     public List<SystemLogListItemResponse> getSystemLogsForExport(SystemLogListFilter filter, String lang) {
+        systemLogListKeywordEnricher.enrich(filter);
         List<SystemLog> content = systemLogQueryPort.findAllForExport(filter);
         return systemLogListItemEnricher.enrich(content, lang);
     }
