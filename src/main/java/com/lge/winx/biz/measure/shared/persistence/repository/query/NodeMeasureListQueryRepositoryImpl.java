@@ -158,6 +158,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 dto.setMeasureStatusCode(measure.getMeasureStatusCode());
                 dto.setMeasureOwnerId(measure.getMeasureOwnerId());
                 dto.setDepartmentCode(measure.getDepartmentCode());
+                dto.setCurrencyCode(measure.getCurrencyCode());
                 dto.setRegDtm(measure.getRegDtm());
                 dto.setUpdDtm(measure.getUpdDtm());
                 dto.setSubmission(submission);

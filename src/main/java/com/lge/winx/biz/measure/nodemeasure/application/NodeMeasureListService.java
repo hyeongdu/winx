@@ -17,11 +17,19 @@ import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
+import com.lge.winx.biz.measure.potential.application.common.PotentialMonthlyTotalUtil;
+import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,6 +55,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
+    private final PotentialDataConvertWithFx potentialDataConvertWithFx;
 
     private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode");
 
@@ -82,7 +91,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                         page.getContent()).stream()
                 .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
 
-        Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear());
+        Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear(), request.getBusinessId());
 
         return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
     }
@@ -117,17 +126,66 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return Sort.by(direction, property);
     }
 
-    private Map<Long, Long> buildAnnualPotentialMap(List<NodeMeasureListItemDto> content, Integer year) {
+    private Map<Long, Long> buildAnnualPotentialMap(List<NodeMeasureListItemDto> content, Integer year, Long nodeBusinessId) {
         if (year == null || content.isEmpty()) {
             return Map.of();
         }
+        Map<Long, String> currencyByMeasureId = content.stream()
+                .collect(Collectors.toMap(NodeMeasureListItemDto::getId, NodeMeasureListItemDto::getCurrencyCode));
+
         List<Long> measureIds = content.stream().map(NodeMeasureListItemDto::getId).toList();
-        return measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(measureIds, year)
-                .stream()
-                .collect(Collectors.toMap(
-                        AnnualPotentialDto::getNodeMeasureId,
-                        dto -> dto.getTotalAmount() != null ? dto.getTotalAmount().longValue() : null
-                ));
+        List<AnnualPotentialDto> rawList = measurePotentialDetailRepository
+                .sumTotalAmountByNodeMeasureIdsAndYear(measureIds, year);
+
+        // KRW: 월별 합산. non-KRW: currency별로 그룹화 후 convertList로 월별 환율 적용
+        Map<Long, Long> result = new HashMap<>();
+        Map<String, List<AnnualPotentialDto>> nonKrwByCurrency = new HashMap<>();
+
+        for (AnnualPotentialDto dto : rawList) {
+            String currency = currencyByMeasureId.get(dto.getNodeMeasureId());
+            if (CurrencyCode.KRW == CurrencyCode.fromCode(currency)) {
+                BigDecimal total = PotentialMonthlyTotalUtil.sumMonthly(toDetailAmounts(dto, year));
+                result.put(dto.getNodeMeasureId(), total != null ? total.setScale(0, RoundingMode.HALF_UP).longValue() : null);
+            } else {
+                nonKrwByCurrency.computeIfAbsent(currency, k -> new ArrayList<>()).add(dto);
+            }
+        }
+
+        // non-KRW: currency별로 convertList 한 번 호출 후 KRW totalAmount 추출
+        for (Map.Entry<String, List<AnnualPotentialDto>> entry : nonKrwByCurrency.entrySet()) {
+            String currency = entry.getKey();
+            List<AnnualPotentialDto> dtos = entry.getValue();
+            List<PotentialDetailAmounts> inputList = dtos.stream()
+                    .map(dto -> toDetailAmounts(dto, year))
+                    .toList();
+            List<PotentialDetailAmounts> converted = potentialDataConvertWithFx
+                    .convertList(inputList, nodeBusinessId, currency, CurrencyCode.KRW.getCode());
+            for (int i = 0; i < dtos.size(); i++) {
+                BigDecimal total = converted.get(i).getTotalAmount();
+                result.put(dtos.get(i).getNodeMeasureId(),
+                        total != null ? total.setScale(0, RoundingMode.HALF_UP).longValue() : null);
+            }
+        }
+        return result;
+    }
+
+    private PotentialDetailAmounts toDetailAmounts(AnnualPotentialDto dto, Integer year) {
+        return PotentialDetailAmounts.builder()
+                .id(dto.getNodeMeasureId())
+                .year(year)
+                .amountJan(dto.getAmountJan())
+                .amountFeb(dto.getAmountFeb())
+                .amountMar(dto.getAmountMar())
+                .amountApr(dto.getAmountApr())
+                .amountMay(dto.getAmountMay())
+                .amountJun(dto.getAmountJun())
+                .amountJul(dto.getAmountJul())
+                .amountAug(dto.getAmountAug())
+                .amountSep(dto.getAmountSep())
+                .amountOct(dto.getAmountOct())
+                .amountNov(dto.getAmountNov())
+                .amountDec(dto.getAmountDec())
+                .build();
     }
 
     private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {

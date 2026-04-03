@@ -1,18 +1,35 @@
 package com.lge.winx.biz.measure.nodemeasure;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInfoUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureListService;
+import com.lge.winx.biz.measure.potential.application.common.PotentialDataConvertWithFx;
+import com.lge.winx.biz.measure.potential.application.dto.PotentialDetailAmounts;
+import com.lge.winx.biz.measure.shared.persistence.dto.AnnualPotentialDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureTaskBriefDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.repository.MeasurePotentialDetailRepository;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,24 +40,17 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import lombok.extern.slf4j.Slf4j;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @Slf4j
 class NodeMeasureListServiceTest {
 
-    @Mock
-    private NodeMeasureQueryPort nodeMeasureQueryPort;
-
-    @Mock
-    private UserQueryPort userQueryPort;
-
-    @Mock
-    private MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
+    @Mock private NodeMeasureQueryPort nodeMeasureQueryPort;
+    @Mock private UserQueryPort userQueryPort;
+    @Mock private MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
+    @Mock private ComCodeQueryUseCase comCodeQueryUseCase;
+    @Mock private MeasurePotentialDetailRepository measurePotentialDetailRepository;
+    @Mock private PotentialDataConvertWithFx potentialDataConvertWithFx;
 
     @InjectMocks
     private NodeMeasureListService nodeMeasureListService;
@@ -51,38 +61,194 @@ class NodeMeasureListServiceTest {
                 .setAuthentication(new UsernamePasswordAuthenticationToken("1", "N/A"));
     }
 
-    @Test
-    void getMeasures_resolvesMeasureOwnerName() {
-        NodeMeasureListItemDto item = new NodeMeasureListItemDto();
-        item.setId(1L);
-        item.setTrackingId("M00001");
-        item.setName("Measure A");
-        item.setMeasureStatusCode("00");
-        item.setMeasureOwnerId(10001L);
-        item.setRegDtm(LocalDateTime.now());
-        MeasureTaskBriefDto task = new MeasureTaskBriefDto("IN_PROGRESS", null, null);
+    // ── 기본 동작 ──────────────────────────────────────
 
-        item.setTasks(List.of(task));
+    @Test
+    @DisplayName("measureOwner 이름이 userId로 조회되어 응답에 포함된다")
+    void getMeasures_resolvesMeasureOwnerName() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureOwnerId(10001L);
+        item.setTasks(List.of(new MeasureTaskBriefDto("IN_PROGRESS", null, null)));
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
         when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(List.of(10001L))).thenReturn(List.of(user(10001L, "Tester")));
 
-        User owner = new User();
-        owner.setId(10001L);
-        owner.setName("Tester");
-        when(userQueryPort.findAllById(List.of(10001L))).thenReturn(List.of(owner));
-
-        NodeMeasureListRequest request = new NodeMeasureListRequest();
-        request.setPage(0);
-        request.setSize(20);
-        request.setBusinessId(1L);
+        NodeMeasureListRequest request = request(1L, null);
         Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request);
-        log.info("NodeMeasureListServiceTest response: {}", result.getContent());
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getMeasureOwner()).isEqualTo("Tester");
         assertThat(result.getContent().get(0).getTasks()).isNotNull();
         assertThat(result.getContent().get(0).getTasks().getAction()).isEqualTo("IN_PROGRESS");
+    }
+
+    // ── annualPotential: year null ──────────────────────
+
+    @Test
+    @DisplayName("year가 null이면 annualPotential은 null이다")
+    void getMeasures_yearNull_annualPotentialIsNull() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(result.getContent().get(0).getAnnualPotential()).isNull();
+    }
+
+    // ── annualPotential: KRW ────────────────────────────
+
+    @Test
+    @DisplayName("KRW measure: 월별 합산 금액이 annualPotential로 반환된다")
+    void getMeasures_krwMeasure_annualPotentialIsSumOfMonthly() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+                .thenReturn(List.of(annualDto(1L,
+                        new BigDecimal("100.00"), new BigDecimal("200.00"), null, null,
+                        null, null, null, null, null, null, null, null)));
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        // 100 + 200 = 300
+        assertThat(result.getContent().get(0).getAnnualPotential()).isEqualTo(300L);
+    }
+
+    @Test
+    @DisplayName("KRW measure: 월별 금액이 모두 null이면 annualPotential은 0이다")
+    void getMeasures_krwMeasure_allMonthsNull_annualPotentialIsZero() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+                .thenReturn(List.of(annualDto(1L,
+                        null, null, null, null, null, null,
+                        null, null, null, null, null, null)));
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        assertThat(result.getContent().get(0).getAnnualPotential()).isEqualTo(0L);
+    }
+
+    // ── annualPotential: non-KRW ────────────────────────
+
+    @Test
+    @DisplayName("USD measure: convertList로 KRW 환산된 totalAmount가 annualPotential로 반환된다")
+    void getMeasures_usdMeasure_annualPotentialIsConvertedTotal() {
+        NodeMeasureListItemDto item = listItem(1L, "USD");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+                .thenReturn(List.of(annualDto(1L,
+                        new BigDecimal("500.00"), null, null, null,
+                        null, null, null, null, null, null, null, null)));
+
+        PotentialDetailAmounts converted = PotentialDetailAmounts.builder()
+                .id(1L).year(2026)
+                .amountJan(new BigDecimal("650000.00"))
+                .totalAmount(new BigDecimal("650000.00"))
+                .build();
+        when(potentialDataConvertWithFx.convertList(anyList(), eq(1L), eq("USD"), eq("KRW")))
+                .thenReturn(List.of(converted));
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        assertThat(result.getContent().get(0).getAnnualPotential()).isEqualTo(650000L);
+    }
+
+    @Test
+    @DisplayName("non-KRW measure: convertList는 currency별로 한 번씩 호출된다")
+    void getMeasures_usdMeasure_convertListCalledOncePerCurrency() {
+        NodeMeasureListItemDto item1 = listItem(1L, "USD");
+        NodeMeasureListItemDto item2 = listItem(2L, "USD");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item1, item2), PageRequest.of(0, 20), 2);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+                .thenReturn(List.of(
+                        annualDto(1L, new BigDecimal("100.00"), null, null, null, null, null, null, null, null, null, null, null),
+                        annualDto(2L, new BigDecimal("200.00"), null, null, null, null, null, null, null, null, null, null, null)));
+
+        PotentialDetailAmounts converted1 = PotentialDetailAmounts.builder().id(1L).year(2026)
+                .amountJan(new BigDecimal("130000.00")).totalAmount(new BigDecimal("130000.00")).build();
+        PotentialDetailAmounts converted2 = PotentialDetailAmounts.builder().id(2L).year(2026)
+                .amountJan(new BigDecimal("260000.00")).totalAmount(new BigDecimal("260000.00")).build();
+        when(potentialDataConvertWithFx.convertList(anyList(), eq(1L), eq("USD"), eq("KRW")))
+                .thenReturn(List.of(converted1, converted2));
+
+        nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        // USD 그룹은 1회 convertList 호출
+        verify(potentialDataConvertWithFx).convertList(anyList(), eq(1L), eq("USD"), eq("KRW"));
+    }
+
+    @Test
+    @DisplayName("DB에 potential 데이터가 없는 measure는 annualPotential이 null이다")
+    void getMeasures_noPotentialData_annualPotentialIsNull() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+                .thenReturn(Collections.emptyList());
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        assertThat(result.getContent().get(0).getAnnualPotential()).isNull();
+    }
+
+    // ── helpers ──────────────────────────────────────────
+
+    private NodeMeasureListItemDto listItem(Long id, String currencyCode) {
+        NodeMeasureListItemDto item = new NodeMeasureListItemDto();
+        item.setId(id);
+        item.setTrackingId("M" + String.format("%05d", id));
+        item.setName("Measure " + id);
+        item.setMeasureStatusCode("00");
+        item.setCurrencyCode(currencyCode);
+        item.setRegDtm(LocalDateTime.now());
+        return item;
+    }
+
+    private User user(Long id, String name) {
+        User u = new User();
+        u.setId(id);
+        u.setName(name);
+        return u;
+    }
+
+    private NodeMeasureListRequest request(Long businessId, Integer year) {
+        NodeMeasureListRequest req = new NodeMeasureListRequest();
+        req.setPage(0);
+        req.setSize(20);
+        req.setBusinessId(businessId);
+        req.setYear(year);
+        return req;
+    }
+
+    private AnnualPotentialDto annualDto(Long measureId,
+            BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
+            BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
+            BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
+        return new AnnualPotentialDto(measureId, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
     }
 }

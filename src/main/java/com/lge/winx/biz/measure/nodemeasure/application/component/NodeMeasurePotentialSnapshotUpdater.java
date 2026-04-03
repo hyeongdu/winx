@@ -1,6 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application.component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,6 +11,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.PotentialPlanDetailItemRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeDto;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.PotentialPlanChangeSnapshot;
@@ -75,6 +79,9 @@ public class NodeMeasurePotentialSnapshotUpdater {
         if (changes != null && !changes.isEmpty()) {
             processChanges(measureId, measure, changes, regId);
         }
+        if (currencyChanged) {
+            applyUnitScaleToExistingDetails(fromCurrencyCode, toCurrencyCode, oldPotentialById, regId);
+        }
 
         Map<Long, MeasurePotential> newPotentialById = snapshotPotentialById(measureId);
         Map<Long, List<MeasurePotentialDetail>> newDetailsByPotentialId = snapshotDetailsByPotentialId(newPotentialById);
@@ -141,6 +148,76 @@ public class NodeMeasurePotentialSnapshotUpdater {
             return null;
         }
         return details;
+    }
+
+    /**
+     * 통화 단위 변환: 기존 DB 데이터({@code oldPotentialById} 키 기준)의 {@link MeasurePotentialDetail} 금액에
+     * from→to 단위 배율(KRW=백만원, USD/EUR=K)을 적용한다. 신규 insert 건은 대상이 아니다.
+     * <ul>
+     *   <li>KRW → USD/EUR: ÷ 1,000 (배율 0.001)</li>
+     *   <li>USD/EUR → KRW: × 1,000 (배율 1,000)</li>
+     *   <li>USD ↔ EUR: no-op (배율 동일)</li>
+     * </ul>
+     */
+    private void applyUnitScaleToExistingDetails(String fromCurrencyCode, String toCurrencyCode,
+            Map<Long, MeasurePotential> oldPotentialById, String regId) {
+        if (oldPotentialById == null || oldPotentialById.isEmpty()) {
+            return;
+        }
+        BigDecimal scaleFactor = resolveUnitScaleFactor(fromCurrencyCode, toCurrencyCode);
+        if (BigDecimal.ONE.compareTo(scaleFactor) == 0) {
+            return;
+        }
+        List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort
+                .findByMeasurePotentialIdIn(new ArrayList<>(oldPotentialById.keySet()));
+        if (details.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = AppClock.nowDateTime();
+        for (MeasurePotentialDetail detail : details) {
+            scaleDetailAmounts(detail, scaleFactor);
+            detail.setUpdId(regId);
+            detail.setUpdDtm(now);
+        }
+        measurePotentialDetailRepository.saveAll(details);
+        log.info("[potential-unit-scale] applied | from={} to={} factor={} detailCount={}",
+                fromCurrencyCode, toCurrencyCode, scaleFactor, details.size());
+    }
+
+    private BigDecimal resolveUnitScaleFactor(String fromCurrencyCode, String toCurrencyCode) {
+        long fromUnit = resolveUnitMultiplier(fromCurrencyCode);
+        long toUnit = resolveUnitMultiplier(toCurrencyCode);
+        if (fromUnit == toUnit) {
+            return BigDecimal.ONE;
+        }
+        return BigDecimal.valueOf(toUnit).divide(BigDecimal.valueOf(fromUnit), 10, RoundingMode.HALF_UP);
+    }
+
+    private long resolveUnitMultiplier(String currencyCode) {
+        return CurrencyCode.KRW == CurrencyCode.fromCode(currencyCode) ? 1_000_000L : 1_000L;
+    }
+
+    private void scaleDetailAmounts(MeasurePotentialDetail detail, BigDecimal factor) {
+        detail.setAmountJan(scaleAmount(detail.getAmountJan(), factor));
+        detail.setAmountFeb(scaleAmount(detail.getAmountFeb(), factor));
+        detail.setAmountMar(scaleAmount(detail.getAmountMar(), factor));
+        detail.setAmountApr(scaleAmount(detail.getAmountApr(), factor));
+        detail.setAmountMay(scaleAmount(detail.getAmountMay(), factor));
+        detail.setAmountJun(scaleAmount(detail.getAmountJun(), factor));
+        detail.setAmountJul(scaleAmount(detail.getAmountJul(), factor));
+        detail.setAmountAug(scaleAmount(detail.getAmountAug(), factor));
+        detail.setAmountSep(scaleAmount(detail.getAmountSep(), factor));
+        detail.setAmountOct(scaleAmount(detail.getAmountOct(), factor));
+        detail.setAmountNov(scaleAmount(detail.getAmountNov(), factor));
+        detail.setAmountDec(scaleAmount(detail.getAmountDec(), factor));
+        detail.setTotalAmount(PotentialMonthlyTotalUtil.sumMonthly(detail));
+    }
+
+    private BigDecimal scaleAmount(BigDecimal value, BigDecimal factor) {
+        if (value == null) {
+            return null;
+        }
+        return value.multiply(factor).setScale(4, RoundingMode.HALF_UP);
     }
 
     private void processChanges(Long measureId, NodeMeasure measure, Map<Long, PotentialPlanChangeDto> changes, String regId) {
