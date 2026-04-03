@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.dashboard.persistence.query;
 
-import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProject;
@@ -51,7 +50,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
     public List<IdleRow> findIdleTopMeasures(Long businessId, int year, int size) {
         DateTimeExpression<java.time.LocalDateTime> lastUpdate = measureLog.regDtm.max();
         return baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .join(measureLog).on(
                         measureLog.nodeMeasureId.eq(nodeMeasure.id),
                         measureLog.measureLogTargetCode.in(IDLE_LOG_TARGETS))
@@ -63,7 +61,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.name,
                         nodeMeasure.measureLevelCode,
                         nodeMeasure.measureOwnerId,
-                        user.name,
                         lastUpdate))
                 .where(snapshotScope(businessId, year))
                 .groupBy(
@@ -72,8 +69,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureLevelCode,
-                        nodeMeasure.measureOwnerId,
-                        user.name)
+                        nodeMeasure.measureOwnerId)
                 .orderBy(lastUpdate.asc(), nodeMeasure.id.asc())
                 .limit(size)
                 .fetch();
@@ -137,15 +133,13 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
 
         // 2차: top N measure의 표시용 상세정보 조회
         List<OverdueDetailRow> details = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .select(Projections.constructor(
                         OverdueDetailRow.class,
                         nodeMeasure.id,
                         nodeMeasure.trackingId,
                         nodeModule.name,
                         nodeMeasure.name,
-                        nodeMeasure.measureOwnerId,
-                        user.name))
+                        nodeMeasure.measureOwnerId))
                 .where(nodeMeasure.id.in(measureIds))
                 .fetch();
 
@@ -167,7 +161,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                     detail.moduleName(),
                     detail.measureName(),
                     detail.ownerId(),
-                    detail.ownerName(),
                     top.planEndDate(),
                     top.endDate(),
                     top.diffEndDay()));
@@ -192,8 +185,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
         NumberExpression<BigDecimal> sumNov;
         NumberExpression<BigDecimal> sumDec;
 
-        var query = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId));
+        var query = baseMeasureToModuleQuery();
 
         if (source == ShortfallSource.PLAN) {
             sumJan = measurePotentialPlanDetail.amountJan.sum();
@@ -246,7 +238,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.name,
                         nodeMeasure.currencyCode,
                         sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
@@ -257,7 +248,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.name,
                         nodeMeasure.currencyCode)
                 .fetch();
 
@@ -289,7 +279,6 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                 row.get(nodeModule.name),
                 row.get(nodeMeasure.name),
                 row.get(nodeMeasure.measureOwnerId),
-                row.get(user.name),
                 row.get(nodeMeasure.currencyCode),
                 nz(row.get(sumJan)),
                 nz(row.get(sumFeb)),
@@ -341,8 +330,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
             String trackingId,
             String moduleName,
             String measureName,
-            Long ownerId,
-            String ownerName) { }
+            Long ownerId) { }
 
     private enum ShortfallSource {
         PLAN,

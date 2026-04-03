@@ -58,7 +58,7 @@ public class SubmissionMonitoringQueryController {
                     + "mailReminderAvailable은 메일 독촉 발송 가능 여부를 마감일시 기준으로 응답합니다. "
                     + "keyword가 null이거나 trim 후 blank이면 검색 조건은 적용하지 않습니다. "
                     + "정렬은 Pageable sort로 복수 정렬을 지원하며, 허용 필드는 "
-                    + "trackingId, moduleName, workstreamName, measureName, departmentName, measureOwnerName, currentIl, ilApprovedDate, submissionStatus, submissionDate, lastUpdateDate, isApprovalInProgress 입니다. "
+                    + "trackingId, moduleName, workstreamName, measureName, departmentName, currentIl, ilApprovedDate, submissionStatus, submissionDate, lastUpdateDate, isApprovalInProgress 입니다. "
                     + "모든 정렬은 마지막 tie-breaker로 nodeMeasureId 오름차순을 강제 적용합니다. "
                     + "기본 정렬은 trackingId 오름차순입니다.")
     public SubmissionMonitoringSubmissionPageResponse getSubmissions(
@@ -75,7 +75,7 @@ public class SubmissionMonitoringQueryController {
             description = "엑셀 다운로드를 위한 전체 목록 조회 API입니다. "
                     + "필터 조건과 상태 판정, 정렬 규칙은 /submissions와 동일하고 페이지는 적용하지 않습니다. "
                     + "정렬은 Pageable sort로 복수 정렬을 지원하며, 허용 필드는 "
-                    + "trackingId, moduleName, workstreamName, measureName, departmentName, measureOwnerName, currentIl, ilApprovedDate, submissionStatus, submissionDate, lastUpdateDate, isApprovalInProgress 입니다. "
+                    + "trackingId, moduleName, workstreamName, measureName, departmentName, currentIl, ilApprovedDate, submissionStatus, submissionDate, lastUpdateDate, isApprovalInProgress 입니다. "
                     + "모든 정렬은 마지막 tie-breaker로 nodeMeasureId 오름차순을 강제 적용합니다. "
                     + "기본 정렬은 trackingId 오름차순입니다.")
     public SubmissionMonitoringSubmissionExcelResponse getSubmissionsExcel(

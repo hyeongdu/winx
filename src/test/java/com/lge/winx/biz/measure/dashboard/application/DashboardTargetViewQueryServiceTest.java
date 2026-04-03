@@ -9,6 +9,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardTargetViewQueryPort;
@@ -37,6 +39,9 @@ class DashboardTargetViewQueryServiceTest {
     @Mock
     private DashboardCurrencyConverter.RequestContext requestContext;
 
+    @Mock
+    private UserExistenceUseCase userExistenceUseCase;
+
     @InjectMocks
     private DashboardTargetViewQueryService dashboardTargetViewQueryService;
 
@@ -44,6 +49,7 @@ class DashboardTargetViewQueryServiceTest {
     void setUp() {
         lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
         lenient().when(requestContext.convertMonthly(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
+        lenient().when(userExistenceUseCase.findAllById(anyList())).thenReturn(List.of());
     }
 
     @Test
@@ -130,7 +136,11 @@ class DashboardTargetViewQueryServiceTest {
                         false,
                         null,
                         List.of(new DashboardTargetViewQueryPort.MeasureListItemRow(
-                                1L, "M-0001", "A", 7L, "Alice", "00", new BigDecimal("10")))));
+                                1L, "M-0001", "A", 7L, "00", new BigDecimal("10")))));
+        User user = new User();
+        user.setId(7L);
+        user.setName("Alice");
+        when(userExistenceUseCase.findAllById(List.of(7L))).thenReturn(List.of(user));
 
         // When
         TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(

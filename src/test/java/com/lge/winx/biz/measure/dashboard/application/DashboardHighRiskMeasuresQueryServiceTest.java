@@ -9,6 +9,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskIdleResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskOverdueResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
@@ -43,6 +44,9 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     @Mock
     private DashboardShortfallCalculator dashboardShortfallCalculator;
 
+    @Mock
+    private UserExistenceUseCase userExistenceUseCase;
+
     @InjectMocks
     private DashboardHighRiskMeasuresQueryService dashboardHighRiskMeasuresQueryService;
 
@@ -50,6 +54,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     void setUp() {
         lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
         lenient().when(requestContext.convertMonthly(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
+        lenient().when(userExistenceUseCase.findAllById(anyList())).thenReturn(List.of());
     }
 
     @Test
@@ -60,7 +65,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
                 .thenReturn(List.of(
                         new DashboardHighRiskMeasuresQueryPort.IdleRow(
-                                1L, "M000001", "M1", "Measure A", "01", 100L, null, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
+                                1L, "M000001", "M1", "Measure A", "01", 100L, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
 
         // When
         HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null);
@@ -81,12 +86,12 @@ class DashboardHighRiskMeasuresQueryServiceTest {
 
         when(dashboardHighRiskMeasuresQueryPort.findShortfallPlanMonthlyByMeasure(10L, currentYear))
                 .thenReturn(List.of(
-                        monthlyRow(1L, "M000001", "M1", "A", 100L, "Alice", "KRW", new BigDecimal("10")),
-                        monthlyRow(2L, "M000002", "M2", "B", 200L, "Bob", "KRW", new BigDecimal("5"))));
+                        monthlyRow(1L, "M000001", "M1", "A", 100L, "KRW", new BigDecimal("10")),
+                        monthlyRow(2L, "M000002", "M2", "B", 200L, "KRW", new BigDecimal("5"))));
         when(dashboardHighRiskMeasuresQueryPort.findShortfallPotentialMonthlyByMeasure(10L, currentYear))
                 .thenReturn(List.of(
-                        monthlyRow(1L, "M000001", "M1", "A", 100L, "Alice", "KRW", new BigDecimal("8")),
-                        monthlyRow(2L, "M000002", "M2", "B", 200L, "Bob", "KRW", new BigDecimal("7"))));
+                        monthlyRow(1L, "M000001", "M1", "A", 100L, "KRW", new BigDecimal("8")),
+                        monthlyRow(2L, "M000002", "M2", "B", 200L, "KRW", new BigDecimal("7"))));
         when(dashboardShortfallCalculator.calculateTopShortfalls(anyList(), anyList(), any(), anyInt()))
                 .thenReturn(List.of(new ShortfallResult(
                         1L,
@@ -120,7 +125,6 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         "M1",
                         "Measure A",
                         100L,
-                        "Alice",
                         LocalDate.of(currentYear, 2, 1),
                         LocalDate.of(currentYear, 2, 10),
                         9)));
@@ -140,7 +144,6 @@ class DashboardHighRiskMeasuresQueryServiceTest {
             String moduleName,
             String measureName,
             Long ownerId,
-            String ownerName,
             String currency,
             BigDecimal eachMonthAmount) {
         return new DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow(
@@ -149,7 +152,6 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                 moduleName,
                 measureName,
                 ownerId,
-                ownerName,
                 currency,
                 eachMonthAmount,
                 eachMonthAmount,

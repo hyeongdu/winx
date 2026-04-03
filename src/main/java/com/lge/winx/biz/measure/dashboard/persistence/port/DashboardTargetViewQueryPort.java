@@ -156,7 +156,6 @@ public interface DashboardTargetViewQueryPort {
         private final String trackingId;
         private final String name;
         private final Long measureOwnerId;
-        private final String measureOwnerName;
         private final String measureStatusCode;
         private final BigDecimal periodPotential;
 
@@ -165,14 +164,12 @@ public interface DashboardTargetViewQueryPort {
                 String trackingId,
                 String name,
                 Long measureOwnerId,
-                String measureOwnerName,
                 String measureStatusCode,
                 BigDecimal periodPotential) {
             this.nodeMeasureId = nodeMeasureId;
             this.trackingId = trackingId;
             this.name = name;
             this.measureOwnerId = measureOwnerId;
-            this.measureOwnerName = measureOwnerName;
             this.measureStatusCode = measureStatusCode;
             this.periodPotential = periodPotential;
         }
@@ -181,7 +178,6 @@ public interface DashboardTargetViewQueryPort {
         public String getTrackingId() { return trackingId; }
         public String getName() { return name; }
         public Long getMeasureOwnerId() { return measureOwnerId; }
-        public String getMeasureOwnerName() { return measureOwnerName; }
         public String getMeasureStatusCode() { return measureStatusCode; }
         public BigDecimal getPeriodPotential() { return periodPotential; }
     }

@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.dashboard.persistence.query;
 
-import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProject;
@@ -158,7 +157,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeProject.id, query.getProjectId()))
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
-                .and(keywordCondition(query.getKeyword(), deptNameExpr))
+                .and(keywordCondition(query.getKeyword(), query.getKeywordOwnerIds(), deptNameExpr))
                 .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
         JPAQuery<Tuple> contentQuery = baseMeasureQuery()
@@ -166,8 +165,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
-                .leftJoin(department).on(department.code.eq(user.departmentCode))
+                .leftJoin(department).on(department.code.eq(nodeMeasure.departmentCode))
                 .select(
                         nodeMeasure.id,
                         nodeMeasure.trackingId,
@@ -175,7 +173,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeWorkstream.name,
                         nodeMeasure.name,
                         deptNameExpr,
-                        user.name,
+                        nodeMeasure.measureOwnerId,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
                         submittedExists,
@@ -198,8 +196,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
-                .leftJoin(department).on(department.code.eq(user.departmentCode))
+                .leftJoin(department).on(department.code.eq(nodeMeasure.departmentCode))
                 .select(nodeMeasure.id.countDistinct())
                 .where(where)
                 .fetchOne();
@@ -213,7 +210,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
                     row.get(deptNameExpr),
-                    row.get(user.name),
+                    row.get(nodeMeasure.measureOwnerId),
+                    null,
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
                     Boolean.TRUE.equals(row.get(submittedExists)),
@@ -261,7 +259,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .and(optionalEq(nodeProject.id, query.getProjectId()))
                 .and(optionalEq(nodeInitiative.id, query.getInitiativeId()))
                 .and(optionalEq(nodeMeasure.id, query.getMeasureId()))
-                .and(keywordCondition(query.getKeyword(), deptNameExpr))
+                .and(keywordCondition(query.getKeyword(), query.getKeywordOwnerIds(), deptNameExpr))
                 .and(submissionStatusCondition(query.getSubmissionStatus(), submittedExists));
 
         List<Tuple> contentRows = baseMeasureQuery()
@@ -269,8 +267,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         msCurrent.nodeMeasureId.eq(nodeMeasure.id),
                         msCurrent.year.eq(year),
                         msCurrent.month.eq(month))
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
-                .leftJoin(department).on(department.code.eq(user.departmentCode))
+                .leftJoin(department).on(department.code.eq(nodeMeasure.departmentCode))
                 .select(
                         nodeMeasure.id,
                         nodeMeasure.trackingId,
@@ -278,7 +275,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         nodeWorkstream.name,
                         nodeMeasure.name,
                         deptNameExpr,
-                        user.name,
+                        nodeMeasure.measureOwnerId,
                         nodeMeasure.measureLevelCode,
                         ilApprovedDateExpr,
                         submittedExists,
@@ -302,7 +299,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(nodeWorkstream.name),
                     row.get(nodeMeasure.name),
                     row.get(deptNameExpr),
-                    row.get(user.name),
+                    row.get(nodeMeasure.measureOwnerId),
+                    null,
                     row.get(nodeMeasure.measureLevelCode),
                     row.get(ilApprovedDateExpr),
                     Boolean.TRUE.equals(row.get(submittedExists)),
@@ -407,14 +405,23 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
 
     private BooleanExpression keywordCondition(
             String keyword,
+            List<Long> keywordOwnerIds,
             StringExpression deptNameExpr) {
         if (!StringUtils.hasText(keyword) || keyword.trim().isBlank()) {
             return null;
         }
         String likeKeyword = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-        return nodeMeasure.name.lower().like(likeKeyword)
-                .or(user.name.lower().like(likeKeyword))
+        BooleanExpression condition = nodeMeasure.name.lower().like(likeKeyword)
                 .or(deptNameExpr.lower().like(likeKeyword));
+        BooleanExpression ownerCondition = ownerKeywordCondition(keywordOwnerIds);
+        return ownerCondition == null ? condition : condition.or(ownerCondition);
+    }
+
+    private BooleanExpression ownerKeywordCondition(List<Long> keywordOwnerIds) {
+        if (keywordOwnerIds == null || keywordOwnerIds.isEmpty()) {
+            return null;
+        }
+        return nodeMeasure.measureOwnerId.in(keywordOwnerIds);
     }
 
     private <T> BooleanExpression optionalEq(com.querydsl.core.types.dsl.SimpleExpression<T> path, T value) {
@@ -439,7 +446,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 case "workstreamName" -> orders.add(new OrderSpecifier<>(direction, nodeWorkstream.name));
                 case "measureName" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.name));
                 case "departmentName" -> orders.add(new OrderSpecifier<>(direction, deptNameExpr));
-                case "measureOwnerName" -> orders.add(new OrderSpecifier<>(direction, user.name));
                 case "currentIl" -> orders.add(new OrderSpecifier<>(direction, nodeMeasure.measureLevelCode));
                 case "ilApprovedDate" -> orders.add(new OrderSpecifier<>(direction, ilApprovedDateExpr));
                 case "submissionStatus" -> orders.add(new OrderSpecifier<>(direction, submissionStatusRankExpr));

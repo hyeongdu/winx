@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderRequest;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringMailReminderResponse;
 import com.lge.winx.biz.measure.dashboard.application.dto.SubmissionMonitoringMailTemplateData;
@@ -15,6 +17,7 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,6 +45,8 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
     private static final String MEASURE_NOT_FOUND = "MEASURE_NOT_FOUND";
     private static final String MEASURE_INACTIVE = "MEASURE_INACTIVE";
     private static final String OWNER_NOT_FOUND = "OWNER_NOT_FOUND";
+    private static final String OWNER_USER_NOT_FOUND = "OWNER_USER_NOT_FOUND";
+    private static final String OWNER_USER_INACTIVE = "OWNER_USER_INACTIVE";
     private static final String OWNER_EMAIL_NOT_FOUND = "OWNER_EMAIL_NOT_FOUND";
     private static final String MAIL_SEND_FAILED = "MAIL_SEND_FAILED";
 
@@ -49,6 +54,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
     private String appBaseUrl;
 
     private final SubmissionMonitoringMailTargetQueryPort submissionMonitoringMailTargetQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
     private final SendTemplateMailUseCase sendTemplateMailUseCase;
     private final SubmissionMonitoringUpdateSystemLogUseCase submissionMonitoringUpdateSystemLogUseCase;
     private final SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
@@ -82,6 +88,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
 
         List<SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow> rows =
                 submissionMonitoringMailTargetQueryPort.findMailTargets(request.getBusinessId(), uniqueNodeMeasureIds, year, month);
+        Map<Long, User> userById = loadUsersById(rows);
         Map<Long, SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow> rowByMeasureId =
                 new LinkedHashMap<>();
         for (SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row : rows) {
@@ -111,14 +118,20 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                 continue;
             }
 
-            String ownerEmail = normalizeEmail(row.getOwnerEmail());
-            if (!StringUtils.hasText(ownerEmail)) {
-                excludedMeasures.add(toExcludedMeasure(row.getNodeMeasureId(), row.getTrackingId(), OWNER_EMAIL_NOT_FOUND));
+            // 기존 쿼리의 owner.isActive = true 규칙을 유지하면서,
+            // 실패 원인은 "미존재 / 비활성 / 이메일 없음"으로 구분해 응답한다.
+            OwnerEmailResolution ownerEmailResolution = resolveOwnerEmail(row, userById);
+            if (ownerEmailResolution.reasonCode() != null) {
+                excludedMeasures.add(toExcludedMeasure(
+                        row.getNodeMeasureId(),
+                        row.getTrackingId(),
+                        ownerEmailResolution.reasonCode()));
                 continue;
             }
+            String ownerEmail = ownerEmailResolution.email();
 
             eligibleMeasureCount++;
-            List<String> ccList = buildCcList(ownerEmail, row);
+            List<String> ccList = buildCcList(ownerEmail, row, userById);
             String link = buildSubmissionMonitoringLink(request.getBusinessId());
             SubmissionMonitoringMailTemplateData templateData =
                     new SubmissionMonitoringMailTemplateData(subject, content, link);
@@ -157,6 +170,28 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
         return new ArrayList<>(uniqueIds);
     }
 
+    private Map<Long, User> loadUsersById(List<SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow> rows) {
+        Set<Long> userIds = new HashSet<>();
+        for (SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row : rows) {
+            addIfNotNull(userIds, row.getOwnerUserId());
+            addIfNotNull(userIds, row.getPmoUserId());
+            addIfNotNull(userIds, row.getModuleLeaderUserId());
+            addIfNotNull(userIds, row.getModuleControllerUserId());
+        }
+
+        Map<Long, User> userById = new LinkedHashMap<>();
+        for (User user : userExistenceUseCase.findAllById(userIds)) {
+            userById.put(user.getId(), user);
+        }
+        return userById;
+    }
+
+    private void addIfNotNull(Set<Long> target, Long userId) {
+        if (userId != null) {
+            target.add(userId);
+        }
+    }
+
     private String trimRequired(String value, String fieldName) {
         if (value == null || value.trim().isBlank()) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, fieldName + " must not be blank.");
@@ -173,18 +208,43 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                 .replace("\n", "<br>");
     }
 
+    private OwnerEmailResolution resolveOwnerEmail(
+            SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row,
+            Map<Long, User> userById) {
+        User owner = userById.get(row.getOwnerUserId());
+        if (owner == null) {
+            return new OwnerEmailResolution(null, OWNER_USER_NOT_FOUND, "Measure Owner 사용자 정보를 찾을 수 없습니다.");
+        }
+        if (!Boolean.TRUE.equals(owner.getIsActive())) {
+            return new OwnerEmailResolution(null, OWNER_USER_INACTIVE, "Measure Owner 사용자가 비활성 상태입니다.");
+        }
+
+        String ownerEmail = normalizeEmail(owner.getEmail());
+        if (!StringUtils.hasText(ownerEmail)) {
+            return new OwnerEmailResolution(null, OWNER_EMAIL_NOT_FOUND, "Measure Owner 이메일이 없습니다.");
+        }
+        return new OwnerEmailResolution(ownerEmail, null, null);
+    }
+
     private List<String> buildCcList(
             String ownerEmail,
-            SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row) {
+            SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row,
+            Map<Long, User> userById) {
         Map<String, String> uniqueEmails = new LinkedHashMap<>();
-        addCcEmail(uniqueEmails, row.getPmoEmail(), ownerEmail);
-        addCcEmail(uniqueEmails, row.getModuleLeaderEmail(), ownerEmail);
-        addCcEmail(uniqueEmails, row.getModuleControllerEmail(), ownerEmail);
+        // CC는 기존 left join + isActive = true 와 같은 의미가 되도록
+        // 활성 사용자이면서 이메일이 있는 경우만 추가한다.
+        addCcEmail(uniqueEmails, userById.get(row.getPmoUserId()), ownerEmail);
+        addCcEmail(uniqueEmails, userById.get(row.getModuleLeaderUserId()), ownerEmail);
+        addCcEmail(uniqueEmails, userById.get(row.getModuleControllerUserId()), ownerEmail);
         return new ArrayList<>(uniqueEmails.values());
     }
 
-    private void addCcEmail(Map<String, String> uniqueEmails, String email, String ownerEmail) {
-        String normalizedEmail = normalizeEmail(email);
+    private void addCcEmail(Map<String, String> uniqueEmails, User user, String ownerEmail) {
+        if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
+            return;
+        }
+
+        String normalizedEmail = normalizeEmail(user.getEmail());
         if (!StringUtils.hasText(normalizedEmail)) {
             return;
         }
@@ -232,7 +292,14 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
             case OWNER_NOT_FOUND -> "Measure Owner 정보를 찾을 수 없습니다.";
             case OWNER_EMAIL_NOT_FOUND -> "Measure Owner 이메일이 없습니다.";
             case MAIL_SEND_FAILED -> "메일 발송에 실패했습니다.";
+            case OWNER_USER_NOT_FOUND -> "Measure Owner 사용자 정보를 찾을 수 없습니다.";
+            case OWNER_USER_INACTIVE -> "Measure Owner 사용자가 비활성 상태입니다.";
             default -> "발송 대상에서 제외되었습니다.";
         };
+    }
+    private record OwnerEmailResolution(String email, String reasonCode, String reasonMessage) {
+        private OwnerEmailResolution(String email, String reasonCode) {
+            this(email, reasonCode, null);
+        }
     }
 }

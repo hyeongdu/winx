@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.dashboard.persistence.query;
 
-import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProject;
@@ -150,7 +149,6 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
         NumberExpression<BigDecimal> periodPotential = periodPotentialExpression(fromMonth, toMonth);
 
         List<Tuple> contentRows = baseMeasureToModuleQuery()
-                .leftJoin(user).on(user.id.eq(nodeMeasure.measureOwnerId))
                 .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(
@@ -158,7 +156,6 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.trackingId,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.name,
                         nodeMeasure.measureStatusCode,
                         periodPotential)
                 .where(
@@ -172,7 +169,6 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.trackingId,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        user.name,
                         nodeMeasure.measureStatusCode)
                 .having(periodPotential.gt(BigDecimal.ZERO))
                 .orderBy(nodeMeasure.trackingId.asc())
@@ -187,7 +183,6 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         row.get(nodeMeasure.trackingId),
                         row.get(nodeMeasure.name),
                         row.get(nodeMeasure.measureOwnerId),
-                        row.get(user.name),
                         row.get(nodeMeasure.measureStatusCode),
                         nz(row.get(periodPotential))))
                 .toList();

@@ -59,6 +59,8 @@ public class SubmissionMonitoringMailReminderResponse {
                         "MEASURE_NOT_FOUND",
                         "MEASURE_INACTIVE",
                         "OWNER_NOT_FOUND",
+                        "OWNER_USER_NOT_FOUND",
+                        "OWNER_USER_INACTIVE",
                         "OWNER_EMAIL_NOT_FOUND",
                         "MAIL_SEND_FAILED"
                 })

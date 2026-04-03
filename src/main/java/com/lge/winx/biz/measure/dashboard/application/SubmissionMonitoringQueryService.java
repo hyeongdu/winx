@@ -1,5 +1,8 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSummaryResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
@@ -23,6 +26,8 @@ import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -44,7 +49,6 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             "workstreamName",
             "measureName",
             "departmentName",
-            "measureOwnerName",
             "currentIl",
             "ilApprovedDate",
             "submissionStatus",
@@ -53,6 +57,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             "isApprovalInProgress");
 
     private final SubmissionMonitoringQueryPort submissionMonitoringQueryPort;
+    private final UserQueryPort userQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
     private final SubmissionMonitoringExcelDownloadSystemLogUseCase submissionMonitoringExcelDownloadSystemLogUseCase;
     private final SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
 
@@ -246,6 +252,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         int month = now.getMonthValue();
         SubmissionEffectiveDeadlineResult deadline = submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(businessId);
         String normalizedKeyword = normalizeKeyword(reqDto.getKeyword());
+        List<Long> keywordOwnerIds = normalizedKeyword != null
+                ? userQueryPort.findIdsByNameContaining(normalizedKeyword)
+                : List.of();
 
         SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery = new SubmissionMonitoringQueryPort.SubmissionSearchQuery(
                 businessId,
@@ -255,7 +264,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 reqDto.getProjectId(),
                 reqDto.getInitiativeId(),
                 reqDto.getMeasureId(),
-                normalizedKeyword);
+                normalizedKeyword,
+                keywordOwnerIds);
 
         return new SubmissionQueryContext(
                 businessId,
@@ -269,13 +279,22 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
 
     private List<SubmissionMonitoringSubmissionPageResponse.Item> toItems(
             List<SubmissionMonitoringQueryPort.SubmissionRow> rows) {
+        Map<Long, String> ownerNameMap = rows.stream()
+                .map(SubmissionMonitoringQueryPort.SubmissionRow::getMeasureOwnerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.collectingAndThen(
+                        Collectors.toList(),
+                        ownerIds -> userExistenceUseCase.findAllById(ownerIds).stream()
+                                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a))));
         return rows.stream()
-                .map(this::toItem)
+                .map(row -> toItem(row, ownerNameMap))
                 .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
-            SubmissionMonitoringQueryPort.SubmissionRow row) {
+            SubmissionMonitoringQueryPort.SubmissionRow row,
+            Map<Long, String> ownerNameMap) {
         SubmissionStatus status = resolveStatus(row.isSubmitted());
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
@@ -302,7 +321,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         item.setWorkstreamName(row.getWorkstreamName());
         item.setMeasureName(row.getMeasureName());
         item.setDepartmentName(row.getDepartmentName());
-        item.setMeasureOwnerName(row.getMeasureOwnerName());
+        item.setMeasureOwnerName(row.getMeasureOwnerId() != null ? ownerNameMap.get(row.getMeasureOwnerId()) : null);
         item.setCurrentIl(toGateLevel(row.getCurrentIlCode()));
         item.setIlApprovedDate(row.getIlApprovedDateTime() == null ? null : row.getIlApprovedDateTime().toLocalDate());
         item.setSubmission(submission);

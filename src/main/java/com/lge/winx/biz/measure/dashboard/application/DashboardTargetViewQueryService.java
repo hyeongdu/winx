@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewPeriodType;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
@@ -18,6 +20,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,6 +37,7 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
     private static final int DEFAULT_SIZE = 20;
 
     private final DashboardTargetViewQueryPort dashboardTargetViewQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
@@ -179,6 +184,12 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
         DashboardTargetViewQueryPort.MeasureListSlice sliceQueryResult =
                 dashboardTargetViewQueryPort.findTargetViewMeasureSlice(
                         businessId, resolvedYear, moduleId, fromMonth, toMonth, cursor, pageSize);
+        Map<Long, String> ownerNameMap = userExistenceUseCase.findAllById(sliceQueryResult.getRows().stream()
+                        .map(DashboardTargetViewQueryPort.MeasureListItemRow::getMeasureOwnerId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList()).stream()
+                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
 
         List<TargetViewMeasureListResponse.Item> items = new ArrayList<>();
         for (int i = 0; i < sliceQueryResult.getRows().size(); i++) {
@@ -189,7 +200,8 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
             item.setTrackingId(row.getTrackingId());
             item.setName(row.getName());
             item.setMeasureOwnerId(row.getMeasureOwnerId());
-            item.setMeasureOwnerName(row.getMeasureOwnerName() == null ? "-" : row.getMeasureOwnerName());
+            item.setMeasureOwnerName(row.getMeasureOwnerId() == null ? "-"
+                    : ownerNameMap.getOrDefault(row.getMeasureOwnerId(), "-"));
             item.setMeasureStatusCode(row.getMeasureStatusCode());
             item.setMeasureStatusName(ComMeasureStatusCode.fromCode(row.getMeasureStatusCode()).getName());
             item.setPeriodPotential(row.getPeriodPotential());

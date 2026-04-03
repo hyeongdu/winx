@@ -111,6 +111,7 @@ public interface SubmissionMonitoringQueryPort {
         private final Long initiativeId;
         private final Long measureId;
         private final String keyword;
+        private final List<Long> keywordOwnerIds;
 
         public SubmissionSearchQuery(
                 Long businessId,
@@ -120,7 +121,8 @@ public interface SubmissionMonitoringQueryPort {
                 Long projectId,
                 Long initiativeId,
                 Long measureId,
-                String keyword) {
+                String keyword,
+                List<Long> keywordOwnerIds) {
             this.businessId = businessId;
             this.submissionStatus = submissionStatus;
             this.moduleId = moduleId;
@@ -129,6 +131,7 @@ public interface SubmissionMonitoringQueryPort {
             this.initiativeId = initiativeId;
             this.measureId = measureId;
             this.keyword = keyword;
+            this.keywordOwnerIds = keywordOwnerIds;
         }
 
         public Long getBusinessId() { return businessId; }
@@ -146,6 +149,8 @@ public interface SubmissionMonitoringQueryPort {
         public Long getMeasureId() { return measureId; }
 
         public String getKeyword() { return keyword; }
+
+        public List<Long> getKeywordOwnerIds() { return keywordOwnerIds; }
     }
 
     final class SubmissionPageResult {
@@ -169,6 +174,7 @@ public interface SubmissionMonitoringQueryPort {
         private final String workstreamName;
         private final String measureName;
         private final String departmentName;
+        private final Long measureOwnerId;
         private final String measureOwnerName;
         private final String currentIlCode;
         private final LocalDateTime ilApprovedDateTime;
@@ -187,6 +193,7 @@ public interface SubmissionMonitoringQueryPort {
                 String workstreamName,
                 String measureName,
                 String departmentName,
+                Long measureOwnerId,
                 String measureOwnerName,
                 String currentIlCode,
                 LocalDateTime ilApprovedDateTime,
@@ -203,6 +210,7 @@ public interface SubmissionMonitoringQueryPort {
             this.workstreamName = workstreamName;
             this.measureName = measureName;
             this.departmentName = departmentName;
+            this.measureOwnerId = measureOwnerId;
             this.measureOwnerName = measureOwnerName;
             this.currentIlCode = currentIlCode;
             this.ilApprovedDateTime = ilApprovedDateTime;
@@ -226,6 +234,8 @@ public interface SubmissionMonitoringQueryPort {
         public String getMeasureName() { return measureName; }
 
         public String getDepartmentName() { return departmentName; }
+
+        public Long getMeasureOwnerId() { return measureOwnerId; }
 
         public String getMeasureOwnerName() { return measureOwnerName; }
 
