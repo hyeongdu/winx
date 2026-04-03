@@ -135,6 +135,9 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         log.info("executeForIL2OrAbove snapshots: measureId={}, taskPlanBeforeCount={}, potentialPlanBeforeCount={}",
                 measure.getId(), existingPlansBeforeSave.size(), existingPotentialPlansBeforeSave.size());
 
+        // POTENTIAL 연동용: 저장 전 기존 currency 캡처 (applyCommonTemporarySave 이후 entity가 동기화되면 old 값을 읽을 수 없음)
+        String fromCurrencyCode = measure.getCurrencyCode();
+
         // 공통: IL1 스키마 update + task plan + potential plan 저장 (measure 테이블 업데이트)
         applyCommonTemporarySave(request, measure, regId);
         // applyMeasureTemporarySave() is a bulk update path. Keep managed entity in sync
@@ -150,7 +153,6 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         updateTaskPlanDatesForIL2(measure.getId(), request.getTaskPlanList(), taskPlanFrozenBeforeSave);
 
         // POTENTIAL - UPDATE[ACT/FC] 연동: measureId·from/to 통화·수정·추가 건 Map 한 번에 UseCase 호출 (accountCode/accountName 변경 시 수정, 신규 시 detailList 포함)
-        String fromCurrencyCode = measure.getCurrencyCode();
         log.info("updatePotentialPlansForIL2 currency trace(before-call): measureId={}, fromCurrencyCode={}, toCurrencyCode={}",
                 measure.getId(), fromCurrencyCode, toCurrencyCode);
         updatePotentialPlansForIL2(measure.getId(), fromCurrencyCode, toCurrencyCode,
@@ -309,11 +311,17 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     /** IL2 이상: POTENTIAL 수정·추가 건만 Map<potentialPlanId, prev/current>로 구성해 measureId·from/to 통화와 함께 UseCase 호출. */
     private void updatePotentialPlansForIL2(Long measureId, String fromCurrencyCode, String toCurrencyCode,
             List<PotentialPlanItemRequest> potentialPlanList, List<MeasurePotentialPlan> existingPotentialPlansBeforeSave) {
+        log.info("updatePotentialPlansForIL2: measureId={}, fromCurrencyCode={}, toCurrencyCode={}, changeCount={}",
+                 measureId, fromCurrencyCode, toCurrencyCode, null);
         if (potentialPlanList == null || potentialPlanList.isEmpty()) {
             return;
         }
         Map<Long, PotentialPlanChangeDto> changes = buildPotentialPlanChanges(
                 measureId, potentialPlanList, existingPotentialPlansBeforeSave);
+
+        log.info("updatePotentialPlansForIL2: measureId={}, fromCurrencyCode={}, toCurrencyCode={}, changeCount={}",
+                 measureId, fromCurrencyCode, toCurrencyCode, changes.size());
+
         if (changes.isEmpty() && Objects.equals(fromCurrencyCode, toCurrencyCode)) {
             return;
         }
