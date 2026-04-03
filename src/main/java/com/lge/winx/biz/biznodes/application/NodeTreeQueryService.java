@@ -170,11 +170,28 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
             initiativeNode.getChildren().add(measureNode);
         }
 
+        populateMeasureCount(root);
+
         NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
         return dto;
     }
-    
+
+    private int populateMeasureCount(NodeTreeNodeDto node) {
+        if (node.getChildren() == null || node.getChildren().isEmpty()) {
+            // leaf 노드인데 measureCount가 없으면 0으로 세팅 (measure 타입은 ofMeasure에서 이미 1로 세팅됨)
+            int count = node.getMeasureCount() == null ? 0 : node.getMeasureCount();
+            node.setMeasureCount(count);
+            return count;
+        }
+
+        int measureCount = node.getChildren().stream()
+                .mapToInt(this::populateMeasureCount)
+                .sum();
+        node.setMeasureCount(measureCount);
+        return measureCount;
+    }
+
     private Integer resolveMeasureLevel(String measureLevelCode) {
         if (measureLevelCode == null || measureLevelCode.isBlank()) {
             return null;
