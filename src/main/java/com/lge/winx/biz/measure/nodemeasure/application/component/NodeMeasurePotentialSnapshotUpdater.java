@@ -161,26 +161,44 @@ public class NodeMeasurePotentialSnapshotUpdater {
      */
     private void applyUnitScaleToExistingDetails(String fromCurrencyCode, String toCurrencyCode,
             Map<Long, MeasurePotential> oldPotentialById, String regId) {
+        log.debug("[potential-unit-scale] entry | from={} to={} oldPotentialCount={}",
+                fromCurrencyCode, toCurrencyCode,
+                oldPotentialById == null ? "null" : oldPotentialById.size());
         if (oldPotentialById == null || oldPotentialById.isEmpty()) {
+            log.debug("[potential-unit-scale] skip — oldPotentialById is null or empty");
             return;
         }
         BigDecimal scaleFactor = resolveUnitScaleFactor(fromCurrencyCode, toCurrencyCode);
+        log.debug("[potential-unit-scale] scaleFactor={}", scaleFactor);
         if (BigDecimal.ONE.compareTo(scaleFactor) == 0) {
+            log.debug("[potential-unit-scale] skip — scaleFactor is 1 (same unit group, no-op)");
             return;
         }
+        List<Long> potentialIds = new ArrayList<>(oldPotentialById.keySet());
+        log.debug("[potential-unit-scale] querying details for potentialIds={}", potentialIds);
         List<MeasurePotentialDetail> details = measurePotentialDetailQueryPort
-                .findByMeasurePotentialIdIn(new ArrayList<>(oldPotentialById.keySet()));
+                .findByMeasurePotentialIdIn(potentialIds);
+        log.debug("[potential-unit-scale] detailCount={}", details.size());
         if (details.isEmpty()) {
+            log.debug("[potential-unit-scale] skip — no details found");
             return;
         }
         LocalDateTime now = AppClock.nowDateTime();
         for (MeasurePotentialDetail detail : details) {
+            BigDecimal beforeJan = detail.getAmountJan();
+            BigDecimal beforeTotal = detail.getTotalAmount();
             scaleDetailAmounts(detail, scaleFactor);
+            log.debug("[potential-unit-scale] detailId={} year={} jan: {} → {} total: {} → {}",
+                    detail.getId(), detail.getYear(),
+                    beforeJan, detail.getAmountJan(),
+                    beforeTotal, detail.getTotalAmount());
             detail.setUpdId(regId);
             detail.setUpdDtm(now);
         }
+
+        log.debug("details : {}", details);
         measurePotentialDetailRepository.saveAll(details);
-        log.info("[potential-unit-scale] applied | from={} to={} factor={} detailCount={}",
+        log.info("[potential-unit-scale] saved | from={} to={} factor={} detailCount={}",
                 fromCurrencyCode, toCurrencyCode, scaleFactor, details.size());
     }
 
