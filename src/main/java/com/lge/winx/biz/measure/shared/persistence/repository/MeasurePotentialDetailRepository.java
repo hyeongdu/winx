@@ -12,7 +12,11 @@ public interface MeasurePotentialDetailRepository extends JpaRepository<MeasureP
 
     List<MeasurePotentialDetail> findByMeasurePotentialIdIn(List<Long> potentialIds);
 
-    @Query("SELECT new com.lge.winx.biz.measure.shared.persistence.dto.AnnualPotentialDto(mp.nodeMeasureId, SUM(mpd.totalAmount)) " +
+    @Query("SELECT new com.lge.winx.biz.measure.shared.persistence.dto.AnnualPotentialDto(" +
+            "mp.nodeMeasureId, " +
+            "SUM(mpd.amountJan), SUM(mpd.amountFeb), SUM(mpd.amountMar), SUM(mpd.amountApr), " +
+            "SUM(mpd.amountMay), SUM(mpd.amountJun), SUM(mpd.amountJul), SUM(mpd.amountAug), " +
+            "SUM(mpd.amountSep), SUM(mpd.amountOct), SUM(mpd.amountNov), SUM(mpd.amountDec)) " +
             "FROM MeasurePotentialDetail mpd " +
             "JOIN MeasurePotential mp ON mpd.measurePotentialId = mp.id " +
             "WHERE mp.nodeMeasureId IN :nodeMeasureIds AND mpd.year = :year AND mp.isActive = true " +
