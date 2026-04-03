@@ -6,7 +6,6 @@ import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistoryItemResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistorySearchRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeMoveRequest;
-import com.lge.winx.biz.biznodes.api.dto.NodeMoveRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeStaffingContextResponse;
@@ -21,7 +20,6 @@ import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
-import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
@@ -29,7 +27,6 @@ import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
-import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
@@ -144,7 +141,6 @@ public class NodeController {
             @Parameter(description = "노드 ID", example = "1") @PathVariable Long id,
             @Parameter(description = "노드 타입", example = "module") @RequestParam String type,
             @Valid @RequestBody NodeStaffingUpdateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
                 id,
                 NodeType.from(type),
@@ -166,7 +162,6 @@ public class NodeController {
                     + "measure 생성 시 measureOwnerId/moduleId/workstreamId/projectId/initiativeId는 필수입니다.")
     @PostMapping
     public BaseResDto<NodeCreateResponse> createNode(@Valid @RequestBody NodeCreateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeCreateCommand command = new NodeCreateCommand(
                 NodeType.from(request.getType()),
                 request.getName(),
@@ -195,7 +190,6 @@ public class NodeController {
     public BaseResDto<NodeUpdateResponse> updateNode(
             @Parameter(description = "노드 ID", example = "1") @PathVariable Long id,
             @RequestBody NodeUpdateRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeUpdateCommand command = new NodeUpdateCommand(
                 id,
                 NodeType.from(request.getType()),
@@ -214,7 +208,6 @@ public class NodeController {
                     + "하위에 활성 Measure가 있으면 삭제할 수 없습니다.")
     @PostMapping("/delete")
     public BaseResDto<Void> deleteNode(@Valid @RequestBody NodeDeleteRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeDeleteCommand command = new NodeDeleteCommand(
                 NodeType.from(request.getType()),
                 request.getId(),
@@ -244,7 +237,6 @@ public class NodeController {
                     + "권한은 Admin/PMO만 허용하며, 단일 트랜잭션으로 처리합니다.")
     @PostMapping("/move")
     public BaseResDto<Void> moveNode(@Valid @RequestBody NodeMoveRequest request) {
-        // TODO: Spring Security 적용 시 @PreAuthorize 기반 권한 검증으로 변경
         NodeMoveCommand command = new NodeMoveCommand(
                 request.getBusinessId(),
                 NodeType.from(request.getNodeType()),
@@ -262,7 +254,6 @@ public class NodeController {
                     + "이미 활성화된 상위 노드는 건너뜁니다.")
     @PostMapping("/restore")
     public BaseResDto<Void> restoreNode(@Valid @RequestBody NodeRestoreRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeRestoreCommand command = new NodeRestoreCommand(
                 request.getBusinessId(),
                 request.getHistoryIds());
@@ -279,7 +270,6 @@ public class NodeController {
     @PostMapping("/delete-histories/search")
     public BaseResDto<PageRes<List<NodeDeleteHistoryItemResponse>>> searchDeleteHistories(
             @Valid @RequestBody NodeDeleteHistorySearchRequest request) {
-        // TODO: Spring Security 적용 후 @PreAuthorize 기반 권한 검증으로 변경
         NodeDeleteHistorySearchCommand command = new NodeDeleteHistorySearchCommand(
                 request.getBusinessId(),
                 request.getKeyword(),

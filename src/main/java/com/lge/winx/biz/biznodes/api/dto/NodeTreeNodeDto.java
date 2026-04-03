@@ -32,6 +32,9 @@ public class NodeTreeNodeDto {
     @Schema(description = "Measure trackingId(Measure 노드에서만 제공)", example = "M-0001")
     private String trackingId;
 
+    @Schema(description = "해당 노드 하위에 연결된 Measure 개수", example = "3")
+    private Integer measureCount;
+
     @Schema(description = "하위 노드")
     private List<NodeTreeNodeDto> children = new ArrayList<>();
 
@@ -52,6 +55,7 @@ public class NodeTreeNodeDto {
         NodeTreeNodeDto dto = of(id, nodeType, name);
         dto.setMeasureLevel(measureLevel);
         dto.setTrackingId(trackingId);
+        dto.setMeasureCount(1);
         return dto;
     }
 }
