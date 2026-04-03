@@ -6,6 +6,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSummaryResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionRequest;
@@ -36,6 +39,12 @@ class SubmissionMonitoringQueryServiceTest {
 
     @Mock
     private SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
+
+    @Mock
+    private UserQueryPort userQueryPort;
+
+    @Mock
+    private UserExistenceUseCase userExistenceUseCase;
 
     @InjectMocks
     private SubmissionMonitoringQueryService submissionMonitoringQueryService;
@@ -86,6 +95,9 @@ class SubmissionMonitoringQueryServiceTest {
                 Sort.Order.asc("trackingId"));
         when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
                 .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
+        when(userQueryPort.findIdsByNameContaining("alpha")).thenReturn(List.of(7L, 8L));
+        when(userExistenceUseCase.findAllById(List.of(7L, 8L)))
+                .thenReturn(List.of(user(7L, "Alice"), user(8L, "Bob")));
         when(submissionMonitoringQueryPort.findSubmissionList(
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
@@ -100,6 +112,7 @@ class SubmissionMonitoringQueryServiceTest {
                                 "Workstream A",
                                 "Measure B",
                                 "Dept A",
+                                7L,
                                 "Alice",
                                 "02",
                                 LocalDateTime.of(2026, 3, 1, 9, 0),
@@ -117,6 +130,7 @@ class SubmissionMonitoringQueryServiceTest {
                                 "Workstream B",
                                 "Measure A",
                                 "Dept B",
+                                8L,
                                 "Bob",
                                 "03",
                                 LocalDateTime.of(2026, 3, 2, 9, 0),
@@ -149,5 +163,12 @@ class SubmissionMonitoringQueryServiceTest {
                 eq(sort),
                 any(String.class));
         verify(submissionMonitoringExcelDownloadSystemLogUseCase).save(10L);
+    }
+
+    private User user(Long id, String name) {
+        User user = new User();
+        user.setId(id);
+        user.setName(name);
+        return user;
     }
 }
