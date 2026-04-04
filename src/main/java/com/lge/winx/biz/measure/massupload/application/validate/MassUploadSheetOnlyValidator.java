@@ -366,6 +366,16 @@ final class MassUploadSheetOnlyValidator {
             String key = entry.getKey();
             MeasureUploadRowDto measureRow = entry.getValue().getMeasureRow();
             if (measureRow == null) {
+                // Measure 시트에 해당 키 행 없음 + Task/Potential만: 그룹 키가 tracking_id이면 DB Measure 기간으로 Potential 연도 검증
+                if (key != null && !key.isBlank()) {
+                    Optional<NodeMeasure> orphanOpt = Optional.ofNullable(measuresByTrackingId.get(key.trim()));
+                    if (orphanOpt.isPresent() && nodeBusinessId != null && nodeBusinessId.equals(orphanOpt.get().getNodeBusinessId())) {
+                        NodeMeasure m = orphanOpt.get();
+                        if (m.getStartYear() != null && m.getEndYear() != null) {
+                            keyToYearRange.put(key, new int[]{m.getStartYear(), m.getEndYear()});
+                        }
+                    }
+                }
                 continue;
             }
             String measureId = cell(measureRow, MassUploadHeader.MEASURE_ID);

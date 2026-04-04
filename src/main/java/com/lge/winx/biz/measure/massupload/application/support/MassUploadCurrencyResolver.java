@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 /**
  * Mass Upload 엑셀 Currency 셀 값 → 시스템 통화 코드 변환.
  * <p>예: "KRW(백만원)" → "KRW", "USD" → "USD". 영문 단일 필드(Currency)는 괄호 등 접미어 제거 후 3자리 코드로 반환.</p>
- * <p>Potential 시트 금액은 통화별 단위로 입력됨: KRW(백만원)=1→100만원, USD(1,000)=1→1,000, EUR(1,000)=1→1,000.</p>
+ * <p>Potential 시트 금액은 통화별 단위로 입력됨: KRW(백만원)=1→100만원, USD(1,000)=1→1,000, EUR(1,000)=1→1,000.
+ * 적용 단계에서는 셀 값을 소수 셋째 자리에서 절사한 뒤 이 배수를 곱한다({@link com.lge.winx.biz.measure.massupload.application.apply.MassUploadApplyCellSupport#truncatePotentialSheetAmount}).</p>
  */
 public final class MassUploadCurrencyResolver {
 
@@ -66,7 +67,7 @@ public final class MassUploadCurrencyResolver {
     }
 
     /**
-     * Potential 시트 금액 단위 배수. 시트에 입력된 값(1 등)에 곱하면 실제 저장 금액이 됨.
+     * Potential 시트 금액 단위 배수. 시트 값은 소수 3째 자리 절사 후 이 배수를 곱해 저장한다.
      * <ul>
      *   <li>KRW(백만원): 1 → 1,000,000</li>
      *   <li>USD(1,000), EUR(1,000): 1 → 1,000</li>

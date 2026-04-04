@@ -55,6 +55,10 @@ public class MassUploadMeasureSheetRowSyncService {
     public void syncExistingMeasureSheet(Long nodeBusinessId, String mapKey, String trackingId,
                                          MeasureTaskPotentialDto dto, String updId, ApplyContext ctx,
                                          Map<String, Long> groupKeyToNodeMeasureId, String levelCode) {
+        if (dto.getMeasureRow() == null) {
+            // 기등록: Measure Upload 행 없이 Task/Potential만 반영 — 시트 기반 Measure 필드 갱신 없음
+            return;
+        }
         if (MeasureLevelCode.IL0.getCode().equals(levelCode)) {
             massUploadIl0MeasureSheetUpdateApplier.apply(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId);
         } else if (MeasureLevelCode.IL1.getCode().equals(levelCode) || MeasureLevelCode.IL2.getCode().equals(levelCode)) {

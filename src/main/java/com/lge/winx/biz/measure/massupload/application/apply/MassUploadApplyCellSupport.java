@@ -12,6 +12,7 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
@@ -170,6 +171,20 @@ public final class MassUploadApplyCellSupport {
     }
 
     /**
+     * Potential 시트 금액: 소수 셋째 자리에서 절사(0 방향)한 뒤 통화 배수(KRW 백만·USD/EUR 1,000 등)를 곱한다.
+     * 엑셀 부동소수 표현·불필요한 자릿수를 잘라 단위 변환 전에 고정한다.
+     */
+    public static BigDecimal truncatePotentialSheetAmount(BigDecimal v) {
+        if (v == null) {
+            return null;
+        }
+        if (v.signum() >= 0) {
+            return v.setScale(3, RoundingMode.DOWN);
+        }
+        return v.negate().setScale(3, RoundingMode.DOWN).negate();
+    }
+
+    /**
      * Potential 행에서 해당 연도 금액 계산.
      *
      * @param planOnly true면 "(Plan)" 포함 컬럼만 합산 (IL1·IL2 Plan 반영)
@@ -181,7 +196,7 @@ public final class MassUploadApplyCellSupport {
         String yearStr = String.valueOf(year);
         String direct = MassUploadCellUtil.getCellValueByHeader(cells, yearStr);
         if (direct != null && !direct.isBlank()) {
-            BigDecimal v = parseBigDecimal(direct);
+            BigDecimal v = truncatePotentialSheetAmount(parseBigDecimal(direct));
             return v != null ? v : BigDecimal.ZERO;
         }
         BigDecimal sum = BigDecimal.ZERO;
@@ -193,7 +208,7 @@ public final class MassUploadApplyCellSupport {
             if (key.length() >= 6 && key.substring(0, 6).matches("\\d{6}")) {
                 int y = Integer.parseInt(key.substring(0, 4));
                 if (y == year) {
-                    BigDecimal v = parseBigDecimal(e.getValue());
+                    BigDecimal v = truncatePotentialSheetAmount(parseBigDecimal(e.getValue()));
                     if (v != null) {
                         sum = sum.add(v);
                     }
@@ -253,7 +268,7 @@ public final class MassUploadApplyCellSupport {
             if (!key.toLowerCase().contains("(plan)")) {
                 continue;
             }
-            BigDecimal v = parseBigDecimal(e.getValue());
+            BigDecimal v = truncatePotentialSheetAmount(parseBigDecimal(e.getValue()));
             if (v != null) {
                 sum = sum == null ? v : sum.add(v);
             }
@@ -271,7 +286,7 @@ public final class MassUploadApplyCellSupport {
             if (key.toLowerCase().contains("(plan)")) {
                 continue;
             }
-            BigDecimal v = parseBigDecimal(e.getValue());
+            BigDecimal v = truncatePotentialSheetAmount(parseBigDecimal(e.getValue()));
             if (v != null) {
                 sum = sum == null ? v : sum.add(v);
             }
@@ -315,7 +330,7 @@ public final class MassUploadApplyCellSupport {
             if (key.length() >= 6 && key.substring(0, 6).matches("\\d{6}")) {
                 int y = Integer.parseInt(key.substring(0, 4));
                 if (y == year) {
-                    BigDecimal v = parseBigDecimal(e.getValue());
+                    BigDecimal v = truncatePotentialSheetAmount(parseBigDecimal(e.getValue()));
                     if (v != null) {
                         sum = sum.add(v);
                     }

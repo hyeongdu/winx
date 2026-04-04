@@ -72,8 +72,14 @@ public class MassUploadMeasureGroupApplyCoordinator {
             log.debug("[MassUpload] existing measure group | key={} trackingId={} level={}", mapKey, trackingId, levelCode);
             // sync 전 값 스냅샷 — JPA 1차 캐시로 인해 entity를 직접 넘기면 sync 후 before도 같이 변경됨
             NodeMeasure beforeSnapshot = snapshotMeasure(before.get());
-            massUploadMeasureSheetRowSyncService.syncExistingMeasureSheet(
-                    nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, levelCode);
+            if (dto.getMeasureRow() == null) {
+                if (mapKey != null && groupKeyToNodeMeasureId != null) {
+                    groupKeyToNodeMeasureId.put(mapKey, before.get().getId());
+                }
+            } else {
+                massUploadMeasureSheetRowSyncService.syncExistingMeasureSheet(
+                        nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, levelCode);
+            }
             // Measure 시트는 위에서 반영됨 — 여기서는 Task/Potential만. beforeSnapshot은 IL2 변경 감지 이력 기록에 사용
             processor.applyForExistingMeasure(nodeBusinessId, mapKey, trackingId, dto, updId, ctx, groupKeyToNodeMeasureId, beforeSnapshot);
             return;
