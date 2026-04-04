@@ -38,7 +38,7 @@ final class MassUploadValidationContext {
     /** 동일 사업 내 tracking_id → Measure (검증 전 1회 배치 로드, N+1 방지) */
     final Map<String, NodeMeasure> measuresByTrackingId;
 
-    /** Workstream이름|Project이름|Initiative이름 → Initiative ID (신규 Measure name 중복 검증용) */
+    /** Module이름|Workstream이름|Project이름|Initiative이름 → Initiative ID (신규 Measure name 중복 검증용) */
     final Map<String, Long> initiativePathToId;
 
     // ----- Sheet-only validation outputs -----

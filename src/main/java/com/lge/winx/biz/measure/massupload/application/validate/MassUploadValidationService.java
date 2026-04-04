@@ -329,14 +329,20 @@ public class MassUploadValidationService {
         MassUploadSheetOnlyValidator.SheetOnlyOutput sheetOut =
                 runSheetOnlyValidation(nodeBusinessId, map, parseResult, out, measuresByTrackingId);
 
-        // Phase C: 신규 Measure 이름 중복 검증용 Initiative 전체 경로(Workstream|Project|Initiative) → ID 맵 (1회 배치 조회)
-        // Initiative 이름만으로는 사업 내 유일성을 보장할 수 없으므로 상위 노드 이름을 포함한 복합 키를 사용한다.
+        // Phase C: 신규 Measure 이름 중복 검증용 Initiative 전체 경로(Module|Workstream|Project|Initiative) → ID 맵 (1회 배치 조회)
+        // 시트 Module 컬럼까지 포함해야 한다. 동일 사업 내 서로 다른 모듈에 같은 WS/프로젝트/이니셔티브 이름이 있으면
+        // Module 없이 키를 만들면 한 이니셔티브로만 매핑되어 타 모듈 행이 잘못된 initiativeId·이름 중복 오탐이 난다.
         List<NodeModule> modulesForPath = nodeTreeQueryPort.findModulesByBusinessId(nodeBusinessId);
+        Map<Long, String> moduleNameLowerById = modulesForPath.stream()
+                .filter(m -> m.getName() != null && !m.getName().isBlank())
+                .collect(Collectors.toMap(NodeModule::getId, m -> m.getName().trim().toLowerCase()));
         List<Long> moduleIdsForPath = modulesForPath.stream().map(NodeModule::getId).toList();
         List<NodeWorkstream> workstreamsForPath = nodeTreeQueryPort.findWorkstreamsByModuleIds(moduleIdsForPath);
         Map<Long, String> workstreamNameById = workstreamsForPath.stream()
                 .filter(w -> w.getName() != null)
                 .collect(Collectors.toMap(NodeWorkstream::getId, w -> w.getName().trim().toLowerCase()));
+        Map<Long, Long> workstreamIdToModuleId = workstreamsForPath.stream()
+                .collect(Collectors.toMap(NodeWorkstream::getId, NodeWorkstream::getNodeModuleId));
         List<Long> workstreamIdsForPath = workstreamsForPath.stream().map(NodeWorkstream::getId).toList();
         List<NodeProject> projectsForPath = nodeTreeQueryPort.findProjectsByWorkstreamIds(workstreamIdsForPath);
         Map<Long, NodeProject> projectById = projectsForPath.stream()
@@ -347,17 +353,29 @@ public class MassUploadValidationService {
             if (!Boolean.TRUE.equals(ini.getIsActive())) {
                 continue;
             }
+            String modName = "";
             String wsName;
             String projName;
+            Long workstreamIdForModule = null;
             if (ini.getNodeProjectId() != null) {
                 NodeProject proj = projectById.get(ini.getNodeProjectId());
                 projName = (proj != null && proj.getName() != null) ? proj.getName().trim().toLowerCase() : "";
-                wsName = (proj != null) ? workstreamNameById.getOrDefault(proj.getNodeWorkstreamId(), "") : "";
+                if (proj != null) {
+                    workstreamIdForModule = proj.getNodeWorkstreamId();
+                    wsName = workstreamNameById.getOrDefault(workstreamIdForModule, "");
+                } else {
+                    wsName = "";
+                }
             } else {
                 projName = "";
-                wsName = workstreamNameById.getOrDefault(ini.getNodeWorkstreamId(), "");
+                workstreamIdForModule = ini.getNodeWorkstreamId();
+                wsName = workstreamNameById.getOrDefault(workstreamIdForModule, "");
             }
-            String pathKey = wsName + "|" + projName + "|" + ini.getName().trim().toLowerCase();
+            if (workstreamIdForModule != null) {
+                Long moduleId = workstreamIdToModuleId.get(workstreamIdForModule);
+                modName = moduleNameLowerById.getOrDefault(moduleId, "");
+            }
+            String pathKey = modName + "|" + wsName + "|" + projName + "|" + ini.getName().trim().toLowerCase();
             initiativePathToId.putIfAbsent(pathKey, ini.getId());
         }
 
@@ -721,7 +739,7 @@ public class MassUploadValidationService {
     /**
      * 신규 Measure 이름 중복 검증: 시트 내 중복 + DB 중복.
      * <ol>
-     *   <li>Workstream·Project·Initiative 이름 조합 → ID 맵에서 initiativeId 를 찾아 (initiativeId|measureName) 키를 구성한다.</li>
+     *   <li>Module·Workstream·Project·Initiative 이름 조합 → ID 맵에서 initiativeId 를 찾아 (initiativeId|measureName) 키를 구성한다.</li>
      *   <li>이번 업로드에서 이미 본 키면 MEASURE_NAME_DUPLICATE_IN_SHEET → notApplied, false 반환.</li>
      *   <li>처음 보는 키면 seenKeys에 추가한 뒤 DB를 조회한다.</li>
      *   <li>DB에 동일 이름이 이미 있으면 MEASURE_NAME_DUPLICATE_WITH_DB → notApplied, false 반환.</li>
@@ -734,6 +752,7 @@ public class MassUploadValidationService {
                                               List<MassUploadNotAppliedItemDto> notAppliedItems,
                                               String rowTrackingId,
                                               String rowMappingCode) {
+        String moduleName = cell(measureRow, MassUploadHeader.MODULE);
         String workstreamName = cell(measureRow, MassUploadHeader.WORKSTREAM);
         String projectName = cell(measureRow, MassUploadHeader.PROJECT);
         String initiativeName = cell(measureRow, MassUploadHeader.INITIATIVE);
@@ -742,9 +761,10 @@ public class MassUploadValidationService {
                 || measureName == null || measureName.isBlank()) {
             return true;
         }
+        String modKey = (moduleName != null) ? moduleName.trim().toLowerCase() : "";
         String wsKey = (workstreamName != null) ? workstreamName.trim().toLowerCase() : "";
         String projKey = (projectName != null) ? projectName.trim().toLowerCase() : "";
-        String pathKey = wsKey + "|" + projKey + "|" + initiativeName.trim().toLowerCase();
+        String pathKey = modKey + "|" + wsKey + "|" + projKey + "|" + initiativeName.trim().toLowerCase();
         Long initiativeId = initiativePathToId != null ? initiativePathToId.get(pathKey) : null;
         if (initiativeId == null) {
             // Initiative 자체가 존재하지 않으면 다른 검증 단계에서 처리되므로 여기서는 통과
