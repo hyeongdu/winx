@@ -55,12 +55,14 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
     public List<ApprovalHistoryItemDto> getApprovalHistoryByMeasureAndLevel(Long nodeMeasureId,
                                                                             String measureLevelCode,
                                                                             String lang) {
+        // 1) Port: node_measure + from 레벨 기준 이력 행·승인자 맵 조회
         ApprovalHistoryQueryResult result = measureApprovalHistoryQueryPort
                 .findApprovalHistoryByMeasureIdAndFromLevel(nodeMeasureId, measureLevelCode);
         if (result.getRows().isEmpty()) {
             return List.of();
         }
-        // 행위자(reg_id) 사용자 ID 수집 후 일괄 조회 (actorName, actorPosition 보강용)
+
+        // 2) 행위자(reg_id) 문자열 → Long 사용자 ID 수집·중복 제거 (N+1 방지용 키 목록)
         List<Long> actorUserIds = result.getRows().stream()
                 .map(ApprovalHistoryRowDto::getActorId)
                 .filter(id -> id != null && !id.isBlank())
@@ -69,18 +71,23 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
                 .filter(id -> id != null)
                 .distinct()
                 .toList();
+        // 3) 사용자 일괄 조회 → id → User (toApprovalHistoryItemDto에서 actorName, actorPosition 보강)
         Map<Long, User> userMap = actorUserIds.isEmpty() ? Map.of()
                 : userQueryPort.findAllById(actorUserIds).stream()
                         .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+
+        // 4) 행 단위 DTO 변환(역할 해석·사용자 보강은 toApprovalHistoryItemDto 내부)
         List<ApprovalHistoryItemDto> list = result.getRows().stream()
                 .map(row -> toApprovalHistoryItemDto(row, result.getApproverMap(), userMap))
                 .toList();
-        // approval_log_type_code → 명칭(한글/영문) 매핑
+
+        // 5) 공통코드: approval_log_type_code → 표시명(lang 반영)
         Map<String, String> logTypeCodeToName = new HashMap<>();
         comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.APPROVAL_LOG_TYPE_CODE.getGroupCode(), lang)
                 .forEach(c -> logTypeCodeToName.put(c.getCode(), c.getName()));
         list.forEach(dto -> dto.setApprovalLogTypeName(logTypeCodeToName.get(dto.getApprovalLogTypeCode())));
-        // approval_type_code → 명칭(한글/영문) 매핑 (com_code 또는 enum fallback)
+
+        // 6) 공통코드: approval_type_code → 표시명; com_code 미등록 시 ComApprovalTypeCode enum으로 보완
         Map<String, String> approvalTypeCodeToName = new HashMap<>();
         comCodeQueryUseCase.getCodesByGroupCode(ComCodeGroup.APPROVAL_TYPE_CODE.getGroupCode(), lang)
                 .forEach(c -> approvalTypeCodeToName.put(c.getCode(), c.getName()));
@@ -118,7 +125,7 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
     /**
      * 이력 건의 행위자 역할(code, name) 결정.
      * <ul>
-     *   <li>요청(REQUEST): Measure Owner (02 / Measure Owner)</li>
+     *   <li>요청(REQUEST)·요청 취소(CANCELLED): Measure Owner (02 / Measure Owner)</li>
      *   <li>승인/재검토 등: measure_approver_id로 approverMap에서 approval_order 조회 후,
      *       to 레벨의 LevelApprovalProcess(IL1~IL4) 순차에서 해당 순서의 MeasureApproverRole(PMO, Module Leader 등) 반환</li>
      * </ul>
@@ -128,7 +135,9 @@ public class MeasureApprovalHistoryQueryService implements MeasureApprovalHistor
      * @return 역할 code/name, 해석 불가 시 null
      */
     private ActorRoleResult resolveActorRole(ApprovalHistoryRowDto row, Map<Long, ApproverInfoDto> approverMap) {
-        if (ComApprovalLogTypeCode.REQUEST.getCode().equals(row.getApprovalLogTypeCode())) {
+        String logType = row.getApprovalLogTypeCode();
+        if (ComApprovalLogTypeCode.REQUEST.getCode().equals(logType)
+                || ComApprovalLogTypeCode.CANCELLED.getCode().equals(logType)) {
             return new ActorRoleResult(Role.MEASURE_OWNER.getCode(), Role.MEASURE_OWNER.getName());
         }
         if (row.getMeasureApproverId() == null) {
