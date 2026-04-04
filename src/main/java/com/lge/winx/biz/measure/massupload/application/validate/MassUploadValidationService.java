@@ -131,9 +131,8 @@ public class MassUploadValidationService {
             MeasureUploadRowDto measureRow = dto.getMeasureRow();
 
             if (measureRow == null) {
-                // Measure Upload 시트에 없는 키 (Task/Potential 시트에만 있음)
-                // → "어떤 Measure인지" 시트만으로 확정 불가 — MEASURE_NOT_RESOLVED (통화는 위에서 DB 대조)
-                addNotAppliedForTaskPotentialRows(dto, out);
+                // Measure 시트에 해당 키 행 없음: 기등록 tracking_id면 Task/Potential만 검증·적용 허용
+                validateOrphanTaskPotentialGroupForExistingMeasure(key, dto, nodeBusinessId, ctx, out);
                 continue;
             }
 
@@ -574,6 +573,126 @@ public class MassUploadValidationService {
                     .mappingCode(null)
                     .trackingId(tid)
                     .build());
+        }
+    }
+
+    /**
+     * Measure Upload 시트에 해당 키 행이 없고 Task/Potential만 있는 그룹.
+     * 그룹 키가 해당 사업의 기등록 {@code tracking_id}일 때만 하위 시트 적용을 허용한다. (Mapping code만 있거나 미등록 ID면 {@link MassUploadErrorCode#MEASURE_NOT_RESOLVED})
+     */
+    private void validateOrphanTaskPotentialGroupForExistingMeasure(String key, MeasureTaskPotentialDto dto, Long nodeBusinessId,
+                                                                    MassUploadValidationContext ctx, MassUploadValidationCollector out) {
+        Optional<NodeMeasure> measureOpt = ctx.findMeasureByTrackingId(key);
+        if (measureOpt.isEmpty()) {
+            addNotAppliedForTaskPotentialRows(dto, out);
+            return;
+        }
+        NodeMeasure dbMeasure = measureOpt.get();
+        if (!nodeBusinessId.equals(dbMeasure.getNodeBusinessId())) {
+            addNotAppliedTaskPotentialRowsWithMeasureIdError(dto, out, MassUploadErrorCode.MEASURE_ID_BUSINESS_MISMATCH, key, key.trim());
+            return;
+        }
+        if (ctx.duplicateMeasureIds.contains(key.trim())) {
+            addNotAppliedTaskPotentialRowsWithMeasureIdError(dto, out, MassUploadErrorCode.MEASURE_ID_DUPLICATE_IN_SHEET, key.trim(), key.trim());
+            return;
+        }
+        boolean hasTasks = dto.getTaskRows() != null && !dto.getTaskRows().isEmpty();
+        boolean hasPotentials = dto.getPotentialRows() != null && !dto.getPotentialRows().isEmpty();
+        if (!hasTasks && !hasPotentials) {
+            return;
+        }
+        String rowTrackingId = key.trim();
+        String levelCodeStr = dbMeasure.getMeasureLevelCode();
+        if (levelCodeStr == null || levelCodeStr.isBlank()) {
+            addNotAppliedTaskPotentialRowsWithMeasureIdError(dto, out, MassUploadErrorCode.MEASURE_LEVEL_INVALID, levelCodeStr, rowTrackingId);
+            return;
+        }
+        if (MeasureLevelCode.IL3.getCode().equals(levelCodeStr) || MeasureLevelCode.IL4.getCode().equals(levelCodeStr)) {
+            addNotAppliedTaskPotentialRowsWithMeasureIdError(dto, out, MassUploadErrorCode.MEASURE_LEVEL_IL3_IL4_NOT_ALLOWED, levelCodeStr, rowTrackingId);
+            return;
+        }
+        MeasureLevelCode dbLevel = parseMeasureLevelCode(levelCodeStr);
+        if (dbLevel == null) {
+            addNotAppliedTaskPotentialRowsWithMeasureIdError(dto, out, MassUploadErrorCode.MEASURE_LEVEL_INVALID, levelCodeStr, rowTrackingId);
+            return;
+        }
+        if (MeasureLevelCode.IL0.equals(dbLevel)) {
+            validateIl0OrphanSubsheetsForbidden(dto, out, rowTrackingId);
+            return;
+        }
+        if (MeasureLevelCode.IL1.equals(dbLevel)) {
+            if (!validateIl1TaskRows(dto, out)) {
+                return;
+            }
+            if (potentialRowsContainActFcData(dto)) {
+                addNotAppliedPotentialRowsIl1ActFcNotAllowed(dto, out, rowTrackingId);
+                return;
+            }
+        } else if (MeasureLevelCode.IL2.equals(dbLevel)) {
+            if (!validateIl2TaskRows(dto, out)) {
+                return;
+            }
+        }
+        out.addApplied(MassUploadAppliedItemDto.builder()
+                .sheet(MassUploadExcelParser.SHEET_MEASURE_UPLOAD)
+                .row(null)
+                .mappingCode(null)
+                .trackingId(rowTrackingId)
+                .build());
+        addAppliedForTaskPotentialRows(dto, key, rowTrackingId, out,
+                ctx.taskDuplicateKeyRows,
+                ctx.potentialYearOutKeyRows,
+                ctx.potentialAccount2DuplicateKeyRows);
+    }
+
+    private static void addNotAppliedTaskPotentialRowsWithMeasureIdError(MeasureTaskPotentialDto dto, MassUploadValidationCollector out,
+                                                                         MassUploadErrorCode code, String value, String rowTrackingId) {
+        if (dto.getTaskRows() != null) {
+            for (TaskUploadRowDto t : dto.getTaskRows()) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, t.getRowNumber(),
+                        MassUploadHeader.MEASURE_ID, code, value, rowTrackingId, null));
+            }
+        }
+        if (dto.getPotentialRows() != null) {
+            for (PotentialUploadRowDto p : dto.getPotentialRows()) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, p.getRowNumber(),
+                        MassUploadHeader.MEASURE_ID, code, value, rowTrackingId, null));
+            }
+        }
+    }
+
+    /** IL0 Measure: Measure 행 없이 Task/Potential만 온 경우 — 하위 시트 입력 자체가 불가 */
+    private static void validateIl0OrphanSubsheetsForbidden(MeasureTaskPotentialDto dto, MassUploadValidationCollector out, String rowTrackingId) {
+        if (dto == null) {
+            return;
+        }
+        if (dto.getTaskRows() != null) {
+            for (TaskUploadRowDto t : dto.getTaskRows()) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_TASK_UPLOAD, t.getRowNumber(),
+                        MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_IL0_TASK_SHEET_NOT_ALLOWED,
+                        null, rowTrackingId, null));
+            }
+        }
+        if (dto.getPotentialRows() != null) {
+            for (PotentialUploadRowDto p : dto.getPotentialRows()) {
+                out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, p.getRowNumber(),
+                        MassUploadHeader.MEASURE_ID, MassUploadErrorCode.MEASURE_IL0_POTENTIAL_SHEET_NOT_ALLOWED,
+                        null, rowTrackingId, null));
+            }
+        }
+    }
+
+    private static void addNotAppliedPotentialRowsIl1ActFcNotAllowed(MeasureTaskPotentialDto dto, MassUploadValidationCollector out, String rowTrackingId) {
+        if (dto.getPotentialRows() == null) {
+            return;
+        }
+        for (PotentialUploadRowDto row : dto.getPotentialRows()) {
+            if (row == null) {
+                continue;
+            }
+            out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_POTENTIAL_UPLOAD, row.getRowNumber(),
+                    MassUploadHeader.MEASURE_LEVEL, MassUploadErrorCode.MEASURE_IL1_ACT_FC_NOT_ALLOWED,
+                    MeasureLevelCode.IL1.getCode(), rowTrackingId, null));
         }
     }
 

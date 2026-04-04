@@ -160,13 +160,16 @@ public class MassUploadApplyService {
                 continue;
             }
             MeasureTaskPotentialDto dto = entry.getValue();
-            // Measure Upload 시트 행이 없으면 이 키는 스킵(Task·Potential만 있는 orphan 키 등)
+            // Measure 행 없음: 기등록(tracking)만 검증·적용 허용 — 신규(mapping만)는 검증에서 걸러짐
             if (dto.getMeasureRow() == null) {
-                continue;
+                String tidForOrphan = resolveTrackingIdForKey(key, validationResult);
+                if (tidForOrphan == null || tidForOrphan.isBlank()) {
+                    continue;
+                }
             }
 
             // 운영 로그: 첫 적용 행만 원문 셀 덤프 (노이즈 방지)
-            if (!firstRowLogged) {
+            if (!firstRowLogged && dto.getMeasureRow() != null) {
                 logFirstAppliedRow(key, dto.getMeasureRow());
                 firstRowLogged = true;
             }
