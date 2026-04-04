@@ -210,6 +210,10 @@ public class MassUploadValidationService {
                 if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
+                if (!isExistingMeasureSheetPathMatchesDbInitiative(measureRow, rowNum, measureOpt.get(),
+                        ctx.initiativePathToId, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                    continue;
+                }
                 // 시트 Implementation Level 기준 Task/Potential 규칙 (IL1 Plan-only Task, IL2 Task 필수 등 — §3.8.2)
                 String levelCell = cell(measureRow, MassUploadHeader.MEASURE_LEVEL);
                 MeasureLevelCode requestedLevel = parseMeasureLevelCode(levelCell);
@@ -734,6 +738,41 @@ public class MassUploadValidationService {
         out.addNotApplied(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum, MassUploadHeader.CUSTOMIZED,
                 MassUploadErrorCode.CUSTOMIZED_INVALID, raw.trim(), rowTrackingId, rowMappingCode));
         return false;
+    }
+
+    /**
+     * 기등록 Measure: 시트 Module~Workstream~Project~Initiative 경로가 DB상 현재 소속 Initiative와 일치하는지 검증한다.
+     * 경로가 DB 트리에 없으면 적용 단계에서 노드 신규 생성·이동으로 이어질 수 있어 정책상 거절한다.
+     */
+    private boolean isExistingMeasureSheetPathMatchesDbInitiative(MeasureUploadRowDto measureRow, int rowNum,
+                                                                  NodeMeasure dbMeasure,
+                                                                  Map<String, Long> initiativePathToId,
+                                                                  List<MassUploadNotAppliedItemDto> notAppliedItems,
+                                                                  String rowTrackingId, String rowMappingCode) {
+        if (dbMeasure.getNodeInitiativeId() == null) {
+            return true;
+        }
+        String moduleName = cell(measureRow, MassUploadHeader.MODULE);
+        String workstreamName = cell(measureRow, MassUploadHeader.WORKSTREAM);
+        String projectName = cell(measureRow, MassUploadHeader.PROJECT);
+        String initiativeName = cell(measureRow, MassUploadHeader.INITIATIVE);
+        if (workstreamName == null || workstreamName.isBlank()
+                || initiativeName == null || initiativeName.isBlank()) {
+            return true;
+        }
+        String modKey = (moduleName != null) ? moduleName.trim().toLowerCase() : "";
+        String wsKey = workstreamName.trim().toLowerCase();
+        String projKey = (projectName != null) ? projectName.trim().toLowerCase() : "";
+        String pathKey = modKey + "|" + wsKey + "|" + projKey + "|" + initiativeName.trim().toLowerCase();
+        Long sheetResolvedInitiativeId = initiativePathToId != null ? initiativePathToId.get(pathKey) : null;
+        if (sheetResolvedInitiativeId == null
+                || !java.util.Objects.equals(sheetResolvedInitiativeId, dbMeasure.getNodeInitiativeId())) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.INITIATIVE, MassUploadErrorCode.EXISTING_MEASURE_NODE_TREE_PATH_MISMATCH,
+                    initiativeName.trim(), rowTrackingId, rowMappingCode));
+            return false;
+        }
+        return true;
     }
 
     /**

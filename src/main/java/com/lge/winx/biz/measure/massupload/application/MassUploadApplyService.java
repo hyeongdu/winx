@@ -28,15 +28,8 @@ import com.lge.winx.biz.measure.massupload.application.dto.MeasureUploadRowDto;
 import com.lge.winx.biz.measure.massupload.application.dto.TargetInitiativeWithStaffing;
 import com.lge.winx.biz.measure.massupload.application.parse.MassUploadExcelParser;
 import com.lge.winx.biz.measure.massupload.application.support.MassUploadCurrencyResolver;
-import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryUseCase;
 import com.lge.winx.biz.measure.massupload.persistence.port.MassUploadMeasureQueryPort;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
-import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryCommandPort;
-import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -48,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -61,14 +53,14 @@ import static com.lge.winx.common.constants.SystemConstant.SYSTEM_ID;
  * <p><b>한 요청 안에서의 순서</b></p>
  * <ol>
  *   <li>{@link #buildApplyContext} — 엑셀 텍스트→코드 맵, 모듈/워크스트림/프로젝트/이니셔티브 조회 캐시</li>
- *   <li>{@link #prepareTreeAndMeasures} — 시트의 Module~Initiative 경로에 맞춰 노드 트리 보강(없으면 생성), 기존 Measure의 initiative 불일치 시 이동</li>
+ *   <li>{@link #prepareTreeAndMeasures} — 시트의 Module~Initiative 경로에 맞춰 노드 트리 보강(없으면 생성). 기등록 Measure의 트리 이동은 검증에서 차단한다.</li>
  *   <li>{@link #applyMeasuresTasksAndPotentials} — 그룹마다 {@link MassUploadMeasureGroupApplyCoordinator} 로 Measure 등록/수정·레벨별 Task/Potential</li>
  * </ol>
  *
  * <p><b>그룹당 흐름</b>: {@link MassUploadMeasureGroupApplyCoordinator} 가 (1) 수정 vs 등록을 나누고,
  * (2) DB {@code measure_level_code} 에 맞는 레벨별 프로세서(IL0/IL1/IL2)로 위임한다. 각 프로세서 안에서 Measure·Task·Potential 범위가 정해진다.</p>
  *
- * <p><b>위임</b>: 실제 INSERT/UPDATE는 {@code application.apply} 패키지와 {@link NodeMeasureCommandPort}에 위임한다.</p>
+ * <p><b>위임</b>: 실제 INSERT/UPDATE는 {@code application.apply} 패키지와 하위 포트에 위임한다.</p>
  */
 @Slf4j
 @Service
@@ -78,8 +70,6 @@ public class MassUploadApplyService {
 
     /** Measure 조회(레벨·initiative·tracking) */
     private final MassUploadMeasureQueryPort massUploadMeasureQueryPort;
-    /** Measure 임시저장·initiative 이동 시 UPDATE */
-    private final NodeMeasureCommandPort nodeMeasureCommandPort;
     /** 사업 소속 모듈/WS/프로젝트/이니셔티브 조회 */
     private final NodeTreeQueryPort nodeTreeQueryPort;
     /** Measure Type·Account·Frequency·Customized 등 lookup 엔티티 */
@@ -92,10 +82,6 @@ public class MassUploadApplyService {
     private final MassUploadMeasureGroupApplyCoordinator massUploadMeasureGroupApplyCoordinator;
     /** 그룹 1건을 독립 REQUIRES_NEW 트랜잭션으로 실행 — 한 그룹 실패가 다른 그룹을 롤백하지 않도록 격리 */
     private final MassUploadGroupApplyTransactionExecutor massUploadGroupApplyTransactionExecutor;
-    /** 노드 이동 이력 직접 저장 (measure_log 미적재, TmpIL01 동일 패턴) */
-    private final NodeMeasureHistoryCommandPort nodeMeasureHistoryCommandPort;
-    /** 노드 이동 시 old/new initiative → moduleId 조회 */
-    private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
 
     /**
      * 검증 통과한 Measure 그룹만 DB에 반영한다.
@@ -132,9 +118,9 @@ public class MassUploadApplyService {
         // lookup 맵 + 모듈~이니셔티브 인덱스 (시트 문자열 → 노드·코드)
         log.debug("[MassUpload] building apply context | nodeBusinessId={}", nodeBusinessId);
         ApplyContext ctx = buildApplyContext(nodeBusinessId, map, validationResult);
-        // 시트 경로에 맞춰 워크스트림/프로젝트/이니셔티브 없으면 생성, 기존 Measure initiative 불일치 시 이동
+        // 시트 경로에 맞춰 워크스트림/프로젝트/이니셔티브 없으면 생성(신규 Measure용). 기등록 Measure 트리 이동은 검증에서 막음.
         log.debug("[MassUpload] preparing tree and measures | nodeBusinessId={}", nodeBusinessId);
-        prepareTreeAndMeasures(nodeBusinessId, map, validationResult, ctx, updId);
+        prepareTreeAndMeasures(nodeBusinessId, map, validationResult, ctx);
         // map 전체를 돌되 appliedKeys·measureRow 있는 그룹만 — 그룹당 처리는 코디네이터·레벨 프로세서에 위임
         log.debug("[MassUpload] applying measures/tasks/potentials loop | nodeBusinessId={}", nodeBusinessId);
         applyMeasuresTasksAndPotentials(nodeBusinessId, map, appliedKeys, validationResult, ctx, updId, mappingCodeToTrackingId, groupKeyToNodeMeasureId);
@@ -316,11 +302,11 @@ public class MassUploadApplyService {
      * 적용 전에 트리를 시트 내용과 맞춘다.
      * <ul>
      *   <li>Module~Initiative 경로가 있으면 {@link #resolveOrCreateInitiativePath}로 노드 생성·캐시 갱신 후 {@link ApplyContext#putTargetContext}</li>
-     *   <li>기존 Measure의 initiative가 시트 경로와 다르면 {@link #moveMeasureToInitiative}로 IL0 임시저장 갱신</li>
+     *   <li>기등록 Measure는 시트 경로가 DB initiative와 일치할 때만 검증 통과하며, 여기서는 이동하지 않는다.</li>
      * </ul>
      */
     private void prepareTreeAndMeasures(Long nodeBusinessId, Map<String, MeasureTaskPotentialDto> map,
-                                        MassUploadValidationResult validationResult, ApplyContext ctx, String updId) {
+                                        MassUploadValidationResult validationResult, ApplyContext ctx) {
         Set<String> appliedKeys = collectAppliedKeys(validationResult);
         // applied Measure마다 시트상 트리 경로가 있으면 노드 보강·신규 Measure 생성 시 initiative 컨텍스트로 사용
         for (String key : appliedKeys) {
@@ -344,15 +330,6 @@ public class MassUploadApplyService {
                     MassUploadApplyCellSupport.cell(row, MassUploadHeader.INITIATIVE));
             if (target != null) {
                 ctx.putTargetContext(key, target);
-            }
-            String trackingId = resolveTrackingIdForKey(key, validationResult);
-            // 신규 행은 아직 trackingId 없음 → initiative 이동 대상 아님
-            if (trackingId != null && !trackingId.isBlank()) {
-                Optional<NodeMeasure> measureOpt = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(trackingId, nodeBusinessId);
-                if (measureOpt.isPresent() && target != null
-                        && !java.util.Objects.equals(measureOpt.get().getNodeInitiativeId(), target.getInitiativeContext().getInitiativeId())) {
-                    moveMeasureToInitiative(measureOpt.get(), target, updId);
-                }
             }
         }
     }
@@ -470,50 +447,6 @@ public class MassUploadApplyService {
                 initiative.getModuleLeaderId(),
                 initiative.getModuleControllerId(),
                 initiative.getBoardCoachId());
-    }
-
-    /**
-     * 시트상 Initiative와 DB의 {@code node_measure.node_initiative_id}가 다를 때, Measure를 새 Initiative로 붙인다.
-     * <p>IL0 임시저장 컬럼만 갱신한다(이름·연도 등은 기존 DB 값 유지, staffing은 타겟 우선).</p>
-     */
-    private void moveMeasureToInitiative(NodeMeasure measure, TargetInitiativeWithStaffing target, String updId) {
-        InitiativeContextDto t = target.getInitiativeContext();
-        // initiative 변경 + staffing은 타겟 우선, 나머지 Measure 필드는 기존 DB 값 유지
-        NodeMeasureTemporarySaveCommand command = new NodeMeasureTemporarySaveCommand();
-        command.setInitiativeId(t.getInitiativeId());
-        command.setName(measure.getName());
-        command.setLegalEntityCode(measure.getMeasureLegalEntityCode());
-        command.setCostCenterCode(measure.getMeasureCostCenterCode());
-        command.setMeasureOwnerId(measure.getMeasureOwnerId());
-        command.setPmoId(coalesce(target.getPmoId(), measure.getPmoId()));
-        command.setModuleLeaderId(coalesce(target.getModuleLeaderId(), measure.getModuleLeaderId()));
-        command.setModuleControllerId(coalesce(target.getModuleControllerId(), measure.getModuleControllerId()));
-        command.setBoardCoachId(coalesce(target.getBoardCoachId(), measure.getBoardCoachId()));
-        command.setStartYear(measure.getStartYear());
-        command.setEndYear(measure.getEndYear());
-        command.setMeasureTypeCode(measure.getMeasureTypeCode());
-        command.setCurrencyCode(MassUploadCurrencyResolver.coalesceMeasureCurrency(measure.getCurrencyCode()));
-        // IL1 전용 컬럼은 건드리지 않음 — 트리 이동만 IL0 임시저장 경로로 반영
-        nodeMeasureCommandPort.updateTemporaryForIL0(measure.getId(), command, updId);
-
-        // 노드 이동 이력: initiative 변경 시 node_measure_history에 MOVE_NODE 적재 (measure_log 미적재 — TmpIL01 동일 패턴)
-        Long fromModuleId = initiativeContextQueryUseCase.getContext(measure.getNodeInitiativeId()).getModuleId();
-        Long toModuleId = t.getModuleId();
-        NodeMeasure updatedMeasure = massUploadMeasureQueryPort.findByTrackingIdAndNodeBusinessId(
-                        measure.getTrackingId(), measure.getNodeBusinessId())
-                .orElse(measure);
-        NodeMeasureHistoryChangeCommand historyCommand = NodeMeasureHistoryChangeCommandMapper.from(
-                updatedMeasure, fromModuleId, toModuleId);
-        historyCommand.setMeasureChangeTypeCode(ComMeasureChangeTypeCode.MOVE_NODE.getCode());
-        historyCommand.setIsChangedNodeModuleId(!java.util.Objects.equals(fromModuleId, toModuleId));
-        historyCommand.setIsChangedNodeInitiativeId(true);
-        nodeMeasureHistoryCommandPort.saveChangeRecord(historyCommand, updId);
-        log.debug("[MassUpload] measure moved to initiative measureId={} initiativeId={}", measure.getId(), t.getInitiativeId());
-    }
-
-    /** staffing 등: 시트/타겟에 값이 있으면 그걸 쓰고 없으면 Measure 기존값 */
-    private static Long coalesce(Long preferred, Long fallback) {
-        return preferred != null ? preferred : fallback;
     }
 
     /**
