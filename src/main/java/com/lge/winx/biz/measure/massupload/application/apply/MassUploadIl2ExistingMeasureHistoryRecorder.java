@@ -19,10 +19,8 @@ import java.util.Objects;
  *   <li>UPDATE_INFO — description/frequency/customized/assumption 중 1개라도 변경 시.
  *       measure_log 적재(version max+1).</li>
  * </ol>
- * <p>MOVE_NODE는 {@link com.lge.winx.biz.measure.massupload.application.MassUploadApplyService#prepareTreeAndMeasures}
- * 단계에서 IL0/IL1/IL2 모든 레벨에 대해 이미 기록된다.
- * {@code before} 스냅샷은 prepareTreeAndMeasures 실행 이후 캡처되므로 initiative 이동이 반영된 상태이며,
- * 이 recorder에서는 MOVE_NODE를 감지할 수 없다.</p>
+ * <p>MOVE_NODE(노드 트리 이동)는 Mass Upload 기등록 Measure에 대해 수행하지 않는다(검증에서 시트 경로·DB initiative 불일치 시 차단).
+ * 따라서 이 recorder의 {@code before}/{@code after} 비교 범위에서 initiative 이동은 발생하지 않는다.</p>
  * <p>CHANGE_STATUS는 {@link MassUploadApplyMeasureStatusApplier#applySheetMeasureStatusThenEnforceByLevel}
  * 에서 sync 단계에 이미 기록되므로 여기서는 생략한다.</p>
  */
@@ -54,6 +52,6 @@ public class MassUploadIl2ExistingMeasureHistoryRecorder {
         }
 
         // 2. CHANGE_STATUS — MassUploadApplyMeasureStatusApplier.applySheetMeasureStatusThenEnforceByLevel 에서 이미 기록
-        // 3. MOVE_NODE — MassUploadApplyService.prepareTreeAndMeasures 에서 이미 기록 (before 캡처 시점 이전)
+        // MOVE_NODE — Mass Upload 기등록 경로에서는 미수행
     }
 }

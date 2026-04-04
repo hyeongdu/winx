@@ -111,6 +111,13 @@ public enum MassUploadErrorCode {
     MEASURE_NAME_DUPLICATE_WITH_DB("MEASURE_NAME_DUPLICATE_WITH_DB", "같은 이니셔티브에 동일 이름의 Measure가 이미 존재합니다.", "Measure Name을 다른 이름으로 변경하거나 기존 Measure를 수정하세요."),
     /** 신규 Measure: 시트 내에서 같은 이니셔티브에 동일 이름이 중복 */
     MEASURE_NAME_DUPLICATE_IN_SHEET("MEASURE_NAME_DUPLICATE_IN_SHEET", "시트 내에서 같은 이니셔티브에 동일 Measure Name이 중복됩니다.", "Measure Name을 고유하게 입력하거나 중복 행을 제거하세요."),
+    /**
+     * 기등록 Measure: 시트의 Module~Initiative 경로가 DB에 없거나(신규 노드 생성으로 이어질 수 있음),
+     * DB상 현재 소속 Initiative와 다름 — Mass Upload에서는 노드 트리 이동 불가.
+     */
+    EXISTING_MEASURE_NODE_TREE_PATH_MISMATCH("EXISTING_MEASURE_NODE_TREE_PATH_MISMATCH",
+            "기등록 Measure는 Mass Upload에서 노드 트리(Module~Initiative) 이동이 허용되지 않습니다.",
+            "시트의 Module, Workstream, Project, Initiative가 Measure의 현재 소속과 일치하도록 입력하세요. 트리 이동은 승인·화면 플로우를 이용하세요."),
     /** 검증 이후 적용(DB 반영) 단계에서 예기치 않은 오류 (메시지는 응답에 별도 기재) */
     APPLY_UNEXPECTED("APPLY_UNEXPECTED", "적용 단계에서 오류가 발생했습니다.", "로그를 확인하거나 담당자에게 문의하세요."),
     ;
