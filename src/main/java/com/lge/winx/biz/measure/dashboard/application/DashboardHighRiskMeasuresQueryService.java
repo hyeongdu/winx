@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
 import com.lge.winx.biz.measure.dashboard.application.model.ShortfallResult;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardHighRiskMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -34,31 +35,33 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
 
     private final DashboardHighRiskMeasuresQueryPort dashboardHighRiskMeasuresQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
     private final DashboardShortfallCalculator dashboardShortfallCalculator;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
-    public HighRiskIdleResponse getIdleMeasures(Long businessId, Integer year, Integer size) {
+    public HighRiskIdleResponse getIdleMeasures(Long businessId, Integer year, Integer size, String lang) {
         QueryContext ctx = resolveQueryContext(year, size);
 
         List<DashboardHighRiskMeasuresQueryPort.IdleRow> rows =
                 dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(businessId, ctx.year(), ctx.size());
-        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+        Map<Long, OwnerInfo> ownerInfoMap = fetchOwnerInfoMap(
                 rows.stream()
                         .map(DashboardHighRiskMeasuresQueryPort.IdleRow::getOwnerId)
-                        .toList());
+                        .toList(),
+                lang);
 
         HighRiskIdleResponse response = new HighRiskIdleResponse();
         response.setAsOf(ctx.now().toOffsetDateTime());
         response.setScope(scope(businessId, ctx.year(), ctx.size()));
-        response.setItems(rows.stream().map(row -> toIdleItem(row, ownerNameMap)).toList());
+        response.setItems(rows.stream().map(row -> toIdleItem(row, ownerInfoMap)).toList());
         return response;
     }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
-    public HighRiskShortfallResponse getShortfallMeasures(Long businessId, Integer year, CurrencyCode currency, Integer size) {
+    public HighRiskShortfallResponse getShortfallMeasures(Long businessId, Integer year, CurrencyCode currency, Integer size, String lang) {
         QueryContext ctx = resolveQueryContext(year, size);
         CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
 
@@ -73,10 +76,11 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
                 dashboardCurrencyConverter.newContext(businessId, ctx.year(), requestedCurrency);
         List<ShortfallResult> results =
                 dashboardShortfallCalculator.calculateTopShortfalls(planRows, potentialRows, fx, ctx.size());
-        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+        Map<Long, OwnerInfo> ownerInfoMap = fetchOwnerInfoMap(
                 results.stream()
                         .map(ShortfallResult::ownerId)
-                        .toList());
+                        .toList(),
+                lang);
 
         // 3) 응답 조립
         HighRiskShortfallResponse response = new HighRiskShortfallResponse();
@@ -87,26 +91,27 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         scope.setCurrency(requestedCurrency.getCode());
         scope.setSize(ctx.size());
         response.setScope(scope);
-        response.setItems(results.stream().map(result -> toShortfallItem(result, ownerNameMap)).toList());
+        response.setItems(results.stream().map(result -> toShortfallItem(result, ownerInfoMap)).toList());
         return response;
     }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'DASHBOARD_VIEW')")
-    public HighRiskOverdueResponse getOverdueMeasures(Long businessId, Integer year, Integer size) {
+    public HighRiskOverdueResponse getOverdueMeasures(Long businessId, Integer year, Integer size, String lang) {
         QueryContext ctx = resolveQueryContext(year, size);
 
         List<DashboardHighRiskMeasuresQueryPort.OverdueRow> rows =
                 dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(businessId, ctx.year(), ctx.size());
-        Map<Long, String> ownerNameMap = fetchOwnerNameMap(
+        Map<Long, OwnerInfo> ownerInfoMap = fetchOwnerInfoMap(
                 rows.stream()
                         .map(DashboardHighRiskMeasuresQueryPort.OverdueRow::getOwnerId)
-                        .toList());
+                        .toList(),
+                lang);
 
         HighRiskOverdueResponse response = new HighRiskOverdueResponse();
         response.setAsOf(ctx.now().toOffsetDateTime());
         response.setScope(scopeOverdue(businessId, ctx.year(), ctx.size()));
-        response.setItems(rows.stream().map(row -> toOverdueItem(row, ownerNameMap)).toList());
+        response.setItems(rows.stream().map(row -> toOverdueItem(row, ownerInfoMap)).toList());
         return response;
     }
 
@@ -128,7 +133,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
 
     private HighRiskIdleResponse.Item toIdleItem(
             DashboardHighRiskMeasuresQueryPort.IdleRow row,
-            Map<Long, String> ownerNameMap) {
+            Map<Long, OwnerInfo> ownerInfoMap) {
         HighRiskIdleResponse.Item item = new HighRiskIdleResponse.Item();
         item.setNodeMeasureId(row.getNodeMeasureId());
         item.setTrackingId(row.getTrackingId());
@@ -136,21 +141,25 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setMeasureName(row.getMeasureName());
         item.setMeasureLevelCode(row.getMeasureLevelCode());
         item.setOwnerId(row.getOwnerId());
-        item.setOwnerName(row.getOwnerId() != null ? ownerNameMap.get(row.getOwnerId()) : null);
+        OwnerInfo ownerInfo = row.getOwnerId() != null ? ownerInfoMap.get(row.getOwnerId()) : null;
+        item.setOwnerName(ownerInfo != null ? ownerInfo.name() : null);
+        item.setOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setLastUpdate(toOffsetDateTime(row.getLastUpdate()));
         return item;
     }
 
     private HighRiskShortfallResponse.Item toShortfallItem(
             ShortfallResult result,
-            Map<Long, String> ownerNameMap) {
+            Map<Long, OwnerInfo> ownerInfoMap) {
         HighRiskShortfallResponse.Item item = new HighRiskShortfallResponse.Item();
         item.setNodeMeasureId(result.nodeMeasureId());
         item.setTrackingId(result.trackingId());
         item.setModuleName(result.moduleName());
         item.setMeasureName(result.measureName());
         item.setOwnerId(result.ownerId());
-        item.setOwnerName(result.ownerId() != null ? ownerNameMap.get(result.ownerId()) : null);
+        OwnerInfo ownerInfo = result.ownerId() != null ? ownerInfoMap.get(result.ownerId()) : null;
+        item.setOwnerName(ownerInfo != null ? ownerInfo.name() : null);
+        item.setOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setAnnualPlan(result.annualPlan());
         item.setAnnualPotential(result.annualPotential());
         item.setAnnualDiff(result.annualDiff());
@@ -159,26 +168,39 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
 
     private HighRiskOverdueResponse.Item toOverdueItem(
             DashboardHighRiskMeasuresQueryPort.OverdueRow row,
-            Map<Long, String> ownerNameMap) {
+            Map<Long, OwnerInfo> ownerInfoMap) {
         HighRiskOverdueResponse.Item item = new HighRiskOverdueResponse.Item();
         item.setNodeMeasureId(row.getNodeMeasureId());
         item.setTrackingId(row.getTrackingId());
         item.setModuleName(row.getModuleName());
         item.setMeasureName(row.getMeasureName());
         item.setOwnerId(row.getOwnerId());
-        item.setOwnerName(row.getOwnerId() != null ? ownerNameMap.get(row.getOwnerId()) : null);
+        OwnerInfo ownerInfo = row.getOwnerId() != null ? ownerInfoMap.get(row.getOwnerId()) : null;
+        item.setOwnerName(ownerInfo != null ? ownerInfo.name() : null);
+        item.setOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setPlanEndDate(row.getPlanEndDate());
         item.setEndDate(row.getEndDate());
         item.setDiffEndDay(row.getDiffEndDay());
         return item;
     }
 
-    private Map<Long, String> fetchOwnerNameMap(List<Long> ownerIds) {
+    private Map<Long, OwnerInfo> fetchOwnerInfoMap(List<Long> ownerIds, String lang) {
+        Map<String, String> positionNameByCode = comCodeQueryUseCase.getPositions(lang).stream()
+                .collect(Collectors.toMap(
+                        com.lge.winx.common.api.dto.ComCodeResponse::getCode,
+                        com.lge.winx.common.api.dto.ComCodeResponse::getName,
+                        (a, b) -> a));
+
         return userExistenceUseCase.findAllById(ownerIds.stream()
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList()).stream()
-                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+                .collect(Collectors.toMap(
+                        User::getId,
+                        user -> new OwnerInfo(
+                                user.getName(),
+                                user.getPositionCode() == null ? null : positionNameByCode.get(user.getPositionCode())),
+                        (a, b) -> a));
     }
 
     /**
@@ -218,6 +240,8 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
     private OffsetDateTime toOffsetDateTime(java.time.LocalDateTime value) {
         return value == null ? null : value.atZone(AppClock.getDefaultZoneId()).toOffsetDateTime();
     }
+
+    private record OwnerInfo(String name, String positionName) { }
 
     private record QueryContext(ZonedDateTime now, int year, int size) { }
 }

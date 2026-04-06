@@ -10,11 +10,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskIdleResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskOverdueResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.HighRiskShortfallResponse;
 import com.lge.winx.biz.measure.dashboard.application.model.ShortfallResult;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import java.math.BigDecimal;
@@ -47,6 +50,9 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
 
+    @Mock
+    private ComCodeQueryUseCase comCodeQueryUseCase;
+
     @InjectMocks
     private DashboardHighRiskMeasuresQueryService dashboardHighRiskMeasuresQueryService;
 
@@ -55,6 +61,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
         lenient().when(requestContext.convertMonthly(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
         lenient().when(userExistenceUseCase.findAllById(anyList())).thenReturn(List.of());
+        lenient().when(comCodeQueryUseCase.getPositions("ko")).thenReturn(List.of());
     }
 
     @Test
@@ -62,19 +69,24 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     void getIdleMeasures_whenSizeMissing_returnsDefaultSizeWithNullOwner() {
         // Given
         int currentYear = AppClock.nowDateTime().getYear();
+        when(userExistenceUseCase.findAllById(List.of(100L)))
+                .thenReturn(List.of(user(100L, "Alice", "P001")));
+        when(comCodeQueryUseCase.getPositions("ko"))
+                .thenReturn(List.of(new ComCodeResponse("P001", "책임")));
         when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
                 .thenReturn(List.of(
                         new DashboardHighRiskMeasuresQueryPort.IdleRow(
                                 1L, "M000001", "M1", "Measure A", "01", 100L, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
 
         // When
-        HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null);
+        HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null, "ko");
 
         // Then
         assertThat(response.getScope().getSize()).isEqualTo(7);
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getMeasureLevelCode()).isEqualTo("01");
-        assertThat(response.getItems().get(0).getOwnerName()).isNull();
+        assertThat(response.getItems().get(0).getOwnerName()).isEqualTo("Alice");
+        assertThat(response.getItems().get(0).getOwnerPositionName()).isEqualTo("책임");
         verify(dashboardHighRiskMeasuresQueryPort).findIdleTopMeasures(10L, currentYear, 7);
     }
 
@@ -83,6 +95,10 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     void getShortfallMeasures_returnsCalculatedShortfallItems() {
         // Given
         int currentYear = AppClock.nowDateTime().getYear();
+        when(userExistenceUseCase.findAllById(List.of(100L)))
+                .thenReturn(List.of(user(100L, "Alice", "P001")));
+        when(comCodeQueryUseCase.getPositions("ko"))
+                .thenReturn(List.of(new ComCodeResponse("P001", "책임")));
 
         when(dashboardHighRiskMeasuresQueryPort.findShortfallPlanMonthlyByMeasure(10L, currentYear))
                 .thenReturn(List.of(
@@ -105,11 +121,12 @@ class DashboardHighRiskMeasuresQueryServiceTest {
 
         // When
         HighRiskShortfallResponse response =
-                dashboardHighRiskMeasuresQueryService.getShortfallMeasures(10L, currentYear, CurrencyCode.KRW, 7);
+                dashboardHighRiskMeasuresQueryService.getShortfallMeasures(10L, currentYear, CurrencyCode.KRW, 7, "ko");
 
         // Then
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getNodeMeasureId()).isEqualTo(1L);
+        assertThat(response.getItems().get(0).getOwnerPositionName()).isEqualTo("책임");
         assertThat(response.getItems().get(0).getAnnualDiff()).isEqualByComparingTo("24");
     }
 
@@ -118,6 +135,10 @@ class DashboardHighRiskMeasuresQueryServiceTest {
     void getOverdueMeasures_returnsOverdueItemsWithScope() {
         // Given
         int currentYear = AppClock.nowDateTime().getYear();
+        when(userExistenceUseCase.findAllById(List.of(100L)))
+                .thenReturn(List.of(user(100L, "Alice", "P001")));
+        when(comCodeQueryUseCase.getPositions("ko"))
+                .thenReturn(List.of(new ComCodeResponse("P001", "책임")));
         when(dashboardHighRiskMeasuresQueryPort.findOverdueTopMeasures(10L, currentYear, 5))
                 .thenReturn(List.of(new DashboardHighRiskMeasuresQueryPort.OverdueRow(
                         1L,
@@ -130,12 +151,21 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         9)));
 
         // When
-        HighRiskOverdueResponse response = dashboardHighRiskMeasuresQueryService.getOverdueMeasures(10L, currentYear, 5);
+        HighRiskOverdueResponse response = dashboardHighRiskMeasuresQueryService.getOverdueMeasures(10L, currentYear, 5, "ko");
 
         // Then
         assertThat(response.getScope().getSize()).isEqualTo(5);
         assertThat(response.getItems()).hasSize(1);
+        assertThat(response.getItems().get(0).getOwnerPositionName()).isEqualTo("책임");
         assertThat(response.getItems().get(0).getDiffEndDay()).isEqualTo(9);
+    }
+
+    private User user(Long id, String name, String positionCode) {
+        User user = new User();
+        user.setId(id);
+        user.setName(name);
+        user.setPositionCode(positionCode);
+        return user;
     }
 
     private DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow monthlyRow(
