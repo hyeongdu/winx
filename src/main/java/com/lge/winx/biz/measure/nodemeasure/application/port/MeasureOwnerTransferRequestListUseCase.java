@@ -15,5 +15,5 @@ public interface MeasureOwnerTransferRequestListUseCase {
      * @param nodeBusinessId 사업 ID (필수)
      * @return measureId, measureTrackingId, measureName, measureOwnerId, measureOwnerName, 신청일
      */
-    List<MeasureOwnerTransferRequestItemResponse> getRequestList(Long nodeBusinessId);
+    List<MeasureOwnerTransferRequestItemResponse> getRequestList(Long nodeBusinessId, String lang);
 }

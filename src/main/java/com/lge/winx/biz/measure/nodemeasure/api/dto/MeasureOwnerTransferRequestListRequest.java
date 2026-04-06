@@ -17,4 +17,7 @@ public class MeasureOwnerTransferRequestListRequest {
     @NotNull(message = "nodeBusinessId는 필수값입니다.")
     @Schema(description = "사업(비즈니스) ID", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long nodeBusinessId;
+
+    @Schema(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+    private String lang = "ko";
 }
