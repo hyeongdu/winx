@@ -62,24 +62,14 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
 
         EffectiveFilter effectiveFilter = resolveEffectiveFilter(moduleId, workstreamId, projectId, initiativeId);
         DimensionType dimension = resolveDimension(effectiveFilter);
-        boolean isNoneFilter = effectiveFilter.getType() == DashboardProgressViewV2QueryPort.FilterType.NONE;
 
         log.info("===> [DashboardProgressViewV2] start. businessId={}, year={}, currency={}, effectiveType={}, dimension={}",
                 businessId, resolvedYear, requestedCurrency.getCode(), effectiveFilter.getType(), dimension);
 
-        // business total (항상 NONE_FILTER 기준)
-        DashboardProgressViewV2QueryPort.SnapshotTotals businessTotalsRaw =
-                port.findSnapshotTotals(businessId, resolvedYear, NONE_FILTER);
-        BigDecimal businessTotalPotential = sumConverted(
-                fx, port.findSnapshotMonthlyPotentialByCurrency(businessId, resolvedYear, NONE_FILTER));
-
-        // filtered total
-        DashboardProgressViewV2QueryPort.SnapshotTotals filteredTotalsRaw = isNoneFilter
-                ? businessTotalsRaw
-                : port.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
-        BigDecimal filteredTotalPotential = isNoneFilter
-                ? businessTotalPotential
-                : sumConverted(fx, port.findSnapshotMonthlyPotentialByCurrency(businessId, resolvedYear, effectiveFilter));
+        DashboardProgressViewV2QueryPort.SnapshotTotals filteredTotalsRaw =
+                port.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
+        BigDecimal filteredTotalPotential =
+                sumConverted(fx, port.findSnapshotMonthlyPotentialByCurrency(businessId, resolvedYear, effectiveFilter));
 
         // dimension 집계
         List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> dimAggRows =
@@ -102,15 +92,14 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         response.setScope(buildScope(businessId, resolvedYear, currentMonth,
                 moduleId, workstreamId, projectId, initiativeId, effectiveFilter));
         response.setTotals(buildTotals(
-                businessTotalsRaw.getMeasureCount(), businessTotalPotential,
                 filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
         response.setActiveDimension(dimension.name().toLowerCase());
         response.setDonutByDimension(buildDonutByDimension(
                 dimAggRows, dimMonthlyConverted,
-                businessTotalsRaw.getMeasureCount(), businessTotalPotential));
+                filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
         response.setDonutByLevel(buildDonutByLevel(
                 levelAggRows, levelMonthlyConverted,
-                businessTotalsRaw.getMeasureCount(), businessTotalPotential));
+                filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
         response.setStackedMonthlyByDimension(buildStackedByDimension(dimAggRows, dimMonthlyConverted, currentMonth));
         response.setStackedMonthlyByLevel(buildStackedByLevel(levelMonthlyConverted, currentMonth));
 
@@ -173,11 +162,8 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private ProgressViewV2Response.Totals buildTotals(
-            long businessTotalCount, BigDecimal businessTotalPotential,
             long filteredTotalCount, BigDecimal filteredTotalPotential) {
         ProgressViewV2Response.Totals totals = new ProgressViewV2Response.Totals();
-        totals.setBusinessTotalMeasureCount(businessTotalCount);
-        totals.setBusinessTotalPotential(nz(businessTotalPotential));
         totals.setFilteredTotalMeasureCount(filteredTotalCount);
         totals.setFilteredTotalPotential(nz(filteredTotalPotential));
         return totals;
@@ -186,10 +172,9 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     private ProgressViewV2Response.DonutByDimension buildDonutByDimension(
             List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> rows,
             Map<Long, List<BigDecimal>> monthlyConverted,
-            long businessTotalCount, BigDecimal businessTotalPotential) {
+            long filteredTotalCount, BigDecimal filteredTotalPotential) {
 
         ProgressViewV2Response.DonutByDimension donut = new ProgressViewV2Response.DonutByDimension();
-        donut.setBusinessTotals(buildBusinessTotals(businessTotalCount, businessTotalPotential));
 
         List<ProgressViewV2Response.DimensionItem> items = new ArrayList<>();
         for (DashboardProgressViewV2QueryPort.DimensionAggregateRow row : rows) {
@@ -200,8 +185,8 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             item.setType(row.getType());
             item.setMeasureCount(row.getMeasureCount());
             item.setPotentialTotal(potential);
-            item.setCountRatio(ratio(row.getMeasureCount(), businessTotalCount));
-            item.setAmountRatio(ratio(potential, businessTotalPotential));
+            item.setCountRatio(ratio(row.getMeasureCount(), filteredTotalCount));
+            item.setAmountRatio(ratio(potential, filteredTotalPotential));
             items.add(item);
         }
         items.sort(Comparator.comparing(
@@ -214,7 +199,7 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     private ProgressViewV2Response.DonutByLevel buildDonutByLevel(
             List<DashboardProgressViewV2QueryPort.LevelAggregateRow> rows,
             Map<String, List<BigDecimal>> levelMonthlyConverted,
-            long businessTotalCount, BigDecimal businessTotalPotential) {
+            long filteredTotalCount, BigDecimal filteredTotalPotential) {
 
         Map<String, DashboardProgressViewV2QueryPort.LevelAggregateRow> rowByLevel = new LinkedHashMap<>();
         for (DashboardProgressViewV2QueryPort.LevelAggregateRow row : rows) {
@@ -222,7 +207,6 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         }
 
         ProgressViewV2Response.DonutByLevel donut = new ProgressViewV2Response.DonutByLevel();
-        donut.setBusinessTotals(buildBusinessTotals(businessTotalCount, businessTotalPotential));
 
         List<ProgressViewV2Response.LevelItem> items = new ArrayList<>();
         for (String levelCode : LEVEL_CODES) {
@@ -235,8 +219,8 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             item.setLevelName(levelName(levelCode));
             item.setMeasureCount(count);
             item.setPotentialTotal(potential);
-            item.setCountRatio(ratio(count, businessTotalCount));
-            item.setAmountRatio(ratio(potential, businessTotalPotential));
+            item.setCountRatio(ratio(count, filteredTotalCount));
+            item.setAmountRatio(ratio(potential, filteredTotalPotential));
             items.add(item);
         }
         donut.setItems(items);
@@ -285,13 +269,6 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         }
         result.setSeries(series);
         return result;
-    }
-
-    private ProgressViewV2Response.BusinessTotals buildBusinessTotals(long count, BigDecimal potential) {
-        ProgressViewV2Response.BusinessTotals totals = new ProgressViewV2Response.BusinessTotals();
-        totals.setMeasureCount(count);
-        totals.setPotentialTotal(nz(potential));
-        return totals;
     }
 
     // ── 집계 헬퍼 ────────────────────────────────────────────
