@@ -7,10 +7,10 @@ import com.lge.winx.fx.domain.enums.CurrencyCode;
 
 public interface DashboardHighRiskMeasuresQueryUseCase {
 
-    HighRiskIdleResponse getIdleMeasures(Long businessId, Integer year, Integer size);
+    HighRiskIdleResponse getIdleMeasures(Long businessId, Integer year, Integer size, String lang);
 
-    HighRiskShortfallResponse getShortfallMeasures(Long businessId, Integer year, CurrencyCode currency, Integer size);
+    HighRiskShortfallResponse getShortfallMeasures(Long businessId, Integer year, CurrencyCode currency, Integer size, String lang);
 
-    HighRiskOverdueResponse getOverdueMeasures(Long businessId, Integer year, Integer size);
+    HighRiskOverdueResponse getOverdueMeasures(Long businessId, Integer year, Integer size, String lang);
 }
 

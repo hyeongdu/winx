@@ -39,6 +39,7 @@ public class HighRiskOverdueResponse {
         private String measureName;
         private Long ownerId;
         private String ownerName;
+        private String ownerPositionName;
         private LocalDate planEndDate;
         private LocalDate endDate;
         private Integer diffEndDay;

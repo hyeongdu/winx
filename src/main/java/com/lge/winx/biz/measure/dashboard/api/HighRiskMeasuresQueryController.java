@@ -34,8 +34,9 @@ public class HighRiskMeasuresQueryController {
     public HighRiskIdleResponse getIdleMeasures(
             @Parameter(description = "Business ID", example = "1") @NotNull @RequestParam Long businessId,
             @Parameter(description = "Year (optional, current year only)", example = "2026") @RequestParam(required = false) Integer year,
-            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size) {
-        return dashboardHighRiskMeasuresQueryUseCase.getIdleMeasures(businessId, year, size);
+            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size,
+            @Parameter(description = "Language (ko|en)", example = "ko") @RequestParam(required = false, defaultValue = "ko") String lang) {
+        return dashboardHighRiskMeasuresQueryUseCase.getIdleMeasures(businessId, year, size, lang);
     }
 
     @GetMapping("/shortfall")
@@ -48,8 +49,9 @@ public class HighRiskMeasuresQueryController {
             @Parameter(description = "Business ID", example = "1") @NotNull @RequestParam Long businessId,
             @Parameter(description = "Year (optional, current year only)", example = "2026") @RequestParam(required = false) Integer year,
             @Parameter(description = "Currency code", example = "KRW") @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
-            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size) {
-        return dashboardHighRiskMeasuresQueryUseCase.getShortfallMeasures(businessId, year, currency, size);
+            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size,
+            @Parameter(description = "Language (ko|en)", example = "ko") @RequestParam(required = false, defaultValue = "ko") String lang) {
+        return dashboardHighRiskMeasuresQueryUseCase.getShortfallMeasures(businessId, year, currency, size, lang);
     }
 
     @GetMapping("/overdue")
@@ -61,7 +63,8 @@ public class HighRiskMeasuresQueryController {
     public HighRiskOverdueResponse getOverdueMeasures(
             @Parameter(description = "Business ID", example = "1") @NotNull @RequestParam Long businessId,
             @Parameter(description = "Year (optional, current year only)", example = "2026") @RequestParam(required = false) Integer year,
-            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size) {
-        return dashboardHighRiskMeasuresQueryUseCase.getOverdueMeasures(businessId, year, size);
+            @Parameter(description = "Top size (default 7, max 50)", example = "7") @RequestParam(required = false) Integer size,
+            @Parameter(description = "Language (ko|en)", example = "ko") @RequestParam(required = false, defaultValue = "ko") String lang) {
+        return dashboardHighRiskMeasuresQueryUseCase.getOverdueMeasures(businessId, year, size, lang);
     }
 }

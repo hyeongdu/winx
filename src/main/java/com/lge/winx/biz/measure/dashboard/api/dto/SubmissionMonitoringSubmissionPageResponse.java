@@ -140,6 +140,8 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private String departmentName;
         @Schema(description = "Measure Owner명")
         private String measureOwnerName;
+        @Schema(description = "Measure Owner 직책명")
+        private String measureOwnerPositionName;
         @Schema(description = "현재 IL (예: IL2)")
         private String currentIl;
         @Schema(description = "IL 승인일")

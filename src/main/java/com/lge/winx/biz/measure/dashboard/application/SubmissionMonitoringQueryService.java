@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.dashboard.application;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringModuleSummaryResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionExcelResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
@@ -61,6 +62,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     private final UserExistenceUseCase userExistenceUseCase;
     private final SubmissionMonitoringExcelDownloadSystemLogUseCase submissionMonitoringExcelDownloadSystemLogUseCase;
     private final SubmissionEffectiveDeadlineQueryUseCase submissionEffectiveDeadlineQueryUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'SUBMISSION_MONITORING_VIEW')")
@@ -148,7 +150,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                         resolvedPageable,
                         lang);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(pageResult.getRows());
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(pageResult.getRows(), lang);
 
         SubmissionMonitoringSubmissionPageResponse.Scope scope = SubmissionMonitoringSubmissionPageResponse.Scope.of(
                 context.businessId(),
@@ -194,7 +196,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 resolvedSort,
                 lang);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(rows);
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(rows, lang);
 
         SubmissionMonitoringSubmissionExcelResponse.Scope scope = SubmissionMonitoringSubmissionExcelResponse.Scope.of(
                 context.businessId(),
@@ -278,23 +280,34 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     }
 
     private List<SubmissionMonitoringSubmissionPageResponse.Item> toItems(
-            List<SubmissionMonitoringQueryPort.SubmissionRow> rows) {
-        Map<Long, String> ownerNameMap = rows.stream()
+            List<SubmissionMonitoringQueryPort.SubmissionRow> rows,
+            String lang) {
+        Map<String, String> positionNameByCode = comCodeQueryUseCase.getPositions(lang).stream()
+                .collect(Collectors.toMap(
+                        com.lge.winx.common.api.dto.ComCodeResponse::getCode,
+                        com.lge.winx.common.api.dto.ComCodeResponse::getName,
+                        (a, b) -> a));
+        Map<Long, OwnerInfo> ownerInfoMap = rows.stream()
                 .map(SubmissionMonitoringQueryPort.SubmissionRow::getMeasureOwnerId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.collectingAndThen(
                         Collectors.toList(),
                         ownerIds -> userExistenceUseCase.findAllById(ownerIds).stream()
-                                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a))));
+                                .collect(Collectors.toMap(
+                                        User::getId,
+                                        user -> new OwnerInfo(
+                                                user.getName(),
+                                                user.getPositionCode() == null ? null : positionNameByCode.get(user.getPositionCode())),
+                                        (a, b) -> a))));
         return rows.stream()
-                .map(row -> toItem(row, ownerNameMap))
+                .map(row -> toItem(row, ownerInfoMap))
                 .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
             SubmissionMonitoringQueryPort.SubmissionRow row,
-            Map<Long, String> ownerNameMap) {
+            Map<Long, OwnerInfo> ownerInfoMap) {
         SubmissionStatus status = resolveStatus(row.isSubmitted());
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
@@ -321,7 +334,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         item.setWorkstreamName(row.getWorkstreamName());
         item.setMeasureName(row.getMeasureName());
         item.setDepartmentName(row.getDepartmentName());
-        item.setMeasureOwnerName(row.getMeasureOwnerId() != null ? ownerNameMap.get(row.getMeasureOwnerId()) : null);
+        OwnerInfo ownerInfo = row.getMeasureOwnerId() != null ? ownerInfoMap.get(row.getMeasureOwnerId()) : null;
+        item.setMeasureOwnerName(ownerInfo != null ? ownerInfo.name() : null);
+        item.setMeasureOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setCurrentIl(toGateLevel(row.getCurrentIlCode()));
         item.setIlApprovedDate(row.getIlApprovedDateTime() == null ? null : row.getIlApprovedDateTime().toLocalDate());
         item.setSubmission(submission);
@@ -434,5 +449,10 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
             boolean mailReminderAvailable,
             String normalizedKeyword,
             SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery) {
+    }
+
+    private record OwnerInfo(
+            String name,
+            String positionName) {
     }
 }
