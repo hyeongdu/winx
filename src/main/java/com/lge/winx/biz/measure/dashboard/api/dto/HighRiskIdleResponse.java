@@ -40,6 +40,7 @@ public class HighRiskIdleResponse {
         private String measureLevelCode;
         private Long ownerId;
         private String ownerName;
+        private String ownerPositionName;
         private OffsetDateTime lastUpdate;
     }
 }

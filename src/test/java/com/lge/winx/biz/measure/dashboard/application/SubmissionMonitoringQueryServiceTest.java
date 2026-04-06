@@ -16,6 +16,8 @@ import com.lge.winx.biz.measure.dashboard.persistence.port.SubmissionMonitoringQ
 import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineQueryUseCase;
 import com.lge.winx.biz.measure.submission.application.port.SubmissionEffectiveDeadlineResult;
 import com.lge.winx.biz.syslog.application.port.SubmissionMonitoringExcelDownloadSystemLogUseCase;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -45,6 +47,9 @@ class SubmissionMonitoringQueryServiceTest {
 
     @Mock
     private UserExistenceUseCase userExistenceUseCase;
+
+    @Mock
+    private ComCodeQueryUseCase comCodeQueryUseCase;
 
     @InjectMocks
     private SubmissionMonitoringQueryService submissionMonitoringQueryService;
@@ -96,8 +101,11 @@ class SubmissionMonitoringQueryServiceTest {
         when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
                 .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
         when(userQueryPort.findIdsByNameContaining("alpha")).thenReturn(List.of(7L, 8L));
+        when(comCodeQueryUseCase.getPositions("ko")).thenReturn(List.of(
+                new ComCodeResponse("P001", "책임"),
+                new ComCodeResponse("P002", "수석")));
         when(userExistenceUseCase.findAllById(List.of(7L, 8L)))
-                .thenReturn(List.of(user(7L, "Alice"), user(8L, "Bob")));
+                .thenReturn(List.of(user(7L, "Alice", "P001"), user(8L, "Bob", "P002")));
         when(submissionMonitoringQueryPort.findSubmissionList(
                 any(SubmissionMonitoringQueryPort.SubmissionSearchQuery.class),
                 any(Integer.class),
@@ -150,8 +158,10 @@ class SubmissionMonitoringQueryServiceTest {
         assertThat(response.getTotalElements()).isEqualTo(2L);
         assertThat(response.getItems()).hasSize(2);
         assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M0002");
+        assertThat(response.getItems().get(0).getMeasureOwnerPositionName()).isEqualTo("책임");
         assertThat(response.getItems().get(0).getSubmission().getStatus().getCode()).isEqualTo("SUBMITTED");
         assertThat(response.getItems().get(1).getTrackingId()).isEqualTo("M0001");
+        assertThat(response.getItems().get(1).getMeasureOwnerPositionName()).isEqualTo("수석");
         assertThat(response.getItems().get(1).getSubmission().getStatus().getCode()).isEqualTo("NOT_SUBMITTED");
         assertThat(response.getScope().getKeyword()).isEqualTo("alpha");
         assertThat(response.getScope().isMailReminderAvailable()).isTrue();
@@ -165,10 +175,11 @@ class SubmissionMonitoringQueryServiceTest {
         verify(submissionMonitoringExcelDownloadSystemLogUseCase).save(10L);
     }
 
-    private User user(Long id, String name) {
+    private User user(Long id, String name, String positionCode) {
         User user = new User();
         user.setId(id);
         user.setName(name);
+        user.setPositionCode(positionCode);
         return user;
     }
 }

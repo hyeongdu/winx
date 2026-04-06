@@ -40,6 +40,7 @@ public class HighRiskShortfallResponse {
         private String measureName;
         private Long ownerId;
         private String ownerName;
+        private String ownerPositionName;
         private BigDecimal annualPlan;
         private BigDecimal annualPotential;
         private BigDecimal annualDiff;
