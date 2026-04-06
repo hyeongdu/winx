@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureListApprovalInfoDto;
@@ -52,6 +53,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserQueryPort userQueryPort;
+    private final UserExistenceUseCase userExistenceUseCase;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
@@ -75,7 +77,15 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
-        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request);
+        List<Long> ownerKeywordIds = null;
+        List<String> deptKeywordCodes = null;
+        if (request.getKeyword() != null && !request.getKeyword().isBlank()) {
+            String keyword = request.getKeyword().trim();
+            ownerKeywordIds = userExistenceUseCase.findIdsByName(keyword);
+            deptKeywordCodes = comCodeQueryUseCase.findDepartmentCodesByNameContaining(keyword);
+        }
+
+        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds, deptKeywordCodes);
         log.debug("page:{}", page.getContent().toString());
 
         List<Long> ownerIds = page.getContent().stream()
@@ -84,8 +94,15 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .distinct()
                 .toList();
 
-        Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
+        List<User> owners = userQueryPort.findAllById(ownerIds);
+        Map<Long, String> ownerNameMap = owners.stream()
                 .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+
+        Map<String, String> positionNameMap = comCodeQueryUseCase.getPositions(request.getLang()).stream()
+                .collect(Collectors.toMap(ComCodeResponse::getCode, ComCodeResponse::getName, (a, b) -> a));
+        Map<Long, String> ownerPositionNameMap = owners.stream()
+                .filter(u -> u.getPositionCode() != null)
+                .collect(Collectors.toMap(User::getId, u -> positionNameMap.getOrDefault(u.getPositionCode(), ""), (a, b) -> a));
 
         Map<Long, MeasureListApprovalInfoDto> measureApprovalInfo = measureListApprovalInfoUseCase.getApprovalInfo(
                         page.getContent()).stream()
@@ -93,7 +110,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
         Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear(), request.getBusinessId());
 
-        return page.map(dto -> toResponse(dto, ownerNameMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
+        return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -188,7 +205,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .build();
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, String> ownerPositionNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
@@ -199,6 +216,9 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setApprovalInfo(toApprovalInfo(dto, approvalInfo.get(dto.getId())));
         response.setMeasureOwner(dto.getMeasureOwnerId() != null
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
+                : null);
+        response.setMeasureOwnerPosition(dto.getMeasureOwnerId() != null
+                ? ownerPositionNameMap.get(dto.getMeasureOwnerId())
                 : null);
         response.setSubmission(toSubmissionResponse(dto.getSubmission()));
         response.setAnnualPotential(annualPotentialMap.get(dto.getId()));

@@ -44,4 +44,7 @@ public interface ComCodeQueryUseCase {
 
     /** com_code task_status_code 그룹 list 조회 후 name_en → code 맵 반환. */
     Map<String, String> getTaskStatusNameEnToCodeMap();
+
+    /** name 또는 nameEn LIKE 검색으로 활성 department code 목록 조회. */
+    List<String> findDepartmentCodesByNameContaining(String keyword);
 }

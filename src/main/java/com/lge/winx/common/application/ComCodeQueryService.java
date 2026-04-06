@@ -141,6 +141,11 @@ public class ComCodeQueryService implements ComCodeQueryUseCase {
     }
 
     @Override
+    public List<String> findDepartmentCodesByNameContaining(String keyword) {
+        return comCodeQueryPort.findDepartmentCodesByNameContaining(keyword);
+    }
+
+    @Override
     public Map<String, String> getTaskStatusNameEnToCodeMap() {
         Map<String, String> map = new LinkedHashMap<>();
         for (ComCode e : comCodeQueryPort.findActiveCodesByGroupCode(ComCodeGroup.TASK_STATUS_CODE.getGroupCode())) {

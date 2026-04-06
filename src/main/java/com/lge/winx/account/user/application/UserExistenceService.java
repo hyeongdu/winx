@@ -25,4 +25,9 @@ public class UserExistenceService implements UserExistenceUseCase {
     public List<User> findAllById(Iterable<Long> ids) {
         return userQueryPort.findAllById(ids);
     }
+
+    @Override
+    public List<Long> findIdsByName(String name) {
+        return userQueryPort.findIdsByName(name);
+    }
 }

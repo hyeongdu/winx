@@ -5,11 +5,12 @@ import com.lge.winx.biz.measure.shared.persistence.dto.MeasureOwnerTransferListI
 import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface NodeMeasureListQueryRepository {
-    Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today);
+    Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today, List<Long> ownerKeywordIds, List<String> deptKeywordCodes);
 
     /**
      * Measure 소유자 이관 대상 목록 조회. isActive=true, keyword/nodeType/nodeId/권한(restrictToContextUser) 적용.

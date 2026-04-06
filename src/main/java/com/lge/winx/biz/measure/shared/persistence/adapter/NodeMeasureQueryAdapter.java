@@ -65,8 +65,8 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
     }
 
     @Override
-    public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request) {
-        return nodeMeasureListQueryRepository.findAll(pageable, request, java.time.LocalDate.now());
+    public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, java.util.List<Long> ownerKeywordIds, java.util.List<String> deptKeywordCodes) {
+        return nodeMeasureListQueryRepository.findAll(pageable, request, java.time.LocalDate.now(), ownerKeywordIds, deptKeywordCodes);
     }
 
     @Override

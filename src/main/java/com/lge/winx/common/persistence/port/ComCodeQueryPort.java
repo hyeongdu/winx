@@ -36,4 +36,7 @@ public interface ComCodeQueryPort {
     List<LegalEntity> findLegalEntitiesByCodes(List<String> codes);
 
     List<CostCenter> findCostCentersByCodes(List<String> codes);
+
+    /** name 또는 nameEn LIKE 검색으로 활성 department code 목록 조회. */
+    List<String> findDepartmentCodesByNameContaining(String keyword);
 }

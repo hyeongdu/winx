@@ -17,4 +17,7 @@ public interface UserJpaRepository extends JpaRepository<User, Long> {
 
     @Query("select u.id from User u where lower(u.name) like lower(concat('%', :keyword, '%'))")
     List<Long> findIdsByNameContaining(@Param("keyword") String keyword);
+
+    @Query("select u.id from User u where u.name = :name")
+    List<Long> findIdsByName(@Param("name") String name);
 }
