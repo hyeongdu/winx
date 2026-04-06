@@ -14,11 +14,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -63,27 +65,50 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         EffectiveFilter effectiveFilter = resolveEffectiveFilter(moduleId, workstreamId, projectId, initiativeId);
         DimensionType dimension = resolveDimension(effectiveFilter);
 
-        log.info("===> [DashboardProgressViewV2] start. businessId={}, year={}, currency={}, effectiveType={}, dimension={}",
-                businessId, resolvedYear, requestedCurrency.getCode(), effectiveFilter.getType(), dimension);
+        log.info("===> [DashboardProgressViewV2] start. businessId={}, year={}, currency={}, filter={}({}), dimension={}",
+                businessId, resolvedYear, requestedCurrency.getCode(), effectiveFilter.getType(), effectiveFilter.getId(), dimension);
 
-        DashboardProgressViewV2QueryPort.SnapshotTotals filteredTotalsRaw =
-                port.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
+        // 현재 필터 범위에 포함되는 measure 수와 potential 연간 합계를 조회한다.
+        // potential 금액은 currency 별 월데이터를 가져온 뒤, 요청 통화 기준 월별 환율을 적용해 합산한다.
+        long filteredTotalCount = port.findSnapshotTotals(businessId, resolvedYear, effectiveFilter);
         BigDecimal filteredTotalPotential =
                 sumConverted(fx, port.findSnapshotMonthlyPotentialByCurrency(businessId, resolvedYear, effectiveFilter));
+        log.debug("[DashboardProgressViewV2] Total summary: count={}, potential={}", filteredTotalCount, filteredTotalPotential);
 
         // dimension 집계
+        // 현재 활성 dimension(module/workstream/project/initiative/measure) 기준으로
+        // 각 항목의 measure 수와 monthly potential 원천 데이터를 조회한다.
+        // monthly potential 원천 데이터는 donut 금액 계산과 live annual total 계산에 함께 사용한다.
+        // 각 항목의 Measure 개수와 단순 합계 금액
         List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> dimAggRows =
                 port.findDimensionAggregates(businessId, resolvedYear, effectiveFilter, dimension);
+        // 각 항목의 월별 potential 원천 데이터 (1~12월)
         List<DashboardProgressViewV2QueryPort.DimensionMonthlyRow> dimMonthlyRows =
                 port.findDimensionMonthlyPotential(businessId, resolvedYear, effectiveFilter, dimension);
+        // 각 항목의 월별 potential 원천 데이터를 요청 통화 기준으로 변환한 뒤, 월별로 집계
         Map<Long, List<BigDecimal>> dimMonthlyConverted = aggregateDimensionMonthlyConverted(fx, dimMonthlyRows);
+        // 각 항목의 월별 potential 원천 데이터를 요청 통화 기준으로 변환한 뒤, 연간 합계
+        Map<Long, BigDecimal> dimLiveAnnualTotals = aggregateDimensionAnnualConverted(fx, dimMonthlyRows);
+        // measure_annual_forecast 에 저장된 snapshot 데이터를 dimension 기준으로 다시 묶어온다.
+        List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> dimSnapshotRows =
+                port.findDimensionSnapshotAnnualRows(businessId, resolvedYear, effectiveFilter, dimension);
+        log.debug("[DashboardProgressViewV2] Dimension data sizes: agg={}, monthly={}, snapshot={}",
+                dimAggRows.size(), dimMonthlyRows.size(), dimSnapshotRows.size());
 
         // level 집계 (항상 동일)
+        // level(IL1~IL4) 기준도 동일하게 현행화 potential 원천 데이터와 snapshot annual forecast 데이터를 각각 조회한다.
         List<DashboardProgressViewV2QueryPort.LevelAggregateRow> levelAggRows =
                 port.findLevelAggregates(businessId, resolvedYear, effectiveFilter);
         List<DashboardProgressViewV2QueryPort.LevelMonthlyRow> levelMonthlyRows =
                 port.findLevelMonthlyPotential(businessId, resolvedYear, effectiveFilter);
         Map<String, List<BigDecimal>> levelMonthlyConverted = aggregateLevelMonthlyConverted(fx, levelMonthlyRows);
+        Map<String, BigDecimal> levelLiveAnnualTotals = aggregateLevelAnnualConverted(fx, levelMonthlyRows);
+        List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> levelSnapshotRows =
+                port.findLevelSnapshotAnnualRows(businessId, resolvedYear, effectiveFilter);
+        // snapshot 이 존재하는 capture month 목록으로 어떤 달에 snapshot/live/0 을 채울지 결정한다.
+        Set<Integer> snapshotMonths =
+                parseSnapshotMonths(port.findSnapshotCaptureMonths(businessId, resolvedYear, effectiveFilter));
+        log.debug("[DashboardProgressViewV2] Snapshot months found: {}", snapshotMonths);
 
         // 응답 조립
         ProgressViewV2Response response = new ProgressViewV2Response();
@@ -92,19 +117,21 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         response.setScope(buildScope(businessId, resolvedYear, currentMonth,
                 moduleId, workstreamId, projectId, initiativeId, effectiveFilter));
         response.setTotals(buildTotals(
-                filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
+                filteredTotalCount, filteredTotalPotential));
         response.setActiveDimension(dimension.name().toLowerCase());
         response.setDonutByDimension(buildDonutByDimension(
                 dimAggRows, dimMonthlyConverted,
-                filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
+                filteredTotalCount, filteredTotalPotential));
         response.setDonutByLevel(buildDonutByLevel(
                 levelAggRows, levelMonthlyConverted,
-                filteredTotalsRaw.getMeasureCount(), filteredTotalPotential));
-        response.setStackedMonthlyByDimension(buildStackedByDimension(dimAggRows, dimMonthlyConverted, currentMonth));
-        response.setStackedMonthlyByLevel(buildStackedByLevel(levelMonthlyConverted, currentMonth));
+                filteredTotalCount, filteredTotalPotential));
+        response.setStackedMonthlyByDimension(buildStackedByDimension(
+                fx, dimAggRows, dimSnapshotRows, dimLiveAnnualTotals, snapshotMonths, currentMonth));
+        response.setStackedMonthlyByLevel(buildStackedByLevel(
+                fx, levelSnapshotRows, levelLiveAnnualTotals, snapshotMonths, currentMonth));
 
         log.info("===> [DashboardProgressViewV2] done. businessId={}, dimension={}, filteredCount={}",
-                businessId, dimension, filteredTotalsRaw.getMeasureCount());
+                businessId, dimension, filteredTotalCount);
         return response;
     }
 
@@ -228,13 +255,24 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private ProgressViewV2Response.StackedMonthlyByDimension buildStackedByDimension(
+            DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> rows,
-            Map<Long, List<BigDecimal>> monthlyConverted,
+            List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> snapshotRows,
+            Map<Long, BigDecimal> liveAnnualTotals,
+            Set<Integer> snapshotMonths,
             int currentMonth) {
 
         ProgressViewV2Response.StackedMonthlyByDimension result = new ProgressViewV2Response.StackedMonthlyByDimension();
         result.setMonths(MONTHS_1_TO_12);
         result.setCurrentMonth(currentMonth);
+
+        // live month 규칙:
+        // - 이전달 snapshot 이 있으면 현재달을 live 로 사용
+        // - 이전달 snapshot 이 없으면 이전달을 live 로 사용
+        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
+        // snapshot row 들을 capture month -> dimension id -> annual total 구조로 재집계한다.
+        Map<Integer, Map<Long, BigDecimal>> snapshotTotalsByMonth = aggregateDimensionSnapshotAnnualTotals(fx, snapshotRows);
+        Map<Long, ProgressViewV2Response.DimensionSeries> seriesById = new LinkedHashMap<>();
 
         List<ProgressViewV2Response.DimensionSeries> series = new ArrayList<>();
         for (DashboardProgressViewV2QueryPort.DimensionAggregateRow row : rows) {
@@ -242,8 +280,34 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             s.setId(row.getId());
             s.setName(row.getName());
             s.setType(row.getType());
-            s.setValues(monthlyConverted.getOrDefault(row.getId(), zeroMonths()));
+            s.setValues(zeroMonths());
             series.add(s);
+            seriesById.put(row.getId(), s);
+        }
+        for (DashboardProgressViewV2QueryPort.DimensionSnapshotRow row : snapshotRows) {
+            if (row.getId() == null || seriesById.containsKey(row.getId())) continue;
+            ProgressViewV2Response.DimensionSeries s = new ProgressViewV2Response.DimensionSeries();
+            s.setId(row.getId());
+            s.setName(row.getName());
+            s.setType(row.getType());
+            s.setValues(zeroMonths());
+            series.add(s);
+            seriesById.put(row.getId(), s);
+        }
+        for (ProgressViewV2Response.DimensionSeries s : series) {
+            for (int month = 1; month <= 12; month++) {
+                BigDecimal value = BigDecimal.ZERO;
+                // snapshot 이 있는 달은 snapshot annual total 을 우선 사용한다.
+                if (snapshotMonths.contains(month)) {
+                    value = snapshotTotalsByMonth
+                            .getOrDefault(month, Map.of())
+                            .getOrDefault(s.getId(), BigDecimal.ZERO);
+                // snapshot 이 없는 달 중 live month 에만 현행화 annual total 을 채운다.
+                } else if (month == liveMonth) {
+                    value = liveAnnualTotals.getOrDefault(s.getId(), BigDecimal.ZERO);
+                }
+                s.getValues().set(month - 1, nz(value));
+            }
         }
         series.sort(Comparator.comparing(
                 ProgressViewV2Response.DimensionSeries::getName,
@@ -253,18 +317,38 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private ProgressViewV2Response.StackedMonthlyByLevel buildStackedByLevel(
-            Map<String, List<BigDecimal>> levelMonthlyConverted, int currentMonth) {
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> snapshotRows,
+            Map<String, BigDecimal> liveAnnualTotals,
+            Set<Integer> snapshotMonths,
+            int currentMonth) {
 
         ProgressViewV2Response.StackedMonthlyByLevel result = new ProgressViewV2Response.StackedMonthlyByLevel();
         result.setMonths(MONTHS_1_TO_12);
         result.setCurrentMonth(currentMonth);
+
+        // level stacked 도 dimension stacked 와 동일한 월 선택 규칙을 사용한다.
+        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
+        Map<Integer, Map<String, BigDecimal>> snapshotTotalsByMonth = aggregateLevelSnapshotAnnualTotals(fx, snapshotRows);
 
         List<ProgressViewV2Response.LevelSeries> series = new ArrayList<>();
         for (String levelCode : LEVEL_CODES) {
             ProgressViewV2Response.LevelSeries s = new ProgressViewV2Response.LevelSeries();
             s.setLevelCode(levelCode);
             s.setLevelName(levelName(levelCode));
-            s.setValues(levelMonthlyConverted.getOrDefault(levelCode, zeroMonths()));
+            List<BigDecimal> values = zeroMonths();
+            for (int month = 1; month <= 12; month++) {
+                BigDecimal value = BigDecimal.ZERO;
+                if (snapshotMonths.contains(month)) {
+                    value = snapshotTotalsByMonth
+                            .getOrDefault(month, Map.of())
+                            .getOrDefault(levelCode, BigDecimal.ZERO);
+                } else if (month == liveMonth) {
+                    value = liveAnnualTotals.getOrDefault(levelCode, BigDecimal.ZERO);
+                }
+                values.set(month - 1, nz(value));
+            }
+            s.setValues(values);
             series.add(s);
         }
         result.setSeries(series);
@@ -299,6 +383,93 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         return result;
     }
 
+    private Map<Long, BigDecimal> aggregateDimensionAnnualConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewV2QueryPort.DimensionMonthlyRow> rows) {
+        // 현행화 potential 월데이터를 dimension 기준 annual total 로 환산한다.
+        Map<Long, BigDecimal> result = new HashMap<>();
+        for (DashboardProgressViewV2QueryPort.DimensionMonthlyRow row : rows) {
+            if (row.getId() == null) continue;
+            BigDecimal converted = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.merge(row.getId(), converted, BigDecimal::add);
+        }
+        return result;
+    }
+
+    private Map<String, BigDecimal> aggregateLevelAnnualConverted(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewV2QueryPort.LevelMonthlyRow> rows) {
+        // 현행화 potential 월데이터를 level 기준 annual total 로 환산한다.
+        Map<String, BigDecimal> result = new HashMap<>();
+        for (DashboardProgressViewV2QueryPort.LevelMonthlyRow row : rows) {
+            if (row.getLevelCode() == null) continue;
+            BigDecimal converted = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.merge(row.getLevelCode(), converted, BigDecimal::add);
+        }
+        return result;
+    }
+
+    private Map<Integer, Map<Long, BigDecimal>> aggregateDimensionSnapshotAnnualTotals(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> rows) {
+        // snapshot annual forecast row 를 capture month / dimension 기준 annual total 로 합산한다.
+        Map<Integer, Map<Long, BigDecimal>> result = new HashMap<>();
+        for (DashboardProgressViewV2QueryPort.DimensionSnapshotRow row : rows) {
+            Integer captureMonth = parseMonth(row.getCaptureMonth());
+            if (captureMonth == null || row.getId() == null) continue;
+            BigDecimal total = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.computeIfAbsent(captureMonth, key -> new HashMap<>())
+                    .merge(row.getId(), total, BigDecimal::add);
+        }
+        return result;
+    }
+
+    private Map<Integer, Map<String, BigDecimal>> aggregateLevelSnapshotAnnualTotals(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> rows) {
+        // snapshot annual forecast row 를 capture month / level 기준 annual total 로 합산한다.
+        Map<Integer, Map<String, BigDecimal>> result = new HashMap<>();
+        for (DashboardProgressViewV2QueryPort.LevelSnapshotRow row : rows) {
+            Integer captureMonth = parseMonth(row.getCaptureMonth());
+            if (captureMonth == null || row.getLevelCode() == null) continue;
+            BigDecimal total = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            result.computeIfAbsent(captureMonth, key -> new HashMap<>())
+                    .merge(row.getLevelCode(), total, BigDecimal::add);
+        }
+        return result;
+    }
+
+    private Set<Integer> parseSnapshotMonths(List<String> captureMonths) {
+        // DB 에 저장된 "01", "02" 같은 capture month 문자열을 숫자 month 로 변환한다.
+        Set<Integer> result = new HashSet<>();
+        for (String captureMonth : captureMonths) {
+            Integer month = parseMonth(captureMonth);
+            if (month != null) result.add(month);
+        }
+        return result;
+    }
+
+    private Integer parseMonth(String captureMonth) {
+        if (captureMonth == null || captureMonth.isBlank()) return null;
+        try {
+            int month = Integer.parseInt(captureMonth);
+            return month >= 1 && month <= 12 ? month : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private int resolveLiveMonth(int currentMonth, Set<Integer> snapshotMonths) {
+        if (currentMonth <= 1) {
+            return 1;
+        }
+        int previousMonth = currentMonth - 1;
+        int liveMonth = snapshotMonths.contains(previousMonth) ? currentMonth : previousMonth;
+        log.debug("[DashboardProgressViewV2] Resolved liveMonth: {} (currentMonth={}, hasPreviousSnapshot={})",
+                liveMonth, currentMonth, snapshotMonths.contains(previousMonth));
+        return liveMonth;
+    }
+
     private BigDecimal sumConverted(
             DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.CurrencyMonthlyAmountRow> rows) {
@@ -324,6 +495,20 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private List<BigDecimal> monthlyValues(DashboardProgressViewV2QueryPort.CurrencyMonthlyAmountRow row) {
+        return List.of(
+                nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
+                nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
+                nz(row.getAmountSep()), nz(row.getAmountOct()), nz(row.getAmountNov()), nz(row.getAmountDec()));
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardProgressViewV2QueryPort.DimensionSnapshotRow row) {
+        return List.of(
+                nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
+                nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
+                nz(row.getAmountSep()), nz(row.getAmountOct()), nz(row.getAmountNov()), nz(row.getAmountDec()));
+    }
+
+    private List<BigDecimal> monthlyValues(DashboardProgressViewV2QueryPort.LevelSnapshotRow row) {
         return List.of(
                 nz(row.getAmountJan()), nz(row.getAmountFeb()), nz(row.getAmountMar()), nz(row.getAmountApr()),
                 nz(row.getAmountMay()), nz(row.getAmountJun()), nz(row.getAmountJul()), nz(row.getAmountAug()),
