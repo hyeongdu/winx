@@ -29,7 +29,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         private EntityManager entityManager;
 
         @Override
-        public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today, List<Long> ownerKeywordIds, List<String> deptKeywordCodes) {
+        public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today, List<Long> ownerKeywordIds) {
                 String from = " from NodeMeasure n " +
                                 "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
                                 "left join NodeProject np on np.id = ni.nodeProjectId " +
@@ -46,7 +46,6 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:status is null or n.measureStatusCode = :status)" +
                                 " and (:keyword is null or lower(n.trackingId) like lower(:keywordLike) or lower(n.name) like lower(:keywordLike)" +
                                 (ownerKeywordIds != null && !ownerKeywordIds.isEmpty() ? " or n.measureOwnerId in :ownerKeywordIds" : "") +
-                                (deptKeywordCodes != null && !deptKeywordCodes.isEmpty() ? " or n.departmentCode in :deptKeywordCodes" : "") +
                                 ")";
                 String orderBy = buildOrderBy(pageable);
 
@@ -69,9 +68,6 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 if (ownerKeywordIds != null && !ownerKeywordIds.isEmpty()) {
                         measuresQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
                 }
-                if (deptKeywordCodes != null && !deptKeywordCodes.isEmpty()) {
-                        measuresQuery.setParameter("deptKeywordCodes", deptKeywordCodes);
-                }
                 List<NodeMeasure> measures = measuresQuery
                                 .setFirstResult((int) pageable.getOffset())
                                 .setMaxResults(pageable.getPageSize())
@@ -91,9 +87,6 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("keywordLike", keywordLike);
                 if (ownerKeywordIds != null && !ownerKeywordIds.isEmpty()) {
                         countQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
-                }
-                if (deptKeywordCodes != null && !deptKeywordCodes.isEmpty()) {
-                        countQuery.setParameter("deptKeywordCodes", deptKeywordCodes);
                 }
                 Long total = countQuery.getSingleResult();
 

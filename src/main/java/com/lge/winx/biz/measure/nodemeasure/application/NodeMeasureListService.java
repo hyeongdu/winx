@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
-import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureListApprovalInfoDto;
@@ -53,7 +52,6 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserQueryPort userQueryPort;
-    private final UserExistenceUseCase userExistenceUseCase;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
@@ -78,14 +76,11 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         List<Long> ownerKeywordIds = null;
-        List<String> deptKeywordCodes = null;
         if (request.getKeyword() != null && !request.getKeyword().isBlank()) {
-            String keyword = request.getKeyword().trim();
-            ownerKeywordIds = userExistenceUseCase.findIdsByName(keyword);
-            deptKeywordCodes = comCodeQueryUseCase.findDepartmentCodesByNameContaining(keyword);
+            ownerKeywordIds = userQueryPort.findIdsByNameContaining(request.getKeyword().trim());
         }
 
-        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds, deptKeywordCodes);
+        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds);
         log.debug("page:{}", page.getContent().toString());
 
         List<Long> ownerIds = page.getContent().stream()
