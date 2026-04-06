@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -71,7 +72,7 @@ class NodeMeasureListServiceTest {
         item.setTasks(List.of(new MeasureTaskBriefDto("IN_PROGRESS", null, null)));
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(List.of(10001L))).thenReturn(List.of(user(10001L, "Tester")));
 
@@ -92,7 +93,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item = listItem(1L, "KRW");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
 
@@ -109,7 +110,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item = listItem(1L, "KRW");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
         when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
@@ -129,7 +130,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item = listItem(1L, "KRW");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
         when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
@@ -150,7 +151,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item = listItem(1L, "USD");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
         when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
@@ -178,7 +179,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item2 = listItem(2L, "USD");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item1, item2), PageRequest.of(0, 20), 2);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
         when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
@@ -205,7 +206,7 @@ class NodeMeasureListServiceTest {
         NodeMeasureListItemDto item = listItem(1L, "KRW");
 
         Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
-        when(nodeMeasureQueryPort.findAll(any(), any())).thenReturn(page);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
         when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
@@ -214,6 +215,41 @@ class NodeMeasureListServiceTest {
         Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
 
         assertThat(result.getContent().get(0).getAnnualPotential()).isNull();
+    }
+
+    // ── keyword 검색 ──────────────────────────────────────
+
+    @Test
+    @DisplayName("keyword가 있으면 findIdsByNameContaining(LIKE)으로 owner ID를 조회한다")
+    void getMeasures_withKeyword_callsFindIdsByNameContaining() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(userQueryPort.findIdsByNameContaining("Tester")).thenReturn(List.of(10001L));
+        when(nodeMeasureQueryPort.findAll(any(), any(), eq(List.of(10001L)))).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        NodeMeasureListRequest req = request(1L, null);
+        req.setKeyword("Tester");
+        nodeMeasureListService.getMeasures(req);
+
+        verify(userQueryPort).findIdsByNameContaining("Tester");
+    }
+
+    @Test
+    @DisplayName("keyword가 null이면 findIdsByNameContaining을 호출하지 않는다")
+    void getMeasures_withoutKeyword_doesNotCallFindIdsByNameContaining() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), eq(null))).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        nodeMeasureListService.getMeasures(request(1L, null));
+
+        verify(userQueryPort, org.mockito.Mockito.never()).findIdsByNameContaining(anyString());
     }
 
     // ── helpers ──────────────────────────────────────────
