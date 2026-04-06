@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.lge.winx.shared.logging.LogTraceAop;
@@ -110,7 +111,7 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
-        return buildAccountTree(nodes);
+        return buildOhAccountTree(nodes);
     }
 
     @Override
@@ -120,7 +121,7 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
         List<LookupCodeTreeNodeResponse> nodes = flat.stream()
                 .map(e -> toTreeNode(e, lang))
                 .toList();
-        return buildAccountTree(nodes);
+        return buildOhAccountTree(nodes);
     }
 
     @Override
@@ -155,19 +156,87 @@ public class LookUpCodeQueryService implements LookUpCodeQueryUseCase {
                 .toList();
     }
 
+    /**
+     * Measure OH Account 조회({@link #getMeasureOhAccount}) 전용 정렬 대상 코드.
+     * <p>DB의 sort_order를 바꾸지 않고, 응답 트리에서만 Not Applicable 부모·자식을 형제 중 맨 뒤로 보낸다.
+     * {@link MeasureAccountExcludedFromManagement} 정의와 동일한 코드값을 쓴다.
+     */
+    private static final Set<String> OH_ACCOUNT_SORT_LAST_CODES = Set.of(
+            MeasureAccountExcludedFromManagement.NOT_APPLICABLE.getCode(),
+            MeasureAccountExcludedFromManagement.NOT_APPLICABLE_CHILD.getCode());
+
     private List<LookupCodeTreeNodeResponse> buildAccountTree(List<LookupCodeTreeNodeResponse> nodes) {
+        return buildAccountTree(nodes, Comparator.comparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())));
+    }
+
+    /**
+     * OH용 계정 트리: 기타(KPIs) 계정은 이미 {@link #excludeForOhTree}에서 제외된 상태의 노드 목록을 받는다.
+     * <ol>
+     *   <li>형제 간 정렬: 위 {@link #OH_ACCOUNT_SORT_LAST_CODES}에 해당하면 그다음, 아니면 DB sortOrder 순</li>
+     *   <li>각 형제 그룹(루트·각 부모의 children)마다 응답 {@code sortOrder}를 1..n으로 다시 부여해 화면 순서와 일치시킴</li>
+     * </ol>
+     */
+    private List<LookupCodeTreeNodeResponse> buildOhAccountTree(List<LookupCodeTreeNodeResponse> nodes) {
+        Comparator<LookupCodeTreeNodeResponse> siblingOrder = Comparator
+                // false(일반 노드) 먼저, true(Not Applicable 계열) 나중 — 동률이면 DB sortOrder
+                .comparing((LookupCodeTreeNodeResponse n) -> OH_ACCOUNT_SORT_LAST_CODES.contains(n.getCode()))
+                .thenComparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder()));
+        List<LookupCodeTreeNodeResponse> roots = buildAccountTree(nodes, siblingOrder);
+        applyOhSequentialSortOrder(roots);
+        return roots;
+    }
+
+    /**
+     * 루트 형제 목록부터 {@code sortOrder}를 1부터 연번 부여하고, 각 노드의 자식에 대해 재귀적으로 동일 처리.
+     */
+    private void applyOhSequentialSortOrder(List<LookupCodeTreeNodeResponse> roots) {
+        renumberSiblingSortOrders(roots);
+        for (LookupCodeTreeNodeResponse root : roots) {
+            applyOhSequentialSortOrderRecursive(root);
+        }
+    }
+
+    /** 자식이 있는 노드만 내려가며, 매 레벨의 형제 리스트에 대해 {@link #renumberSiblingSortOrders} 적용 */
+    private void applyOhSequentialSortOrderRecursive(LookupCodeTreeNodeResponse node) {
+        List<LookupCodeTreeNodeResponse> children = node.getChildren();
+        if (children == null || children.isEmpty()) {
+            return;
+        }
+        renumberSiblingSortOrders(children);
+        for (LookupCodeTreeNodeResponse child : children) {
+            applyOhSequentialSortOrderRecursive(child);
+        }
+    }
+
+    /**
+     * 같은 부모 아래 형제들만 대상으로 {@code sortOrder}를 1, 2, … 로 덮어쓴다.
+     * <p>일부만 바꾸지 않는 이유: DB에 null인 sortOrder가 섞이면 클라이언트 단순 정렬과 트리 순서가 어긋날 수 있음.
+     */
+    private static void renumberSiblingSortOrders(List<LookupCodeTreeNodeResponse> siblings) {
+        int order = 1;
+        for (LookupCodeTreeNodeResponse n : siblings) {
+            n.setSortOrder(order++);
+        }
+    }
+
+    /**
+     * flat 노드 목록을 parent_code 기준으로 트리로 묶고, 형제 정렬에 {@code siblingOrder}를 사용한다.
+     */
+    private List<LookupCodeTreeNodeResponse> buildAccountTree(
+            List<LookupCodeTreeNodeResponse> nodes,
+            Comparator<LookupCodeTreeNodeResponse> siblingOrder) {
         Map<String, List<LookupCodeTreeNodeResponse>> byParent = nodes.stream()
                 .collect(Collectors.groupingBy(n -> n.getParentCode() != null ? n.getParentCode() : ""));
 
         for (LookupCodeTreeNodeResponse node : nodes) {
             List<LookupCodeTreeNodeResponse> children = byParent.getOrDefault(node.getCode(), new ArrayList<>());
-            children.sort(Comparator.comparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())));
+            children.sort(siblingOrder);
             node.setChildren(children);
         }
 
         return nodes.stream()
                 .filter(n -> n.getParentCode() == null || n.getParentCode().isBlank())
-                .sorted(Comparator.comparing(LookupCodeTreeNodeResponse::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(siblingOrder)
                 .toList();
     }
 
