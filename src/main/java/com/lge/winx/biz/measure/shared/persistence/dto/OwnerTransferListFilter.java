@@ -21,6 +21,8 @@ public class OwnerTransferListFilter {
     private String keyword;
     /** 노드로 필터링한 Initiative ID 목록. null이면 initiative 조건 없음, empty면 매칭 없음. */
     private List<Long> initiativeIds;
+    /** keyword로 owner name 검색 시 일치하는 사용자 ID 목록. null이면 owner name 조건 없음. */
+    private List<Long> keywordOwnerIds;
     private boolean restrictToContextUser;
     private Long contextUserId;
 }

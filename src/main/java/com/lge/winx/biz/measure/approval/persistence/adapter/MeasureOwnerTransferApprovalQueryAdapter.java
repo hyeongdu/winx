@@ -64,6 +64,7 @@ public class MeasureOwnerTransferApprovalQueryAdapter implements MeasureOwnerTra
                 .measureName(row[2] != null ? row[2].toString() : null)
                 .measureOwnerId(row[3] != null ? ((Number) row[3]).longValue() : null)
                 .requestDate(row[4] instanceof LocalDateTime ? (LocalDateTime) row[4] : null)
+                .toOwnerId(row[5] != null ? ((Number) row[5]).longValue() : null)
                 .build();
     }
 }

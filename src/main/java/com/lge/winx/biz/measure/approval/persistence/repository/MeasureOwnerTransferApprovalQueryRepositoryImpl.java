@@ -47,7 +47,8 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
     @Override
     public List<Object[]> findRequestOwnerTransfer(Long businessId, Long measureOwnerId) {
         StringBuilder jpql = new StringBuilder(
-                "select m.id, m.trackingId, m.name, m.measureOwnerId, a.requestDate " +
+                "select m.id, m.trackingId, m.name, m.measureOwnerId, a.requestDate, " +
+                        "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id) " +
                         "from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where m.nodeBusinessId = :businessId " +

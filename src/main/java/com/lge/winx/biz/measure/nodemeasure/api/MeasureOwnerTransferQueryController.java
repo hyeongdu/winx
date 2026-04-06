@@ -28,7 +28,7 @@ public class MeasureOwnerTransferQueryController {
     private final MeasureOwnerTransferListUseCase measureOwnerTransferListUseCase;
     private final MeasureOwnerTransferRequestListUseCase measureOwnerTransferRequestListUseCase;
 
-    @Operation(summary = "Measure 소유자 이관 대상 목록 조회", description = "keyword(Tracking ID/Name), nodeType, nodeId 선택. nodeBusinessId 필수")
+    @Operation(summary = "Measure 소유자 이관 대상 목록 조회", description = "nodeBusinessId 필수. keyword(Tracking ID/Name/Owner Name), moduleId/workstreamId/projectId/initiativeId 선택. 정렬 허용 필드: regDtm, updDtm, trackingId, name, measureLevelCode")
     @GetMapping("/list")
     public BaseResDto<Page<MeasureOwnerTransferListResponse>> getOwnerTransferList(
             @ParameterObject @Valid MeasureOwnerTransferListRequest request) {
@@ -39,6 +39,6 @@ public class MeasureOwnerTransferQueryController {
     @GetMapping("/request")
     public BaseResDto<List<MeasureOwnerTransferRequestItemResponse>> getRequestList(
             @ParameterObject @Valid MeasureOwnerTransferRequestListRequest request) {
-        return BaseResDto.success(measureOwnerTransferRequestListUseCase.getRequestList(request.getNodeBusinessId()));
+        return BaseResDto.success(measureOwnerTransferRequestListUseCase.getRequestList(request.getNodeBusinessId(), request.getLang()));
     }
 }

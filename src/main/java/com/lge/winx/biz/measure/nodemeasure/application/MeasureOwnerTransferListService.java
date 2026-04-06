@@ -5,7 +5,6 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.application.dto.InitiativeContextDto;
-import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.port.InitiativeContextQueryPort;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureOwnerTransferApprovalItemDto;
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferApprovalInfoUseCase;
@@ -15,6 +14,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureOwnerTransfe
 import com.lge.winx.biz.measure.shared.persistence.dto.MeasureOwnerTransferListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -60,13 +60,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureOwnerTransferListService implements MeasureOwnerTransferListUseCase {
 
     /** 정렬 허용 필드 (이 외 필드로 정렬 요청 시 검증 실패) */
-    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "updDtm");
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "updDtm", "trackingId", "name", "measureLevelCode");
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final InitiativeContextQueryPort initiativeContextQueryPort;
     private final UserQueryPort userQueryPort;
     private final MeasureOwnerTransferApprovalInfoUseCase measureOwnerTransferApprovalInfoUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
     public Page<MeasureOwnerTransferListResponse> getList(MeasureOwnerTransferListRequest request) {
@@ -77,7 +78,7 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
         // 사업 소속·역할 검증 후, PMO/ADMIN이면 전체·아니면 본인 Measure만 조회할지 플래그 결정
         boolean restrictToContextUser = resolveRestrictToContextUser(contextUserId, nodeBusinessId);
 
-        // application 단에서 노드 정보로 필터링할 initiative ID 목록 먼저 조회 (nodeType/nodeId 없으면 null = 필터 없음)
+        // application 단에서 노드 정보로 필터링할 initiative ID 목록 먼저 조회 (node ID 없으면 null = 필터 없음)
         List<Long> initiativeIds = resolveInitiativeIdsByNode(request, nodeBusinessId);
         if (initiativeIds != null && initiativeIds.isEmpty()) {
             Pageable pageable = toPageable(request);
@@ -89,8 +90,15 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
                 ? initiativeContextQueryPort.findContextsByInitiativeIds(initiativeIds)
                 : null;
 
+        // keyword가 있으면 owner name 검색을 위해 사용자 ID 목록 사전 조회
+        String keyword = request.getKeyword() != null && !request.getKeyword().isBlank()
+                ? request.getKeyword().trim() : null;
+        List<Long> keywordOwnerIds = keyword != null
+                ? userQueryPort.findIdsByNameContaining(keyword) : null;
+
         // keyword, initiativeIds, 권한 플래그를 반영한 조회 필터 생성
-        OwnerTransferListFilter filter = buildFilter(request, nodeBusinessId, contextUserId, restrictToContextUser, initiativeIds);
+        OwnerTransferListFilter filter = buildFilter(request, nodeBusinessId, contextUserId, restrictToContextUser,
+                initiativeIds, keyword, keywordOwnerIds);
 
         // page/size/sort 파싱 및 정렬 필드 검증
         Pageable pageable = toPageable(request);
@@ -112,31 +120,26 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
                 : fetchInitiativeContexts(content);
         // 권한이관 승인 정보(measureId → 승인상태·승인ID·요청중 여부) 일괄 조회
         Map<Long, MeasureOwnerTransferApprovalItemDto> approvalByMeasureId = fetchApprovalByMeasureId(nodeBusinessId, content);
-        // 현재 Owner 사용자 명칭(measureOwnerId → 이름) 일괄 조회
-        Map<Long, String> ownerNameMap = fetchOwnerNames(content);
+        // 현재 Owner 사용자 정보(measureOwnerId → User) 일괄 조회
+        Map<Long, User> ownerUserMap = fetchOwnerUsers(content);
+        // 직책 코드 → 직책 명 매핑
+        String resolvedLang = (request.getLang() != null && !request.getLang().isBlank()) ? request.getLang() : "ko";
+        Map<String, String> positionCodeToName = comCodeQueryUseCase.getPositions(resolvedLang).stream()
+                .collect(Collectors.toMap(p -> p.getCode(), p -> p.getName(), (a, b) -> a));
 
         // DTO + 보강 데이터를 조합하여 응답 페이지로 매핑
-        return page.map(dto -> toResponse(dto, contextByInitiativeId, approvalByMeasureId.get(dto.getId()), ownerNameMap));
+        return page.map(dto -> toResponse(dto, contextByInitiativeId, approvalByMeasureId.get(dto.getId()),
+                ownerUserMap, positionCodeToName));
     }
 
-    /** request의 nodeType/nodeId로 필터링할 Initiative ID 목록 조회. 없으면 null(필터 미적용). */
+    /** request의 moduleId/workstreamId/projectId/initiativeId로 필터링할 Initiative ID 목록 조회. 모두 null이면 null(필터 미적용). */
     private List<Long> resolveInitiativeIdsByNode(MeasureOwnerTransferListRequest request, Long nodeBusinessId) {
-        Long moduleId = null;
-        Long workstreamId = null;
-        Long projectId = null;
-        Long initiativeId = null;
-        if (request.getNodeType() != null && request.getNodeId() != null) {
-            NodeType nodeType = request.getNodeType();
-            Long nodeId = request.getNodeId();
-            switch (nodeType) {
-                case MODULE -> moduleId = nodeId;
-                case WORKSTREAM -> workstreamId = nodeId;
-                case PROJECT -> projectId = nodeId;
-                case INITIATIVE -> initiativeId = nodeId;
-                default -> { }
-            }
-        }
-        return initiativeContextQueryPort.findInitiativeIdsByNode(nodeBusinessId, moduleId, workstreamId, projectId, initiativeId);
+        return initiativeContextQueryPort.findInitiativeIdsByNode(
+                nodeBusinessId,
+                request.getModuleId(),
+                request.getWorkstreamId(),
+                request.getProjectId(),
+                request.getInitiativeId());
     }
 
     /** 사업 소속·역할 검증. 미소속 시 예외. PMO/ADMIN이면 false(전체), 아니면 true(본인 Measure만). */
@@ -146,13 +149,15 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
         return role != Role.PMO && role != Role.ADMIN;
     }
 
-    /** request + 권한 플래그 + initiativeIds로 Persistence 조회용 필터 생성. */
+    /** request + 권한 플래그 + initiativeIds + keywordOwnerIds로 Persistence 조회용 필터 생성. */
     private OwnerTransferListFilter buildFilter(MeasureOwnerTransferListRequest request, Long nodeBusinessId,
-            Long contextUserId, boolean restrictToContextUser, List<Long> initiativeIds) {
+            Long contextUserId, boolean restrictToContextUser, List<Long> initiativeIds,
+            String keyword, List<Long> keywordOwnerIds) {
         return OwnerTransferListFilter.builder()
                 .nodeBusinessId(nodeBusinessId)
-                .keyword(request.getKeyword())
+                .keyword(keyword)
                 .initiativeIds(initiativeIds)
+                .keywordOwnerIds(keywordOwnerIds)
                 .restrictToContextUser(restrictToContextUser)
                 .contextUserId(contextUserId)
                 .build();
@@ -176,15 +181,15 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
                 nodeBusinessId, ComApprovalTypeCode.AUTHORITY_TRANSFER.getCode(), measureIds, null);
     }
 
-    /** Measure 목록의 measureOwnerId로 사용자 명칭 일괄 조회. */
-    private Map<Long, String> fetchOwnerNames(List<MeasureOwnerTransferListItemDto> content) {
+    /** Measure 목록의 measureOwnerId로 사용자 정보 일괄 조회 (이름·직책 코드 포함). */
+    private Map<Long, User> fetchOwnerUsers(List<MeasureOwnerTransferListItemDto> content) {
         List<Long> ownerIds = content.stream()
                 .map(MeasureOwnerTransferListItemDto::getMeasureOwnerId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
         return userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+                .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
     }
 
     /** 요청의 page/size/sort를 Spring Pageable로 변환 (기본: page=0, size=20) */
@@ -213,19 +218,28 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
             MeasureOwnerTransferListItemDto dto,
             Map<Long, InitiativeContextDto> contextByInitiativeId,
             MeasureOwnerTransferApprovalItemDto approval,
-            Map<Long, String> ownerNameMap) {
+            Map<Long, User> ownerUserMap,
+            Map<String, String> positionCodeToName) {
         MeasureOwnerTransferListResponse res = new MeasureOwnerTransferListResponse();
-        fillMeasureBasicInfo(res, dto);
+        fillMeasureBasicInfo(res, dto, ownerUserMap, positionCodeToName);
         fillContextNames(res, dto, contextByInitiativeId);
         fillApprovalInfo(res, approval);
         return res;
     }
 
-    private void fillMeasureBasicInfo(MeasureOwnerTransferListResponse res, MeasureOwnerTransferListItemDto dto) {
+    private void fillMeasureBasicInfo(MeasureOwnerTransferListResponse res, MeasureOwnerTransferListItemDto dto,
+            Map<Long, User> ownerUserMap, Map<String, String> positionCodeToName) {
         res.setMeasureId(dto.getId());
         res.setMeasureTrackingId(dto.getTrackingId());
         res.setMeasureName(dto.getName());
         res.setCurrentOwnerId(dto.getMeasureOwnerId());
+        User owner = dto.getMeasureOwnerId() != null ? ownerUserMap.get(dto.getMeasureOwnerId()) : null;
+        if (owner != null) {
+            res.setCurrentOwnerName(owner.getName());
+            res.setCurrentOwnerPositionCode(owner.getPositionCode());
+            res.setCurrentOwnerPositionName(owner.getPositionCode() != null
+                    ? positionCodeToName.get(owner.getPositionCode()) : null);
+        }
         res.setMeasureLevelCode(dto.getMeasureLevelCode());
         res.setGateLevelName(dto.getMeasureLevelCode() != null && !dto.getMeasureLevelCode().isBlank()
                 ? MeasureLevelCode.fromCode(dto.getMeasureLevelCode()).getGateLevelName()

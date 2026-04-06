@@ -23,11 +23,29 @@ public class MeasureOwnerTransferRequestItemResponse {
     @Schema(description = "Measure Name")
     private String measureName;
 
-    @Schema(description = "Measure Owner ID")
+    @Schema(description = "Measure Owner ID (현재 owner)")
     private Long measureOwnerId;
 
-    @Schema(description = "Measure Owner Name")
+    @Schema(description = "Measure Owner Name (현재 owner)")
     private String measureOwnerName;
+
+    @Schema(description = "현재 Owner 직책 코드 (user.position_code)")
+    private String measureOwnerPositionCode;
+
+    @Schema(description = "현재 Owner 직책 명")
+    private String measureOwnerPositionName;
+
+    @Schema(description = "이관받을 Owner ID")
+    private Long toOwnerId;
+
+    @Schema(description = "이관받을 Owner Name")
+    private String toOwnerName;
+
+    @Schema(description = "이관받을 Owner 직책 코드 (user.position_code)")
+    private String toOwnerPositionCode;
+
+    @Schema(description = "이관받을 Owner 직책 명")
+    private String toOwnerPositionName;
 
     @Schema(description = "신청일")
     private LocalDateTime requestDate;

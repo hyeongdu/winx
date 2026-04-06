@@ -1,6 +1,5 @@
 package com.lge.winx.biz.measure.nodemeasure.api.dto;
 
-import com.lge.winx.biz.biznodes.domain.NodeType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -19,14 +18,23 @@ public class MeasureOwnerTransferListRequest {
     @Schema(description = "사업(비즈니스) ID", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long nodeBusinessId;
 
-    @Schema(description = "Tracking ID / Name 검색 (nullable)")
+    @Schema(description = "검색어 (Tracking ID / Measure Name / Owner Name 중 하나라도 포함되면 반환, nullable)")
     private String keyword;
 
-    @Schema(description = "노드 타입 (module, workstream, project, initiative 등, nullable)")
-    private NodeType nodeType;
+    @Schema(description = "Module ID (nullable)")
+    private Long moduleId;
 
-    @Schema(description = "노드 ID (nodeType에 해당하는 노드 ID, nullable)")
-    private Long nodeId;
+    @Schema(description = "Workstream ID (nullable)")
+    private Long workstreamId;
+
+    @Schema(description = "Project ID (nullable)")
+    private Long projectId;
+
+    @Schema(description = "Initiative ID (nullable)")
+    private Long initiativeId;
+
+    @Schema(description = "언어 (ko: 한글, en: 영문)", example = "ko")
+    private String lang = "ko";
 
     @Schema(description = "Page number (0-based)", example = "0")
     private Integer page = 0;
@@ -34,6 +42,6 @@ public class MeasureOwnerTransferListRequest {
     @Schema(description = "Page size", example = "20")
     private Integer size = 20;
 
-    @Schema(description = "Sort", example = "regDtm,desc")
+    @Schema(description = "Sort (허용 필드: regDtm, updDtm, trackingId, name, measureLevelCode)", example = "regDtm,desc")
     private String sort = "regDtm,desc";
 }
