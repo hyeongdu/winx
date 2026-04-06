@@ -1,5 +1,3 @@
-
-
 package com.lge.winx.biz.measure.shared.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,14 +10,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureAnnualForecast;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,9 +32,6 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     private MeasureAnnualForecastSnapshotSourceQueryPort snapshotSourceQueryPort;
 
     @Mock
-    private MeasureAnnualForecastQueryPort measureAnnualForecastQueryPort;
-
-    @Mock
     private MeasureAnnualForecastCommandPort measureAnnualForecastCommandPort;
 
     @InjectMocks
@@ -48,7 +40,6 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     private static final Long BUSINESS_ID = 1L;
     private static final Integer CAPTURE_YEAR = 2024;
     private static final Integer CAPTURE_MONTH = 3;
-    private static final String CURRENT_YEAR = String.valueOf(LocalDateTime.now().getYear());
 
     // SecurityContextHolder에 유저 세팅 (ContextInfoUtil.getContextMemberNoToString() 대응)
     private void mockSecurityContext(String userId) {
@@ -66,16 +57,11 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     }
 
     @Test
-    @DisplayName("snapshot 원천 데이터가 있으면 저장 후 저장된 개수를 반환한다")
-    void save_withSourceRows_savesAndReturnsCount() {
-        // Given
+    @DisplayName("snapshot 원천 데이터가 있으면 기존 데이터를 삭제하고 새로 저장한 개수를 반환한다")
+    void save_withSourceRows_deletesAndSavesAndReturnsCount() {
         mockSecurityContext("123");
         when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), any(Integer.class)))
                 .thenReturn(List.of(sourceRow()));
-        when(measureAnnualForecastQueryPort
-                .findAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
-                        eq(BUSINESS_ID), anyString(), anyString(), anyString()))
-                .thenReturn(List.of());
         when(measureAnnualForecastCommandPort.saveAll(anyList()))
                 .thenAnswer(inv -> inv.getArgument(0));
 
@@ -84,6 +70,9 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
 
         // Then
         assertThat(result).isEqualTo(1L);
+        verify(measureAnnualForecastCommandPort)
+                .deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+                        eq(BUSINESS_ID), anyString(), anyString(), anyString());
         verify(measureAnnualForecastCommandPort).saveAll(anyList());
     }
 

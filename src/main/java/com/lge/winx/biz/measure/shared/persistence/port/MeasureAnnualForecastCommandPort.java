@@ -5,5 +5,8 @@ import java.util.List;
 
 public interface MeasureAnnualForecastCommandPort {
 
+    void deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+            Long businessId, String captureYear, String captureMonth, String targetYear);
+
     List<MeasureAnnualForecast> saveAll(List<MeasureAnnualForecast> entities);
 }
