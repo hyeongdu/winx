@@ -30,6 +30,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
     private final com.lge.winx.biz.archiving.persistence.repository.ArchivingRepository archivingRepository;
     private final com.lge.winx.biz.syslog.application.port.ArchivingSystemLogUseCase archivingSystemLogUseCase;
+    private final com.lge.winx.biz.measure.shared.application.port.MeasureAnnualForecastSnapshotSaveUseCase measureAnnualForecastSnapshotSaveUseCase;
     
     // Snapshot에 필요한 Repository들 주입
     private final NodeMeasureRepository nodeMeasureRepository;
@@ -53,10 +54,31 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
         String regId = ContextInfoUtil.getContextMemberNoToString();
 
-        // 1. 아카이빙 메타데이터 먼저 저장 (ID 확보)
+        // 1. isCaptured=true 이면 같은 연도/월의 기존 row capture 필드 초기화
+        if (Boolean.TRUE.equals(request.getIsCaptured())
+                && request.getCaptureForecastYear() != null
+                && request.getCaptureForecastMonth() != null) {
+            String year = String.valueOf(request.getCaptureForecastYear());
+            String month = String.format("%02d", request.getCaptureForecastMonth());
+            List<com.lge.winx.biz.archiving.persistence.entity.Archiving> existing =
+                    archivingRepository.findAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonth(
+                            request.getNodeBusinessId(), year, month);
+            for (com.lge.winx.biz.archiving.persistence.entity.Archiving a : existing) {
+                a.setCaptureForecastYear(null);
+                a.setCaptureForecastMonth(null);
+                a.setIsCaptured(false);
+            }
+            archivingRepository.saveAll(existing);
+            archivingRepository.flush();
+        }
+
+        // 2. 아카이빙 메타데이터 먼저 저장 (ID 확보)
         com.lge.winx.biz.archiving.persistence.entity.Archiving archiving = com.lge.winx.biz.archiving.persistence.entity.Archiving.builder()
                 .name(request.getArchiveName())
                 .nodeBusinessId(request.getNodeBusinessId())
+                .captureForecastYear(request.getCaptureForecastYear() != null ? String.valueOf(request.getCaptureForecastYear()) : null)
+                .captureForecastMonth(request.getCaptureForecastMonth() != null ? String.format("%02d", request.getCaptureForecastMonth()) : null)
+                .isCaptured(request.getIsCaptured())
                 .regId(regId)
                 .regDtm(java.time.LocalDateTime.now())
                 .build();
@@ -80,7 +102,16 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
         );
         attachmentCommandUseCase.saveGeneratedFile(fileCommand);
 
-        // 3. 아카이빙 생성 시스템 로그 저장
+        // 3. is_captured 가 true 인 경우 Annual Forecast Snapshot 저장
+        if (Boolean.TRUE.equals(request.getIsCaptured())) {
+            measureAnnualForecastSnapshotSaveUseCase.save(
+                    request.getNodeBusinessId(),
+                    request.getCaptureForecastYear(),
+                    request.getCaptureForecastMonth()
+            );
+        }
+
+        // 4. 아카이빙 생성 시스템 로그 저장
         archivingSystemLogUseCase.save(request.getNodeBusinessId());
 
         return new ArchivingCreateResponse(saved.getId(), saved.getName());
@@ -148,6 +179,9 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
         
         Map<String, String> ccMap = new HashMap<>();
         comCodeQueryUseCase.getCostCenter(lang).forEach(c -> ccMap.put(c.getCode(), c.getName()));
+
+        Map<String, String> deptMap = new HashMap<>();
+        comCodeQueryUseCase.getDepartment(lang).forEach(c -> deptMap.put(c.getCode(), c.getName()));
 
         for (NodeMeasure m : measures) {
             // 0. Hierarchy 정보 조회
@@ -308,10 +342,17 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                         .project(projectName)
                         .initiative(initiativeName)
                         .measureName(m.getName())
+                        .legalEntity(leMap.getOrDefault(m.getMeasureLegalEntityCode(), m.getMeasureLegalEntityCode()))
+                        .department(deptMap.getOrDefault(m.getDepartmentCode(), m.getDepartmentCode()))
                         .measureOwner(userNameMap.getOrDefault(m.getMeasureOwnerId(), ""))
-                        .status(com.lge.winx.common.enums.ComMeasureStatusCode.fromCode(m.getMeasureStatusCode()).getName())
+                        .implementationLevel(com.lge.winx.common.enums.MeasureLevelCode.fromCode(m.getMeasureLevelCode()).getGateLevelName())
+                        .approvedDate(sub.get().getSubmittedDate())
+                        .submissionStatus("제출완료")
                         .submissionDate(sub.get().getRegDtm())
-                        .submissionStatus("제출완료") // Template의 제출 현황 명시
+                        .comment(sub.get().getComment())
+                        .task(tasks.size())
+                        .potential(potentials.size())
+                        .lastUpdateDate(m.getUpdDtm())
                         .build());
             }
 
@@ -325,7 +366,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                     .initiative(initiativeName)
                     .measureName(m.getName())
                     .legalEntity(leMap.getOrDefault(m.getMeasureLegalEntityCode(), m.getMeasureLegalEntityCode()))
-                    .department(ccMap.getOrDefault(m.getMeasureCostCenterCode(), m.getMeasureCostCenterCode()))
+                    .department(deptMap.getOrDefault(m.getDepartmentCode(), m.getDepartmentCode()))
                     .measureOwner(userNameMap.getOrDefault(m.getMeasureOwnerId(), ""))
                     .startYear(m.getStartYear())
                     .endYear(m.getEndYear())

@@ -49,7 +49,10 @@ public class ArchivingListService implements ArchivingListUseCase {
                 entity.getId(),
                 entity.getName(),
                 entity.getRegDtm(),
-                regNameByRegId.getOrDefault(entity.getRegId(), entity.getRegId())
+                regNameByRegId.getOrDefault(entity.getRegId(), entity.getRegId()),
+                entity.getCaptureForecastYear(),
+                entity.getCaptureForecastMonth(),
+                entity.getIsCaptured()
         ));
     }
 
@@ -67,7 +70,10 @@ public class ArchivingListService implements ArchivingListUseCase {
                 entity.getId(),
                 entity.getName(),
                 entity.getRegDtm(),
-                regName
+                regName,
+                entity.getCaptureForecastYear(),
+                entity.getCaptureForecastMonth(),
+                entity.getIsCaptured()
         );
     }
 

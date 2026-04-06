@@ -30,6 +30,15 @@ public class Archiving {
     @Column(name = "node_business_id", nullable = false)
     private Long nodeBusinessId;
 
+    @Column(name = "capture_forecast_year", length = 4)
+    private String captureForecastYear;
+
+    @Column(name = "capture_forecast_month", length = 2)
+    private String captureForecastMonth;
+
+    @Column(name = "is_captured", nullable = false, columnDefinition = "tinyint(1) default 0")
+    private Boolean isCaptured;
+
     @Column(name = "reg_id", length = 255, nullable = false, updatable = false)
     private String regId;
 
@@ -37,9 +46,12 @@ public class Archiving {
     private LocalDateTime regDtm;
 
     @Builder
-    public Archiving(String name, Long nodeBusinessId, String regId, LocalDateTime regDtm) {
+    public Archiving(String name, Long nodeBusinessId, String captureForecastYear, String captureForecastMonth, Boolean isCaptured, String regId, LocalDateTime regDtm) {
         this.name = name;
         this.nodeBusinessId = nodeBusinessId;
+        this.captureForecastYear = captureForecastYear;
+        this.captureForecastMonth = captureForecastMonth;
+        this.isCaptured = isCaptured != null ? isCaptured : false;
         this.regId = regId;
         this.regDtm = regDtm;
     }

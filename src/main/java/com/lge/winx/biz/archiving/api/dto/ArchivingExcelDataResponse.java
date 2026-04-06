@@ -229,8 +229,9 @@ public class ArchivingExcelDataResponse {
     @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     @com.fasterxml.jackson.annotation.JsonPropertyOrder({
         "Measure ID", "Module", "Workstream", "Project", "Initiative", "Measure Name",
-        "Measure Owner", "Signal 1", "Signal 2", "Status",
-        "Submission Date", "Update Status", "Submission Status", "Last update Date", "OH Account"
+        "Legal Entity", "Department", "Measure Owner", "Implementation Level",
+        "Approved Date", "Submission Status", "Submission Date", "Comment",
+        "Task", "Potential", "Last Update Date"
     })
     public static class SubmissionRow {
         @com.fasterxml.jackson.annotation.JsonProperty("Measure ID")
@@ -240,28 +241,32 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Workstream")
         private String workstream;
         @com.fasterxml.jackson.annotation.JsonProperty("Project")
-        private String project;       // Project
+        private String project;
         @com.fasterxml.jackson.annotation.JsonProperty("Initiative")
         private String initiative;
         @com.fasterxml.jackson.annotation.JsonProperty("Measure Name")
         private String measureName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Legal Entity")
+        private String legalEntity;
+        @com.fasterxml.jackson.annotation.JsonProperty("Department")
+        private String department;
         @com.fasterxml.jackson.annotation.JsonProperty("Measure Owner")
         private String measureOwner;
-        @com.fasterxml.jackson.annotation.JsonProperty("Signal 1")
-        private String signal1;
-        @com.fasterxml.jackson.annotation.JsonProperty("Signal 2")
-        private String signal2;
-        @com.fasterxml.jackson.annotation.JsonProperty("Status")
-        private String status;        // Measure Status
-        @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")
-        private LocalDateTime submissionDate;
-        @com.fasterxml.jackson.annotation.JsonProperty("Update Status")
-        private String updateStatus;  // Submission Status Name
+        @com.fasterxml.jackson.annotation.JsonProperty("Implementation Level")
+        private String implementationLevel;
+        @com.fasterxml.jackson.annotation.JsonProperty("Approved Date")
+        private LocalDateTime approvedDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Status")
         private String submissionStatus;
-        @com.fasterxml.jackson.annotation.JsonProperty("Last update Date")
-        private String lastUpdateDate;
-        @com.fasterxml.jackson.annotation.JsonProperty("OH Account")
-        private String ohAccount;
+        @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")
+        private LocalDateTime submissionDate;
+        @com.fasterxml.jackson.annotation.JsonProperty("Comment")
+        private String comment;
+        @com.fasterxml.jackson.annotation.JsonProperty("Task")
+        private Integer task;
+        @com.fasterxml.jackson.annotation.JsonProperty("Potential")
+        private Integer potential;
+        @com.fasterxml.jackson.annotation.JsonProperty("Last Update Date")
+        private LocalDateTime lastUpdateDate;
     }
 }

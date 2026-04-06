@@ -4,6 +4,7 @@ import com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListRequest;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListResponse;
 import com.lge.winx.biz.archiving.application.port.ArchivingListUseCase;
+import com.lge.winx.biz.measure.shared.application.port.MeasureAnnualForecastSnapshotExistsUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -29,6 +31,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class ArchivingQueryController {
 
     private final ArchivingListUseCase archivingListUseCase;
+    private final MeasureAnnualForecastSnapshotExistsUseCase measureAnnualForecastSnapshotExistsUseCase;
+
+    @Operation(
+            summary = "Annual Forecast Snapshot 존재 여부 확인",
+            description = "아카이브 생성 전 해당 businessId/captureYear/captureMonth 기준 snapshot 존재 여부를 확인한다.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @GetMapping("/snapshot-exists")
+    public BaseResDto<Boolean> snapshotExists(
+            @RequestParam Long businessId,
+            @RequestParam Integer captureYear,
+            @RequestParam Integer captureMonth
+    ) {
+        boolean exists = measureAnnualForecastSnapshotExistsUseCase.exists(businessId, captureYear, captureMonth);
+        return BaseResDto.success(exists);
+    }
 
     @Operation(
             summary = "Archive 목록 조회",

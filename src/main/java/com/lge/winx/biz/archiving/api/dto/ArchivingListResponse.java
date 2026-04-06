@@ -27,10 +27,30 @@ public class ArchivingListResponse {
     @Schema(description = "생성자", example = "홍길동")
     private String createdBy;
 
+    @Schema(description = "캡처 연도", example = "2026")
+    private String captureForecastYear;
+
+    @Schema(description = "캡처 월", example = "04")
+    private String captureForecastMonth;
+
+    @Schema(description = "캡처 여부", example = "true")
+    private Boolean isCaptured;
+
     public ArchivingListResponse(Long id, String archiveName, LocalDateTime createdAt, String createdBy) {
         this.id = id;
         this.archiveName = archiveName;
         this.createdAt = createdAt;
         this.createdBy = createdBy;
+    }
+
+    public ArchivingListResponse(Long id, String archiveName, LocalDateTime createdAt, String createdBy,
+            String captureForecastYear, String captureForecastMonth, Boolean isCaptured) {
+        this.id = id;
+        this.archiveName = archiveName;
+        this.createdAt = createdAt;
+        this.createdBy = createdBy;
+        this.captureForecastYear = captureForecastYear;
+        this.captureForecastMonth = captureForecastMonth;
+        this.isCaptured = isCaptured;
     }
 }
