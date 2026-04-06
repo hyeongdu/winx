@@ -113,4 +113,12 @@ public class ComCodeQueryAdapter implements ComCodeQueryPort {
         }
         return costCenterJpaRepository.findByCodeIn(codes);
     }
+
+    @Override
+    public List<String> findDepartmentCodesByNameContaining(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        return departmentJpaRepository.findCodesByNameContaining(keyword.trim());
+    }
 }

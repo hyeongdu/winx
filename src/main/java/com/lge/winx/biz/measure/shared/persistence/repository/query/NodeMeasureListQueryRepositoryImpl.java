@@ -29,7 +29,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         private EntityManager entityManager;
 
         @Override
-        public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today) {
+        public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today, List<Long> ownerKeywordIds, List<String> deptKeywordCodes) {
                 String from = " from NodeMeasure n " +
                                 "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
                                 "left join NodeProject np on np.id = ni.nodeProjectId " +
@@ -43,10 +43,18 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:initiativeId is null or ni.id = :initiativeId)" +
                                 " and (:ownerId is null or n.measureOwnerId = :ownerId)" +
                                 " and (:departmentCode is null or n.departmentCode = :departmentCode)" +
-                                " and (:status is null or n.measureStatusCode = :status)";
+                                " and (:status is null or n.measureStatusCode = :status)" +
+                                " and (:keyword is null or lower(n.trackingId) like lower(:keywordLike) or lower(n.name) like lower(:keywordLike)" +
+                                (ownerKeywordIds != null && !ownerKeywordIds.isEmpty() ? " or n.measureOwnerId in :ownerKeywordIds" : "") +
+                                (deptKeywordCodes != null && !deptKeywordCodes.isEmpty() ? " or n.departmentCode in :deptKeywordCodes" : "") +
+                                ")";
                 String orderBy = buildOrderBy(pageable);
 
-                List<NodeMeasure> measures = entityManager.createQuery(
+                String keyword = (request.getKeyword() != null && !request.getKeyword().isBlank())
+                                ? request.getKeyword().trim() : null;
+                String keywordLike = keyword != null ? "%" + keyword + "%" : null;
+
+                var measuresQuery = entityManager.createQuery(
                                 "select distinct n" + from + where + orderBy, NodeMeasure.class)
                                 .setParameter("businessId", request.getBusinessId())
                                 .setParameter("moduleId", request.getModuleId())
@@ -56,11 +64,20 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("departmentCode", request.getDepartmentCode())
                                 .setParameter("status", request.getStatus())
+                                .setParameter("keyword", keyword)
+                                .setParameter("keywordLike", keywordLike);
+                if (ownerKeywordIds != null && !ownerKeywordIds.isEmpty()) {
+                        measuresQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
+                }
+                if (deptKeywordCodes != null && !deptKeywordCodes.isEmpty()) {
+                        measuresQuery.setParameter("deptKeywordCodes", deptKeywordCodes);
+                }
+                List<NodeMeasure> measures = measuresQuery
                                 .setFirstResult((int) pageable.getOffset())
                                 .setMaxResults(pageable.getPageSize())
                                 .getResultList();
 
-                Long total = entityManager.createQuery(
+                var countQuery = entityManager.createQuery(
                                 "select count(distinct n.id)" + from + where, Long.class)
                                 .setParameter("businessId", request.getBusinessId())
                                 .setParameter("moduleId", request.getModuleId())
@@ -70,7 +87,15 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("departmentCode", request.getDepartmentCode())
                                 .setParameter("status", request.getStatus())
-                                .getSingleResult();
+                                .setParameter("keyword", keyword)
+                                .setParameter("keywordLike", keywordLike);
+                if (ownerKeywordIds != null && !ownerKeywordIds.isEmpty()) {
+                        countQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
+                }
+                if (deptKeywordCodes != null && !deptKeywordCodes.isEmpty()) {
+                        countQuery.setParameter("deptKeywordCodes", deptKeywordCodes);
+                }
+                Long total = countQuery.getSingleResult();
 
                 List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
                 Map<Long, MeasureSubmissionBriefDto> submissionByMeasureId = findSubmissionByMeasureId(ids, today);

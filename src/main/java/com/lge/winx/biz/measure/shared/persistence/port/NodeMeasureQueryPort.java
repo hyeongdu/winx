@@ -33,7 +33,7 @@ public interface NodeMeasureQueryPort {
 
     boolean existsByNodeInitiativeIdAndName(Long initiativeId, String name);
 
-    Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request);
+    Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, List<Long> ownerKeywordIds, List<String> deptKeywordCodes);
 
     Optional<NodeMeasure> findById(Long id);
 

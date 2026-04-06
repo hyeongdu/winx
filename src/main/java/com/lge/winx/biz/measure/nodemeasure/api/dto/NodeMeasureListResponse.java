@@ -37,6 +37,9 @@ public class NodeMeasureListResponse {
     @Schema(description = "Owner name", example = "Tester")
     private String measureOwner;
 
+    @Schema(description = "Owner position name", example = "Manager")
+    private String measureOwnerPosition;
+
     @Schema(description = "Monthly submission")
     private SubmissionResponse submission;
 
