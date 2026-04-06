@@ -3,16 +3,14 @@ package com.lge.winx.biz.measure.shared.application;
 import com.lge.winx.biz.measure.shared.application.port.MeasureAnnualForecastSnapshotSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureAnnualForecast;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeasureAnnualForecastSnapshotSaveService implements MeasureAnnualForecastSnapshotSaveUseCase {
 
     private final MeasureAnnualForecastSnapshotSourceQueryPort measureAnnualForecastSnapshotSourceQueryPort;
-    private final MeasureAnnualForecastQueryPort measureAnnualForecastQueryPort;
     private final MeasureAnnualForecastCommandPort measureAnnualForecastCommandPort;
 
     @Override
@@ -45,28 +42,18 @@ public class MeasureAnnualForecastSnapshotSaveService implements MeasureAnnualFo
                     "저장할 forecast 원천 데이터가 없습니다.");
         }
 
-        // 같은 캡쳐 시점 + 현재 targetYear 로 이미 저장된 snapshot 을 먼저 조회한다.
-        List<MeasureAnnualForecast> existingRows =
-                measureAnnualForecastQueryPort.findAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
-                        businessId, formattedCaptureYear, formattedCaptureMonth, targetYear);
+        // 같은 캡쳐 시점의 기존 snapshot 은 전부 삭제하고 현재 집계 결과만 다시 적재한다.
+        measureAnnualForecastCommandPort.deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+                businessId, formattedCaptureYear, formattedCaptureMonth, targetYear);
 
-        // nodeMeasureId 기준으로 기존 row 를 map 화해서 upsert 대상으로 사용한다.
-        Map<Long, MeasureAnnualForecast> existingByMeasureId = new HashMap<>();
-        for (MeasureAnnualForecast existing : existingRows) {
-            existingByMeasureId.put(existing.getNodeMeasureId(), existing);
-        }
-
+        List<MeasureAnnualForecast> newRows = new ArrayList<>();
         for (MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow sourceRow : sourceRows) {
-            // 기존 row 가 있으면 update, 없으면 신규 entity 를 만들어 insert 한다.
-            MeasureAnnualForecast entity = existingByMeasureId.get(sourceRow.getNodeMeasureId());
-            if (entity == null) {
-                entity = new MeasureAnnualForecast();
-            }
+            MeasureAnnualForecast entity = new MeasureAnnualForecast();
             applySnapshot(entity, sourceRow, formattedCaptureYear, formattedCaptureMonth, targetYear, regId, now);
-            existingByMeasureId.put(sourceRow.getNodeMeasureId(), entity);
+            newRows.add(entity);
         }
 
-        measureAnnualForecastCommandPort.saveAll(existingByMeasureId.values().stream().toList());
+        measureAnnualForecastCommandPort.saveAll(newRows);
         return sourceRows.size();
     }
 
