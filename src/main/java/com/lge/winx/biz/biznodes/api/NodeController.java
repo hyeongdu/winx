@@ -1,10 +1,13 @@
 package com.lge.winx.biz.biznodes.api;
 
+import com.lge.winx.biz.biznodes.api.dto.ModuleMeasureTypesResponse;
+import com.lge.winx.biz.biznodes.api.dto.NodeCreateModuleRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistoryItemResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteHistorySearchRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeDeleteRequest;
+import com.lge.winx.biz.biznodes.api.dto.NodeModuleUpdateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeMoveRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeRestoreRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
@@ -15,16 +18,21 @@ import com.lge.winx.biz.biznodes.api.dto.NodeUpdateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeUpdateResponse;
 import com.lge.winx.biz.biznodes.api.mapper.NodeStaffingContextMapper;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeCreateModuleCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeModuleUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
+import com.lge.winx.biz.biznodes.application.port.ModuleMeasureTypeQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeModuleCreateUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeModuleUpdateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteHistoryQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeDeleteUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
@@ -62,9 +70,12 @@ public class NodeController {
 
     private final NodeTreeQueryUseCase nodeTreeQueryUseCase;
     private final NodeSelectQueryUseCase nodeSelectQueryUseCase;
+    private final ModuleMeasureTypeQueryUseCase moduleMeasureTypeQueryUseCase;
     private final NodeStaffingContextQueryUseCase nodeStaffingContextQueryUseCase;
     private final NodeStaffingUpdateUseCase nodeStaffingUpdateUseCase;
     private final NodeCreateUseCase nodeCreateUseCase;
+    private final NodeModuleCreateUseCase nodeModuleCreateUseCase;
+    private final NodeModuleUpdateUseCase nodeModuleUpdateUseCase;
     private final NodeUpdateUseCase nodeUpdateUseCase;
     private final NodeDeleteUseCase nodeDeleteUseCase;
     private final NodeMoveUseCase nodeMoveUseCase;
@@ -88,6 +99,17 @@ public class NodeController {
     public BaseResDto<List<NodeSelectOptionResponse>> getModules(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId) {
         return BaseResDto.success(nodeSelectQueryUseCase.getModules(businessId));
+    }
+
+    @Operation(summary = "모듈 Measure Type 매핑 조회",
+            description = "module_measure_type에 저장된 해당 모듈의 Measure Type을 코드·표시명으로 조회합니다. "
+                    + "lang은 ko(국문 name)·en(영문 name_en, 없으면 국문) 등 staffing-context와 동일한 취지로 사용합니다. "
+                    + "해당 모듈 ID가 없으면 data는 null 입니다(에러 아님).")
+    @GetMapping("/modules/measure-types")
+    public BaseResDto<ModuleMeasureTypesResponse> getModuleMeasureTypes(
+            @Parameter(description = "모듈 ID", example = "1") @RequestParam Long moduleId,
+            @Parameter(description = "언어 (ko: 국문, en: 영문)", example = "ko") @RequestParam String lang) {
+        return BaseResDto.success(moduleMeasureTypeQueryUseCase.getModuleMeasureTypes(moduleId, lang));
     }
 
     @Operation(summary = "워크스트림 목록 조회", description = "모듈 하위 워크스트림 목록을 조회합니다. "
@@ -175,6 +197,53 @@ public class NodeController {
                 request.getMeasureOwnerId());
         NodeCreateResult result = nodeCreateUseCase.create(command);
         return BaseResDto.success(new NodeCreateResponse(
+                result.getId(),
+                result.getType().value(),
+                result.getName()));
+    }
+
+    @Operation(summary = "모듈 생성",
+            description = "모듈 노드만 생성합니다(노드 타입은 경로·서버에서 module 로 고정). "
+                    + "부모는 항상 요청 businessId에 해당하는 사업 직속(node_folder_id 없음)입니다. "
+                    + "폴더 하위 모듈은 POST /v2/nodes 에 type=module, parentType=folder, parentId=폴더ID 로 생성합니다. "
+                    + "measureTypeCodes를 넘기면 생성된 모듈 ID로 module_measure_type에 매핑을 저장합니다(선택). "
+                    + "staffing·권한 규칙은 POST /v2/nodes 의 module 과 동일합니다.")
+    @PostMapping("/modules")
+    public BaseResDto<NodeCreateResponse> createModule(@Valid @RequestBody NodeCreateModuleRequest request) {
+        NodeCreateModuleCommand command = NodeCreateModuleCommand.builder()
+                .name(request.getName())
+                .businessId(request.getBusinessId())
+                .pmoId(request.getPmoId())
+                .moduleLeaderId(request.getModuleLeaderId())
+                .moduleControllerId(request.getModuleControllerId())
+                .boardCoachId(request.getBoardCoachId())
+                .measureTypeCodes(request.getMeasureTypeCodes())
+                .build();
+        NodeCreateResult result = nodeModuleCreateUseCase.create(command);
+        return BaseResDto.success(new NodeCreateResponse(
+                result.getId(),
+                result.getType().value(),
+                result.getName()));
+    }
+
+    @Operation(summary = "모듈 수정",
+            description = "모듈 이름과 module_measure_type 매핑을 한 요청에서 처리합니다(노드 타입은 경로·서버에서 module 로 고정). "
+                    + "이름이 DB와 동일하면 node_module 갱신을 생략합니다. "
+                    + "measureTypeCodes를 넘기면(빈 배열 포함) 해당 코드 집합으로 매핑을 전체 동기화하고, "
+                    + "요청에 없는 기존 매핑 행은 삭제합니다. 필드를 생략(null)하면 매핑은 변경하지 않습니다. "
+                    + "권한·businessId·이름 중복 규칙은 PUT /v2/nodes/{id} 의 module 과 동일합니다.")
+    @PutMapping("/modules/{id}")
+    public BaseResDto<NodeUpdateResponse> updateModule(
+            @Parameter(description = "모듈 ID", example = "1") @PathVariable Long id,
+            @Valid @RequestBody NodeModuleUpdateRequest request) {
+        NodeModuleUpdateCommand command = NodeModuleUpdateCommand.builder()
+                .id(id)
+                .businessId(request.getBusinessId())
+                .name(request.getName())
+                .measureTypeCodes(request.getMeasureTypeCodes())
+                .build();
+        NodeUpdateResult result = nodeModuleUpdateUseCase.update(command);
+        return BaseResDto.success(new NodeUpdateResponse(
                 result.getId(),
                 result.getType().value(),
                 result.getName()));
