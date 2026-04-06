@@ -200,7 +200,12 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 String from = " from NodeMeasure n ";
                 StringBuilder where = new StringBuilder(
                                 " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true and n.measureStatusCode = '00' ");
-                where.append(" and (:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)");
+                // Do not use "(:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)" — Hibernate 6
+                // infers :initiativeIds as Long from the path and fails to bind a collection for IN.
+                List<Long> initiativeIds = filter.getInitiativeIds();
+                if (initiativeIds != null) {
+                        where.append(" and n.nodeInitiativeId in :initiativeIds");
+                }
                 where.append(" and (:restrictToContextUser = false or n.measureOwnerId = :contextUserId)");
 
                 String keywordParam = (filter.getKeyword() != null && !filter.getKeyword().isBlank())
@@ -222,7 +227,9 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 var query = entityManager.createQuery(
                                 "select distinct n" + from + where + orderBy, NodeMeasure.class);
                 query.setParameter("nodeBusinessId", filter.getNodeBusinessId());
-                query.setParameter("initiativeIds", filter.getInitiativeIds());
+                if (initiativeIds != null) {
+                        query.setParameter("initiativeIds", initiativeIds);
+                }
                 query.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
                 query.setParameter("contextUserId", filter.getContextUserId());
                 if (keywordParam != null) {
@@ -238,7 +245,9 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 var countQuery = entityManager.createQuery(
                                 "select count(distinct n.id)" + from + where, Long.class);
                 countQuery.setParameter("nodeBusinessId", filter.getNodeBusinessId());
-                countQuery.setParameter("initiativeIds", filter.getInitiativeIds());
+                if (initiativeIds != null) {
+                        countQuery.setParameter("initiativeIds", initiativeIds);
+                }
                 countQuery.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
                 countQuery.setParameter("contextUserId", filter.getContextUserId());
                 if (keywordParam != null) {
