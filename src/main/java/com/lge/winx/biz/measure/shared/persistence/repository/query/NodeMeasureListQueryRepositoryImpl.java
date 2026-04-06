@@ -199,25 +199,38 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                         OwnerTransferListFilter filter) {
                 String from = " from NodeMeasure n ";
                 StringBuilder where = new StringBuilder(
-                                " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true ");
+                                " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true and n.measureStatusCode = '00' ");
                 where.append(" and (:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)");
-                where.append(" and (:keywordParam is null or (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike)))");
                 where.append(" and (:restrictToContextUser = false or n.measureOwnerId = :contextUserId)");
-                String orderBy = buildOrderBy(pageable);
 
                 String keywordParam = (filter.getKeyword() != null && !filter.getKeyword().isBlank())
                                 ? filter.getKeyword().trim()
                                 : null;
                 String keywordLike = keywordParam != null ? "%" + keywordParam + "%" : null;
+                boolean hasKeywordOwnerIds = filter.getKeywordOwnerIds() != null && !filter.getKeywordOwnerIds().isEmpty();
+
+                if (keywordParam != null) {
+                        if (hasKeywordOwnerIds) {
+                                where.append(" and (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike) or n.measureOwnerId in :keywordOwnerIds)");
+                        } else {
+                                where.append(" and (lower(n.name) like lower(:keywordLike) or lower(n.trackingId) like lower(:keywordLike))");
+                        }
+                }
+
+                String orderBy = buildOrderBy(pageable);
 
                 var query = entityManager.createQuery(
                                 "select distinct n" + from + where + orderBy, NodeMeasure.class);
                 query.setParameter("nodeBusinessId", filter.getNodeBusinessId());
                 query.setParameter("initiativeIds", filter.getInitiativeIds());
-                query.setParameter("keywordParam", keywordParam);
-                query.setParameter("keywordLike", keywordLike);
                 query.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
                 query.setParameter("contextUserId", filter.getContextUserId());
+                if (keywordParam != null) {
+                        query.setParameter("keywordLike", keywordLike);
+                        if (hasKeywordOwnerIds) {
+                                query.setParameter("keywordOwnerIds", filter.getKeywordOwnerIds());
+                        }
+                }
                 query.setFirstResult((int) pageable.getOffset());
                 query.setMaxResults(pageable.getPageSize());
                 List<NodeMeasure> measures = query.getResultList();
@@ -226,10 +239,14 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 "select count(distinct n.id)" + from + where, Long.class);
                 countQuery.setParameter("nodeBusinessId", filter.getNodeBusinessId());
                 countQuery.setParameter("initiativeIds", filter.getInitiativeIds());
-                countQuery.setParameter("keywordParam", keywordParam);
-                countQuery.setParameter("keywordLike", keywordLike);
                 countQuery.setParameter("restrictToContextUser", filter.isRestrictToContextUser());
                 countQuery.setParameter("contextUserId", filter.getContextUserId());
+                if (keywordParam != null) {
+                        countQuery.setParameter("keywordLike", keywordLike);
+                        if (hasKeywordOwnerIds) {
+                                countQuery.setParameter("keywordOwnerIds", filter.getKeywordOwnerIds());
+                        }
+                }
                 Long total = countQuery.getSingleResult();
 
                 List<MeasureOwnerTransferListItemDto> content = measures.stream()

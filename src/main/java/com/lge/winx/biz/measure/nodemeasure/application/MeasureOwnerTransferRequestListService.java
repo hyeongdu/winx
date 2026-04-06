@@ -8,14 +8,18 @@ import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestIte
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferRequestQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureOwnerTransferRequestItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureOwnerTransferRequestListUseCase;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 그 외 역할은 요청자(contextUser)가 measureOwnerId인 Measure만 조회.
  * </p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -34,6 +39,7 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
     private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final UserQueryPort userQueryPort;
     private final MeasureOwnerTransferRequestQueryUseCase measureOwnerTransferRequestQueryUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     /**
      * 사업 기준으로 이관 신청 요청 중인 Measure 목록을 반환한다.
@@ -43,31 +49,38 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
      * @return measureId, measureTrackingId, measureName, measureOwnerId, measureOwnerName, requestDate 목록
      */
     @Override
-    public List<MeasureOwnerTransferRequestItemResponse> getRequestList(Long nodeBusinessId) {
+    public List<MeasureOwnerTransferRequestItemResponse> getRequestList(Long nodeBusinessId, String lang) {
         // 요청자 ID 및 해당 사업에서의 권한에 따른 조회 범위 결정
         Long contextUserId = ContextInfoUtil.getContextMemberNoToLong();
         boolean restrictToContextUser = resolveRestrictToContextUser(contextUserId, nodeBusinessId);
         Long measureOwnerIdFilter = restrictToContextUser ? contextUserId : null;
+        log.info("[OwnerTransferRequest] nodeBusinessId={}, contextUserId={}, restrictToContextUser={}, measureOwnerIdFilter={}",
+                nodeBusinessId, contextUserId, restrictToContextUser, measureOwnerIdFilter);
 
         // 권한이관 승인 요청(REQUEST) 상태인 건만 approval 쪽에서 조회
         List<OwnerTransferRequestItemDto> list = measureOwnerTransferRequestQueryUseCase.getRequestList(
                 nodeBusinessId, measureOwnerIdFilter);
+        log.info("[OwnerTransferRequest] query result size={}, items={}", list.size(), list);
 
         if (list.isEmpty()) {
             return List.of();
         }
 
-        // 목록에 등장한 measureOwnerId 기준으로 사용자 이름 일괄 조회
-        List<Long> ownerIds = list.stream()
-                .map(OwnerTransferRequestItemDto::getMeasureOwnerId)
+        // 목록에 등장한 measureOwnerId + toOwnerId 모두 일괄 조회
+        Set<Long> userIds = list.stream()
+                .flatMap(dto -> Stream.of(dto.getMeasureOwnerId(), dto.getToOwnerId()))
                 .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        Map<Long, String> ownerNameMap = userQueryPort.findAllById(ownerIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getName, (a, b) -> a));
+                .collect(Collectors.toSet());
+        Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+
+        // 직책 코드 → 직책 명 매핑
+        String resolvedLang = (lang != null && !lang.isBlank()) ? lang : "ko";
+        Map<String, String> positionCodeToName = comCodeQueryUseCase.getPositions(resolvedLang).stream()
+                .collect(Collectors.toMap(p -> p.getCode(), p -> p.getName(), (a, b) -> a));
 
         return list.stream()
-                .map(dto -> toResponse(dto, ownerNameMap))
+                .map(dto -> toResponse(dto, userMap, positionCodeToName))
                 .toList();
     }
 
@@ -82,16 +95,33 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
     }
 
     /**
-     * approval에서 조회한 DTO에 Owner 이름을 채워 API 응답 DTO로 변환한다.
+     * approval에서 조회한 DTO에 Owner 이름·직책, toOwner 이름·직책을 채워 API 응답 DTO로 변환한다.
      */
     private static MeasureOwnerTransferRequestItemResponse toResponse(
-            OwnerTransferRequestItemDto dto, Map<Long, String> ownerNameMap) {
+            OwnerTransferRequestItemDto dto, Map<Long, User> userMap, Map<String, String> positionCodeToName) {
         MeasureOwnerTransferRequestItemResponse res = new MeasureOwnerTransferRequestItemResponse();
         res.setMeasureId(dto.getMeasureId());
         res.setMeasureTrackingId(dto.getMeasureTrackingId());
         res.setMeasureName(dto.getMeasureName());
+
+        User owner = dto.getMeasureOwnerId() != null ? userMap.get(dto.getMeasureOwnerId()) : null;
         res.setMeasureOwnerId(dto.getMeasureOwnerId());
-        res.setMeasureOwnerName(dto.getMeasureOwnerId() != null ? ownerNameMap.get(dto.getMeasureOwnerId()) : null);
+        if (owner != null) {
+            res.setMeasureOwnerName(owner.getName());
+            res.setMeasureOwnerPositionCode(owner.getPositionCode());
+            res.setMeasureOwnerPositionName(owner.getPositionCode() != null
+                    ? positionCodeToName.get(owner.getPositionCode()) : null);
+        }
+
+        User toOwner = dto.getToOwnerId() != null ? userMap.get(dto.getToOwnerId()) : null;
+        res.setToOwnerId(dto.getToOwnerId());
+        if (toOwner != null) {
+            res.setToOwnerName(toOwner.getName());
+            res.setToOwnerPositionCode(toOwner.getPositionCode());
+            res.setToOwnerPositionName(toOwner.getPositionCode() != null
+                    ? positionCodeToName.get(toOwner.getPositionCode()) : null);
+        }
+
         res.setRequestDate(dto.getRequestDate());
         return res;
     }

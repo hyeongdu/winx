@@ -37,6 +37,15 @@ public class MeasureOwnerTransferListResponse {
     @Schema(description = "현재 OWNER ID")
     private Long currentOwnerId;
 
+    @Schema(description = "현재 OWNER 이름")
+    private String currentOwnerName;
+
+    @Schema(description = "현재 OWNER 직책 코드 (user.position_code)")
+    private String currentOwnerPositionCode;
+
+    @Schema(description = "현재 OWNER 직책 명")
+    private String currentOwnerPositionName;
+
     @Schema(description = "MEASURE LEVEL code")
     private String measureLevelCode;
 
