@@ -65,21 +65,12 @@ public class ProgressViewV2Response {
 
     @Getter @Setter
     public static class Totals {
-        private long businessTotalMeasureCount;
-        private BigDecimal businessTotalPotential = BigDecimal.ZERO;
         private long filteredTotalMeasureCount;
         private BigDecimal filteredTotalPotential = BigDecimal.ZERO;
     }
 
     @Getter @Setter
-    public static class BusinessTotals {
-        private long measureCount;
-        private BigDecimal potentialTotal = BigDecimal.ZERO;
-    }
-
-    @Getter @Setter
     public static class DonutByDimension {
-        private BusinessTotals businessTotals;
         private List<DimensionItem> items = new ArrayList<>();
     }
 
@@ -100,7 +91,6 @@ public class ProgressViewV2Response {
 
     @Getter @Setter
     public static class DonutByLevel {
-        private BusinessTotals businessTotals;
         private List<LevelItem> items = new ArrayList<>();
     }
 
