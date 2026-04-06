@@ -11,6 +11,7 @@ import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.port.NodeCreatePort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
+import com.lge.winx.biz.biznodes.persistence.repository.ModuleMeasureTypeRepository;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureCommandUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -57,6 +58,8 @@ class NodeCreateServiceTest {
     private InitiativeContextQueryUseCase initiativeContextQueryUseCase;
     @Mock
     private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
+    @Mock
+    private ModuleMeasureTypeRepository moduleMeasureTypeRepository;
 
     @BeforeEach
     void setUp() {

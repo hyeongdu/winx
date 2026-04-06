@@ -8,6 +8,7 @@ import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.port.NodeNameDuplicateCheckPort;
 import com.lge.winx.biz.biznodes.persistence.port.NodeUpdatePort;
+import com.lge.winx.biz.biznodes.persistence.repository.ModuleMeasureTypeRepository;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureNameUpdateUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
@@ -46,6 +47,8 @@ class NodeUpdateServiceTest {
     private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     @Mock
     private MeasureNameUpdateUseCase measureNameUpdateUseCase;
+    @Mock
+    private ModuleMeasureTypeRepository moduleMeasureTypeRepository;
 
     private void stubAuthorizedUser() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
