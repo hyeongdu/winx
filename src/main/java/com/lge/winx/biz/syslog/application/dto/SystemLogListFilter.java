@@ -28,11 +28,11 @@ public class SystemLogListFilter {
     /** Measure Name (node_measure.name, 부분 일치) */
     private String measureName;
     /**
-     * 통합 검색어: node_measure.name / tracking_id 부분 일치(LIKE), 이름 부분 일치 사용자는 Measure Owner·등록자(reg_id)로 매칭.
+     * 통합 검색어: node_measure.name / tracking_id 부분 일치(LIKE), 이름·부서명 부분 일치 사용자는 등록자(reg_id)만 매칭(Measure Owner 제외).
      * {@link com.lge.winx.biz.syslog.application.component.SystemLogListKeywordEnricher}에서 keywordOwnerIds를 채운 뒤 조회한다.
      */
     private String keyword;
-    /** {@link com.lge.winx.account.user.persistence.port.UserQueryPort#findIdsByNameContaining(String)} 결과 (keyword 있을 때만) */
+    /** 이름·부서 키워드로 매칭된 사용자 id — {@code reg_id} IN 변환에만 사용 (Measure Owner에는 적용하지 않음). */
     private List<Long> keywordOwnerIds;
     /** 메뉴 타입 코드 (system_log_menu_type_code) */
     private String systemLogMenuTypeCode;

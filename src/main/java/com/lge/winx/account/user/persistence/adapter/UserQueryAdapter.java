@@ -33,6 +33,14 @@ public class UserQueryAdapter implements UserQueryPort {
     }
 
     @Override
+    public List<Long> findIdsByNameOrDepartmentContaining(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        return userJpaRepository.findIdsByNameOrDepartmentContaining(keyword.trim());
+    }
+
+    @Override
     public List<Long> findIdsByName(String name) {
         if (name == null || name.isBlank()) {
             return List.of();

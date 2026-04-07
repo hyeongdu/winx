@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 /**
  * 시스템 로그 목록 JPQL.
  * <p>{@link com.lge.winx.account.user.persistence.entity.User} 는 조인하지 않는다(inner/left 모두 사용 안 함).
- * 등록자·Owner 이름 검색은 애플리케이션에서 ID 목록만 조회한 뒤 {@code reg_id}·{@code measure_owner_id} IN 으로 처리한다.</p>
+ * 등록자 이름·부서 검색은 애플리케이션에서 ID 목록만 조회한 뒤 {@code reg_id} IN 으로 처리한다(Measure Owner는 키워드에 포함하지 않음).</p>
  */
 @Repository
 public class SystemLogListQueryRepositoryImpl implements SystemLogListQueryRepository {
@@ -99,7 +99,7 @@ public class SystemLogListQueryRepositoryImpl implements SystemLogListQueryRepos
         where.append(" and ( lower(nm.name) like :keywordPattern or lower(nm.trackingId) like :keywordPattern ");
         List<Long> ownerIds = filter.getKeywordOwnerIds();
         if (ownerIds != null && !ownerIds.isEmpty()) {
-            where.append(" or nm.measureOwnerId in :keywordOwnerIds or sl.regId in :keywordRegIds ");
+            where.append(" or sl.regId in :keywordRegIds ");
         }
         where.append(") ");
     }
@@ -128,7 +128,6 @@ public class SystemLogListQueryRepositoryImpl implements SystemLogListQueryRepos
         params.put("keywordPattern", "%" + kw.toLowerCase() + "%");
         List<Long> ownerIds = filter.getKeywordOwnerIds();
         if (ownerIds != null && !ownerIds.isEmpty()) {
-            params.put("keywordOwnerIds", ownerIds);
             params.put("keywordRegIds", ownerIds.stream().map(String::valueOf).toList());
         }
     }
