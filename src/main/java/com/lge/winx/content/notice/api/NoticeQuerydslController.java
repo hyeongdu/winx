@@ -23,9 +23,10 @@ public class NoticeQuerydslController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "regDtm,desc") String sort,
             @RequestParam(required = false) String title,
-            @RequestParam(required = false) Boolean isActive) {
+            @RequestParam(required = false) Boolean isActive,
+            @RequestParam(defaultValue = "en") String lang) {
         return BaseResDto.success(
-                noticePageUseCase.getNoticesQuerydsl(page, size, sort, title, isActive)
+                noticePageUseCase.getNoticesQuerydsl(page, size, sort, title, isActive, lang)
         );
     }
 }

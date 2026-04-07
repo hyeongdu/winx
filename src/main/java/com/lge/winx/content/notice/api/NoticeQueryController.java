@@ -32,9 +32,10 @@ public class NoticeQueryController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "regDtm,desc") String sort,
-            @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId) {
+            @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId,
+            @RequestParam(defaultValue = "ko") String lang) {
 
-        return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort, businessId));
+        return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort, businessId, lang));
     }
 
     @GetMapping("/{noticeId}")
@@ -44,9 +45,10 @@ public class NoticeQueryController {
 
     @GetMapping("/dashboard")
     public BaseResDto<java.util.List<com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto>> getTop3Notices(
-            @RequestParam(required = false) Long businessId) {
+            @RequestParam(required = false) Long businessId,
+            @RequestParam(defaultValue = "ko") String lang) {
 
         log.info("getTop3Notices called with businessId: {}", businessId);
-        return BaseResDto.success(noticePageUseCase.getTop3Notices(businessId));
+        return BaseResDto.success(noticePageUseCase.getTop3Notices(businessId, lang));
     }
 }

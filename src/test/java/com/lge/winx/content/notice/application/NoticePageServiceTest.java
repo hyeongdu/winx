@@ -1,6 +1,8 @@
 package com.lge.winx.content.notice.application;
 
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
+import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
@@ -51,6 +53,12 @@ class NoticePageServiceTest {
     @Mock
     private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
 
+    @Mock
+    private UserExistenceUseCase userExistenceUseCase;
+
+    @Mock
+    private ComCodeQueryUseCase comCodeQueryUseCase;
+
     @InjectMocks
     private NoticePageService noticePageService;
 
@@ -86,7 +94,7 @@ class NoticePageServiceTest {
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en");
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isEqualTo(1);
@@ -96,7 +104,7 @@ class NoticePageServiceTest {
     void getNoticesLegacy_emptyResult() {
         when(noticeQueryPort.findAll(any(Long.class), any(Pageable.class))).thenReturn(Page.empty());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en");
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isZero();
@@ -112,7 +120,7 @@ class NoticePageServiceTest {
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", "테스트", true);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", "테스트", true, "en");
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isEqualTo(1);
@@ -128,7 +136,7 @@ class NoticePageServiceTest {
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of(permission));
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of("ROLE_ADMIN", "관리자"));
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", null, null);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", null, null, "en");
 
         assertThat(result.getContent().get(0).getRoles()).contains("관리자");
     }
@@ -141,7 +149,7 @@ class NoticePageServiceTest {
         when(noticeQueryPort.findTop3ByBusinessId(1L, "00"))
                 .thenReturn(List.of(createNotice(1L), createNotice(2L), createNotice(3L)));
 
-        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L);
+        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
 
         assertThat(result).hasSize(3);
     }
@@ -151,7 +159,7 @@ class NoticePageServiceTest {
         when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
         when(noticeQueryPort.findTop3ByBusinessId(1L, "00")).thenReturn(Collections.emptyList());
 
-        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L);
+        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
 
         assertThat(result).isEmpty();
     }

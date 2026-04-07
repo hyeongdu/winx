@@ -5,6 +5,9 @@ import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
 import com.lge.winx.content.notice.application.port.NoticePageUseCase;
 import com.lge.winx.content.notice.application.port.RoleQueryPort;
@@ -41,19 +44,20 @@ public class NoticePageService implements NoticePageUseCase {
     private final RoleQueryPort roleQueryPort;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
-    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId) {
+    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId, String lang) {
         Pageable pageable = PageRequest.of(page, size, parseSort(sort));
 
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         Page<Notice> notices = noticeQueryPort.findAll(businessId, pageable);
-        return mapWithRoles(notices);
+        return mapWithRoles(notices, lang);
     }
 
     @Override
-    public Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive) {
+    public Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive, String lang) {
         Pageable pageable = PageRequest.of(page, size, parseSort(sort));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
@@ -62,31 +66,33 @@ public class NoticePageService implements NoticePageUseCase {
                 .isActive(isActive)
                 .build();
         Page<Notice> notices = noticeQueryPort.findAll(condition, pageable);
-        return mapWithRoles(notices);
+        return mapWithRoles(notices, lang);
     }
 
     @Override
-    public List<NoticeTopSummaryDto> getTop3Notices(Long businessId) {
+    public List<NoticeTopSummaryDto> getTop3Notices(Long businessId, String lang) {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         String userRoleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
                 .orElse(null);
 
         List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId, userRoleCode);
 
-        String memberNo = ContextInfoUtil.getContextMemberNoToString();
-
         if (notices.isEmpty()) {
             return Collections.emptyList();
         }
 
-        Map<String, String> regNameByRegId = resolveRegNames(notices);
+        List<User> regUsers = resolveRegUsers(notices);
+        Map<String, String> regNameByRegId = buildNameMap(regUsers);
+        Map<String, String> regPositionByRegId = buildPositionMap(regUsers, lang);
 
         return notices.stream()
-                .map(notice -> toTopSummaryDto(notice, regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId())))
+                .map(notice -> toTopSummaryDto(notice,
+                        regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId()),
+                        regPositionByRegId.getOrDefault(notice.getRegId(), "")))
                 .toList();
     }
 
-    private Page<NoticeSummaryDto> mapWithRoles(Page<Notice> notices) {
+    private Page<NoticeSummaryDto> mapWithRoles(Page<Notice> notices, String lang) {
         if (notices.isEmpty()) {
             return notices.map(this::toSummaryDto);
         }
@@ -97,15 +103,19 @@ public class NoticePageService implements NoticePageUseCase {
                 .collect(Collectors.toSet());
 
         Map<String, String> roleNamesByCode = roleQueryPort.findRoleNamesByCodes(roleCodes);
-        Map<String, String> regNameByRegId = resolveRegNames(notices.getContent());
+
+        List<User> regUsers = resolveRegUsers(notices.getContent());
+        Map<String, String> regNameByRegId = buildNameMap(regUsers);
+        Map<String, String> regPositionByRegId = buildPositionMap(regUsers, lang);
 
         return notices.map(notice -> toSummaryDto(
                 notice,
                 toRoleNames(roleCodesByNoticeId.get(notice.getId()), roleNamesByCode),
-                regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId())));
+                regNameByRegId.getOrDefault(notice.getRegId(), notice.getRegId()),
+                regPositionByRegId.getOrDefault(notice.getRegId(), "")));
     }
 
-    private Map<String, String> resolveRegNames(List<Notice> notices) {
+    private List<User> resolveRegUsers(List<Notice> notices) {
         List<Long> userIds = notices.stream()
                 .map(Notice::getRegId)
                 .filter(Objects::nonNull)
@@ -118,14 +128,30 @@ public class NoticePageService implements NoticePageUseCase {
                 .toList();
 
         if (userIds.isEmpty()) {
-            return Collections.emptyMap();
+            return Collections.emptyList();
         }
 
-        return userExistenceUseCase.findAllById(userIds).stream()
+        return userExistenceUseCase.findAllById(userIds);
+    }
+
+    private Map<String, String> buildNameMap(List<User> users) {
+        return users.stream()
                 .collect(Collectors.toMap(
                         user -> String.valueOf(user.getId()),
                         user -> user.getName() != null && !user.getName().isBlank()
                                 ? user.getName() : String.valueOf(user.getId())));
+    }
+
+    private Map<String, String> buildPositionMap(List<User> users, String lang) {
+        Map<String, String> positionNameMap = comCodeQueryUseCase.getPositions(lang).stream()
+                .collect(Collectors.toMap(ComCodeResponse::getCode, ComCodeResponse::getName, (a, b) -> a));
+
+        return users.stream()
+                .filter(u -> u.getPositionCode() != null)
+                .collect(Collectors.toMap(
+                        user -> String.valueOf(user.getId()),
+                        user -> positionNameMap.getOrDefault(user.getPositionCode(), ""),
+                        (a, b) -> a));
     }
 
     private Sort parseSort(String sort) {
@@ -143,14 +169,10 @@ public class NoticePageService implements NoticePageUseCase {
     }
 
     private NoticeSummaryDto toSummaryDto(Notice notice) {
-        return toSummaryDto(notice, Collections.emptyList(), notice.getRegId());
+        return toSummaryDto(notice, Collections.emptyList(), notice.getRegId(), "");
     }
 
-    private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles) {
-        return toSummaryDto(notice, roles, notice.getRegId());
-    }
-
-    private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles, String regName) {
+    private NoticeSummaryDto toSummaryDto(Notice notice, List<String> roles, String regName, String regPosition) {
         NoticeSummaryDto dto = new NoticeSummaryDto();
         dto.setId(notice.getId());
         dto.setTitle(notice.getTitle());
@@ -158,16 +180,18 @@ public class NoticePageService implements NoticePageUseCase {
         dto.setEndDate(notice.getEndDate());
         dto.setIsActive(notice.getIsActive());
         dto.setRegName(regName);
+        dto.setRegPosition(regPosition);
         dto.setRegDtm(notice.getRegDtm());
         dto.setRoles(roles);
         return dto;
     }
 
-    private NoticeTopSummaryDto toTopSummaryDto(Notice notice, String regName) {
+    private NoticeTopSummaryDto toTopSummaryDto(Notice notice, String regName, String regPosition) {
         NoticeTopSummaryDto dto = new NoticeTopSummaryDto();
         dto.setId(notice.getId());
         dto.setTitle(notice.getTitle());
         dto.setRegName(regName);
+        dto.setRegPosition(regPosition);
         dto.setRegDtm(notice.getRegDtm());
         return dto;
     }

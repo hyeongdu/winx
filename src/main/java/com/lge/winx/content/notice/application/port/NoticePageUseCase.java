@@ -7,9 +7,9 @@ import org.springframework.data.domain.Page;
 import java.util.List;
 
 public interface NoticePageUseCase {
-    Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId);
+    Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId, String lang);
 
-    Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive);
+    Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive, String lang);
 
-    List<NoticeTopSummaryDto> getTop3Notices(Long businessId);
+    List<NoticeTopSummaryDto> getTop3Notices(Long businessId, String lang);
 }

@@ -14,5 +14,6 @@ public class NoticeTopSummaryDto {
     private Long id;
     private String title;
     private String regName;
+    private String regPosition;
     private LocalDateTime regDtm;
 }
