@@ -22,4 +22,5 @@ public class NoticeSummaryDto {
     private LocalDateTime regDtm;
     private List<String> roles;
     private String regName;
+    private String regPosition;
 }
