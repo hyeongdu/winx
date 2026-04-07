@@ -206,7 +206,7 @@ public class NodeController {
             description = "모듈 노드만 생성합니다(노드 타입은 경로·서버에서 module 로 고정). "
                     + "부모는 항상 요청 businessId에 해당하는 사업 직속(node_folder_id 없음)입니다. "
                     + "폴더 하위 모듈은 POST /v2/nodes 에 type=module, parentType=folder, parentId=폴더ID 로 생성합니다. "
-                    + "measureTypeCodes를 넘기면 생성된 모듈 ID로 module_measure_type에 매핑을 저장합니다(선택). "
+                    + "measureTypeCodes는 필수이며 최소 1개 이상 전달해야 하고, 생성된 모듈 ID로 module_measure_type에 매핑을 저장합니다. "
                     + "staffing·권한 규칙은 POST /v2/nodes 의 module 과 동일합니다.")
     @PostMapping("/modules")
     public BaseResDto<NodeCreateResponse> createModule(@Valid @RequestBody NodeCreateModuleRequest request) {
@@ -229,8 +229,8 @@ public class NodeController {
     @Operation(summary = "모듈 수정",
             description = "모듈 이름과 module_measure_type 매핑을 한 요청에서 처리합니다(노드 타입은 경로·서버에서 module 로 고정). "
                     + "이름이 DB와 동일하면 node_module 갱신을 생략합니다. "
-                    + "measureTypeCodes를 넘기면(빈 배열 포함) 해당 코드 집합으로 매핑을 전체 동기화하고, "
-                    + "요청에 없는 기존 매핑 행은 삭제합니다. 필드를 생략(null)하면 매핑은 변경하지 않습니다. "
+                    + "measureTypeCodes는 필수이며 최소 1개 이상 전달해야 하고, 해당 코드 집합으로 매핑을 전체 동기화합니다. "
+                    + "요청에 없는 기존 매핑 행은 삭제합니다. "
                     + "권한·businessId·이름 중복 규칙은 PUT /v2/nodes/{id} 의 module 과 동일합니다.")
     @PutMapping("/modules/{id}")
     public BaseResDto<NodeUpdateResponse> updateModule(

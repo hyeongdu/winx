@@ -2,6 +2,7 @@ package com.lge.winx.biz.biznodes.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.Getter;
@@ -36,6 +37,7 @@ public class NodeCreateModuleRequest {
     @Schema(description = "Board Coach 사용자 ID", example = "40")
     private Long boardCoachId;
 
-    @Schema(description = "연결할 Measure Type 코드 목록 (선택). 지정 시 module_measure_type에 저장됩니다.")
-    private List<String> measureTypeCodes;
+    @NotEmpty
+    @Schema(description = "연결할 Measure Type 코드 목록 (필수, 최소 1개). module_measure_type에 저장됩니다.")
+    private List<@NotBlank String> measureTypeCodes;
 }
