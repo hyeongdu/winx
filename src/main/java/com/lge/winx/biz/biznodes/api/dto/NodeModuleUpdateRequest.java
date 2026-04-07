@@ -2,6 +2,7 @@ package com.lge.winx.biz.biznodes.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.Getter;
@@ -20,6 +21,7 @@ public class NodeModuleUpdateRequest {
     @Schema(description = "모듈 이름", example = "Module A")
     private String name;
 
-    @Schema(description = "Measure Type 코드 목록(선택). 미전달(null) 시 매핑 유지. 전달 시 목록과 DB를 전체 동기화(누락분 삭제, 신규 삽입). 빈 배열이면 매핑 전부 삭제.")
-    private List<String> measureTypeCodes;
+    @NotEmpty
+    @Schema(description = "Measure Type 코드 목록(필수, 최소 1개). 전달한 목록 기준으로 DB 매핑을 전체 동기화합니다(누락분 삭제, 신규 삽입).")
+    private List<@NotBlank String> measureTypeCodes;
 }
