@@ -16,7 +16,10 @@ public class BusinessUserSimpleResponse {
     @Schema(description = "사용자명", example = "홍길동")
     private final String name;
 
+    @Schema(description = "직위명 (lang에 따라 국문/영문)", example = "책임")
+    private final String positionName;
+
     public static BusinessUserSimpleResponse from(BusinessUserSimpleDto dto) {
-        return new BusinessUserSimpleResponse(dto.getId(), dto.getName());
+        return new BusinessUserSimpleResponse(dto.getId(), dto.getName(), dto.getPositionName());
     }
 }

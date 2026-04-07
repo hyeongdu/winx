@@ -17,5 +17,5 @@ public interface UserAuthorityQueryUseCase {
 
     List<UserAuthorityListItemDto> getBusinessUserAuthoritiesForExcel(Long businessId, UserAuthorityListQuery query, Pageable pageable);
 
-    List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId);
+    List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId, String lang);
 }

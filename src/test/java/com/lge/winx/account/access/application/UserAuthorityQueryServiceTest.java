@@ -1,15 +1,19 @@
 package com.lge.winx.account.access.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleQueryRow;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.persistence.port.UserAuthorityListQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
+import com.lge.winx.common.persistence.entity.Position;
+import com.lge.winx.common.persistence.port.PositionQueryPort;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +36,9 @@ class UserAuthorityQueryServiceTest {
 
     @Mock
     private UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
+
+    @Mock
+    private PositionQueryPort positionQueryPort;
 
     @InjectMocks
     private UserAuthorityQueryService userAuthorityQueryService;
@@ -112,22 +119,35 @@ class UserAuthorityQueryServiceTest {
     }
 
     @Test
-    @DisplayName("사업별 사용자 간단 목록 조회 시 활성 사용자 id와 name 목록을 응답한다")
+    @DisplayName("사업별 사용자 간단 목록 조회 시 id·name·직위명을 응답한다")
     void findAllUsersByBusinessId_returnsSimpleUsers() {
         // Given
-        List<BusinessUserSimpleDto> items = List.of(
-                new BusinessUserSimpleDto(1L, "Kim"),
-                new BusinessUserSimpleDto(2L, "Lee"));
-        when(userAuthorityListQueryPort.findAllUsersByBusinessId(10L)).thenReturn(items);
+        List<BusinessUserSimpleQueryRow> rows = List.of(
+                new BusinessUserSimpleQueryRow(1L, "Kim", "P01"),
+                new BusinessUserSimpleQueryRow(2L, "Lee", "P02"));
+        when(userAuthorityListQueryPort.findBusinessUserSimpleRowsByBusinessId(10L)).thenReturn(rows);
+
+        Position p1 = new Position();
+        p1.setCode("P01");
+        p1.setName("책임");
+        p1.setNameEn("Manager");
+        Position p2 = new Position();
+        p2.setCode("P02");
+        p2.setName("선임");
+        p2.setNameEn("Senior");
+        when(positionQueryPort.findActiveByCodes(any())).thenReturn(List.of(p1, p2));
 
         // When
-        List<BusinessUserSimpleDto> result = userAuthorityQueryService.findAllUsersByBusinessId(10L);
+        List<BusinessUserSimpleDto> result = userAuthorityQueryService.findAllUsersByBusinessId(10L, "ko");
 
         // Then
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getId()).isEqualTo(1L);
         assertThat(result.get(0).getName()).isEqualTo("Kim");
-        verify(userAuthorityListQueryPort).findAllUsersByBusinessId(10L);
+        assertThat(result.get(0).getPositionName()).isEqualTo("책임");
+        assertThat(result.get(1).getPositionName()).isEqualTo("선임");
+        verify(userAuthorityListQueryPort).findBusinessUserSimpleRowsByBusinessId(10L);
+        verify(positionQueryPort).findActiveByCodes(any());
     }
 
     private UserAuthorityListItemDto createItem(Long userId, Long businessId, String userName) {

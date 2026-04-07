@@ -9,7 +9,7 @@ import static com.lge.winx.common.persistence.entity.QDepartment.department;
 import static com.lge.winx.common.persistence.entity.QLegalEntity.legalEntity;
 import static com.lge.winx.common.persistence.entity.QPosition.position;
 
-import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
+import com.lge.winx.account.access.application.dto.BusinessUserSimpleQueryRow;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
 import com.lge.winx.account.access.persistence.port.UserAuthorityListQueryPort;
@@ -62,15 +62,16 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
     }
 
     @Override
-    public List<BusinessUserSimpleDto> findAllUsersByBusinessId(Long businessId) {
+    public List<BusinessUserSimpleQueryRow> findBusinessUserSimpleRowsByBusinessId(Long businessId) {
         if (businessId == null) {
             return List.of();
         }
         return queryFactory
                 .selectDistinct(Projections.constructor(
-                        BusinessUserSimpleDto.class,
+                        BusinessUserSimpleQueryRow.class,
                         user.id,
-                        user.name))
+                        user.name,
+                        user.positionCode))
                 .from(userAuthority)
                 .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
                 .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
