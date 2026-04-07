@@ -24,6 +24,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "V2 Business User Information", description = "사업별 User Information 조회 API")
@@ -77,14 +78,17 @@ public class BusinessUserAuthorityQueryController {
 
     @Operation(
             summary = "사업별 사용자 간단 목록 조회",
-            description = "해당 사업에 USER_AUTHORITY 이력이 있는 활성 사용자 목록을 id, name 형태로 조회합니다. "
-                    + "USER_AUTHORITY.use_flag 와 AUTHORITY.use_flag 는 무시하고, User.isActive = true 인 사용자만 포함합니다.")
+            description = "해당 사업에 USER_AUTHORITY 이력이 있는 활성 사용자 목록을 id, name, positionName 형태로 조회합니다. "
+                    + "USER_AUTHORITY.use_flag 와 AUTHORITY.use_flag 는 무시하고, User.isActive = true 인 사용자만 포함합니다. "
+                    + "직위명은 User.position_code 기준으로 조회 후 lang 에 따라 국문/영문으로 조합합니다.")
     @GetMapping("/users")
     public BaseResDto<List<BusinessUserSimpleResponse>> getBusinessUsers(
             @Parameter(description = "사업 ID", example = "1")
-            @NotNull @Positive @PathVariable("businessId") Long businessId
+            @NotNull @Positive @PathVariable("businessId") Long businessId,
+            @Parameter(description = "언어 (ko: 국문 직위명, en: 영문 직위명)", example = "ko")
+            @RequestParam(defaultValue = "ko") String lang
     ) {
-        List<BusinessUserSimpleDto> result = userAuthorityQueryUseCase.findAllUsersByBusinessId(businessId);
+        List<BusinessUserSimpleDto> result = userAuthorityQueryUseCase.findAllUsersByBusinessId(businessId, lang);
         return BaseResDto.success(result.stream().map(BusinessUserSimpleResponse::from).toList());
     }
 
