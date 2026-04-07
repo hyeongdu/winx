@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.massupload.application.validate;
 
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadAppliedItemDto;
 import com.lge.winx.biz.measure.massupload.api.dto.MassUploadNotAppliedItemDto;
+import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
+import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadParseResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MassUploadValidationResult;
 import com.lge.winx.biz.measure.massupload.application.dto.MeasureTaskPotentialDto;
@@ -30,6 +32,7 @@ import com.lge.winx.biz.measure.massupload.application.code.MassUploadInputCodeR
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -75,6 +78,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MassUploadValidationService {
 
     /** IL0(§3.5 `×`) — 값이 있으면 안 되는 Measure Upload 컬럼 */
@@ -91,6 +95,7 @@ public class MassUploadValidationService {
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
     private final NodeTreeQueryPort nodeTreeQueryPort;
     private final MassUploadInputCodeResolver massUploadInputCodeResolver;
+    private final CandidateQueryUseCase candidateQueryUseCase;
 
     /**
      * 파싱·Map 구성 결과를 검증하여 적용 가능/불가 목록을 반환한다.
@@ -206,7 +211,7 @@ public class MassUploadValidationService {
                 if (!isOhAccountValid(measureRow, ctx.ohAccountValidCodes, ctx.ohAccountNameEnToCode, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
-                if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
+                if (!isModuleValid(nodeBusinessId, measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), rowTrackingId, rowMappingCode)) {
                     continue;
                 }
                 if (!isExistingMeasureSheetPathMatchesDbInitiative(measureRow, rowNum, measureOpt.get(),
@@ -261,7 +266,7 @@ public class MassUploadValidationService {
                 if (!isOhAccountValid(measureRow, ctx.ohAccountValidCodes, ctx.ohAccountNameEnToCode, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
-                if (!isModuleValid(measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), null, rowMappingCode)) {
+                if (!isModuleValid(nodeBusinessId, measureRow, rowNum, ctx.moduleByName, out.getNotAppliedItems(), null, rowMappingCode)) {
                     continue;
                 }
                 if (!isNewRowLevelRequirementMet(measureRow, rowNum, dto, out.getNotAppliedItems(), null, rowMappingCode)) {
@@ -955,7 +960,8 @@ public class MassUploadValidationService {
      *
      * @return 검증 통과 시 true, 실패 시 notApplied 추가 후 false
      */
-    private boolean isModuleValid(MeasureUploadRowDto measureRow, int rowNum,
+    private boolean isModuleValid(Long nodeBusinessId,
+                                  MeasureUploadRowDto measureRow, int rowNum,
                                   Map<String, NodeModule> moduleByName,
                                   List<MassUploadNotAppliedItemDto> notAppliedItems, String rowTrackingId, String rowMappingCode) {
         String moduleName = cell(measureRow, MassUploadHeader.MODULE);
@@ -974,6 +980,11 @@ public class MassUploadValidationService {
                     MassUploadHeader.MODULE, MassUploadErrorCode.MODULE_STAFFING_INCOMPLETE, moduleName.trim(), rowTrackingId, rowMappingCode));
             return false;
         }
+        if (!isModuleStaffingEligible(nodeBusinessId, module)) {
+            notAppliedItems.add(notApplied(MassUploadExcelParser.SHEET_MEASURE_UPLOAD, rowNum,
+                    MassUploadHeader.MODULE, MassUploadErrorCode.MODULE_STAFFING_NOT_ELIGIBLE, moduleName.trim(), rowTrackingId, rowMappingCode));
+            return false;
+        }
         return true;
     }
 
@@ -987,6 +998,34 @@ public class MassUploadValidationService {
                 && module.getModuleLeaderId() != null
                 && module.getModuleControllerId() != null
                 && module.getBoardCoachId() != null;
+    }
+
+    /**
+     * Module staffing 사용자들이 현재 사업에서 역할별 배정 가능 후보인지 검증.
+     */
+    private boolean isModuleStaffingEligible(Long nodeBusinessId, NodeModule module) {
+        if (nodeBusinessId == null || module == null) {
+            log.debug("[MassUpload][Validation] module staffing eligibility skip | businessId={} moduleId={} moduleName={} reason=null-input",
+                    nodeBusinessId, module != null ? module.getId() : null, module != null ? module.getName() : null);
+            return false;
+        }
+        boolean pmoEligible = candidateQueryUseCase.isEligibleForStaffing(module.getPmoId(), nodeBusinessId, CandidateType.PMO);
+        boolean leaderEligible = candidateQueryUseCase.isEligibleForStaffing(module.getModuleLeaderId(), nodeBusinessId, CandidateType.MODULE_LEADER);
+        boolean controllerEligible = candidateQueryUseCase.isEligibleForStaffing(module.getModuleControllerId(), nodeBusinessId, CandidateType.MODULE_CONTROLLER);
+        boolean boardCoachEligible = candidateQueryUseCase.isEligibleForStaffing(module.getBoardCoachId(), nodeBusinessId, CandidateType.BOARD_COACH);
+
+        boolean allEligible = pmoEligible && leaderEligible && controllerEligible && boardCoachEligible;
+        if (!allEligible) {
+            log.debug("[MassUpload][Validation] module staffing not eligible | businessId={} moduleId={} moduleName={} pmo(userId={},eligible={}) moduleLeader(userId={},eligible={}) moduleController(userId={},eligible={}) boardCoach(userId={},eligible={})",
+                    nodeBusinessId,
+                    module.getId(),
+                    module.getName(),
+                    module.getPmoId(), pmoEligible,
+                    module.getModuleLeaderId(), leaderEligible,
+                    module.getModuleControllerId(), controllerEligible,
+                    module.getBoardCoachId(), boardCoachEligible);
+        }
+        return allEligible;
     }
 
     /**
