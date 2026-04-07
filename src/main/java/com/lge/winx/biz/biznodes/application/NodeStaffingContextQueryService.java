@@ -19,9 +19,12 @@ import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.access.persistence.port.UserAuthorityStaffingQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -116,11 +119,11 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         }
         
         NodeStaffingCandidatesDto candidateWrapper = new NodeStaffingCandidatesDto();
-        candidateWrapper.setPmo(pmoCandidates);
-        candidateWrapper.setModuleLeader(moduleLeaderCandidates);
-        candidateWrapper.setModuleController(measureControllerCandidates);
-        candidateWrapper.setBoardCoach(boardCoachCandidates);
-        candidateWrapper.setMeasureOwner(measureOwnerCandidates);
+        candidateWrapper.setPmo(sortStaffingUsersByNameKo(pmoCandidates));
+        candidateWrapper.setModuleLeader(sortStaffingUsersByNameKo(moduleLeaderCandidates));
+        candidateWrapper.setModuleController(sortStaffingUsersByNameKo(measureControllerCandidates));
+        candidateWrapper.setBoardCoach(sortStaffingUsersByNameKo(boardCoachCandidates));
+        candidateWrapper.setMeasureOwner(sortStaffingUsersByNameKo(measureOwnerCandidates));
 
         log.info("===> [StaffingContext] counts pmo={}, leader={}, controller={}, coach={}, owner={}",
                 pmoCandidates.size(),
@@ -277,5 +280,15 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
     private int roleRank(String roleCode) {
         Role role = Role.fromCode(roleCode);
         return role != null ? role.getLevel() : 0;
+    }
+
+    private List<StaffingUserDto> sortStaffingUsersByNameKo(List<StaffingUserDto> users) {
+        if (users == null || users.isEmpty()) {
+            return users;
+        }
+        Collator collator = Collator.getInstance(Locale.KOREAN);
+        return users.stream()
+                .sorted(Comparator.comparing(StaffingUserDto::getName, Comparator.nullsLast(collator)))
+                .toList();
     }
 }

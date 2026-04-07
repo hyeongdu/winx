@@ -186,7 +186,7 @@ class NodeStaffingContextQueryServiceTest {
         assertThat(candidates.getMeasureOwner()).hasSize(4);
         assertThat(candidates.getMeasureOwner())
                 .extracting(StaffingUserDto::getId)
-                .containsExactly(201L, 202L, 203L, 204L);
+                .containsExactly(202L, 203L, 201L, 204L);
 
         assertThat(candidates.getModuleController()).hasSize(3);
         assertThat(candidates.getModuleController())
