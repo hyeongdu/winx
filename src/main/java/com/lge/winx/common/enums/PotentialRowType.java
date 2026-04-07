@@ -19,6 +19,7 @@ public enum PotentialRowType {
     VS_PM("vs PM"),
     GAP("GAP"),
     OPERATION_INCOME("Operation Income"),
+    ACHIEVEMENT_RATE("RATE"),
     ;
 
     private final String value;
