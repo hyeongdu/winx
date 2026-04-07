@@ -2,13 +2,11 @@ package com.lge.winx.biz.measure.dashboard.api;
 
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ModuleTrendsResponse;
-import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewV2Response;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewMeasureListResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.TargetViewResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardModuleTrendsQueryUseCase;
-import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewV2QueryUseCase;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardTargetViewQueryUseCase;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
@@ -34,7 +32,6 @@ public class DashboardQueryController {
 
     private final DashboardMeasuresQueryUseCase dashboardMeasuresQueryUseCase;
     private final DashboardModuleTrendsQueryUseCase dashboardModuleTrendsQueryUseCase;
-    private final DashboardProgressViewQueryUseCase dashboardProgressViewQueryUseCase;
     private final DashboardTargetViewQueryUseCase dashboardTargetViewQueryUseCase;
     private final DashboardProgressViewV2QueryUseCase dashboardProgressViewV2QueryUseCase;
 
@@ -83,37 +80,6 @@ public class DashboardQueryController {
         return dashboardModuleTrendsQueryUseCase.getModuleTrends(businessId, year, months, currency);
     }
 
-    @GetMapping("/progress-view/old")
-    @Operation(
-            summary = "Progress View 대시보드 조회",
-            description = "Progress View의 도넛/월별 스택 차트 데이터를 조회합니다. "
-                    + "year는 옵션이며 currentYear(Asia/Seoul)만 허용합니다. "
-                    + "year가 currentYear와 다르면 400(INVALID_REQUEST)을 반환합니다. "
-                    + "필터는 initiative > project > workstream > module 우선순위로 실제 집계 대상(effectiveFilter)에 적용됩니다. "
-                    + "모든 필터가 null인 경우 사업부 전체 기준으로 집계합니다. "
-                    + "temp 노드(is_tmp=true) 하위 measure는 집계에서 제외합니다. "
-                    + "입력 filterInputs는 응답 scope에 그대로 포함되며, 집계는 effectiveFilter 기준으로 수행됩니다. "
-                    + "ratio(countRatio, amountRatio)는 business total 기준의 0~1 값으로 제공합니다. "
-                    + "월별 스택 데이터는 항상 1~12월 전체를 제공하며 currentMonth를 함께 제공합니다.")
-    public ProgressViewResponse getProgressView(
-            @Parameter(description = "사업 ID", example = "1")
-            @NotNull
-            @RequestParam Long businessId,
-            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하며 다르면 400(INVALID_REQUEST)")
-            @RequestParam(required = false) Integer year,
-            @Parameter(description = "조회 통화 코드", example = "KRW")
-            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
-            @Parameter(description = "모듈 ID(옵션)")
-            @RequestParam(required = false) Long moduleId,
-            @Parameter(description = "워크스트림 ID(옵션)")
-            @RequestParam(required = false) Long workstreamId,
-            @Parameter(description = "프로젝트 ID(옵션)")
-            @RequestParam(required = false) Long projectId,
-            @Parameter(description = "이니셔티브 ID(옵션)")
-            @RequestParam(required = false) Long initiativeId) {
-        return dashboardProgressViewQueryUseCase.getProgressView(
-                businessId, year, currency, moduleId, workstreamId, projectId, initiativeId);
-    }
 
     @GetMapping("/target-view")
     @Operation(

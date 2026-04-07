@@ -6,6 +6,7 @@ import static com.lge.winx.biz.biznodes.persistence.entity.QNodeProject.nodeProj
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeWorkstream.nodeWorkstream;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotential.measurePotential;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetail.measurePotentialDetail;
+import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureAnnualForecast.measureAnnualForecast;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressViewV2QueryPort;
@@ -40,21 +41,13 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
     private final JPAQueryFactory queryFactory;
 
     @Override
-    public SnapshotTotals findSnapshotTotals(Long businessId, int year, EffectiveFilter effectiveFilter) {
+    public long findSnapshotTotals(Long businessId, int year, EffectiveFilter effectiveFilter) {
         NumberExpression<Long> countExpr = nodeMeasure.id.countDistinct();
-        NumberExpression<BigDecimal> potentialExpr = measurePotentialDetail.totalAmount.sum();
-        Tuple row = baseMeasureQuery()
-                .leftJoin(measurePotential).on(
-                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
-                .leftJoin(measurePotentialDetail).on(
-                        measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
-                        measurePotentialDetail.year.eq(year))
-                .select(countExpr, potentialExpr)
+        Long count = baseMeasureQuery()
+                .select(countExpr)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(effectiveFilter))
                 .fetchOne();
-        if (row == null) return new SnapshotTotals(0L, BigDecimal.ZERO);
-        return new SnapshotTotals(toLong(row.get(countExpr)), nz(row.get(potentialExpr)));
+        return toLong(count);
     }
 
     @Override
@@ -228,6 +221,52 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
                 .toList();
     }
 
+    @Override
+    public List<DimensionSnapshotRow> findDimensionSnapshotAnnualRows(
+            Long businessId, int year, EffectiveFilter filter, DimensionType dimension) {
+
+        NumberExpression<BigDecimal> jan = measureAnnualForecast.totalAmountJan.sum();
+        NumberExpression<BigDecimal> feb = measureAnnualForecast.totalAmountFeb.sum();
+        NumberExpression<BigDecimal> mar = measureAnnualForecast.totalAmountMar.sum();
+        NumberExpression<BigDecimal> apr = measureAnnualForecast.totalAmountApr.sum();
+        NumberExpression<BigDecimal> may = measureAnnualForecast.totalAmountMay.sum();
+        NumberExpression<BigDecimal> jun = measureAnnualForecast.totalAmountJun.sum();
+        NumberExpression<BigDecimal> jul = measureAnnualForecast.totalAmountJul.sum();
+        NumberExpression<BigDecimal> aug = measureAnnualForecast.totalAmountAug.sum();
+        NumberExpression<BigDecimal> sep = measureAnnualForecast.totalAmountSep.sum();
+        NumberExpression<BigDecimal> oct = measureAnnualForecast.totalAmountOct.sum();
+        NumberExpression<BigDecimal> nov = measureAnnualForecast.totalAmountNov.sum();
+        NumberExpression<BigDecimal> dec = measureAnnualForecast.totalAmountDec.sum();
+
+        if (dimension == DimensionType.PROJECT) {
+            return findWorkstreamDimensionSnapshotAnnualRows(
+                    businessId, year, filter, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+        }
+
+        NumberPath<Long> idExpr = forecastDimensionIdExpr(dimension);
+        StringPath nameExpr = forecastDimensionNameExpr(dimension);
+        String typeLabel = dimension.name().toLowerCase();
+
+        List<Tuple> rows = baseForecastQuery()
+                .select(measureAnnualForecast.captureForecastMonth, idExpr, nameExpr, measureAnnualForecast.currencyCode,
+                        jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), idExpr.isNotNull())
+                .groupBy(measureAnnualForecast.captureForecastMonth, idExpr, nameExpr, measureAnnualForecast.currencyCode)
+                .fetch();
+
+        return rows.stream()
+                .map(row -> new DimensionSnapshotRow(
+                        row.get(measureAnnualForecast.captureForecastMonth),
+                        row.get(idExpr),
+                        row.get(nameExpr),
+                        typeLabel,
+                        row.get(measureAnnualForecast.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
+    }
+
     // ✅ workstream 선택 시 monthly: project / 직속 initiative 개별 row
     private List<DimensionMonthlyRow> findWorkstreamDimensionMonthlyPotential(
             Long businessId, int year, EffectiveFilter filter,
@@ -274,6 +313,55 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
             result.add(new DimensionMonthlyRow(
                     row.get(nodeInitiative.id), row.get(nodeInitiative.name), "initiative",
                     row.get(nodeMeasure.currencyCode),
+                    nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                    nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                    nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))));
+        }
+        return result;
+    }
+
+    private List<DimensionSnapshotRow> findWorkstreamDimensionSnapshotAnnualRows(
+            Long businessId, int year, EffectiveFilter filter,
+            NumberExpression<BigDecimal> jan, NumberExpression<BigDecimal> feb,
+            NumberExpression<BigDecimal> mar, NumberExpression<BigDecimal> apr,
+            NumberExpression<BigDecimal> may, NumberExpression<BigDecimal> jun,
+            NumberExpression<BigDecimal> jul, NumberExpression<BigDecimal> aug,
+            NumberExpression<BigDecimal> sep, NumberExpression<BigDecimal> oct,
+            NumberExpression<BigDecimal> nov, NumberExpression<BigDecimal> dec) {
+
+        List<Tuple> projectRows = baseForecastQuery()
+                .select(measureAnnualForecast.captureForecastMonth, nodeProject.id, nodeProject.name, measureAnnualForecast.currencyCode,
+                        jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNotNull())
+                .groupBy(measureAnnualForecast.captureForecastMonth, nodeProject.id, nodeProject.name, measureAnnualForecast.currencyCode)
+                .fetch();
+
+        List<Tuple> directInitiativeRows = baseForecastQuery()
+                .select(measureAnnualForecast.captureForecastMonth, nodeInitiative.id, nodeInitiative.name, measureAnnualForecast.currencyCode,
+                        jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNull())
+                .groupBy(measureAnnualForecast.captureForecastMonth, nodeInitiative.id, nodeInitiative.name, measureAnnualForecast.currencyCode)
+                .fetch();
+
+        List<DimensionSnapshotRow> result = new ArrayList<>();
+        for (Tuple row : projectRows) {
+            result.add(new DimensionSnapshotRow(
+                    row.get(measureAnnualForecast.captureForecastMonth),
+                    row.get(nodeProject.id),
+                    row.get(nodeProject.name),
+                    "project",
+                    row.get(measureAnnualForecast.currencyCode),
+                    nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                    nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                    nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))));
+        }
+        for (Tuple row : directInitiativeRows) {
+            result.add(new DimensionSnapshotRow(
+                    row.get(measureAnnualForecast.captureForecastMonth),
+                    row.get(nodeInitiative.id),
+                    row.get(nodeInitiative.name),
+                    "initiative",
+                    row.get(measureAnnualForecast.currencyCode),
                     nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
                     nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
                     nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))));
@@ -340,6 +428,49 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
                 .toList();
     }
 
+    @Override
+    public List<LevelSnapshotRow> findLevelSnapshotAnnualRows(Long businessId, int year, EffectiveFilter effectiveFilter) {
+        NumberExpression<BigDecimal> jan = measureAnnualForecast.totalAmountJan.sum();
+        NumberExpression<BigDecimal> feb = measureAnnualForecast.totalAmountFeb.sum();
+        NumberExpression<BigDecimal> mar = measureAnnualForecast.totalAmountMar.sum();
+        NumberExpression<BigDecimal> apr = measureAnnualForecast.totalAmountApr.sum();
+        NumberExpression<BigDecimal> may = measureAnnualForecast.totalAmountMay.sum();
+        NumberExpression<BigDecimal> jun = measureAnnualForecast.totalAmountJun.sum();
+        NumberExpression<BigDecimal> jul = measureAnnualForecast.totalAmountJul.sum();
+        NumberExpression<BigDecimal> aug = measureAnnualForecast.totalAmountAug.sum();
+        NumberExpression<BigDecimal> sep = measureAnnualForecast.totalAmountSep.sum();
+        NumberExpression<BigDecimal> oct = measureAnnualForecast.totalAmountOct.sum();
+        NumberExpression<BigDecimal> nov = measureAnnualForecast.totalAmountNov.sum();
+        NumberExpression<BigDecimal> dec = measureAnnualForecast.totalAmountDec.sum();
+
+        List<Tuple> rows = baseForecastQuery()
+                .select(measureAnnualForecast.captureForecastMonth, measureAnnualForecast.measureLevelCode, measureAnnualForecast.currencyCode,
+                        jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
+                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(effectiveFilter),
+                        measureAnnualForecast.measureLevelCode.in(LEVEL_CODES))
+                .groupBy(measureAnnualForecast.captureForecastMonth, measureAnnualForecast.measureLevelCode, measureAnnualForecast.currencyCode)
+                .fetch();
+
+        return rows.stream()
+                .map(row -> new LevelSnapshotRow(
+                        row.get(measureAnnualForecast.captureForecastMonth),
+                        row.get(measureAnnualForecast.measureLevelCode),
+                        row.get(measureAnnualForecast.currencyCode),
+                        nz(row.get(jan)), nz(row.get(feb)), nz(row.get(mar)), nz(row.get(apr)),
+                        nz(row.get(may)), nz(row.get(jun)), nz(row.get(jul)), nz(row.get(aug)),
+                        nz(row.get(sep)), nz(row.get(oct)), nz(row.get(nov)), nz(row.get(dec))))
+                .toList();
+    }
+
+    @Override
+    public List<String> findSnapshotCaptureMonths(Long businessId, int year, EffectiveFilter effectiveFilter) {
+        return baseForecastQuery()
+                .select(measureAnnualForecast.captureForecastMonth)
+                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(effectiveFilter))
+                .groupBy(measureAnnualForecast.captureForecastMonth)
+                .fetch();
+    }
+
     private NumberPath<Long> dimensionIdExpr(DimensionType dim) {
         return switch (dim) {
             case MODULE     -> nodeModule.id;
@@ -350,7 +481,27 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         };
     }
 
+    private NumberPath<Long> forecastDimensionIdExpr(DimensionType dim) {
+        return switch (dim) {
+            case MODULE     -> measureAnnualForecast.nodeModuleId;
+            case WORKSTREAM -> measureAnnualForecast.nodeWorkstreamId;
+            case PROJECT    -> measureAnnualForecast.nodeProjectId;
+            case INITIATIVE -> measureAnnualForecast.nodeInitiativeId;
+            case MEASURE    -> measureAnnualForecast.nodeMeasureId;
+        };
+    }
+
     private StringPath dimensionNameExpr(DimensionType dim) {
+        return switch (dim) {
+            case MODULE     -> nodeModule.name;
+            case WORKSTREAM -> nodeWorkstream.name;
+            case PROJECT    -> nodeProject.name;
+            case INITIATIVE -> nodeInitiative.name;
+            case MEASURE    -> nodeMeasure.name;
+        };
+    }
+
+    private StringPath forecastDimensionNameExpr(DimensionType dim) {
         return switch (dim) {
             case MODULE     -> nodeModule.name;
             case WORKSTREAM -> nodeWorkstream.name;
@@ -384,6 +535,26 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         };
     }
 
+    private BooleanExpression forecastScope(Long businessId, int year) {
+        String yearText = String.valueOf(year);
+        return measureAnnualForecast.nodeBusinessId.eq(businessId)
+                .and(measureAnnualForecast.captureForecastYear.eq(yearText))
+                .and(measureAnnualForecast.targetYear.eq(yearText));
+    }
+
+    private BooleanExpression forecastEffectiveFilterPredicate(EffectiveFilter effectiveFilter) {
+        if (effectiveFilter == null || effectiveFilter.getType() == FilterType.NONE || effectiveFilter.getId() == null) {
+            return null;
+        }
+        return switch (effectiveFilter.getType()) {
+            case MODULE     -> measureAnnualForecast.nodeModuleId.eq(effectiveFilter.getId());
+            case WORKSTREAM -> measureAnnualForecast.nodeWorkstreamId.eq(effectiveFilter.getId());
+            case PROJECT    -> measureAnnualForecast.nodeProjectId.eq(effectiveFilter.getId());
+            case INITIATIVE -> measureAnnualForecast.nodeInitiativeId.eq(effectiveFilter.getId());
+            case NONE       -> null;
+        };
+    }
+
     private JPAQuery<?> baseMeasureQuery() {
         return queryFactory
                 .from(nodeMeasure)
@@ -392,6 +563,16 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
                 .leftJoin(nodeWorkstream).on(
                         nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
+    }
+
+    private JPAQuery<?> baseForecastQuery() {
+        return queryFactory
+                .from(measureAnnualForecast)
+                .leftJoin(nodeModule).on(nodeModule.id.eq(measureAnnualForecast.nodeModuleId))
+                .leftJoin(nodeWorkstream).on(nodeWorkstream.id.eq(measureAnnualForecast.nodeWorkstreamId))
+                .leftJoin(nodeProject).on(nodeProject.id.eq(measureAnnualForecast.nodeProjectId))
+                .leftJoin(nodeInitiative).on(nodeInitiative.id.eq(measureAnnualForecast.nodeInitiativeId))
+                .leftJoin(nodeMeasure).on(nodeMeasure.id.eq(measureAnnualForecast.nodeMeasureId));
     }
 
     private BigDecimal nz(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
