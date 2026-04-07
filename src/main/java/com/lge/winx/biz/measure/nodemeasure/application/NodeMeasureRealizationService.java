@@ -68,7 +68,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
                 toRow(PotentialRowType.PLAN, planValues),
                 toRow(PotentialRowType.REALIZATION, realizationValues),
                 toRow(PotentialRowType.GAP, gapValues),
-                toRateRow(PotentialRowType.GAP, rateValues, yearTotalRate)
+                toRateRow(PotentialRowType.ACHIEVEMENT_RATE, rateValues, yearTotalRate)
         ));
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
