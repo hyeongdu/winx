@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.freezing.persistence.entity.FreezingPotential;
 import com.lge.winx.biz.freezing.persistence.port.FreezingPotentialQueryPort;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmountResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionDetailItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
@@ -19,7 +21,11 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPor
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +68,58 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
                 .currency(nodeMeasure.getCurrencyCode())
                 .planList(planList)
                 .executionList(executionList)
+                .operatingIncomePlan(computeOperatingIncome(planList))
+                .operatingIncomeActfc(computeOperatingIncome(executionList))
                 .build();
+    }
+
+    /**
+     * AC0051(영업외이익), AC0052(기타KPIs) 제외하고 연도별 월별 금액을 합산한다.
+     */
+    private List<ExecutionMonthlyAmountResponse> computeOperatingIncome(
+            List<PotentialExecutionItemResponse> items) {
+        Map<Integer, ExecutionMonthlyAmountResponse> byYear = new LinkedHashMap<>();
+        for (PotentialExecutionItemResponse item : items) {
+            if (MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                    .contains(item.getMeasureAccountCode())) {
+                continue;
+            }
+            for (PotentialExecutionDetailItemResponse detail : item.getDetails()) {
+                ExecutionMonthlyAmountResponse row = byYear.computeIfAbsent(
+                        detail.getYear(), this::newZeroRow);
+                addDetail(row, detail);
+            }
+        }
+        return new ArrayList<>(byYear.values());
+    }
+
+    private ExecutionMonthlyAmountResponse newZeroRow(Integer year) {
+        ExecutionMonthlyAmountResponse r = new ExecutionMonthlyAmountResponse();
+        r.setYear(year);
+        r.setJan(BigDecimal.ZERO); r.setFeb(BigDecimal.ZERO); r.setMar(BigDecimal.ZERO);
+        r.setApr(BigDecimal.ZERO); r.setMay(BigDecimal.ZERO); r.setJun(BigDecimal.ZERO);
+        r.setJul(BigDecimal.ZERO); r.setAug(BigDecimal.ZERO); r.setSep(BigDecimal.ZERO);
+        r.setOct(BigDecimal.ZERO); r.setNov(BigDecimal.ZERO); r.setDec(BigDecimal.ZERO);
+        return r;
+    }
+
+    private void addDetail(ExecutionMonthlyAmountResponse row, PotentialExecutionDetailItemResponse detail) {
+        row.setJan(add(row.getJan(), detail.getAmountJan()));
+        row.setFeb(add(row.getFeb(), detail.getAmountFeb()));
+        row.setMar(add(row.getMar(), detail.getAmountMar()));
+        row.setApr(add(row.getApr(), detail.getAmountApr()));
+        row.setMay(add(row.getMay(), detail.getAmountMay()));
+        row.setJun(add(row.getJun(), detail.getAmountJun()));
+        row.setJul(add(row.getJul(), detail.getAmountJul()));
+        row.setAug(add(row.getAug(), detail.getAmountAug()));
+        row.setSep(add(row.getSep(), detail.getAmountSep()));
+        row.setOct(add(row.getOct(), detail.getAmountOct()));
+        row.setNov(add(row.getNov(), detail.getAmountNov()));
+        row.setDec(add(row.getDec(), detail.getAmountDec()));
+    }
+
+    private BigDecimal add(BigDecimal a, BigDecimal b) {
+        return (a == null ? BigDecimal.ZERO : a).add(b == null ? BigDecimal.ZERO : b);
     }
 
     private PotentialExecutionItemResponse toResponseFromPlan(MeasurePotentialPlan plan) {

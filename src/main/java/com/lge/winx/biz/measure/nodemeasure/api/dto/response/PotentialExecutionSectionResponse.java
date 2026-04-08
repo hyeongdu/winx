@@ -18,4 +18,10 @@ public class PotentialExecutionSectionResponse {
 
     @Schema(description = "Potential Act/FC (실제/예상) 목록")
     private List<PotentialExecutionItemResponse> executionList;
+
+    @Schema(description = "Operating Income 월별 목록 - Plan (AC0051 영업외이익, AC0052 기타KPIs 제외)")
+    private List<ExecutionMonthlyAmountResponse> operatingIncomePlan;
+
+    @Schema(description = "Operating Income 월별 목록 - Act/FC (AC0051 영업외이익, AC0052 기타KPIs 제외)")
+    private List<ExecutionMonthlyAmountResponse> operatingIncomeActfc;
 }

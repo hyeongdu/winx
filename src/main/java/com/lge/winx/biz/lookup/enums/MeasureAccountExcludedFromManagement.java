@@ -2,6 +2,7 @@ package com.lge.winx.biz.lookup.enums;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,15 @@ public enum MeasureAccountExcludedFromManagement {
 
     private final String code;
     private final String description;
+
+    /**
+     * Operating Income 계산 시 제외할 계정 코드.
+     * - AC0051: 영업외이익 (Non-Operating)
+     * - AC0052: 기타(KPIs) 자식 계정
+     */
+
+    public static final Set<String> OPERATING_INCOME_EXCLUDED_CODES =
+            Set.of("AC0051", OTHERS_KPIS_CHILD.getCode());
 
     public static List<String> getCodes() {
         return Arrays.stream(values())

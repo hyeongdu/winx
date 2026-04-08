@@ -14,6 +14,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetai
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
@@ -62,28 +63,17 @@ public class CostStructureQuerydslRepository {
                 .fetch();
     }
 
-    private void validateAccountCodes(List<NodeMeasure> measures) {
-        for (NodeMeasure m : measures) {
-            if (m.getMeasureAccountCode() == null || m.getMeasureAccountCode().isBlank()) {
-                throw new CustomApiException(BaseErrorCode.MEASURE_ACCOUNT_CODE_REQUIRED,
-                        "measureId=" + m.getTrackingId());
-            }
-        }
-    }
-
     // ── PLAN 조회 ────────────────────────────────────────────────────────
 
     /**
      * PLAN 데이터를 measure 단건씩 조회하여 CostStructureMeasureData 리스트로 반환.
-     * account2Code는 NodeMeasure.measureAccountCode 기준이며,
+     * account2Code는 MeasurePotentialPlan.measureAccountCode 기준이며,
      * account1 정보는 별도 enrichAccountInfo() 호출로 보완해야 한다.
      */
     public List<CostStructureMeasureData> findPlanRows(CostStructureSearchRequest request,
             List<Long> initiativeIds) {
         List<NodeMeasure> measures = fetchAllNodeMeasures(request.getBusinessId(), initiativeIds);
         if (measures.isEmpty()) return List.of();
-
-        validateAccountCodes(measures);
 
         List<Long> measureIds = measures.stream().map(NodeMeasure::getId).toList();
         Map<Long, NodeMeasure> measureMap = measures.stream()
@@ -93,7 +83,8 @@ public class CostStructureQuerydslRepository {
         List<MeasurePotentialPlan> plans = queryFactory
                 .selectFrom(plan)
                 .where(plan.nodeMeasureId.in(measureIds)
-                        .and(plan.isActive.isTrue()))
+                        .and(plan.isActive.isTrue())
+                        .and(plan.measureAccountCode.ne(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode())))
                 .fetch();
 
         if (plans.isEmpty()) return List.of();
@@ -119,7 +110,7 @@ public class CostStructureQuerydslRepository {
             result.add(CostStructureMeasureData.builder()
                     .measureId(measure != null ? measure.getTrackingId() : null)
                     .measureName(measure != null ? measure.getName() : null)
-                    .account2Code(measure != null ? measure.getMeasureAccountCode() : null)
+                    .account2Code(p.getMeasureAccountCode())
                     .account2Name(null)
                     .account1Code(null)
                     .account1Name(null)
@@ -141,8 +132,6 @@ public class CostStructureQuerydslRepository {
         List<NodeMeasure> measures = fetchAllNodeMeasures(request.getBusinessId(), initiativeIds);
         if (measures.isEmpty()) return List.of();
 
-        validateAccountCodes(measures);
-
         List<Long> measureIds = measures.stream().map(NodeMeasure::getId).toList();
         Map<Long, NodeMeasure> measureMap = measures.stream()
                 .collect(Collectors.toMap(NodeMeasure::getId, m -> m));
@@ -151,7 +140,8 @@ public class CostStructureQuerydslRepository {
         List<MeasurePotential> potentials = queryFactory
                 .selectFrom(potential)
                 .where(potential.nodeMeasureId.in(measureIds)
-                        .and(potential.isActive.isTrue()))
+                        .and(potential.isActive.isTrue())
+                        .and(potential.measureAccountCode.ne(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode())))
                 .fetch();
 
         if (potentials.isEmpty()) return List.of();
@@ -177,7 +167,7 @@ public class CostStructureQuerydslRepository {
             result.add(CostStructureMeasureData.builder()
                     .measureId(measure != null ? measure.getTrackingId() : null)
                     .measureName(measure != null ? measure.getName() : null)
-                    .account2Code(measure != null ? measure.getMeasureAccountCode() : null)
+                    .account2Code(pot.getMeasureAccountCode())
                     .account2Name(null)
                     .account1Code(null)
                     .account1Name(null)
@@ -199,8 +189,6 @@ public class CostStructureQuerydslRepository {
         List<NodeMeasure> measures = fetchAllNodeMeasures(request.getBusinessId(), initiativeIds);
         if (measures.isEmpty()) return List.of();
 
-        validateAccountCodes(measures);
-
         List<Long> measureIds = measures.stream().map(NodeMeasure::getId).toList();
 
         // Plan 데이터 조회
@@ -208,7 +196,8 @@ public class CostStructureQuerydslRepository {
         List<MeasurePotentialPlan> plans = queryFactory
                 .selectFrom(plan)
                 .where(plan.nodeMeasureId.in(measureIds)
-                        .and(plan.isActive.isTrue()))
+                        .and(plan.isActive.isTrue())
+                        .and(plan.measureAccountCode.ne(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode())))
                 .fetch();
 
         Map<Long, MeasurePotentialPlanDetail> planDetailById = Map.of();
@@ -227,7 +216,8 @@ public class CostStructureQuerydslRepository {
         List<MeasurePotential> potentials = queryFactory
                 .selectFrom(potential)
                 .where(potential.nodeMeasureId.in(measureIds)
-                        .and(potential.isActive.isTrue()))
+                        .and(potential.isActive.isTrue())
+                        .and(potential.measureAccountCode.ne(MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode())))
                 .fetch();
 
         Map<Long, MeasurePotentialDetail> potentialDetailById = Map.of();
@@ -259,17 +249,51 @@ public class CostStructureQuerydslRepository {
             MeasurePotentialDetail potd = pot != null ? finalPotentialDetailById.get(pot.getId()) : null;
             MonthlyAmounts actfcAmounts = toActFcAmounts(potd);
 
-            result.add(CostStructureMeasureData.builder()
-                    .measureId(measure.getTrackingId())
-                    .measureName(measure.getName())
-                    .account2Code(measure.getMeasureAccountCode())
-                    .account2Name(null)
-                    .account1Code(null)
-                    .account1Name(null)
-                    .currencyCode(measure.getCurrencyCode())
-                    .planAmounts(planAmounts)
-                    .actfcAmounts(actfcAmounts)
-                    .build());
+            String planAccountCode = p != null ? p.getMeasureAccountCode() : null;
+            String potAccountCode = pot != null ? pot.getMeasureAccountCode() : null;
+
+            boolean differentCodes = planAccountCode != null && potAccountCode != null
+                    && !planAccountCode.equals(potAccountCode);
+
+            if (differentCodes) {
+                // plan과 actfc의 accountCode가 다른 경우 → 각각 별도 row
+                result.add(CostStructureMeasureData.builder()
+                        .measureId(measure.getTrackingId())
+                        .measureName(measure.getName())
+                        .account2Code(planAccountCode)
+                        .account2Name(null)
+                        .account1Code(null)
+                        .account1Name(null)
+                        .currencyCode(measure.getCurrencyCode())
+                        .planAmounts(planAmounts)
+                        .actfcAmounts(MonthlyAmounts.ZERO)
+                        .build());
+                result.add(CostStructureMeasureData.builder()
+                        .measureId(measure.getTrackingId())
+                        .measureName(measure.getName())
+                        .account2Code(potAccountCode)
+                        .account2Name(null)
+                        .account1Code(null)
+                        .account1Name(null)
+                        .currencyCode(measure.getCurrencyCode())
+                        .planAmounts(MonthlyAmounts.ZERO)
+                        .actfcAmounts(actfcAmounts)
+                        .build());
+            } else {
+                // accountCode가 같거나 한쪽만 있는 경우 → 하나의 row로 합산
+                String account2Code = planAccountCode != null ? planAccountCode : potAccountCode;
+                result.add(CostStructureMeasureData.builder()
+                        .measureId(measure.getTrackingId())
+                        .measureName(measure.getName())
+                        .account2Code(account2Code)
+                        .account2Name(null)
+                        .account1Code(null)
+                        .account1Name(null)
+                        .currencyCode(measure.getCurrencyCode())
+                        .planAmounts(planAmounts)
+                        .actfcAmounts(actfcAmounts)
+                        .build());
+            }
         }
         return result;
     }
