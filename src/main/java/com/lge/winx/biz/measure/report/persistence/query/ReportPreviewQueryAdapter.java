@@ -481,6 +481,11 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
         if (filters == null) {
             return predicate.and(nodeMeasure.measureStatusCode.ne(ComMeasureStatusCode.DROP.getCode()));
         }
+        if (filters.getMeasureYear() != null) {
+            predicate = predicate
+                    .and(nodeMeasure.startYear.loe(filters.getMeasureYear()))
+                    .and(nodeMeasure.endYear.goe(filters.getMeasureYear()));
+        }
         if (filters.getModuleIds() != null && !filters.getModuleIds().isEmpty()) {
             predicate = predicate.and(nodeModule.id.in(filters.getModuleIds()));
         }

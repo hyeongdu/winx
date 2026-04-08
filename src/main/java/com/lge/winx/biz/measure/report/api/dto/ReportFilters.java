@@ -24,6 +24,9 @@ public class ReportFilters {
     @Schema(description = "통화 코드 (예: KRW, USD)")
     private String currencyCode;
 
+    @Schema(description = "Measure 조회 연도 (예: 2025) - startYear <= 해당연도 <= endYear 인 measure 조회")
+    private Integer measureYear;
+
     @Schema(description = "Potential 조회 연도 목록 (예: [2024, 2025])")
     private List<Integer> potentialYears;
 
