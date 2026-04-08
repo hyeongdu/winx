@@ -76,11 +76,14 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
         List<Long> ownerKeywordIds = null;
+        List<String> departmentKeywordCodes = null;
         if (request.getKeyword() != null && !request.getKeyword().isBlank()) {
-            ownerKeywordIds = userQueryPort.findIdsByNameContaining(request.getKeyword().trim());
+            String keyword = request.getKeyword().trim();
+            ownerKeywordIds = userQueryPort.findIdsByNameContaining(keyword);
+            departmentKeywordCodes = comCodeQueryUseCase.findDepartmentCodesByNameContaining(keyword);
         }
 
-        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds);
+        Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds, departmentKeywordCodes);
         log.debug("page:{}", page.getContent().toString());
 
         List<Long> ownerIds = page.getContent().stream()
