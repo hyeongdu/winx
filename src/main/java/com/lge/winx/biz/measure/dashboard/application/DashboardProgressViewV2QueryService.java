@@ -91,7 +91,8 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         Map<Long, BigDecimal> dimLiveAnnualTotals = aggregateDimensionAnnualConverted(fx, dimMonthlyRows);
         // measure_annual_forecast 에 저장된 snapshot 데이터를 dimension 기준으로 다시 묶어온다.
         List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> dimSnapshotRows =
-                port.findDimensionSnapshotAnnualRows(businessId, resolvedYear, effectiveFilter, dimension);
+                port.findDimensionSnapshotAnnualRows(
+                        businessId, resolvedYear, effectiveFilter, dimension, requestedCurrency);
         log.debug("[DashboardProgressViewV2] Dimension data sizes: agg={}, monthly={}, snapshot={}",
                 dimAggRows.size(), dimMonthlyRows.size(), dimSnapshotRows.size());
 
@@ -104,10 +105,13 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         Map<String, List<BigDecimal>> levelMonthlyConverted = aggregateLevelMonthlyConverted(fx, levelMonthlyRows);
         Map<String, BigDecimal> levelLiveAnnualTotals = aggregateLevelAnnualConverted(fx, levelMonthlyRows);
         List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> levelSnapshotRows =
-                port.findLevelSnapshotAnnualRows(businessId, resolvedYear, effectiveFilter);
+                port.findLevelSnapshotAnnualRows(
+                        businessId, resolvedYear, effectiveFilter, requestedCurrency);
         // snapshot 이 존재하는 capture month 목록으로 어떤 달에 snapshot/live/0 을 채울지 결정한다.
         Set<Integer> snapshotMonths =
-                parseSnapshotMonths(port.findSnapshotCaptureMonths(businessId, resolvedYear, effectiveFilter));
+                parseSnapshotMonths(
+                        port.findSnapshotCaptureMonths(
+                                businessId, resolvedYear, effectiveFilter, requestedCurrency));
         log.debug("[DashboardProgressViewV2] Snapshot months found: {}", snapshotMonths);
 
         // 응답 조립
@@ -126,9 +130,9 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
                 levelAggRows, levelMonthlyConverted,
                 filteredTotalCount, filteredTotalPotential));
         response.setStackedMonthlyByDimension(buildStackedByDimension(
-                fx, dimAggRows, dimSnapshotRows, dimLiveAnnualTotals, snapshotMonths, currentMonth));
+                dimAggRows, dimSnapshotRows, dimLiveAnnualTotals, snapshotMonths, currentMonth));
         response.setStackedMonthlyByLevel(buildStackedByLevel(
-                fx, levelSnapshotRows, levelLiveAnnualTotals, snapshotMonths, currentMonth));
+                levelSnapshotRows, levelLiveAnnualTotals, snapshotMonths, currentMonth));
 
         log.info("===> [DashboardProgressViewV2] done. businessId={}, dimension={}, filteredCount={}",
                 businessId, dimension, filteredTotalCount);
@@ -255,7 +259,6 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private ProgressViewV2Response.StackedMonthlyByDimension buildStackedByDimension(
-            DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> rows,
             List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> snapshotRows,
             Map<Long, BigDecimal> liveAnnualTotals,
@@ -271,7 +274,7 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         // - 이전달 snapshot 이 없으면 이전달을 live 로 사용
         int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
         // snapshot row 들을 capture month -> dimension id -> annual total 구조로 재집계한다.
-        Map<Integer, Map<Long, BigDecimal>> snapshotTotalsByMonth = aggregateDimensionSnapshotAnnualTotals(fx, snapshotRows);
+        Map<Integer, Map<Long, BigDecimal>> snapshotTotalsByMonth = aggregateDimensionSnapshotAnnualTotals(snapshotRows);
         Map<Long, ProgressViewV2Response.DimensionSeries> seriesById = new LinkedHashMap<>();
 
         List<ProgressViewV2Response.DimensionSeries> series = new ArrayList<>();
@@ -317,7 +320,6 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private ProgressViewV2Response.StackedMonthlyByLevel buildStackedByLevel(
-            DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> snapshotRows,
             Map<String, BigDecimal> liveAnnualTotals,
             Set<Integer> snapshotMonths,
@@ -329,7 +331,7 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
 
         // level stacked 도 dimension stacked 와 동일한 월 선택 규칙을 사용한다.
         int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
-        Map<Integer, Map<String, BigDecimal>> snapshotTotalsByMonth = aggregateLevelSnapshotAnnualTotals(fx, snapshotRows);
+        Map<Integer, Map<String, BigDecimal>> snapshotTotalsByMonth = aggregateLevelSnapshotAnnualTotals(snapshotRows);
 
         List<ProgressViewV2Response.LevelSeries> series = new ArrayList<>();
         for (String levelCode : LEVEL_CODES) {
@@ -410,14 +412,13 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private Map<Integer, Map<Long, BigDecimal>> aggregateDimensionSnapshotAnnualTotals(
-            DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> rows) {
         // snapshot annual forecast row 를 capture month / dimension 기준 annual total 로 합산한다.
         Map<Integer, Map<Long, BigDecimal>> result = new HashMap<>();
         for (DashboardProgressViewV2QueryPort.DimensionSnapshotRow row : rows) {
             Integer captureMonth = parseMonth(row.getCaptureMonth());
             if (captureMonth == null || row.getId() == null) continue;
-            BigDecimal total = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            BigDecimal total = sumMonthly(monthlyValues(row));
             result.computeIfAbsent(captureMonth, key -> new HashMap<>())
                     .merge(row.getId(), total, BigDecimal::add);
         }
@@ -425,14 +426,13 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     private Map<Integer, Map<String, BigDecimal>> aggregateLevelSnapshotAnnualTotals(
-            DashboardCurrencyConverter.RequestContext fx,
             List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> rows) {
         // snapshot annual forecast row 를 capture month / level 기준 annual total 로 합산한다.
         Map<Integer, Map<String, BigDecimal>> result = new HashMap<>();
         for (DashboardProgressViewV2QueryPort.LevelSnapshotRow row : rows) {
             Integer captureMonth = parseMonth(row.getCaptureMonth());
             if (captureMonth == null || row.getLevelCode() == null) continue;
-            BigDecimal total = fx.sumConvertedMonthly(row.getCurrencyCode(), monthlyValues(row));
+            BigDecimal total = sumMonthly(monthlyValues(row));
             result.computeIfAbsent(captureMonth, key -> new HashMap<>())
                     .merge(row.getLevelCode(), total, BigDecimal::add);
         }

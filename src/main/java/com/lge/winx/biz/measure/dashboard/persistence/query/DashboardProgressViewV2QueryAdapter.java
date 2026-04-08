@@ -12,6 +12,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.no
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressViewV2QueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.NumberExpression;
@@ -34,6 +35,10 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
             ComMeasureStatusCode.Ready.getCode());
     private static final List<String> LEVEL_CODES = List.of(
             MeasureLevelCode.IL1.getCode(),
+            MeasureLevelCode.IL2.getCode(),
+            MeasureLevelCode.IL3.getCode(),
+            MeasureLevelCode.IL4.getCode());
+    private static final List<String> SNAPSHOT_LEVEL_CODES = List.of(
             MeasureLevelCode.IL2.getCode(),
             MeasureLevelCode.IL3.getCode(),
             MeasureLevelCode.IL4.getCode());
@@ -223,7 +228,7 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
 
     @Override
     public List<DimensionSnapshotRow> findDimensionSnapshotAnnualRows(
-            Long businessId, int year, EffectiveFilter filter, DimensionType dimension) {
+            Long businessId, int year, EffectiveFilter filter, DimensionType dimension, CurrencyCode currency) {
 
         NumberExpression<BigDecimal> jan = measureAnnualForecast.totalAmountJan.sum();
         NumberExpression<BigDecimal> feb = measureAnnualForecast.totalAmountFeb.sum();
@@ -240,7 +245,7 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
 
         if (dimension == DimensionType.PROJECT) {
             return findWorkstreamDimensionSnapshotAnnualRows(
-                    businessId, year, filter, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+                    businessId, year, filter, currency, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
         }
 
         NumberPath<Long> idExpr = forecastDimensionIdExpr(dimension);
@@ -250,7 +255,7 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> rows = baseForecastQuery()
                 .select(measureAnnualForecast.captureForecastMonth, idExpr, nameExpr, measureAnnualForecast.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
-                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), idExpr.isNotNull())
+                .where(forecastScope(businessId, year, currency), forecastEffectiveFilterPredicate(filter), idExpr.isNotNull())
                 .groupBy(measureAnnualForecast.captureForecastMonth, idExpr, nameExpr, measureAnnualForecast.currencyCode)
                 .fetch();
 
@@ -321,7 +326,7 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
     }
 
     private List<DimensionSnapshotRow> findWorkstreamDimensionSnapshotAnnualRows(
-            Long businessId, int year, EffectiveFilter filter,
+            Long businessId, int year, EffectiveFilter filter, CurrencyCode currency,
             NumberExpression<BigDecimal> jan, NumberExpression<BigDecimal> feb,
             NumberExpression<BigDecimal> mar, NumberExpression<BigDecimal> apr,
             NumberExpression<BigDecimal> may, NumberExpression<BigDecimal> jun,
@@ -332,14 +337,14 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> projectRows = baseForecastQuery()
                 .select(measureAnnualForecast.captureForecastMonth, nodeProject.id, nodeProject.name, measureAnnualForecast.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
-                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNotNull())
+                .where(forecastScope(businessId, year, currency), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNotNull())
                 .groupBy(measureAnnualForecast.captureForecastMonth, nodeProject.id, nodeProject.name, measureAnnualForecast.currencyCode)
                 .fetch();
 
         List<Tuple> directInitiativeRows = baseForecastQuery()
                 .select(measureAnnualForecast.captureForecastMonth, nodeInitiative.id, nodeInitiative.name, measureAnnualForecast.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
-                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNull())
+                .where(forecastScope(businessId, year, currency), forecastEffectiveFilterPredicate(filter), measureAnnualForecast.nodeProjectId.isNull())
                 .groupBy(measureAnnualForecast.captureForecastMonth, nodeInitiative.id, nodeInitiative.name, measureAnnualForecast.currencyCode)
                 .fetch();
 
@@ -429,7 +434,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
     }
 
     @Override
-    public List<LevelSnapshotRow> findLevelSnapshotAnnualRows(Long businessId, int year, EffectiveFilter effectiveFilter) {
+    public List<LevelSnapshotRow> findLevelSnapshotAnnualRows(
+            Long businessId, int year, EffectiveFilter effectiveFilter, CurrencyCode currency) {
         NumberExpression<BigDecimal> jan = measureAnnualForecast.totalAmountJan.sum();
         NumberExpression<BigDecimal> feb = measureAnnualForecast.totalAmountFeb.sum();
         NumberExpression<BigDecimal> mar = measureAnnualForecast.totalAmountMar.sum();
@@ -446,8 +452,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> rows = baseForecastQuery()
                 .select(measureAnnualForecast.captureForecastMonth, measureAnnualForecast.measureLevelCode, measureAnnualForecast.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
-                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(effectiveFilter),
-                        measureAnnualForecast.measureLevelCode.in(LEVEL_CODES))
+                .where(forecastScope(businessId, year, currency), forecastEffectiveFilterPredicate(effectiveFilter),
+                        measureAnnualForecast.measureLevelCode.in(SNAPSHOT_LEVEL_CODES))
                 .groupBy(measureAnnualForecast.captureForecastMonth, measureAnnualForecast.measureLevelCode, measureAnnualForecast.currencyCode)
                 .fetch();
 
@@ -463,10 +469,11 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
     }
 
     @Override
-    public List<String> findSnapshotCaptureMonths(Long businessId, int year, EffectiveFilter effectiveFilter) {
+    public List<String> findSnapshotCaptureMonths(
+            Long businessId, int year, EffectiveFilter effectiveFilter, CurrencyCode currency) {
         return baseForecastQuery()
                 .select(measureAnnualForecast.captureForecastMonth)
-                .where(forecastScope(businessId, year), forecastEffectiveFilterPredicate(effectiveFilter))
+                .where(forecastScope(businessId, year, currency), forecastEffectiveFilterPredicate(effectiveFilter))
                 .groupBy(measureAnnualForecast.captureForecastMonth)
                 .fetch();
     }
@@ -535,11 +542,13 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         };
     }
 
-    private BooleanExpression forecastScope(Long businessId, int year) {
+    private BooleanExpression forecastScope(Long businessId, int year, CurrencyCode currency) {
         String yearText = String.valueOf(year);
         return measureAnnualForecast.nodeBusinessId.eq(businessId)
                 .and(measureAnnualForecast.captureForecastYear.eq(yearText))
-                .and(measureAnnualForecast.targetYear.eq(yearText));
+                .and(measureAnnualForecast.targetYear.eq(yearText))
+                .and(measureAnnualForecast.currencyCode.eq(currency.getCode()))
+                .and(measureAnnualForecast.measureStatusCode.notIn(SNAPSHOT_EXCLUDED_STATUS));
     }
 
     private BooleanExpression forecastEffectiveFilterPredicate(EffectiveFilter effectiveFilter) {

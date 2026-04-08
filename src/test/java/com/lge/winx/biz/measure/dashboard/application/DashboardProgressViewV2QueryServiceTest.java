@@ -59,15 +59,15 @@ class DashboardProgressViewV2QueryServiceTest {
     void getProgressView_whenPreviousMonthSnapshotMissing_usesPreviousMonthAsLiveMonth() {
         LocalDateTime now = LocalDateTime.of(2026, 4, 15, 10, 0);
         stubNoFilterBase(now.getYear());
-        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any()))
+        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of(
                         dimensionSnapshotRow("01", 101L, "Module A", "module", "KRW", "1"),
                         dimensionSnapshotRow("02", 101L, "Module A", "module", "KRW", "2")));
-        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any()))
+        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of(
                         levelSnapshotRow("01", MeasureLevelCode.IL1.getCode(), "KRW", "3"),
                         levelSnapshotRow("02", MeasureLevelCode.IL1.getCode(), "KRW", "4")));
-        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any()))
+        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of("01", "02"));
 
         try (MockedStatic<AppClock> appClock = mockClock(now)) {
@@ -109,15 +109,15 @@ class DashboardProgressViewV2QueryServiceTest {
     void getProgressView_whenPreviousMonthSnapshotExists_usesCurrentMonthAsLiveMonth() {
         LocalDateTime now = LocalDateTime.of(2026, 4, 15, 10, 0);
         stubNoFilterBase(now.getYear());
-        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any()))
+        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of(
                         dimensionSnapshotRow("02", 101L, "Module A", "module", "KRW", "2"),
                         dimensionSnapshotRow("03", 101L, "Module A", "module", "KRW", "3")));
-        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any()))
+        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of(
                         levelSnapshotRow("02", MeasureLevelCode.IL1.getCode(), "KRW", "4"),
                         levelSnapshotRow("03", MeasureLevelCode.IL1.getCode(), "KRW", "5")));
-        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any()))
+        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of("02", "03"));
 
         try (MockedStatic<AppClock> appClock = mockClock(now)) {
@@ -153,11 +153,11 @@ class DashboardProgressViewV2QueryServiceTest {
     void getProgressView_whenJanuaryAndNoSnapshot_usesJanuaryAsLiveMonth() {
         LocalDateTime now = LocalDateTime.of(2026, 1, 15, 10, 0);
         stubNoFilterBase(now.getYear());
-        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any()))
+        when(port.findDimensionSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of());
-        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any()))
+        when(port.findLevelSnapshotAnnualRows(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of());
-        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any()))
+        when(port.findSnapshotCaptureMonths(eq(10L), eq(now.getYear()), any(), eq(CurrencyCode.KRW)))
                 .thenReturn(List.of());
 
         try (MockedStatic<AppClock> appClock = mockClock(now)) {
