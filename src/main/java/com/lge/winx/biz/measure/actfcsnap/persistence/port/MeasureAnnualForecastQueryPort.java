@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.shared.persistence.port;
+package com.lge.winx.biz.measure.actfcsnap.persistence.port;
 
 public interface MeasureAnnualForecastQueryPort {
 

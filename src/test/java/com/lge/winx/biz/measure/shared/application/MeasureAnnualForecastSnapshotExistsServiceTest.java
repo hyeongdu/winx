@@ -5,8 +5,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastQueryPort;
-import java.util.List;
+import com.lge.winx.biz.measure.actfcsnap.application.MeasureAnnualForecastSnapshotExistsService;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastQueryPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

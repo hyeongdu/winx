@@ -10,9 +10,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow;
+import com.lge.winx.biz.measure.actfcsnap.application.MeasureAnnualForecastSnapshotSaveService;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastCommandPort;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.util.List;

@@ -4,7 +4,7 @@ import com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListRequest;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListResponse;
 import com.lge.winx.biz.archiving.application.port.ArchivingListUseCase;
-import com.lge.winx.biz.measure.shared.application.port.MeasureAnnualForecastSnapshotExistsUseCase;
+import com.lge.winx.biz.measure.actfcsnap.application.port.MeasureAnnualForecastSnapshotExistsUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;

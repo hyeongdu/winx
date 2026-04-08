@@ -48,6 +48,9 @@ public class MeasureAnnualForecast {
     @Column(name = "capture_forecast_month", length = 2, nullable = false)
     private String captureForecastMonth;
 
+    @Column(name = "measure_status_code", length = 50, nullable = false)
+    private String measureStatusCode;
+
     @Column(name = "measure_level_code", length = 10, nullable = false)
     private String measureLevelCode;
 

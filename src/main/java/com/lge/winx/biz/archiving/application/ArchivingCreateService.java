@@ -9,6 +9,7 @@ import com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse;
 import com.lge.winx.biz.archiving.api.dto.CreateArchivingRequest;
 import com.lge.winx.biz.archiving.application.port.ArchivingCreateUseCase;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.measure.actfcsnap.application.port.MeasureAnnualForecastSnapshotSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.repository.*;
 import com.lge.winx.common.enums.AttachmentTypeCode;
@@ -30,7 +31,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
     private final com.lge.winx.biz.archiving.persistence.repository.ArchivingRepository archivingRepository;
     private final com.lge.winx.biz.syslog.application.port.ArchivingSystemLogUseCase archivingSystemLogUseCase;
-    private final com.lge.winx.biz.measure.shared.application.port.MeasureAnnualForecastSnapshotSaveUseCase measureAnnualForecastSnapshotSaveUseCase;
+    private final MeasureAnnualForecastSnapshotSaveUseCase measureAnnualForecastSnapshotSaveUseCase;
     
     // Snapshot에 필요한 Repository들 주입
     private final NodeMeasureRepository nodeMeasureRepository;

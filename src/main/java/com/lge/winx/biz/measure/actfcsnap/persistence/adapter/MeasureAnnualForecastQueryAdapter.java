@@ -1,6 +1,6 @@
-package com.lge.winx.biz.measure.shared.persistence.adapter;
+package com.lge.winx.biz.measure.actfcsnap.persistence.adapter;
 
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastQueryPort;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureAnnualForecastRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
