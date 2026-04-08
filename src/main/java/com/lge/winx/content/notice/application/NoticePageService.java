@@ -1,11 +1,11 @@
 package com.lge.winx.content.notice.application;
 
-import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
@@ -44,15 +44,28 @@ public class NoticePageService implements NoticePageUseCase {
     private final RoleQueryPort roleQueryPort;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final UserQueryPort userQueryPort;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
-    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId, String lang) {
+    public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId, String lang, String keyword) {
         Pageable pageable = PageRequest.of(page, size, parseSort(sort));
-
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
-        Page<Notice> notices = noticeQueryPort.findAll(businessId, pageable);
+        Page<Notice> notices;
+        if (keyword != null && !keyword.isBlank()) {
+            List<Long> authorIds = userQueryPort.findIdsByNameContaining(keyword.trim());
+            List<String> regIds = authorIds.stream().map(String::valueOf).toList();
+
+            NoticeSearchCondition condition = NoticeSearchCondition.builder()
+                    .businessId(businessId)
+                    .keyword(keyword.trim())
+                    .regIds(regIds)
+                    .build();
+            notices = noticeQueryPort.findAll(condition, pageable);
+        } else {
+            notices = noticeQueryPort.findAll(businessId, pageable);
+        }
         return mapWithRoles(notices, lang);
     }
 
