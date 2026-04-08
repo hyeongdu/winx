@@ -127,8 +127,6 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                         return Map.of();
                 }
 
-                System.out.println(ids );
-                System.out.println( "TEST" + today );
                 List<MeasureSubmission> submissions = entityManager.createQuery(
                                 "select ms from MeasureSubmission ms " +
                                                 "where ms.nodeMeasureId in :ids and ms.year = :year and ms.month = :month",

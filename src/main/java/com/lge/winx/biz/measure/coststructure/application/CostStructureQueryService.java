@@ -12,6 +12,7 @@ import com.lge.winx.biz.measure.coststructure.application.helper.AccountInfoEnri
 import com.lge.winx.biz.measure.coststructure.application.helper.ExchangeRateMapHelper;
 import com.lge.winx.biz.measure.coststructure.domain.ExchangeRateByMonth;
 import com.lge.winx.biz.measure.coststructure.domain.MonthlyAmounts;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructureQuerydslRepository;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import java.math.BigDecimal;
@@ -74,9 +75,10 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
                 .map(data -> data.applyExchangeRate(exchangeRateMap))
                 .toList();
 
-        // 6. 데이터 분리: AC0051(Non-Operating) vs 나머지
+        // 6. 데이터 분리: Operating Income 제외 계정(AC0051 영업외이익, AC0052 기타KPIs) vs 나머지
         List<CostStructureMeasureData> regularData = convertedList.stream()
-                .filter(d -> !"AC0051".equals(d.getAccount2Code()))
+                .filter(d -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                        .contains(d.getAccount2Code()))
                 .toList();
         List<CostStructureMeasureData> ac0051Data = convertedList.stream()
                 .filter(d -> "AC0051".equals(d.getAccount2Code()))
