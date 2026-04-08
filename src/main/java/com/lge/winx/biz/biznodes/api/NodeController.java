@@ -85,7 +85,8 @@ public class NodeController {
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
             + "상위 노드(folder/module/workstream/project/initiative)는 사업부 기준 전체 노출됩니다. "
             + "하위 measure만 요청 연도(year)가 start_year~end_year 범위에 포함되는 항목으로 필터링되어 노출됩니다. "
-            + "정렬은 이름(name) 기준이며, 모듈의 is_tmp=TRUE는 동일 레벨에서 하단 배치됩니다.")
+            + "정렬은 이름(name) 기준이며, 모듈의 is_tmp=TRUE는 동일 레벨에서 하단 배치됩니다. "
+            + "business(root) 노드의 measureCount는 is_tmp=TRUE 모듈 하위 measure 개수를 제외한 값입니다.")
     @GetMapping("/tree")
     public BaseResDto<NodeTreeResponse> getNodeTree(
             @Parameter(description = "사업 ID", example = "1") @RequestParam Long businessId,

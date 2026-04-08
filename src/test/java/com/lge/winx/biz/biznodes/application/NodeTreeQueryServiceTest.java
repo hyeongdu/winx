@@ -289,6 +289,47 @@ class NodeTreeQueryServiceTest {
     }
 
     @Test
+    @DisplayName("business(root)의 measureCount에서 is_tmp 모듈 서브트리 measure는 제외한다")
+    void getTree_business_measureCountExcludesTmpModuleSubtrees() {
+        NodeBusiness biz = business(BUSINESS_ID, "BIZ");
+        NodeModule normalModule = module(20L, "Normal", BUSINESS_ID, null);
+        NodeModule tmpModule = withId(NodeModule.createTemp("Tmp", BUSINESS_ID, REG_ID, NOW), 21L);
+        NodeWorkstream wsNormal = workstream(30L, "WS N", BUSINESS_ID, 20L);
+        NodeWorkstream wsTmp = workstream(31L, "WS T", BUSINESS_ID, 21L);
+        NodeInitiative initNormal = initiative(50L, "Init N", BUSINESS_ID, 30L, null);
+        NodeInitiative initTmp = initiative(51L, "Init T", BUSINESS_ID, 31L, null);
+        NodeMeasure mNormal = measure(60L, "M1", BUSINESS_ID, 50L, "IL1", "M-0001");
+        NodeMeasure mTmp1 = measure(61L, "M2", BUSINESS_ID, 51L, "IL1", "M-0002");
+        NodeMeasure mTmp2 = measure(62L, "M3", BUSINESS_ID, 51L, "IL2", "M-0003");
+
+        given(nodeTreeQueryPort.findBusinessById(BUSINESS_ID)).willReturn(Optional.of(biz));
+        given(nodeTreeQueryPort.findFoldersByBusinessId(BUSINESS_ID)).willReturn(List.of());
+        given(nodeTreeQueryPort.findModulesByBusinessId(BUSINESS_ID))
+                .willReturn(List.of(normalModule, tmpModule));
+        given(nodeTreeQueryPort.findWorkstreamsByModuleIds(List.of(20L, 21L)))
+                .willReturn(List.of(wsNormal, wsTmp));
+        given(nodeTreeQueryPort.findProjectsByWorkstreamIds(List.of(30L, 31L))).willReturn(List.of());
+        given(nodeTreeQueryPort.findInitiativesByBusinessId(BUSINESS_ID))
+                .willReturn(List.of(initNormal, initTmp));
+        given(nodeTreeQueryPort.findMeasuresByBusinessIdAndYear(BUSINESS_ID, YEAR))
+                .willReturn(List.of(mNormal, mTmp1, mTmp2));
+
+        NodeTreeResponse result = nodeTreeQueryService.getTree(BUSINESS_ID, YEAR);
+
+        assertThat(result.getRoot().getMeasureCount()).isEqualTo(1);
+        assertThat(result.getRoot().getChildren().stream()
+                .filter(n -> "Tmp".equals(n.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getMeasureCount()).isEqualTo(2);
+        assertThat(result.getRoot().getChildren().stream()
+                .filter(n -> "Normal".equals(n.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getMeasureCount()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("measure가 없는 initiative의 measureCount는 0이다")
     void getTree_initiativeWithNoMeasures_hasMeasureCountZero() {
         NodeBusiness biz = business(BUSINESS_ID, "BIZ");

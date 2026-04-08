@@ -171,6 +171,7 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
         }
 
         populateMeasureCount(root);
+        subtractTmpModuleSubtreeMeasureCountsFromRoot(root, modules, moduleNodeById);
 
         NodeTreeResponse dto = new NodeTreeResponse();
         dto.setRoot(root);
@@ -190,6 +191,24 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                 .sum();
         node.setMeasureCount(measureCount);
         return measureCount;
+    }
+
+    private void subtractTmpModuleSubtreeMeasureCountsFromRoot(
+            NodeTreeNodeDto root,
+            List<NodeModule> modules,
+            Map<Long, NodeTreeNodeDto> moduleNodeById) {
+        int tmpSubtreeMeasures = modules.stream()
+                .filter(m -> Boolean.TRUE.equals(m.getIsTmp()))
+                .mapToInt(m -> {
+                    NodeTreeNodeDto moduleNode = moduleNodeById.get(m.getId());
+                    if (moduleNode == null || moduleNode.getMeasureCount() == null) {
+                        return 0;
+                    }
+                    return moduleNode.getMeasureCount();
+                })
+                .sum();
+        int rootCount = root.getMeasureCount() == null ? 0 : root.getMeasureCount();
+        root.setMeasureCount(Math.max(0, rootCount - tmpSubtreeMeasures));
     }
 
     private Integer resolveMeasureLevel(String measureLevelCode) {
