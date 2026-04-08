@@ -30,6 +30,9 @@ public class FreezingOverallHistoryRes {
     @Schema(description = "변경자 (수정자 또는 등록자)")
     private String updaterName;
 
+    @Schema(description = "변경자 직급")
+    private String updaterPosition;
+
     @Schema(description = "수정 버튼 활성화 여부")
     private Boolean canEdit;
 

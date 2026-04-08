@@ -26,4 +26,7 @@ public class DeadlineSettingHistoryRes {
 
     @Schema(description = "등록자명")
     private String registererName;
+
+    @Schema(description = "등록자 직급")
+    private String registererPosition;
 }

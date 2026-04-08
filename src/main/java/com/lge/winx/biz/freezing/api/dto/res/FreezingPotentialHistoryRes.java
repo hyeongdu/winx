@@ -23,4 +23,7 @@ public class FreezingPotentialHistoryRes {
 
     @Schema(description = "등록자")
     private String registererName;
+
+    @Schema(description = "등록자 직급")
+    private String registererPosition;
 }

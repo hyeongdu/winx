@@ -1,5 +1,6 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.freezing.api.dto.res.FreezingPotentialHistoryRes;
 import com.lge.winx.biz.freezing.application.port.FreezingPotentialCurrentQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.FreezingPotential;
@@ -25,7 +26,8 @@ public class FreezingPotentialCurrentQueryService implements FreezingPotentialCu
             return null;
         }
         FreezingPotential entity = activeSettings.get(0);
-        Map<Long, String> registererNameByUserId = freezingPotentialDtoMapper.loadRegistererNameMap(List.of(entity));
-        return freezingPotentialDtoMapper.toHistoryRes(entity, registererNameByUserId);
+        Map<Long, User> userByUserId = freezingPotentialDtoMapper.loadRegistererUserMap(List.of(entity));
+        Map<String, String> positionNameByCode = freezingPotentialDtoMapper.loadPositionNameMap();
+        return freezingPotentialDtoMapper.toHistoryRes(entity, userByUserId, positionNameByCode);
     }
 }

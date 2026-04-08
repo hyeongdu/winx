@@ -13,11 +13,20 @@ public interface ArchivingRepository extends JpaRepository<Archiving, Long> {
     List<Archiving> findAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonth(
             Long nodeBusinessId, String captureForecastYear, String captureForecastMonth);
 
-    @Query("SELECT a FROM Archiving a " +
-           "WHERE a.nodeBusinessId = :nodeBusinessId " +
-           "AND (:keyword IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
-           "AND (:creator IS NULL OR LOWER(a.regId) LIKE LOWER(CONCAT('%', :creator, '%'))) " +
-           "ORDER BY a.regDtm DESC")
+    @Query(value =
+            "SELECT a.* FROM archiving a " +
+            "LEFT JOIN system_user u ON CAST(a.reg_id AS SIGNED) = u.id " +
+            "WHERE a.node_business_id = :nodeBusinessId " +
+            "AND (:keyword IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+            "AND (:creator IS NULL OR LOWER(u.name) LIKE LOWER(CONCAT('%', :creator, '%'))) " +
+            "ORDER BY a.reg_dtm DESC",
+            countQuery =
+            "SELECT COUNT(*) FROM archiving a " +
+            "LEFT JOIN system_user u ON CAST(a.reg_id AS SIGNED) = u.id " +
+            "WHERE a.node_business_id = :nodeBusinessId " +
+            "AND (:keyword IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+            "AND (:creator IS NULL OR LOWER(u.name) LIKE LOWER(CONCAT('%', :creator, '%')))",
+            nativeQuery = true)
     Page<Archiving> findByFilters(
             @Param("nodeBusinessId") Long nodeBusinessId,
             @Param("keyword") String keyword,

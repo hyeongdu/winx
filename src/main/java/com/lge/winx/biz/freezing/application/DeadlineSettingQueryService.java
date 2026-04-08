@@ -1,10 +1,12 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.freezing.api.dto.res.DeadlineSettingHistoryRes;
 import com.lge.winx.biz.freezing.application.port.DeadlineSettingQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting.SettingType;
 import com.lge.winx.biz.freezing.persistence.repository.DeadlineSettingRepository;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.shared.paging.PageInfo;
 import com.lge.winx.shared.paging.PageRes;
 import java.time.format.DateTimeFormatter;
@@ -25,6 +27,7 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
 
     private final DeadlineSettingRepository deadlineSettingRepository;
     private final UserNameByNumericIdMapLoader userNameByNumericIdMapLoader;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
     @Transactional(readOnly = true)
@@ -32,9 +35,10 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
         Page<DeadlineSetting> pageEntity = deadlineSettingRepository.findAllHistory(pageable, nodeBusinessId);
 
         List<DeadlineSetting> content = pageEntity.getContent();
-        Map<Long, String> registererNameByUserId = userNameByNumericIdMapLoader.loadMap(collectRegIds(content));
+        Map<Long, User> userByUserId = userNameByNumericIdMapLoader.loadUserMap(collectRegIds(content));
+        Map<String, String> positionNameByCode = loadPositionNameMap();
         List<DeadlineSettingHistoryRes> dtoList = content.stream()
-                .map(e -> convertToResDto(e, registererNameByUserId))
+                .map(e -> convertToResDto(e, userByUserId, positionNameByCode))
                 .collect(Collectors.toList());
 
         PageInfo pageInfo = PageInfo.builder()
@@ -47,6 +51,19 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
         return new PageRes<>(dtoList, pageInfo);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public DeadlineSettingHistoryRes getCurrent(Long nodeBusinessId) {
+        List<DeadlineSetting> activeSettings = deadlineSettingRepository.findByIsActiveTrue(nodeBusinessId);
+        if (activeSettings.isEmpty()) {
+            return null;
+        }
+        DeadlineSetting entity = activeSettings.get(0);
+        Map<Long, User> userByUserId = userNameByNumericIdMapLoader.loadUserMap(collectRegIds(List.of(entity)));
+        Map<String, String> positionNameByCode = loadPositionNameMap();
+        return convertToResDto(entity, userByUserId, positionNameByCode);
+    }
+
     private static Set<String> collectRegIds(List<DeadlineSetting> entities) {
         Set<String> raw = new HashSet<>();
         for (DeadlineSetting entity : entities) {
@@ -57,14 +74,24 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
         return raw;
     }
 
+    private Map<String, String> loadPositionNameMap() {
+        return comCodeQueryUseCase.getPositions("en").stream()
+                .collect(Collectors.toMap(
+                        com.lge.winx.common.api.dto.ComCodeResponse::getCode,
+                        com.lge.winx.common.api.dto.ComCodeResponse::getName,
+                        (a, b) -> a));
+    }
+
     private static DeadlineSettingHistoryRes convertToResDto(
-            DeadlineSetting entity, Map<Long, String> registererNameByUserId) {
-        String registererName = UserNameByNumericIdMapLoader.tryParseUserId(entity.getRegId())
-                .map(id -> {
-                    String n = registererNameByUserId.get(id);
-                    return (n == null || n.isBlank()) ? "알수없음" : n;
-                })
-                .orElse("알수없음");
+            DeadlineSetting entity, Map<Long, User> userByUserId, Map<String, String> positionNameByCode) {
+        User user = UserNameByNumericIdMapLoader.tryParseUserId(entity.getRegId())
+                .map(userByUserId::get)
+                .orElse(null);
+        String registererName = (user != null && user.getName() != null && !user.getName().isBlank())
+                ? user.getName() : "알수없음";
+        String registererPosition = user != null
+                ? positionNameByCode.getOrDefault(user.getPositionCode(), user.getPositionCode())
+                : null;
 
         String statusDisplay = Boolean.TRUE.equals(entity.getIsActive()) ? "활성" : "종료";
         String deadlineDisplay = "";
@@ -88,19 +115,7 @@ public class DeadlineSettingQueryService implements DeadlineSettingQueryUseCase 
                 .status(statusDisplay)
                 .registeredDate(entity.getRegDtm())
                 .registererName(registererName)
+                .registererPosition(registererPosition)
                 .build();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public DeadlineSettingHistoryRes getCurrent(Long nodeBusinessId) {
-        List<DeadlineSetting> activeSettings = deadlineSettingRepository.findByIsActiveTrue(nodeBusinessId);
-        if (activeSettings.isEmpty()) {
-            return null;
-        }
-        DeadlineSetting entity = activeSettings.get(0);
-        Map<Long, String> registererNameByUserId =
-                userNameByNumericIdMapLoader.loadMap(collectRegIds(List.of(entity)));
-        return convertToResDto(entity, registererNameByUserId);
     }
 }

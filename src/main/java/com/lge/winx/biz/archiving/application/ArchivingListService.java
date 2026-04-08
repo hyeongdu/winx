@@ -1,11 +1,13 @@
 package com.lge.winx.biz.archiving.application;
 
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListRequest;
 import com.lge.winx.biz.archiving.api.dto.ArchivingListResponse;
 import com.lge.winx.biz.archiving.application.port.ArchivingListUseCase;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.archiving.persistence.entity.Archiving;
+import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import java.util.Collections;
 import java.util.List;
@@ -17,9 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Archive 조회 서비스 서비스 구현체.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,6 +29,7 @@ public class ArchivingListService implements ArchivingListUseCase {
     private final AttachmentQueryUseCase attachmentQueryUseCase;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final ComCodeQueryUseCase comCodeQueryUseCase;
 
     @Override
     public org.springframework.data.domain.Page<ArchivingListResponse> getArchivingList(ArchivingListRequest request) {
@@ -40,56 +40,72 @@ public class ArchivingListService implements ArchivingListUseCase {
         int size = request.getSize() != null ? request.getSize() : 10;
         org.springframework.data.domain.PageRequest pageRequest = org.springframework.data.domain.PageRequest.of(page, size);
 
-        org.springframework.data.domain.Page<com.lge.winx.biz.archiving.persistence.entity.Archiving> archivingPage =
+        org.springframework.data.domain.Page<Archiving> archivingPage =
                 archivingQueryPort.findArchivingList(request.getNodeBusinessId(), request.getKeyword(), request.getCreator(), pageRequest);
 
-        Map<String, String> regNameByRegId = resolveRegNames(archivingPage.getContent());
+        Map<String, User> regUserByRegId = resolveRegUsers(archivingPage.getContent());
+        Map<String, String> positionNameByCode = resolvePositionNames();
 
-        return archivingPage.map(entity -> new ArchivingListResponse(
-                entity.getId(),
-                entity.getName(),
-                entity.getRegDtm(),
-                regNameByRegId.getOrDefault(entity.getRegId(), entity.getRegId()),
-                entity.getCaptureForecastYear(),
-                entity.getCaptureForecastMonth(),
-                entity.getIsCaptured()
-        ));
+        return archivingPage.map(entity -> {
+            User user = regUserByRegId.get(entity.getRegId());
+            String createdBy = user != null && user.getName() != null && !user.getName().isBlank()
+                    ? user.getName() : entity.getRegId();
+            String creatorPosition = user != null
+                    ? positionNameByCode.getOrDefault(user.getPositionCode(), user.getPositionCode())
+                    : null;
+            ArchivingListResponse response = new ArchivingListResponse(
+                    entity.getId(),
+                    entity.getName(),
+                    entity.getRegDtm(),
+                    createdBy,
+                    entity.getCaptureForecastYear(),
+                    entity.getCaptureForecastMonth(),
+                    entity.getIsCaptured());
+            response.setCreatorPosition(creatorPosition);
+            return response;
+        });
     }
 
     @Override
     public ArchivingListResponse getArchivingDetail(Long archivingId) {
         log.debug("Archive 상세 조회 요청 - archivingId: {}", archivingId);
 
-        com.lge.winx.biz.archiving.persistence.entity.Archiving entity = archivingQueryPort.findById(archivingId);
+        Archiving entity = archivingQueryPort.findById(archivingId);
         if (entity == null) {
             throw new RuntimeException("해당 아카이브 정보를 찾을 수 없습니다. ID: " + archivingId);
         }
 
-        String regName = resolveRegName(entity.getRegId());
-        return new ArchivingListResponse(
+        Map<String, String> positionNameByCode = resolvePositionNames();
+        User user = resolveRegUser(entity.getRegId());
+        String regName = user != null && user.getName() != null && !user.getName().isBlank()
+                ? user.getName() : entity.getRegId();
+        String creatorPosition = user != null
+                ? positionNameByCode.getOrDefault(user.getPositionCode(), user.getPositionCode())
+                : null;
+        ArchivingListResponse response = new ArchivingListResponse(
                 entity.getId(),
                 entity.getName(),
                 entity.getRegDtm(),
                 regName,
                 entity.getCaptureForecastYear(),
                 entity.getCaptureForecastMonth(),
-                entity.getIsCaptured()
-        );
+                entity.getIsCaptured());
+        response.setCreatorPosition(creatorPosition);
+        return response;
     }
 
     @Override
     public com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse getArchivingExcelData(Long archivingId) {
         log.debug("Archive 엑셀 데이터 조회 요청 - archivingId: {}", archivingId);
 
-        com.lge.winx.biz.archiving.persistence.entity.Archiving entity = archivingQueryPort.findById(archivingId);
+        Archiving entity = archivingQueryPort.findById(archivingId);
         if (entity == null) {
             throw new RuntimeException("해당 아카이브 정보를 찾을 수 없습니다. ID: " + archivingId);
         }
 
         try {
-            // 첨부파일 시스템에서 JSON 바이트 로드
             byte[] snapshotBytes = attachmentQueryUseCase.loadActiveBytes(AttachmentTypeCode.ARCHIVING.getCode(), archivingId);
-            
+
             if (snapshotBytes == null || snapshotBytes.length == 0) {
                 log.warn("Archive 데이터가 비어있습니다. ID: {}", archivingId);
                 return new com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse();
@@ -105,7 +121,7 @@ public class ArchivingListService implements ArchivingListUseCase {
         }
     }
 
-    private Map<String, String> resolveRegNames(List<Archiving> entities) {
+    private Map<String, User> resolveRegUsers(List<Archiving> entities) {
         List<Long> userIds = entities.stream()
                 .map(Archiving::getRegId)
                 .filter(Objects::nonNull)
@@ -122,22 +138,23 @@ public class ArchivingListService implements ArchivingListUseCase {
         }
 
         return userExistenceUseCase.findAllById(userIds).stream()
-                .collect(Collectors.toMap(
-                        user -> String.valueOf(user.getId()),
-                        user -> user.getName() != null && !user.getName().isBlank()
-                                ? user.getName() : String.valueOf(user.getId())));
+                .collect(Collectors.toMap(user -> String.valueOf(user.getId()), user -> user));
     }
 
-    private String resolveRegName(String regId) {
+    private User resolveRegUser(String regId) {
         if (regId == null) return null;
         try {
-            Long userId = Long.parseLong(regId);
-            return userExistenceUseCase.findById(userId)
-                    .map(user -> user.getName() != null && !user.getName().isBlank()
-                            ? user.getName() : regId)
-                    .orElse(regId);
+            return userExistenceUseCase.findById(Long.parseLong(regId)).orElse(null);
         } catch (NumberFormatException e) {
-            return regId;
+            return null;
         }
+    }
+
+    private Map<String, String> resolvePositionNames() {
+        return comCodeQueryUseCase.getPositions("en").stream()
+                .collect(Collectors.toMap(
+                        com.lge.winx.common.api.dto.ComCodeResponse::getCode,
+                        com.lge.winx.common.api.dto.ComCodeResponse::getName,
+                        (a, b) -> a));
     }
 }

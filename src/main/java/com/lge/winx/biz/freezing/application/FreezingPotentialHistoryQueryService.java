@@ -1,5 +1,6 @@
 package com.lge.winx.biz.freezing.application;
 
+import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.freezing.api.dto.res.FreezingPotentialHistoryRes;
 import com.lge.winx.biz.freezing.application.port.FreezingPotentialHistoryQueryUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.FreezingPotential;
@@ -28,9 +29,10 @@ public class FreezingPotentialHistoryQueryService implements FreezingPotentialHi
         Page<FreezingPotential> pageEntity = freezingPotentialRepository.findAllHistory(pageable, nodeBusinessId);
 
         List<FreezingPotential> content = pageEntity.getContent();
-        Map<Long, String> registererNameByUserId = freezingPotentialDtoMapper.loadRegistererNameMap(content);
+        Map<Long, User> userByUserId = freezingPotentialDtoMapper.loadRegistererUserMap(content);
+        Map<String, String> positionNameByCode = freezingPotentialDtoMapper.loadPositionNameMap();
         List<FreezingPotentialHistoryRes> dtoList = content.stream()
-                .map(e -> freezingPotentialDtoMapper.toHistoryRes(e, registererNameByUserId))
+                .map(e -> freezingPotentialDtoMapper.toHistoryRes(e, userByUserId, positionNameByCode))
                 .collect(Collectors.toList());
 
         PageInfo pageInfo = PageInfo.builder()

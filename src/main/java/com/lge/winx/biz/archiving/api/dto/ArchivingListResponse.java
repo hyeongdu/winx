@@ -36,6 +36,9 @@ public class ArchivingListResponse {
     @Schema(description = "캡처 여부", example = "true")
     private Boolean isCaptured;
 
+    @Schema(description = "생성자 직급", example = "Senior Manager")
+    private String creatorPosition;
+
     public ArchivingListResponse(Long id, String archiveName, LocalDateTime createdAt, String createdBy) {
         this.id = id;
         this.archiveName = archiveName;
