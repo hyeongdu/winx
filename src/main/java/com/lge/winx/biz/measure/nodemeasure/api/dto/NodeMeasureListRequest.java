@@ -48,15 +48,12 @@ public class NodeMeasureListRequest {
     @Schema(description = "Owner ID", example = "10001")
     private Long ownerId;
 
-    @Schema(description = "Department Code", example = "D001")
-    private String departmentCode;
-
     @Schema(description = "조회 연도", example = "2025")
     private Integer year;
 
     @Schema(description = "Measure 상태 코드 (00: Started, 01: Completed, 02: Dropped, 04: Not Started)", example = "00")
     private String status;
 
-    @Schema(description = "검색어 (MeasureID, MeasureName 또는 Owner 이름에 포함된 경우)", example = "WINX")
+    @Schema(description = "검색어 (MeasureID, MeasureName, Owner 이름 또는 Department 이름에 포함된 경우)", example = "WINX")
     private String keyword;
 }
