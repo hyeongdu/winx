@@ -47,8 +47,6 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
 
-        String excludedCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
-
         List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(id);
         List<Long> allPotentialIds = potentials.stream().map(MeasurePotential::getId).toList();
         List<MeasurePotentialDetail> potentialDetails = allPotentialIds.isEmpty()
@@ -57,7 +55,8 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
         List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(id);
         List<Long> planIds = plans.stream()
-                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
+                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                        .contains(p.getMeasureAccountCode()))
                 .map(MeasurePotentialPlan::getId)
                 .toList();
         List<MeasurePotentialPlanDetail> planDetails = planIds.isEmpty()
@@ -74,7 +73,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
                 .map(ApprovalHistoryDto::from)
                 .toList());
         response.setCurrency(nodeMeasure.getCurrencyCode());
-        OperationIncomeResult result = calculateOperationIncomeAndGap(potentials, potentialDetails, excludedCode, planDetails);
+        OperationIncomeResult result = calculateOperationIncomeAndGap(potentials, potentialDetails, planDetails);
         response.setOperationIncome(result.operationIncome());
         response.setGap(result.gap());
         return response;
@@ -127,9 +126,10 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
     private OperationIncomeResult calculateOperationIncomeAndGap(
             List<MeasurePotential> potentials, List<MeasurePotentialDetail> allPotentialDetails,
-            String excludedCode, List<MeasurePotentialPlanDetail> planDetails) {
+            List<MeasurePotentialPlanDetail> planDetails) {
         Set<Long> includedPotentialIds = potentials.stream()
-                .filter(p -> !excludedCode.equals(p.getMeasureAccountCode()))
+                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                        .contains(p.getMeasureAccountCode()))
                 .map(MeasurePotential::getId)
                 .collect(Collectors.toSet());
         List<MeasurePotentialDetail> filteredPotentialDetails = allPotentialDetails.stream()
