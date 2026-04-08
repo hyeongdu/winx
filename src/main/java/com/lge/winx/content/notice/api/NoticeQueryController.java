@@ -33,9 +33,10 @@ public class NoticeQueryController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "regDtm,desc") String sort,
             @Parameter(description = "사업 ID", required = true) @RequestParam("businessId") Long businessId,
-            @RequestParam(defaultValue = "ko") String lang) {
+            @RequestParam(defaultValue = "ko") String lang,
+            @Parameter(description = "검색어 (제목, 내용, 작성자)") @RequestParam(required = false) String keyword) {
 
-        return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort, businessId, lang));
+        return BaseResDto.success(noticePageUseCase.getNoticesLegacy(page, size, sort, businessId, lang, keyword));
     }
 
     @GetMapping("/{noticeId}")

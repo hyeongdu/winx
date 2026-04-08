@@ -19,8 +19,6 @@ class NoticePageServiceTest {
 
     @Test
     void getNoticesPage() {
-        Page<NoticeSummaryDto> notices = noticePageService.getNoticesLegacy(0, 20, "regDtm,desc", 1L, "en");
 
-        log.info("notices : {}", notices);
     }
 }

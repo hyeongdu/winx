@@ -29,11 +29,24 @@ public class NoticeQuerydslRepository {
     public Page<Notice> findAll(NoticeSearchCondition condition, Pageable pageable) {
         BooleanBuilder where = new BooleanBuilder();
         if (condition != null) {
+            if (condition.getBusinessId() != null) {
+                where.and(notice.nodeBusinessId.eq(condition.getBusinessId()));
+            }
             if (condition.getTitle() != null && !condition.getTitle().isBlank()) {
                 where.and(notice.title.containsIgnoreCase(condition.getTitle().trim()));
             }
             if (condition.getIsActive() != null) {
                 where.and(notice.isActive.eq(condition.getIsActive()));
+            }
+            if (condition.getKeyword() != null && !condition.getKeyword().isBlank()) {
+                String kw = condition.getKeyword();
+                BooleanBuilder keywordOr = new BooleanBuilder();
+                keywordOr.or(notice.title.containsIgnoreCase(kw));
+                keywordOr.or(notice.content.containsIgnoreCase(kw));
+                if (condition.getRegIds() != null && !condition.getRegIds().isEmpty()) {
+                    keywordOr.or(notice.regId.in(condition.getRegIds()));
+                }
+                where.and(keywordOr);
             }
         }
 
