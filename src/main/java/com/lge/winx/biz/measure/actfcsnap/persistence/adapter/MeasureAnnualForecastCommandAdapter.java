@@ -1,7 +1,7 @@
-package com.lge.winx.biz.measure.shared.persistence.adapter;
+package com.lge.winx.biz.measure.actfcsnap.persistence.adapter;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureAnnualForecast;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastCommandPort;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureAnnualForecastRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

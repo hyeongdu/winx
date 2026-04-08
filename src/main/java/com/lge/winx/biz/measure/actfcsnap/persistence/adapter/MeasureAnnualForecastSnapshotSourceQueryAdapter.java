@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.shared.persistence.adapter;
+package com.lge.winx.biz.measure.actfcsnap.persistence.adapter;
 
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeInitiative.nodeInitiative;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeModule.nodeModule;
@@ -8,7 +8,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetail.measurePotentialDetail;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
+import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.dsl.BooleanExpression;

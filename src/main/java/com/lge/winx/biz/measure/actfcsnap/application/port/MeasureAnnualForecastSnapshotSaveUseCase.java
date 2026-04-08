@@ -1,4 +1,4 @@
-package com.lge.winx.biz.measure.shared.application.port;
+package com.lge.winx.biz.measure.actfcsnap.application.port;
 
 public interface MeasureAnnualForecastSnapshotSaveUseCase {
 
