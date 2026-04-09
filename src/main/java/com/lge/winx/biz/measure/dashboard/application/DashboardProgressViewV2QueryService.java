@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -93,8 +94,19 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> dimSnapshotRows =
                 port.findDimensionSnapshotAnnualRows(
                         businessId, resolvedYear, effectiveFilter, dimension, requestedCurrency);
-        log.debug("[DashboardProgressViewV2] Dimension data sizes: agg={}, monthly={}, snapshot={}",
-                dimAggRows.size(), dimMonthlyRows.size(), dimSnapshotRows.size());
+        log.debug(
+                "[DashboardProgressViewV2] Dimension data: items={}, liveDimensions={}, liveCurrencies={}",
+                dimAggRows.size(),
+                dimMonthlyRows.stream()
+                        .map(DashboardProgressViewV2QueryPort.DimensionMonthlyRow::getId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .count(),
+                dimMonthlyRows.stream()
+                        .map(DashboardProgressViewV2QueryPort.DimensionMonthlyRow::getCurrencyCode)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .count());
 
         // level 집계 (항상 동일)
         // level(IL1~IL4) 기준도 동일하게 현행화 potential 원천 데이터와 snapshot annual forecast 데이터를 각각 조회한다.
@@ -112,6 +124,10 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
                 parseSnapshotMonths(
                         port.findSnapshotCaptureMonths(
                                 businessId, resolvedYear, effectiveFilter, requestedCurrency));
+        // live month 규칙:
+        // - 이전달 snapshot 이 있으면 현재달을 live 로 사용
+        // - 이전달 snapshot 이 없으면 이전달을 live 로 사용
+        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
         log.debug("[DashboardProgressViewV2] Snapshot months found: {}", snapshotMonths);
 
         // 응답 조립
@@ -130,9 +146,9 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
                 levelAggRows, levelMonthlyConverted,
                 filteredTotalCount, filteredTotalPotential));
         response.setStackedMonthlyByDimension(buildStackedByDimension(
-                dimAggRows, dimSnapshotRows, dimLiveAnnualTotals, snapshotMonths, currentMonth));
+                dimAggRows, dimSnapshotRows, dimLiveAnnualTotals, snapshotMonths, currentMonth, liveMonth));
         response.setStackedMonthlyByLevel(buildStackedByLevel(
-                levelSnapshotRows, levelLiveAnnualTotals, snapshotMonths, currentMonth));
+                levelSnapshotRows, levelLiveAnnualTotals, snapshotMonths, currentMonth, liveMonth));
 
         log.info("===> [DashboardProgressViewV2] done. businessId={}, dimension={}, filteredCount={}",
                 businessId, dimension, filteredTotalCount);
@@ -263,16 +279,13 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             List<DashboardProgressViewV2QueryPort.DimensionSnapshotRow> snapshotRows,
             Map<Long, BigDecimal> liveAnnualTotals,
             Set<Integer> snapshotMonths,
-            int currentMonth) {
+            int currentMonth,
+            int liveMonth) {
 
         ProgressViewV2Response.StackedMonthlyByDimension result = new ProgressViewV2Response.StackedMonthlyByDimension();
         result.setMonths(MONTHS_1_TO_12);
         result.setCurrentMonth(currentMonth);
 
-        // live month 규칙:
-        // - 이전달 snapshot 이 있으면 현재달을 live 로 사용
-        // - 이전달 snapshot 이 없으면 이전달을 live 로 사용
-        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
         // snapshot row 들을 capture month -> dimension id -> annual total 구조로 재집계한다.
         Map<Integer, Map<Long, BigDecimal>> snapshotTotalsByMonth = aggregateDimensionSnapshotAnnualTotals(snapshotRows);
         Map<Long, ProgressViewV2Response.DimensionSeries> seriesById = new LinkedHashMap<>();
@@ -323,14 +336,13 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             List<DashboardProgressViewV2QueryPort.LevelSnapshotRow> snapshotRows,
             Map<String, BigDecimal> liveAnnualTotals,
             Set<Integer> snapshotMonths,
-            int currentMonth) {
+            int currentMonth,
+            int liveMonth) {
 
         ProgressViewV2Response.StackedMonthlyByLevel result = new ProgressViewV2Response.StackedMonthlyByLevel();
         result.setMonths(MONTHS_1_TO_12);
         result.setCurrentMonth(currentMonth);
 
-        // level stacked 도 dimension stacked 와 동일한 월 선택 규칙을 사용한다.
-        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonths);
         Map<Integer, Map<String, BigDecimal>> snapshotTotalsByMonth = aggregateLevelSnapshotAnnualTotals(snapshotRows);
 
         List<ProgressViewV2Response.LevelSeries> series = new ArrayList<>();

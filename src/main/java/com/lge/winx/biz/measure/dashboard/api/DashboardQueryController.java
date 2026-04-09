@@ -136,7 +136,17 @@ public class DashboardQueryController {
 
 
     @GetMapping("/progress-view")
-    @Operation(summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)")
+    @Operation(
+            summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)",
+            description = "Progress View V2의 totals, donut, stacked 데이터를 조회합니다. "
+                    + "year는 현재 연도(Asia/Seoul)만 지원하며, 미입력 시 서버 현재 연도를 사용합니다. "
+                    + "필터를 선택하지 않으면 module 기준, module 선택 시 workstream 기준, workstream 선택 시 project/직속 initiative 기준, project 선택 시 initiative 기준, initiative 선택 시 measure 기준으로 dimension이 동적으로 전환됩니다. "
+                    + "totals와 donut은 현행화 live 데이터(measure_potential / measure_potential_detail)를 기준으로 집계하며, 요청 통화 기준으로 월별 환율을 적용해 합산합니다. "
+                    + "live 데이터(totals, donut, live annual total)의 집계 대상 measure는 business 하위에서 is_active=true, initiative.is_tmp=false, status(Drop/Ready 제외), startYear~endYear에 현재 연도가 포함되는 measure입니다. "
+                    + "stacked는 월별 potential 금액이 아니라 각 월 시점의 annual total을 내려주며, snapshot이 있는 월은 measure_annual_forecast의 캡처 데이터를 사용하고, snapshot이 없는 월은 정책상 선택된 live month 1개만 현행화 데이터로 채우고 나머지 월은 0으로 반환합니다. "
+                    + "snapshot 조회 시에는 measure_annual_forecast에 캡처된 당시의 node 경로(node_business/module/workstream/project/initiative/measure), measure_status_code, measure_level_code를 기준으로 필터링합니다. "
+                    + "status는 캡처 당시 기준으로 Drop/Ready를 제외하고, level stacked의 snapshot 데이터는 measure_level_code가 IL2 이상인 데이터만 조회합니다. "
+                    + "또한 snapshot은 요청 통화(currency_code)와 일치하는 데이터만 조회하며, measure_annual_forecast에 저장된 금액을 그대로 사용하므로 추가 환율 계산은 하지 않습니다.")
     public ProgressViewV2Response getProgressViewV2(
             @Parameter(description = "사업 ID", example = "1")
             @NotNull @RequestParam Long businessId,
