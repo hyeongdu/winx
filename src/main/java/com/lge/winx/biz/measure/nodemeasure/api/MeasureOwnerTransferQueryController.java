@@ -35,7 +35,7 @@ public class MeasureOwnerTransferQueryController {
         return BaseResDto.success(measureOwnerTransferListUseCase.getList(request));
     }
 
-    @Operation(summary = "이관 신청 요청 중 목록 조회", description = "nodeBusinessId 필수. PMO/ADMIN은 해당 사업 전체, 그 외는 본인(measureOwner) Measure만")
+    @Operation(summary = "이관 신청 요청 중 목록 조회", description = "nodeBusinessId 필수. PMO/ADMIN은 해당 사업 전체, 그 외는 본인(measureOwner) Measure만. 항목에 measure_approval.id(approvalId) 포함")
     @GetMapping("/request")
     public BaseResDto<List<MeasureOwnerTransferRequestItemResponse>> getRequestList(
             @ParameterObject @Valid MeasureOwnerTransferRequestListRequest request) {

@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.approval.persistence.repository;
 
+import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -45,10 +46,12 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
     }
 
     @Override
-    public List<Object[]> findRequestOwnerTransfer(Long businessId, Long measureOwnerId) {
+    public List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId) {
         StringBuilder jpql = new StringBuilder(
-                "select m.id, m.trackingId, m.name, m.measureOwnerId, a.requestDate, " +
-                        "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id) " +
+                "select new com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto(" +
+                        "a.id, m.id, m.trackingId, m.name, m.measureOwnerId, " +
+                        "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id), " +
+                        "a.requestDate) " +
                         "from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where m.nodeBusinessId = :businessId " +
@@ -60,7 +63,7 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
         }
         jpql.append("order by a.requestDate desc");
 
-        var query = entityManager.createQuery(jpql.toString(), Object[].class);
+        var query = entityManager.createQuery(jpql.toString(), OwnerTransferRequestItemDto.class);
         query.setParameter("businessId", businessId);
         if (measureOwnerId != null) {
             query.setParameter("measureOwnerId", measureOwnerId);

@@ -46,7 +46,7 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
      * 권한에 따라 전체 또는 본인 소유 Measure만 조회 후, Owner 이름을 보강하여 응답 DTO로 매핑한다.
      *
      * @param nodeBusinessId 사업 ID (필수)
-     * @return measureId, measureTrackingId, measureName, measureOwnerId, measureOwnerName, requestDate 목록
+     * @return approvalId, measureId, measureTrackingId, measureName, owner/toOwner 정보, requestDate 목록
      */
     @Override
     public List<MeasureOwnerTransferRequestItemResponse> getRequestList(Long nodeBusinessId, String lang) {
@@ -100,6 +100,7 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
     private static MeasureOwnerTransferRequestItemResponse toResponse(
             OwnerTransferRequestItemDto dto, Map<Long, User> userMap, Map<String, String> positionCodeToName) {
         MeasureOwnerTransferRequestItemResponse res = new MeasureOwnerTransferRequestItemResponse();
+        res.setApprovalId(dto.getApprovalId());
         res.setMeasureId(dto.getMeasureId());
         res.setMeasureTrackingId(dto.getMeasureTrackingId());
         res.setMeasureName(dto.getMeasureName());

@@ -5,7 +5,8 @@ import java.util.List;
 
 public interface MeasureAnnualForecastSnapshotSourceQueryPort {
 
-    List<SnapshotSourceRow> findSnapshotSourceRows(Long businessId, int targetYear);
+    /** captureYear 구간에 포함되는 활성 Measure 후보 + IL2+는 해당 연도 potential_detail 월별 합계. */
+    List<SnapshotSourceRow> findSnapshotSourceRows(Long businessId, int captureYear);
 
     final class SnapshotSourceRow {
         private final Long nodeBusinessId;
@@ -14,6 +15,7 @@ public interface MeasureAnnualForecastSnapshotSourceQueryPort {
         private final Long nodeProjectId;
         private final Long nodeInitiativeId;
         private final Long nodeMeasureId;
+        private final String measureStatusCode;
         private final String measureLevelCode;
         private final String currencyCode;
         private final BigDecimal totalAmountJan;
@@ -36,6 +38,7 @@ public interface MeasureAnnualForecastSnapshotSourceQueryPort {
                 Long nodeProjectId,
                 Long nodeInitiativeId,
                 Long nodeMeasureId,
+                String measureStatusCode,
                 String measureLevelCode,
                 String currencyCode,
                 BigDecimal totalAmountJan,
@@ -56,6 +59,7 @@ public interface MeasureAnnualForecastSnapshotSourceQueryPort {
             this.nodeProjectId = nodeProjectId;
             this.nodeInitiativeId = nodeInitiativeId;
             this.nodeMeasureId = nodeMeasureId;
+            this.measureStatusCode = measureStatusCode;
             this.measureLevelCode = measureLevelCode;
             this.currencyCode = currencyCode;
             this.totalAmountJan = totalAmountJan;
@@ -78,6 +82,7 @@ public interface MeasureAnnualForecastSnapshotSourceQueryPort {
         public Long getNodeProjectId() { return nodeProjectId; }
         public Long getNodeInitiativeId() { return nodeInitiativeId; }
         public Long getNodeMeasureId() { return nodeMeasureId; }
+        public String getMeasureStatusCode() { return measureStatusCode; }
         public String getMeasureLevelCode() { return measureLevelCode; }
         public String getCurrencyCode() { return currencyCode; }
         public BigDecimal getTotalAmountJan() { return totalAmountJan; }
