@@ -205,7 +205,9 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                         OwnerTransferListFilter filter) {
                 String from = " from NodeMeasure n ";
                 StringBuilder where = new StringBuilder(
-                                " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true and n.measureStatusCode = '00' ");
+                                " where n.nodeBusinessId = :nodeBusinessId and n.isActive = true " +
+                                                "and n.measureLevelCode not in ('00', '04') " +
+                                                "and n.measureStatusCode not in ('01', '02') ");
                 // Do not use "(:initiativeIds is null or n.nodeInitiativeId in :initiativeIds)" — Hibernate 6
                 // infers :initiativeIds as Long from the path and fails to bind a collection for IN.
                 List<Long> initiativeIds = filter.getInitiativeIds();
