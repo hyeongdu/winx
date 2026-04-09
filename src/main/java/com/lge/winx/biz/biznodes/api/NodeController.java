@@ -1,6 +1,8 @@
 package com.lge.winx.biz.biznodes.api;
 
 import com.lge.winx.biz.biznodes.api.dto.ModuleMeasureTypesResponse;
+import com.lge.winx.biz.biznodes.api.dto.MeasurePreOpenDeleteRequest;
+import com.lge.winx.biz.biznodes.api.dto.MeasurePreOpenDeleteResponse;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateModuleRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateRequest;
 import com.lge.winx.biz.biznodes.api.dto.NodeCreateResponse;
@@ -30,6 +32,7 @@ import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
 import com.lge.winx.biz.biznodes.application.port.ModuleMeasureTypeQueryUseCase;
+import com.lge.winx.biz.biznodes.application.port.MeasurePreOpenDeleteUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeModuleCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeModuleUpdateUseCase;
@@ -78,6 +81,7 @@ public class NodeController {
     private final NodeModuleUpdateUseCase nodeModuleUpdateUseCase;
     private final NodeUpdateUseCase nodeUpdateUseCase;
     private final NodeDeleteUseCase nodeDeleteUseCase;
+    private final MeasurePreOpenDeleteUseCase measurePreOpenDeleteUseCase;
     private final NodeMoveUseCase nodeMoveUseCase;
     private final NodeRestoreUseCase nodeRestoreUseCase;
     private final NodeDeleteHistoryQueryUseCase nodeDeleteHistoryQueryUseCase;
@@ -284,6 +288,21 @@ public class NodeController {
                 request.getBusinessId());
         nodeDeleteUseCase.delete(command);
         return BaseResDto.success(null);
+    }
+
+    @Operation(summary = "Initiative 하위 Measure 일괄 임시 삭제",
+            description = "정식 오픈 전 운영 데이터 정리용 임시 API입니다. "
+                    + "특정 initiative 하위의 활성 Measure를 복원 이력 없이 일괄 soft delete 처리합니다. "
+                    + "각 Measure는 is_active=false 로 변경되고, 이름은 기존 이름 뒤에 __DELETED__{uuid8자리} suffix 를 붙여 "
+                    + "동일 이름 Measure를 다시 생성할 수 있도록 처리합니다. "
+                    + "measure_potential 등 하위 데이터는 함께 삭제하지 않으며, upd_id/upd_dtm 만 갱신합니다. "
+                    + "권한은 기존 노드 삭제와 동일한 NODE_TREE_DELETE 권한을 사용합니다.")
+    @PostMapping("/initiatives/{initiativeId}/measures/pre-open-delete")
+    public BaseResDto<MeasurePreOpenDeleteResponse> preOpenDeleteMeasures(
+            @Parameter(description = "이니셔티브 ID", example = "1") @PathVariable Long initiativeId,
+            @Valid @RequestBody MeasurePreOpenDeleteRequest request) {
+        int deletedCount = measurePreOpenDeleteUseCase.delete(request.getBusinessId(), initiativeId);
+        return BaseResDto.success(new MeasurePreOpenDeleteResponse(deletedCount));
     }
 
     @Operation(summary = "노드 이동",
