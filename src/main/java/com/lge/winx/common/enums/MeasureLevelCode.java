@@ -31,4 +31,16 @@ public enum MeasureLevelCode {
         throw new IllegalArgumentException("Unknown measure level code: " + code);
     }
 
+    /** DB 코드(00,01) 또는 게이트명(IL0,IL1) 기준. */
+    public static boolean isIl0OrIl1(String measureLevelCode) {
+        if (measureLevelCode == null || measureLevelCode.isBlank()) {
+            return false;
+        }
+        String raw = measureLevelCode.trim();
+        return IL0.getCode().equalsIgnoreCase(raw)
+                || IL1.getCode().equalsIgnoreCase(raw)
+                || IL0.getGateLevelName().equalsIgnoreCase(raw)
+                || IL1.getGateLevelName().equalsIgnoreCase(raw);
+    }
+
 }
