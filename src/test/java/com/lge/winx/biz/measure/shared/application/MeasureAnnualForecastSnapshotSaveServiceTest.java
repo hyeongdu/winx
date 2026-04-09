@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,12 +15,18 @@ import com.lge.winx.biz.measure.actfcsnap.application.MeasureAnnualForecastSnaps
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastCommandPort;
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureAnnualForecast;
+import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
+import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
+import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.util.List;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +42,12 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     @Mock
     private MeasureAnnualForecastCommandPort measureAnnualForecastCommandPort;
 
+    @Mock
+    private ExchangeRateQueryUseCase exchangeRateQueryUseCase;
+
+    @Captor
+    private ArgumentCaptor<List<MeasureAnnualForecast>> measureAnnualForecastListCaptor;
+
     @InjectMocks
     private MeasureAnnualForecastSnapshotSaveService service;
 
@@ -48,21 +61,66 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
                 new UsernamePasswordAuthenticationToken(userId, null, List.of()));
     }
 
-    private SnapshotSourceRow sourceRow() {
+    private SnapshotSourceRow il1Row() {
         return new SnapshotSourceRow(
                 BUSINESS_ID, 10L, 20L, null, 30L, 40L,
-                "IL1", "KRW",
-                BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+                "READY", "IL1", "KRW",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    private SnapshotSourceRow il2UsdRow() {
+        return new SnapshotSourceRow(
+                BUSINESS_ID, 10L, 20L, null, 30L, 40L,
+                "ACTIVE", "02", "USD",
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE);
+    }
+
+    private static ExchangeRateByYearResponse fullYearRates(int year, BigDecimal rate) {
+        return ExchangeRateByYearResponse.builder()
+                .year(year)
+                .jan(rate)
+                .feb(rate)
+                .mar(rate)
+                .apr(rate)
+                .may(rate)
+                .jun(rate)
+                .jul(rate)
+                .aug(rate)
+                .sep(rate)
+                .oct(rate)
+                .nov(rate)
+                .dec(rate)
+                .build();
     }
 
     @Test
     @DisplayName("snapshot 원천 데이터가 있으면 기존 데이터를 삭제하고 새로 저장한 개수를 반환한다")
     void save_withSourceRows_deletesAndSavesAndReturnsCount() {
         mockSecurityContext("123");
-        when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), any(Integer.class)))
-                .thenReturn(List.of(sourceRow()));
+        when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), eq(CAPTURE_YEAR)))
+                .thenReturn(List.of(il1Row()));
         when(measureAnnualForecastCommandPort.saveAll(anyList()))
                 .thenAnswer(inv -> inv.getArgument(0));
 
@@ -75,6 +133,32 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
                 .deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
                         eq(BUSINESS_ID), anyString(), anyString(), anyString());
         verify(measureAnnualForecastCommandPort).saveAll(anyList());
+        verify(exchangeRateQueryUseCase, never()).getExchangeRates(any());
+    }
+
+    @Test
+    @DisplayName("IL2+ Measure는 KRW/USD/EUR 3통화로 저장하고 동통화 제외 시 환율을 조회한다")
+    void save_il2_usd_savesThreeRowsAndFetchesFxForCrossCurrency() {
+        mockSecurityContext("123");
+        when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), eq(CAPTURE_YEAR)))
+                .thenReturn(List.of(il2UsdRow()));
+        when(exchangeRateQueryUseCase.getExchangeRates(any()))
+                .thenReturn(ExchangeRateQueryResponse.builder()
+                        .byYear(List.of(fullYearRates(CAPTURE_YEAR, new BigDecimal("2"))))
+                        .build());
+        when(measureAnnualForecastCommandPort.saveAll(anyList()))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        long result = service.save(BUSINESS_ID, CAPTURE_YEAR, CAPTURE_MONTH);
+
+        assertThat(result).isEqualTo(3L);
+        verify(exchangeRateQueryUseCase, times(2)).getExchangeRates(any());
+
+        verify(measureAnnualForecastCommandPort).saveAll(measureAnnualForecastListCaptor.capture());
+        List<MeasureAnnualForecast> saved = measureAnnualForecastListCaptor.getValue();
+        assertThat(saved).hasSize(3);
+        assertThat(saved.stream().map(MeasureAnnualForecast::getCurrencyCode).distinct())
+                .containsExactlyInAnyOrder("KRW", "USD", "EUR");
     }
 
     @Test
@@ -82,7 +166,7 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     void save_noSourceRows_throwsExceptionAndNeverSaves() {
         // Given
         mockSecurityContext("123");
-        when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), any(Integer.class)))
+        when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), eq(CAPTURE_YEAR)))
                 .thenReturn(List.of());
 
         // When & Then

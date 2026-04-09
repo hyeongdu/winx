@@ -42,6 +42,8 @@ public class ModuleTrendsResponse {
         @Schema(description = "연월(yyyy-MM)")
         private String yearMonth;
         @Schema(description = "Potential 값")
-        private java.math.BigDecimal potential = java.math.BigDecimal.ZERO;
+        private java.math.BigDecimal actual = java.math.BigDecimal.ZERO;
+        @Schema(description = "FC 합계")
+        private java.math.BigDecimal forecast = java.math.BigDecimal.ZERO;
     }
 }

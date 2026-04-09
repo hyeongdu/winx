@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.persistence.port;
 
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -17,7 +18,7 @@ public interface DashboardProgressViewV2QueryPort {
             Long businessId, int year, EffectiveFilter filter, DimensionType dimension);
 
     List<DimensionSnapshotRow> findDimensionSnapshotAnnualRows(
-            Long businessId, int year, EffectiveFilter filter, DimensionType dimension);
+            Long businessId, int year, EffectiveFilter filter, DimensionType dimension, CurrencyCode currency);
 
     List<LevelAggregateRow> findLevelAggregates(
             Long businessId, int year, EffectiveFilter effectiveFilter);
@@ -26,9 +27,10 @@ public interface DashboardProgressViewV2QueryPort {
             Long businessId, int year, EffectiveFilter effectiveFilter);
 
     List<LevelSnapshotRow> findLevelSnapshotAnnualRows(
-            Long businessId, int year, EffectiveFilter effectiveFilter);
+            Long businessId, int year, EffectiveFilter effectiveFilter, CurrencyCode currency);
 
-    List<String> findSnapshotCaptureMonths(Long businessId, int year, EffectiveFilter effectiveFilter);
+    List<String> findSnapshotCaptureMonths(
+            Long businessId, int year, EffectiveFilter effectiveFilter, CurrencyCode currency);
 
     enum FilterType { NONE, MODULE, WORKSTREAM, PROJECT, INITIATIVE }
 

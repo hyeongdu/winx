@@ -103,8 +103,8 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
         );
         attachmentCommandUseCase.saveGeneratedFile(fileCommand);
 
-        // 3. is_captured 가 true 인 경우 Annual Forecast Snapshot 저장
-        if (Boolean.TRUE.equals(request.getIsCaptured())) {
+        // 3. Annual Forecast Snapshot 저장
+        if (request.getCaptureForecastMonth() != null && request.getCaptureForecastYear() != null) {
             measureAnnualForecastSnapshotSaveUseCase.save(
                     request.getNodeBusinessId(),
                     request.getCaptureForecastYear(),

@@ -14,6 +14,8 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder
 public class OwnerTransferRequestItemDto {
+    /** measure_approval.id */
+    private Long approvalId;
     private Long measureId;
     private String measureTrackingId;
     private String measureName;

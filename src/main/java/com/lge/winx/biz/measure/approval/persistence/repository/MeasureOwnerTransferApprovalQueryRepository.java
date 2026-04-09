@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.approval.persistence.repository;
 
+import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import java.util.List;
 
@@ -33,7 +34,7 @@ public interface MeasureOwnerTransferApprovalQueryRepository {
      * 권한이관(02) 승인 요청(00) 상태인 건만 조회. Measure는 해당 사업·isActive=true.
      * measureOwnerId가 null이면 전체, 아니면 해당 Owner의 Measure만.
      *
-     * @return [m.id, m.trackingId, m.name, m.measureOwnerId, a.requestDate] 목록
+     * @return {@link OwnerTransferRequestItemDto} 목록 (필드 순서는 DTO 전체 인자 생성자와 동일)
      */
-    List<Object[]> findRequestOwnerTransfer(Long businessId, Long measureOwnerId);
+    List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId);
 }

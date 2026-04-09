@@ -6,11 +6,9 @@ import com.lge.winx.biz.measure.approval.persistence.port.MeasureOwnerTransferAp
 import com.lge.winx.biz.measure.approval.persistence.repository.MeasureOwnerTransferApprovalQueryRepository;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -51,20 +49,6 @@ public class MeasureOwnerTransferApprovalQueryAdapter implements MeasureOwnerTra
 
     @Override
     public List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId) {
-        List<Object[]> rows = measureOwnerTransferApprovalQueryRepository.findRequestOwnerTransfer(businessId, measureOwnerId);
-        return rows.stream()
-                .map(MeasureOwnerTransferApprovalQueryAdapter::toRequestItemDto)
-                .collect(Collectors.toList());
-    }
-
-    private static OwnerTransferRequestItemDto toRequestItemDto(Object[] row) {
-        return OwnerTransferRequestItemDto.builder()
-                .measureId(row[0] != null ? ((Number) row[0]).longValue() : null)
-                .measureTrackingId(row[1] != null ? row[1].toString() : null)
-                .measureName(row[2] != null ? row[2].toString() : null)
-                .measureOwnerId(row[3] != null ? ((Number) row[3]).longValue() : null)
-                .requestDate(row[4] instanceof LocalDateTime ? (LocalDateTime) row[4] : null)
-                .toOwnerId(row[5] != null ? ((Number) row[5]).longValue() : null)
-                .build();
+        return measureOwnerTransferApprovalQueryRepository.findRequestOwnerTransfer(businessId, measureOwnerId);
     }
 }

@@ -14,7 +14,7 @@ public interface MeasureOwnerTransferRequestQueryUseCase {
      *
      * @param businessId     사업 ID (필수)
      * @param measureOwnerId Measure Owner ID (null이면 사업 전체, 아니면 해당 Owner의 Measure만)
-     * @return measureId, measureTrackingId, measureName, measureOwnerId, requestDate 목록
+     * @return approvalId, measureId, measureTrackingId, measureName, measureOwnerId, toOwnerId, requestDate 목록
      */
     List<OwnerTransferRequestItemDto> getRequestList(Long businessId, Long measureOwnerId);
 }

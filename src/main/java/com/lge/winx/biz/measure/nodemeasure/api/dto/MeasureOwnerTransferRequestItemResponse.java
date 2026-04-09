@@ -14,6 +14,9 @@ import lombok.ToString;
 @ToString
 public class MeasureOwnerTransferRequestItemResponse {
 
+    @Schema(description = "승인 요청 ID (measure_approval.id)")
+    private Long approvalId;
+
     @Schema(description = "Measure ID")
     private Long measureId;
 

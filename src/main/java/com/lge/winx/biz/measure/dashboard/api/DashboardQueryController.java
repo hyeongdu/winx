@@ -59,19 +59,21 @@ public class DashboardQueryController {
     @GetMapping("/business-home/module-trends")
     @Operation(
             summary = "모듈별 월간 Potential 트렌드 조회",
-            description = "모듈별 막대 그래프 위젯 데이터(module별 월간 Potential + module target)를 조회합니다. "
-                    + "현재 버전은 현재 연도(currentYear, Asia/Seoul)만 지원합니다. "
-                    + "year 미입력 시 서버 현재 연도를 사용하며, year 입력 시 currentYear와 다르면 400(INVALID_REQUEST)를 반환합니다. "
-                    + "months는 현재월 기준으로 역산하되 요청 year 내부 월만 반환합니다. "
-                    + "예: 현재월이 2월이고 months=6이면 1~2월만 반환합니다. "
-                    + "temp 노드(is_tmp=true) 하위 measure는 집계에서 제외합니다.")
+            description = "모듈별 최근 3개 막대(이전 2개 snapshot + 마지막 1개 live)의 annual total 트렌드와 module target을 조회합니다. "
+                    + "year는 현재 연도(Asia/Seoul)만 지원하며, 미입력 시 서버 현재 연도를 사용합니다. "
+                    + "현재 버전은 3개 막대 고정으로 응답하며, live month는 Progress View V2와 동일하게 이전달 snapshot 존재 여부를 기준으로 결정합니다. "
+                    + "노출 월은 live month 기준 직전 2개월과 live month 총 3개월입니다. 첫 번째와 두 번째 막대는 snapshot, 세 번째 막대는 live 데이터를 사용합니다. "
+                    + "live 데이터는 measure_potential / measure_potential_detail 기준이며, 집계 대상 measure는 business 하위에서 is_active=true, initiative.is_tmp=false, status(Drop/Ready 제외), startYear~endYear에 현재 연도가 포함되는 measure입니다. "
+                    + "live 데이터는 요청 통화 기준으로 월별 환율을 적용한 뒤, 각 막대의 월까지 합계를 ACT, 해당 막대의 다음달 이후 합계를 FC로 나눠 반환합니다. "
+                    + "snapshot 데이터는 measure_annual_forecast에 저장된 당시의 node 경로, measure_status_code, measure_level_code 기준으로 필터링하고, 요청 통화(currency_code)와 일치하는 데이터만 조회합니다. "
+                    + "snapshot도 total_amount_jan~dec의 연간 합계를 사용하며, 각 막대의 월까지 합계를 ACT, 해당 막대의 다음달 이후 합계를 FC로 나눠 반환하고 추가 환율 계산은 하지 않습니다.")
     public ModuleTrendsResponse getModuleTrends(
             @Parameter(description = "사업 ID", example = "1")
             @NotNull
             @RequestParam Long businessId,
-            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하며 다르면 400(INVALID_REQUEST)", example = "2026")
+            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하고 다르면 400(INVALID_REQUEST)", example = "2026")
             @RequestParam(required = false) Integer year,
-            @Parameter(description = "조회 개월 수(옵션). 기본값 3, 허용 범위 1~12", example = "3")
+            @Parameter(description = "조회 개월 수(현재 버전은 3개 막대 고정 응답)", example = "3")
             @Min(1)
             @Max(12)
             @RequestParam(required = false, defaultValue = "3") Integer months,
@@ -136,7 +138,17 @@ public class DashboardQueryController {
 
 
     @GetMapping("/progress-view")
-    @Operation(summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)")
+    @Operation(
+            summary = "Progress View V2 대시보드 조회 (필터 연동 dimension 동적 전환)",
+            description = "Progress View V2의 totals, donut, stacked 데이터를 조회합니다. "
+                    + "year는 현재 연도(Asia/Seoul)만 지원하며, 미입력 시 서버 현재 연도를 사용합니다. "
+                    + "필터를 선택하지 않으면 module 기준, module 선택 시 workstream 기준, workstream 선택 시 project/직속 initiative 기준, project 선택 시 initiative 기준, initiative 선택 시 measure 기준으로 dimension이 동적으로 전환됩니다. "
+                    + "totals와 donut은 현행화 live 데이터(measure_potential / measure_potential_detail)를 기준으로 집계하며, 요청 통화 기준으로 월별 환율을 적용해 합산합니다. "
+                    + "live 데이터(totals, donut, live annual total)의 집계 대상 measure는 business 하위에서 is_active=true, initiative.is_tmp=false, status(Drop/Ready 제외), startYear~endYear에 현재 연도가 포함되는 measure입니다. "
+                    + "stacked는 월별 potential 금액이 아니라 각 월 시점의 annual total을 내려주며, snapshot이 있는 월은 measure_annual_forecast의 캡처 데이터를 사용하고, snapshot이 없는 월은 정책상 선택된 live month 1개만 현행화 데이터로 채우고 나머지 월은 0으로 반환합니다. "
+                    + "snapshot 조회 시에는 measure_annual_forecast에 캡처된 당시의 node 경로(node_business/module/workstream/project/initiative/measure), measure_status_code, measure_level_code를 기준으로 필터링합니다. "
+                    + "status는 캡처 당시 기준으로 Drop/Ready를 제외하고, level stacked의 snapshot 데이터는 measure_level_code가 IL2 이상인 데이터만 조회합니다. "
+                    + "또한 snapshot은 요청 통화(currency_code)와 일치하는 데이터만 조회하며, measure_annual_forecast에 저장된 금액을 그대로 사용하므로 추가 환율 계산은 하지 않습니다.")
     public ProgressViewV2Response getProgressViewV2(
             @Parameter(description = "사업 ID", example = "1")
             @NotNull @RequestParam Long businessId,
