@@ -79,7 +79,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         // 요청자 식별자(수정자 ID)
         String updId = ContextInfoUtil.getContextMemberNoToString();
         log.info(
-                "IL0 temp save start: measureId={}, updId={}, reqInitiativeId={}, reqDept={}, reqLe={}, reqCc={}, reqOwnerId={}, reqYears={}-{}, currencyRawPresent={}",
+                "IL0 temp save start: measureId={}, updId={}, reqInitiativeId={}, reqDept={}, reqLe={}, reqCc={}, reqOwnerId={}, reqYears={}-{}, reqMeasureTypeCode={}, currencyRawPresent={}",
                 request.getMeasureId(),
                 updId,
                 request.getInitiativeId(),
@@ -89,17 +89,19 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
                 request.getMeasureOwnerId(),
                 request.getStartYear(),
                 request.getEndYear(),
+                request.getMeasureTypeCode(),
                 StringUtils.hasText(request.getCurrency()));
 
         // measure 존재 여부 조회, 없으면 예외
         NodeMeasure measure = getMeasureOrThrow(request.getMeasureId());
         log.info(
-                "IL0 temp save: loaded measure id={}, level={}, nodeBusinessId={}, dbInitiativeId={}, dbCc={}, dbCurrency={}, dbYears={}-{}",
+                "IL0 temp save: loaded measure id={}, level={}, nodeBusinessId={}, dbInitiativeId={}, dbCc={}, dbMeasureTypeCode={}, dbCurrency={}, dbYears={}-{}",
                 measure.getId(),
                 measure.getMeasureLevelCode(),
                 measure.getNodeBusinessId(),
                 measure.getNodeInitiativeId(),
                 measure.getMeasureCostCenterCode(),
+                measure.getMeasureTypeCode(),
                 measure.getCurrencyCode(),
                 measure.getStartYear(),
                 measure.getEndYear());
@@ -166,12 +168,13 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         validateNameNotDuplicate(request, measure, initiativeId);
         NodeMeasureTemporarySaveCommand command = buildTemporarySaveCommand(request, initiativeId, measure, periodPolicy);
         log.info(
-                "applyTemporarySave: command ready measureId={}, le={}, cc={}, dept={}, ownerId={}, years={}-{}, currency={}",
+                "applyTemporarySave: command ready measureId={}, le={}, cc={}, dept={}, ownerId={}, measureTypeCode={}, years={}-{}, currency={}",
                 request.getMeasureId(),
                 command.getLegalEntityCode(),
                 command.getCostCenterCode(),
                 command.getDepartmentCode(),
                 command.getMeasureOwnerId(),
+                command.getMeasureTypeCode(),
                 command.getStartYear(),
                 command.getEndYear(),
                 command.getCurrencyCode());
@@ -368,12 +371,6 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             PeriodPolicy periodPolicy) {
         NodeMeasureTemporarySaveCommand command = NodeMeasureTemporarySaveCommand.of(request, initiativeId);
         resolveCurrencyForTemporarySave(command, measure);
-        log.info(
-                "IL0 temp save after merge: measureId={}, measureTypeCode={}, requestCurrencyRaw={}, resolvedCurrencyCode={}",
-                measure.getId(),
-                command.getMeasureTypeCode(),
-                request.getCurrency(),
-                command.getCurrencyCode());
         // Measure IL0만: department 미입력·공백이면 기존값 유지. IL1+는 validateAllDataRequiredForIL0Request 에서 요청 필수.
         if (MeasureLevelCode.IL0.getCode().equals(measure.getMeasureLevelCode())
                 && !StringUtils.hasText(command.getDepartmentCode())) {
@@ -385,9 +382,14 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
         if (!StringUtils.hasText(command.getCostCenterCode())) {
             command.setCostCenterCode(measure.getMeasureCostCenterCode());
         }
-        if (!StringUtils.hasText(command.getMeasureTypeCode())) {
-            command.setMeasureTypeCode(measure.getMeasureTypeCode());
-        }
+        log.info(
+                "IL0 temp save merged fields: measureId={}, reqMeasureTypeCode={}, dbMeasureTypeCode={}, finalMeasureTypeCode={}, requestCurrencyRaw={}, resolvedCurrencyCode={}",
+                measure.getId(),
+                request.getMeasureTypeCode(),
+                measure.getMeasureTypeCode(),
+                command.getMeasureTypeCode(),
+                request.getCurrency(),
+                command.getCurrencyCode());
         if (periodPolicy == PeriodPolicy.IL2_EXTEND_ONLY) {
             command.setStartYear(measure.getStartYear());
             command.setEndYear(request.getEndYear() != null ? request.getEndYear() : measure.getEndYear());
