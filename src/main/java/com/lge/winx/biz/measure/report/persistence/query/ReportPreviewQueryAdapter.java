@@ -479,7 +479,7 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
                 .and(nodeMeasure.isActive.isTrue());
 
         if (filters == null) {
-            return predicate.and(nodeMeasure.measureStatusCode.ne(ComMeasureStatusCode.DROP.getCode()));
+            return predicate;
         }
         if (filters.getMeasureYear() != null) {
             predicate = predicate
@@ -501,7 +501,7 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
 
     private BooleanExpression statusPredicate(ReportFilters filters) {
         if (filters == null || filters.getStatusCodes() == null || filters.getStatusCodes().isEmpty()) {
-            return nodeMeasure.measureStatusCode.ne(ComMeasureStatusCode.DROP.getCode());
+            return null;
         }
 
         List<String> actualCodes = new ArrayList<>();
@@ -511,9 +511,11 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
                 continue;
             }
             String normalized = statusCode.trim();
+            if ("ALL".equalsIgnoreCase(normalized)) {
+                return null;
+            }
             if ("excl.Dropped".equalsIgnoreCase(normalized)
-                    || "EXCL_DROPPED".equalsIgnoreCase(normalized)
-                    || "ALL".equalsIgnoreCase(normalized)) {
+                    || "EXCL_DROPPED".equalsIgnoreCase(normalized)) {
                 excludeDropped = true;
                 continue;
             }
