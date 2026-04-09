@@ -113,11 +113,11 @@ public class NodeDeleteService implements NodeDeleteUseCase {
         validateNoActiveMeasures(new ArrayList<>(initiativeIds));
 
         List<DeleteTarget> targets = new ArrayList<>();
+        folder.deactivate(updId, updDtm);
         deactivateInitiatives(initiativeIds, updId, updDtm, targets);
         deactivateProjects(projectIds, updId, updDtm, targets);
         deactivateWorkstreams(workstreamIds, updId, updDtm, targets);
         deactivateModules(moduleIds, updId, updDtm, targets);
-        folder.deactivate(updId, updDtm);
         targets.add(new DeleteTarget(NodeType.FOLDER, folder.getId()));
         return new DeleteResult(targets);
     }
@@ -139,10 +139,10 @@ public class NodeDeleteService implements NodeDeleteUseCase {
         validateNoActiveMeasures(new ArrayList<>(initiativeIds));
 
         List<DeleteTarget> targets = new ArrayList<>();
+        module.deactivate(updId, updDtm);
         deactivateInitiatives(initiativeIds, updId, updDtm, targets);
         deactivateProjects(projectIds, updId, updDtm, targets);
         deactivateWorkstreams(workstreamIds, updId, updDtm, targets);
-        module.deactivate(updId, updDtm);
         targets.add(new DeleteTarget(NodeType.MODULE, module.getId()));
         return new DeleteResult(targets);
     }
@@ -159,9 +159,9 @@ public class NodeDeleteService implements NodeDeleteUseCase {
         validateNoActiveMeasures(new ArrayList<>(initiativeIds));
 
         List<DeleteTarget> targets = new ArrayList<>();
+        workstream.deactivate(updId, updDtm);
         deactivateInitiatives(initiativeIds, updId, updDtm, targets);
         deactivateProjects(projectIds, updId, updDtm, targets);
-        workstream.deactivate(updId, updDtm);
         targets.add(new DeleteTarget(NodeType.WORKSTREAM, workstream.getId()));
         return new DeleteResult(targets);
     }
@@ -176,8 +176,8 @@ public class NodeDeleteService implements NodeDeleteUseCase {
         validateNoActiveMeasures(initiativeIds);
 
         List<DeleteTarget> targets = new ArrayList<>();
-        deactivateInitiatives(new LinkedHashSet<>(initiativeIds), updId, updDtm, targets);
         project.deactivate(updId, updDtm);
+        deactivateInitiatives(new LinkedHashSet<>(initiativeIds), updId, updDtm, targets);
         targets.add(new DeleteTarget(NodeType.PROJECT, project.getId()));
         return new DeleteResult(targets);
     }
