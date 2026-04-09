@@ -59,19 +59,21 @@ public class DashboardQueryController {
     @GetMapping("/business-home/module-trends")
     @Operation(
             summary = "모듈별 월간 Potential 트렌드 조회",
-            description = "모듈별 막대 그래프 위젯 데이터(module별 월간 Potential + module target)를 조회합니다. "
-                    + "현재 버전은 현재 연도(currentYear, Asia/Seoul)만 지원합니다. "
-                    + "year 미입력 시 서버 현재 연도를 사용하며, year 입력 시 currentYear와 다르면 400(INVALID_REQUEST)를 반환합니다. "
-                    + "months는 현재월 기준으로 역산하되 요청 year 내부 월만 반환합니다. "
-                    + "예: 현재월이 2월이고 months=6이면 1~2월만 반환합니다. "
-                    + "temp 노드(is_tmp=true) 하위 measure는 집계에서 제외합니다.")
+            description = "모듈별 최근 3개 막대(이전 2개 snapshot + 마지막 1개 live)의 annual total 트렌드와 module target을 조회합니다. "
+                    + "year는 현재 연도(Asia/Seoul)만 지원하며, 미입력 시 서버 현재 연도를 사용합니다. "
+                    + "현재 버전은 3개 막대 고정으로 응답하며, live month는 Progress View V2와 동일하게 이전달 snapshot 존재 여부를 기준으로 결정합니다. "
+                    + "노출 월은 live month 기준 직전 2개월과 live month 총 3개월입니다. 첫 번째와 두 번째 막대는 snapshot, 세 번째 막대는 live 데이터를 사용합니다. "
+                    + "live 데이터는 measure_potential / measure_potential_detail 기준이며, 집계 대상 measure는 business 하위에서 is_active=true, initiative.is_tmp=false, status(Drop/Ready 제외), startYear~endYear에 현재 연도가 포함되는 measure입니다. "
+                    + "live 데이터는 요청 통화 기준으로 월별 환율을 적용한 뒤, 각 막대의 월까지 합계를 ACT, 해당 막대의 다음달 이후 합계를 FC로 나눠 반환합니다. "
+                    + "snapshot 데이터는 measure_annual_forecast에 저장된 당시의 node 경로, measure_status_code, measure_level_code 기준으로 필터링하고, 요청 통화(currency_code)와 일치하는 데이터만 조회합니다. "
+                    + "snapshot도 total_amount_jan~dec의 연간 합계를 사용하며, 각 막대의 월까지 합계를 ACT, 해당 막대의 다음달 이후 합계를 FC로 나눠 반환하고 추가 환율 계산은 하지 않습니다.")
     public ModuleTrendsResponse getModuleTrends(
             @Parameter(description = "사업 ID", example = "1")
             @NotNull
             @RequestParam Long businessId,
-            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하며 다르면 400(INVALID_REQUEST)", example = "2026")
+            @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재 연도 사용. 현재 버전은 currentYear만 허용하고 다르면 400(INVALID_REQUEST)", example = "2026")
             @RequestParam(required = false) Integer year,
-            @Parameter(description = "조회 개월 수(옵션). 기본값 3, 허용 범위 1~12", example = "3")
+            @Parameter(description = "조회 개월 수(현재 버전은 3개 막대 고정 응답)", example = "3")
             @Min(1)
             @Max(12)
             @RequestParam(required = false, defaultValue = "3") Integer months,
