@@ -94,7 +94,7 @@ class NoticePageServiceTest {
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en");
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en", null);
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isEqualTo(1);
@@ -104,7 +104,7 @@ class NoticePageServiceTest {
     void getNoticesLegacy_emptyResult() {
         when(noticeQueryPort.findAll(any(Long.class), any(Pageable.class))).thenReturn(Page.empty());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en");
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en", null);
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isZero();
