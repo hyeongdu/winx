@@ -27,4 +27,55 @@ public interface NodeProjectRepository extends JpaRepository<NodeProject, Long> 
     int deactivateByIds(@Param("ids") List<Long> ids,
                         @Param("updId") String updId,
                         @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update NodeProject p
+            set p.pmoId = CASE WHEN :updatePmo = true THEN :pmoId ELSE p.pmoId END,
+                p.moduleLeaderId = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE p.moduleLeaderId END,
+                p.moduleControllerId = CASE WHEN :updateController = true THEN :moduleControllerId ELSE p.moduleControllerId END,
+                p.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE p.boardCoachId END,
+                p.updId = :updId, p.updDtm = :updDtm
+            where p.isActive = true and p.isTmp = false and p.nodeBusinessId = :businessId
+              and p.nodeWorkstreamId in (
+                select w.id from NodeWorkstream w
+                where w.nodeModuleId = :moduleId and w.isActive = true and w.isTmp = false
+                  and w.nodeBusinessId = :businessId)""")
+    int bulkUpdateSubtreeStaffingUnderModule(
+            @Param("moduleId") Long moduleId,
+            @Param("businessId") Long businessId,
+            @Param("updatePmo") boolean updatePmo,
+            @Param("pmoId") Long pmoId,
+            @Param("updateLeader") boolean updateLeader,
+            @Param("moduleLeaderId") Long moduleLeaderId,
+            @Param("updateController") boolean updateController,
+            @Param("moduleControllerId") Long moduleControllerId,
+            @Param("updateCoach") boolean updateCoach,
+            @Param("boardCoachId") Long boardCoachId,
+            @Param("updId") String updId,
+            @Param("updDtm") LocalDateTime updDtm);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update NodeProject p
+            set p.pmoId = CASE WHEN :updatePmo = true THEN :pmoId ELSE p.pmoId END,
+                p.moduleLeaderId = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE p.moduleLeaderId END,
+                p.moduleControllerId = CASE WHEN :updateController = true THEN :moduleControllerId ELSE p.moduleControllerId END,
+                p.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE p.boardCoachId END,
+                p.updId = :updId, p.updDtm = :updDtm
+            where p.nodeWorkstreamId = :workstreamId and p.isActive = true and p.isTmp = false
+              and p.nodeBusinessId = :businessId""")
+    int bulkUpdateSubtreeStaffingUnderWorkstream(
+            @Param("workstreamId") Long workstreamId,
+            @Param("businessId") Long businessId,
+            @Param("updatePmo") boolean updatePmo,
+            @Param("pmoId") Long pmoId,
+            @Param("updateLeader") boolean updateLeader,
+            @Param("moduleLeaderId") Long moduleLeaderId,
+            @Param("updateController") boolean updateController,
+            @Param("moduleControllerId") Long moduleControllerId,
+            @Param("updateCoach") boolean updateCoach,
+            @Param("boardCoachId") Long boardCoachId,
+            @Param("updId") String updId,
+            @Param("updDtm") LocalDateTime updDtm);
 }

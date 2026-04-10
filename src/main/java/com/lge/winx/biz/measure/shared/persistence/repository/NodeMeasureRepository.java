@@ -117,6 +117,173 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updId") String updId,
                         @Param("updDtm") LocalDateTime updDtm);
 
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(
+                nativeQuery = true,
+                value =
+                        """
+                                update node_measure n
+                                set n.pmo_id = CASE WHEN :updatePmo = true THEN :pmoId ELSE n.pmo_id END,
+                                    n.module_leader_id = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE n.module_leader_id END,
+                                    n.module_controller_id = CASE WHEN :updateController = true THEN :moduleControllerId ELSE n.module_controller_id END,
+                                    n.board_coach_id = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE n.board_coach_id END,
+                                    n.upd_id = :updId,
+                                    n.upd_dtm = :updDtm
+                                where n.is_active = 1
+                                  and n.node_business_id = :businessId
+                                  and n.node_initiative_id in (
+                                    select i.id
+                                    from node_initiative i
+                                    where i.is_active = 1
+                                      and i.is_tmp = 0
+                                      and i.node_business_id = :businessId
+                                      and (
+                                        i.node_project_id in (
+                                          select p.id
+                                          from node_project p
+                                          where p.is_active = 1
+                                            and p.is_tmp = 0
+                                            and p.node_business_id = :businessId
+                                            and p.node_workstream_id in (
+                                              select w.id
+                                              from node_workstream w
+                                              where w.node_module_id = :moduleId
+                                                and w.is_active = 1
+                                                and w.is_tmp = 0
+                                                and w.node_business_id = :businessId))
+                                        or (
+                                          i.node_project_id is null
+                                          and i.node_workstream_id in (
+                                            select w.id
+                                            from node_workstream w
+                                            where w.node_module_id = :moduleId
+                                              and w.is_active = 1
+                                              and w.is_tmp = 0
+                                              and w.node_business_id = :businessId))
+                                      ))""")
+        int bulkUpdateSubtreeStaffingUnderModule(
+                        @Param("moduleId") Long moduleId,
+                        @Param("businessId") Long businessId,
+                        @Param("updatePmo") boolean updatePmo,
+                        @Param("pmoId") Long pmoId,
+                        @Param("updateLeader") boolean updateLeader,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("updateController") boolean updateController,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("updateCoach") boolean updateCoach,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(
+                nativeQuery = true,
+                value =
+                        """
+                                update node_measure n
+                                set n.pmo_id = CASE WHEN :updatePmo = true THEN :pmoId ELSE n.pmo_id END,
+                                    n.module_leader_id = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE n.module_leader_id END,
+                                    n.module_controller_id = CASE WHEN :updateController = true THEN :moduleControllerId ELSE n.module_controller_id END,
+                                    n.board_coach_id = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE n.board_coach_id END,
+                                    n.upd_id = :updId,
+                                    n.upd_dtm = :updDtm
+                                where n.is_active = 1
+                                  and n.node_business_id = :businessId
+                                  and n.node_initiative_id in (
+                                    select i.id
+                                    from node_initiative i
+                                    where i.is_active = 1
+                                      and i.is_tmp = 0
+                                      and i.node_business_id = :businessId
+                                      and (
+                                        i.node_project_id in (
+                                          select p.id
+                                          from node_project p
+                                          where p.node_workstream_id = :workstreamId
+                                            and p.is_active = 1
+                                            and p.is_tmp = 0
+                                            and p.node_business_id = :businessId)
+                                        or (
+                                          i.node_project_id is null
+                                          and i.node_workstream_id = :workstreamId)))""")
+        int bulkUpdateSubtreeStaffingUnderWorkstream(
+                        @Param("workstreamId") Long workstreamId,
+                        @Param("businessId") Long businessId,
+                        @Param("updatePmo") boolean updatePmo,
+                        @Param("pmoId") Long pmoId,
+                        @Param("updateLeader") boolean updateLeader,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("updateController") boolean updateController,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("updateCoach") boolean updateCoach,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(
+                nativeQuery = true,
+                value =
+                        """
+                                update node_measure n
+                                set n.pmo_id = CASE WHEN :updatePmo = true THEN :pmoId ELSE n.pmo_id END,
+                                    n.module_leader_id = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE n.module_leader_id END,
+                                    n.module_controller_id = CASE WHEN :updateController = true THEN :moduleControllerId ELSE n.module_controller_id END,
+                                    n.board_coach_id = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE n.board_coach_id END,
+                                    n.upd_id = :updId,
+                                    n.upd_dtm = :updDtm
+                                where n.is_active = 1
+                                  and n.node_business_id = :businessId
+                                  and n.node_initiative_id in (
+                                    select i.id
+                                    from node_initiative i
+                                    where i.node_project_id = :projectId
+                                      and i.is_active = 1
+                                      and i.is_tmp = 0
+                                      and i.node_business_id = :businessId)""")
+        int bulkUpdateSubtreeStaffingUnderProject(
+                        @Param("projectId") Long projectId,
+                        @Param("businessId") Long businessId,
+                        @Param("updatePmo") boolean updatePmo,
+                        @Param("pmoId") Long pmoId,
+                        @Param("updateLeader") boolean updateLeader,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("updateController") boolean updateController,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("updateCoach") boolean updateCoach,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(
+                nativeQuery = true,
+                value =
+                        """
+                                update node_measure n
+                                set n.pmo_id = CASE WHEN :updatePmo = true THEN :pmoId ELSE n.pmo_id END,
+                                    n.module_leader_id = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE n.module_leader_id END,
+                                    n.module_controller_id = CASE WHEN :updateController = true THEN :moduleControllerId ELSE n.module_controller_id END,
+                                    n.board_coach_id = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE n.board_coach_id END,
+                                    n.upd_id = :updId,
+                                    n.upd_dtm = :updDtm
+                                where n.node_initiative_id = :initiativeId
+                                  and n.is_active = 1
+                                  and n.node_business_id = :businessId""")
+        int bulkUpdateSubtreeStaffingUnderInitiative(
+                        @Param("initiativeId") Long initiativeId,
+                        @Param("businessId") Long businessId,
+                        @Param("updatePmo") boolean updatePmo,
+                        @Param("pmoId") Long pmoId,
+                        @Param("updateLeader") boolean updateLeader,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("updateController") boolean updateController,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("updateCoach") boolean updateCoach,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
         @Modifying
         @Query("update NodeMeasure n set n.nodeInitiativeId = :nodeInitiativeId, n.name = :name, " +
                         "n.measureLegalEntityCode = :measureLegalEntityCode, n.measureCostCenterCode = :measureCostCenterCode, "
