@@ -33,6 +33,7 @@ public class MySubmissionMeasureListController {
         return mySubmissionMeasureListUseCase.getMySubmissionMeasures(businessId, search);
     }
 
+    //TODO : submission Monitoring 에서 사용하는 API 로 Comment 전달 가능 여부 체크 필요
     @Operation(summary = "실행 현황 (Task 및 Potential) 조회", description = "특정 Measure의 실행 현황(Task) 및 수익화 현황(Potential)을 조회합니다.")
     @GetMapping("/{measureId}/implementation-status")
     public ImplementationStatusResponse getImplementationStatus(
