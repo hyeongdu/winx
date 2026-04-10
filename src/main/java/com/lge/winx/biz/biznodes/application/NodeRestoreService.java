@@ -80,8 +80,13 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         // historyId별 detail을 합치면 중복이 생길 수 있으므로 (tableCode + nodeId) 기준으로 제거
         Map<String, NodeDeleteHistoryDetail> uniqueDetails = new LinkedHashMap<>();
         for (NodeDeleteHistoryDetail detail : details) {
-            String key = detail.getNodeDeleteTableCode() + ":" + detail.getNodeRefId();
+            String key = nodeKey(NodeDeleteTableCode.fromCode(detail.getNodeDeleteTableCode()).type(), detail.getNodeRefId());
             uniqueDetails.putIfAbsent(key, detail);
+        }
+
+        Set<String> requestedNodeKeys = uniqueDetails.keySet();
+        for (NodeDeleteHistoryDetail detail : uniqueDetails.values()) {
+            validateRestorable(detail, command.getBusinessId(), requestedNodeKeys, ctx);
         }
 
         for (NodeDeleteHistoryDetail detail : uniqueDetails.values()) {
@@ -93,7 +98,7 @@ public class NodeRestoreService implements NodeRestoreUseCase {
                 case WORKSTREAM -> restoreWorkstream(command.getBusinessId(), nodeId, ctx);
                 case PROJECT -> restoreProject(command.getBusinessId(), nodeId, ctx);
                 case INITIATIVE -> restoreInitiative(command.getBusinessId(), nodeId, ctx);
-                case MEASURE -> restoreMeasure(command.getBusinessId(), nodeId, ctx);
+                case MEASURE -> restoreMeasure(command.getBusinessId(), nodeId);
                 default -> throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNSUPPORTED_TYPE);
             }
         }
@@ -130,7 +135,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
-        ctx.activateFolderIfPresent(module.getNodeFolderId());
         ctx.activate(module);
     }
 
@@ -143,9 +147,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
-        NodeModule module = ctx.getModule(workstream.getNodeModuleId());
-        ctx.activateFolderIfPresent(module.getNodeFolderId());
-        ctx.activate(module);
         ctx.activate(workstream);
     }
 
@@ -158,11 +159,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
 
-        NodeWorkstream workstream = ctx.getWorkstream(project.getNodeWorkstreamId());
-        NodeModule module = ctx.getModule(workstream.getNodeModuleId());
-        ctx.activateFolderIfPresent(module.getNodeFolderId());
-        ctx.activate(module);
-        ctx.activate(workstream);
         ctx.activate(project);
     }
 
@@ -180,35 +176,138 @@ public class NodeRestoreService implements NodeRestoreUseCase {
                     initiative.getNodeWorkstreamId(), initiative.getName(), nodeId)) {
                 throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
+        } else {
+            throw new CustomApiException(BaseErrorCode.NODE_RESTORE_PARENT_HISTORY_REQUIRED);
         }
 
-        if (initiative.getNodeProjectId() != null) {
-            NodeProject project = ctx.getProject(initiative.getNodeProjectId());
-            NodeWorkstream workstream = ctx.getWorkstream(project.getNodeWorkstreamId());
-            NodeModule module = ctx.getModule(workstream.getNodeModuleId());
-            ctx.activateFolderIfPresent(module.getNodeFolderId());
-            ctx.activate(module);
-            ctx.activate(workstream);
-            ctx.activate(project);
-        } else if (initiative.getNodeWorkstreamId() != null) {
-            NodeWorkstream workstream = ctx.getWorkstream(initiative.getNodeWorkstreamId());
-            NodeModule module = ctx.getModule(workstream.getNodeModuleId());
-            ctx.activateFolderIfPresent(module.getNodeFolderId());
-            ctx.activate(module);
-            ctx.activate(workstream);
-        } else {
-            throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND);
-        }
         ctx.activate(initiative);
     }
 
-    private void restoreMeasure(Long businessId, Long nodeId, RestoreContext ctx) {
+    private void restoreMeasure(Long businessId, Long nodeId) {
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_RESTORE_NOT_FOUND));
         validateBusinessMatch(businessId, measure.getNodeBusinessId());
-        // measure는 상위 경로가 비활성일 수 있으므로 먼저 경로를 활성화한다.
-        restoreInitiative(businessId, measure.getNodeInitiativeId(), ctx);
         measureRestoreUseCase.restore(businessId, nodeId);
+    }
+
+    private void validateRestorable(NodeDeleteHistoryDetail detail, Long businessId, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        NodeType type = NodeDeleteTableCode.fromCode(detail.getNodeDeleteTableCode()).type();
+        Long nodeId = detail.getNodeRefId();
+        switch (type) {
+            case FOLDER -> validateBusinessMatch(businessId, ctx.getFolder(nodeId).getNodeBusinessId());
+            case MODULE -> validateModuleRestorable(businessId, ctx.getModule(nodeId), requestedNodeKeys, ctx);
+            case WORKSTREAM -> validateWorkstreamRestorable(businessId, ctx.getWorkstream(nodeId), requestedNodeKeys, ctx);
+            case PROJECT -> validateProjectRestorable(businessId, ctx.getProject(nodeId), requestedNodeKeys, ctx);
+            case INITIATIVE -> validateInitiativeRestorable(businessId, ctx.getInitiative(nodeId), requestedNodeKeys, ctx);
+            case MEASURE -> validateMeasureRestorable(businessId, nodeId, requestedNodeKeys, ctx);
+            default -> throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNSUPPORTED_TYPE);
+        }
+    }
+
+    private void validateModuleRestorable(Long businessId, NodeModule module, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        validateBusinessMatch(businessId, module.getNodeBusinessId());
+        requireParentRestorable(NodeType.FOLDER, module.getNodeFolderId(), requestedNodeKeys, ctx);
+    }
+
+    private void validateWorkstreamRestorable(Long businessId, NodeWorkstream workstream, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        validateBusinessMatch(businessId, workstream.getNodeBusinessId());
+        requireParentRestorable(NodeType.MODULE, workstream.getNodeModuleId(), requestedNodeKeys, ctx);
+    }
+
+    private void validateProjectRestorable(Long businessId, NodeProject project, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        validateBusinessMatch(businessId, project.getNodeBusinessId());
+        requireParentRestorable(NodeType.WORKSTREAM, project.getNodeWorkstreamId(), requestedNodeKeys, ctx);
+    }
+
+    private void validateInitiativeRestorable(Long businessId, NodeInitiative initiative, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        validateBusinessMatch(businessId, initiative.getNodeBusinessId());
+        if (initiative.getNodeProjectId() != null) {
+            requireParentRestorable(NodeType.PROJECT, initiative.getNodeProjectId(), requestedNodeKeys, ctx);
+            return;
+        }
+        if (initiative.getNodeWorkstreamId() != null) {
+            requireParentRestorable(NodeType.WORKSTREAM, initiative.getNodeWorkstreamId(), requestedNodeKeys, ctx);
+            return;
+        }
+        throw new CustomApiException(BaseErrorCode.NODE_RESTORE_PARENT_HISTORY_REQUIRED);
+    }
+
+    private void validateMeasureRestorable(Long businessId, Long measureId, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        NodeMeasure measure = nodeMeasureQueryPort.findById(measureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_RESTORE_NOT_FOUND));
+        validateBusinessMatch(businessId, measure.getNodeBusinessId());
+        requireParentRestorable(NodeType.INITIATIVE, measure.getNodeInitiativeId(), requestedNodeKeys, ctx);
+    }
+
+    private void requireParentRestorable(NodeType parentType, Long parentId, Set<String> requestedNodeKeys,
+            RestoreContext ctx) {
+        if (parentId == null) {
+            return;
+        }
+
+        String key = nodeKey(parentType, parentId);
+        if (requestedNodeKeys.contains(key)) {
+            return;
+        }
+        if (isParentActive(parentType, parentId, ctx)) {
+            return;
+        }
+
+        // 상위 노드가 비활성인데 삭제 이력이 없으면 복구 안내가 아니라 정합성 오류다.
+        String parentName = resolveParentName(parentType, parentId, ctx);
+        Long blockingHistoryId = nodeDeleteHistoryPort.findActiveHistoryId(NodeDeleteTableCode.from(parentType).code(), parentId)
+                .orElse(null);
+        if (blockingHistoryId == null) {
+            log.warn("Parent node is inactive but no delete history found. type={}, id={}, name={}",
+                    parentType, parentId, parentName);
+            throw new CustomApiException(
+                    BaseErrorCode.NODE_RESTORE_HISTORY_INCONSISTENT,
+                    "Parent node (" + parentType.value() + " " + parentName + ") is inactive but has no delete history.");
+        }
+        throw new CustomApiException(
+                BaseErrorCode.NODE_RESTORE_PARENT_HISTORY_REQUIRED,
+                buildBlockedParentMessage(parentType, parentName, blockingHistoryId));
+    }
+
+    private boolean isParentActive(NodeType parentType, Long parentId, RestoreContext ctx) {
+        return switch (parentType) {
+            case FOLDER -> Boolean.TRUE.equals(ctx.getFolder(parentId).getIsActive());
+            case MODULE -> Boolean.TRUE.equals(ctx.getModule(parentId).getIsActive());
+            case WORKSTREAM -> Boolean.TRUE.equals(ctx.getWorkstream(parentId).getIsActive());
+            case PROJECT -> Boolean.TRUE.equals(ctx.getProject(parentId).getIsActive());
+            case INITIATIVE -> Boolean.TRUE.equals(ctx.getInitiative(parentId).getIsActive());
+            default -> throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNSUPPORTED_TYPE);
+        };
+    }
+
+    private String resolveParentName(NodeType parentType, Long parentId, RestoreContext ctx) {
+        return switch (parentType) {
+            case FOLDER -> ctx.getFolder(parentId).getName();
+            case MODULE -> ctx.getModule(parentId).getName();
+            case WORKSTREAM -> ctx.getWorkstream(parentId).getName();
+            case PROJECT -> ctx.getProject(parentId).getName();
+            case INITIATIVE -> ctx.getInitiative(parentId).getName();
+            default -> throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNSUPPORTED_TYPE);
+        };
+    }
+
+    private String buildBlockedParentMessage(NodeType parentType, String parentName, Long blockingHistoryId) {
+        String displayName = (parentName == null || parentName.isBlank()) ? parentType.value() : parentName;
+        if (blockingHistoryId == null) {
+            return "Parent node (" + parentType.value() + " " + displayName + ") is deleted. Restore the parent node first.";
+        }
+        return "Parent node (" + parentType.value() + " " + displayName + ") is deleted. "
+                + "Restore parent delete history (historyId: " + blockingHistoryId + ") together.";
+    }
+
+    private String nodeKey(NodeType type, Long nodeId) {
+        return NodeDeleteTableCode.from(type).code() + ":" + nodeId;
     }
 
     private void validateBusinessMatch(Long requestBusinessId, Long resolvedBusinessId) {
@@ -270,13 +369,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         private NodeInitiative getInitiative(Long id) {
             return initiativeCache.computeIfAbsent(id, key -> nodeDeleteQueryPort.findInitiativeById(key)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND)));
-        }
-
-        private void activateFolderIfPresent(Long folderId) {
-            if (folderId == null) {
-                return;
-            }
-            activate(getFolder(folderId));
         }
 
         private void activate(NodeFolder folder) {

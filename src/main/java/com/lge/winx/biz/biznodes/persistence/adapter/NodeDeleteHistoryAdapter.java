@@ -36,4 +36,10 @@ public class NodeDeleteHistoryAdapter implements NodeDeleteHistoryPort {
     public List<NodeDeleteHistoryDetail> findDetailsByHistoryId(Long historyId) {
         return nodeDeleteHistoryDetailRepository.findByNodeDeleteHistoryId(historyId);
     }
+
+    @Override
+    public Optional<Long> findActiveHistoryId(String nodeDeleteTableCode, Long nodeRefId) {
+        return nodeDeleteHistoryDetailRepository.findActiveHistoryIdsByNode(nodeDeleteTableCode, nodeRefId).stream()
+                .findFirst();
+    }
 }

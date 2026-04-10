@@ -337,10 +337,11 @@ public class NodeController {
     }
 
     @Operation(summary = "노드 복구",
-            description = "삭제 이력(historyId) 목록 기준으로 노드를 복구합니다. "
+           description = "삭제 이력(historyId) 목록 기준으로 노드를 복구합니다. "
                     + "선택한 삭제 이력의 detail들을 모두 복구 대상으로 포함합니다. "
-                    + "복구 시 선택 노드에 필요한 상위 경로만 활성화하며 "
-                    + "이미 활성화된 상위 노드는 건너뜁니다.")
+                    + "복구에 필요한 상위 노드가 이미 활성 상태이거나 함께 선택한 historyId에 포함된 경우에만 복구할 수 있습니다. "
+                    + "필요한 상위 노드의 삭제 이력이 선택되지 않으면 복구가 실패하며, 함께 선택해야 할 historyId를 안내합니다.")
+
     @PostMapping("/restore")
     public BaseResDto<Void> restoreNode(@Valid @RequestBody NodeRestoreRequest request) {
         NodeRestoreCommand command = new NodeRestoreCommand(
