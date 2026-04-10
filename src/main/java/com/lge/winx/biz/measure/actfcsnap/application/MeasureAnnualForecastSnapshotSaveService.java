@@ -71,10 +71,10 @@ public class MeasureAnnualForecastSnapshotSaveService implements MeasureAnnualFo
         }
 
         // 같은 캡처/타깃 조건의 기존 스냅샷은 전부 삭제한다.
-        measureAnnualForecastCommandPort.deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+        int removedExisting = measureAnnualForecastCommandPort.deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
                 businessId, formattedCaptureYear, formattedCaptureMonth, targetYear);
-        log.info("[AnnualForecastSnapshot] 기존 스냅샷 삭제 완료 - businessId={}, captureYear={}, captureMonth={}",
-                businessId, formattedCaptureYear, formattedCaptureMonth);
+        log.info("[AnnualForecastSnapshot] 기존 스냅샷 삭제 완료 - businessId={}, captureYear={}, captureMonth={}, removedRows={}",
+                businessId, formattedCaptureYear, formattedCaptureMonth, removedExisting);
 
         // 원천 row 를 스냅샷 엔티티로 변환해 일괄 저장 리스트를 구성한다.
         List<MeasureAnnualForecast> newRows = new ArrayList<>();
