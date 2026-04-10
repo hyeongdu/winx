@@ -4,7 +4,9 @@ import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingUpdateUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
@@ -19,6 +21,7 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,6 +37,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final UserExistenceUseCase userExistenceUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
     private final MeasureStaffingUseCase measureStaffingUseCase;
+    private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_EDIT_STAFFING')")
@@ -52,7 +56,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             case PROJECT -> updateProject(command, updId, updDtm);
             case INITIATIVE -> updateInitiative(command, updId, updDtm);
             case MEASURE -> updateMeasure(command);
-            default -> throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+            case BUSINESS, FOLDER -> throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
     }
 
@@ -64,12 +68,11 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
         validateStaffingRoles(command, businessId);
 
-        module.changeStaffing(command.getPmoId(),
-                command.getModuleLeaderId(),
-                command.getModuleControllerId(),
-                command.getBoardCoachId(),
-                updId,
-                updDtm);
+        boolean[] changed = changedFlags(module.getPmoId(), module.getModuleLeaderId(),
+                module.getModuleControllerId(), module.getBoardCoachId(), command);
+        module.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
+                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+        runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
     private void updateWorkstream(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -80,12 +83,11 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
         validateStaffingRoles(command, businessId);
 
-        workstream.changeStaffing(command.getPmoId(),
-                command.getModuleLeaderId(),
-                command.getModuleControllerId(),
-                command.getBoardCoachId(),
-                updId,
-                updDtm);
+        boolean[] changed = changedFlags(workstream.getPmoId(), workstream.getModuleLeaderId(),
+                workstream.getModuleControllerId(), workstream.getBoardCoachId(), command);
+        workstream.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
+                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+        runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
     private void updateProject(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -96,12 +98,11 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
         validateStaffingRoles(command, businessId);
 
-        project.changeStaffing(command.getPmoId(),
-                command.getModuleLeaderId(),
-                command.getModuleControllerId(),
-                command.getBoardCoachId(),
-                updId,
-                updDtm);
+        boolean[] changed = changedFlags(project.getPmoId(), project.getModuleLeaderId(),
+                project.getModuleControllerId(), project.getBoardCoachId(), command);
+        project.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
+                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+        runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
     private void updateInitiative(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -111,12 +112,12 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         Long businessId = requireBusinessId(initiative.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
         validateStaffingRoles(command, businessId);
-        initiative.changeStaffing(command.getPmoId(),
-                command.getModuleLeaderId(),
-                command.getModuleControllerId(),
-                command.getBoardCoachId(),
-                updId,
-                updDtm);
+
+        boolean[] changed = changedFlags(initiative.getPmoId(), initiative.getModuleLeaderId(),
+                initiative.getModuleControllerId(), initiative.getBoardCoachId(), command);
+        initiative.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
+                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+        runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
     private void updateMeasure(NodeStaffingUpdateCommand command) {
@@ -191,5 +192,37 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_BUSINESS_NOT_FOUND);
         }
         return businessId;
+    }
+
+    /** [pmo, leader, controller, coach] 순서로 변경 여부 반환 */
+    private boolean[] changedFlags(Long oldPmo, Long oldLeader, Long oldController, Long oldCoach,
+            NodeStaffingUpdateCommand command) {
+        return new boolean[]{
+                !Objects.equals(oldPmo, command.getPmoId()),
+                !Objects.equals(oldLeader, command.getModuleLeaderId()),
+                !Objects.equals(oldController, command.getModuleControllerId()),
+                !Objects.equals(oldCoach, command.getBoardCoachId())
+        };
+    }
+
+    private void runStaffingSubtreeSync(NodeStaffingUpdateCommand command, boolean[] changed,
+            String updId, LocalDateTime updDtm) {
+        NodeStaffingSubtreeContext ctx = new NodeStaffingSubtreeContext(
+                command.getType(),
+                command.getNodeId(),
+                command.getBusinessId(),
+                changed[0],
+                changed[1],
+                changed[2],
+                changed[3],
+                command.getPmoId(),
+                command.getModuleLeaderId(),
+                command.getModuleControllerId(),
+                command.getBoardCoachId(),
+                updId,
+                updDtm);
+        if (ctx.hasAnyUpdate()) {
+            nodeStaffingSubtreeUseCase.syncStaffingToSubtree(ctx);
+        }
     }
 }

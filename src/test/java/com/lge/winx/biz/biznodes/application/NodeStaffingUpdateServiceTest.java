@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -16,7 +17,9 @@ import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
@@ -26,6 +29,7 @@ import com.lge.winx.biz.biznodes.persistence.port.NodeStaffingUpdatePort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStaffingUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import java.util.Objects;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,6 +58,9 @@ class NodeStaffingUpdateServiceTest {
 
     @Mock
     private MeasureStaffingUseCase measureStaffingUseCase;
+
+    @Mock
+    private NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
     @InjectMocks
     private NodeStaffingUpdateService nodeStaffingUpdateService;
@@ -102,6 +109,8 @@ class NodeStaffingUpdateServiceTest {
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
         verify(measureStaffingUseCase, never()).updateStaffing(any(), any(), any(), any(), any(), any());
+        verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
+                t, NodeType.MODULE, 10L, 1L, 11L, 12L, 13L, 14L, "999")));
     }
 
     @Test
@@ -142,6 +151,8 @@ class NodeStaffingUpdateServiceTest {
         verify(workstream).changeStaffing(
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
+        verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
+                t, NodeType.WORKSTREAM, 40L, 1L, 11L, 12L, 13L, 14L, "999")));
     }
 
     @Test
@@ -182,6 +193,8 @@ class NodeStaffingUpdateServiceTest {
         verify(project).changeStaffing(
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
+        verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
+                t, NodeType.PROJECT, 30L, 1L, 11L, 12L, 13L, 14L, "999")));
     }
 
     @Test
@@ -222,6 +235,8 @@ class NodeStaffingUpdateServiceTest {
         verify(initiative).changeStaffing(
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
+        verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
+                t, NodeType.INITIATIVE, 50L, 1L, 11L, 12L, 13L, 14L, "999")));
     }
 
     @Test
@@ -255,6 +270,7 @@ class NodeStaffingUpdateServiceTest {
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
         verify(measureStaffingUseCase).updateStaffing(20L, 1L, 11L, 12L, 13L, 14L);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -279,6 +295,7 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -303,6 +320,7 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -341,6 +359,7 @@ class NodeStaffingUpdateServiceTest {
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
         verify(candidateQueryUseCase, never()).isEligibleForStaffing(any(), any(), any());
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -380,6 +399,8 @@ class NodeStaffingUpdateServiceTest {
         verify(project).changeStaffing(
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
+        verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
+                t, NodeType.PROJECT, 30L, 1L, 11L, 12L, 13L, 14L, "999")));
     }
 
     @Test
@@ -421,6 +442,7 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.ACCESS_DENIED);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -455,6 +477,7 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_BUSINESS_MISMATCH);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -488,6 +511,7 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -518,6 +542,28 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_NOT_FOUND);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
+    }
+
+    private static boolean subtreeContextMatches(
+            NodeStaffingSubtreeContext t,
+            NodeType type,
+            Long nodeId,
+            Long businessId,
+            Long pmoId,
+            Long moduleLeaderId,
+            Long moduleControllerId,
+            Long boardCoachId,
+            String updId) {
+        return t.anchorNodeType() == type
+                && Objects.equals(t.anchorNodeId(), nodeId)
+                && Objects.equals(t.businessId(), businessId)
+                && Objects.equals(t.pmoId(), pmoId)
+                && Objects.equals(t.moduleLeaderId(), moduleLeaderId)
+                && Objects.equals(t.moduleControllerId(), moduleControllerId)
+                && Objects.equals(t.boardCoachId(), boardCoachId)
+                && Objects.equals(t.updId(), updId)
+                && t.updDtm() != null;
     }
 
     private void mockEligible(Long userId, Long businessId, CandidateType candidateType, boolean eligible) {
