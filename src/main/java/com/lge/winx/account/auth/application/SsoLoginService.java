@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SsoLoginService implements SsoLoginUseCase {
 
-    @Value("${sso.redirect-url:/}")
+    @Value("${app.index-url:/}")
     private String ssoRedirectUrl;
 
     private final UserQueryPort userQueryPort;
@@ -30,8 +30,6 @@ public class SsoLoginService implements SsoLoginUseCase {
 
     @Override
     public LoginResult login(String strOfcId, String strOfcData) {
-        log.info("strOfcId: {}", strOfcId);
-        log.info("strOfcData: {}", strOfcData);
 
         SsoDecryptResult decrypted = decrypt(strOfcId, strOfcData);
 

@@ -39,8 +39,8 @@ public class SsoController {
     @Value("${sso.bypass:false}")
     private boolean ssoBypass;
 
-    @Value("${sso.redirect-url-for-token-expired:/}")
-    private String ssoRedirectUrl;
+    @Value("${sso.url}")
+    private String ssoUrl;
 
     @Value("${sso.cookie-secure}")
     private boolean cookieSecure;
@@ -59,6 +59,9 @@ public class SsoController {
     @PostMapping("/login")
     public ResponseEntity<Void> login(HttpServletRequest request,
             @RequestParam(required = false) String userId) {
+
+        String relay = request.getParameter("relay");
+
         if (ssoBypass) {
             LoginResult result = bypassLoginUseCase.login(userId);
             return ResponseEntity.ok()
@@ -69,9 +72,10 @@ public class SsoController {
         try {
             LoginResult result = ssoLoginUseCase.login(
                     request.getParameter("ofcid"), request.getParameter("ofcdata"));
+            String redirectTo = (relay != null && !relay.isBlank()) ? relay : result.redirectUrl();
             return ResponseEntity.status(302)
                     .headers(buildTokenCookieHeaders(result.accessToken(), result.refreshToken()))
-                    .header(HttpHeaders.LOCATION, result.redirectUrl())
+                    .header(HttpHeaders.LOCATION, redirectTo)
                     .build();
         } catch (Exception e) {
             log.error("Login failed", e);
@@ -103,11 +107,11 @@ public class SsoController {
                     .headers(buildTokenCookieHeaders(result.accessToken(), result.refreshToken()))
                     .build();
         } catch (CustomApiException e) {
-            if (environment.matchesProfiles("local | dev | stg")) {
+            if (environment.matchesProfiles("local | dev")) {
                 throw e;
             }
             return ResponseEntity.status(302)
-                    .header(HttpHeaders.LOCATION, ssoRedirectUrl)
+                    .header(HttpHeaders.LOCATION, ssoUrl)
                     .build();
         }
     }

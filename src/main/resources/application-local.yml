@@ -1,7 +1,7 @@
 spring:
   datasource:
     primary:
-      url: jdbc:mariadb://13.209.95.3:3306/winx_tmp?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      url: jdbc:mariadb://13.209.95.3:3306/winx_mig_fix?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
       driver-class-name: org.mariadb.jdbc.Driver
       username: lgwinx
       password: lgwinxdbpw!!
@@ -42,6 +42,8 @@ management:
 
 app:
   base-url: http://localhost:9001
+  index-url: http://localhost:3000
+  email-url: http://localhost:9001/api/be/v2/users/email-redirect
   file:
     storage-root: ${FILE_STORAGE_ROOT:/home/ubuntu/winx_be/attachments}
 
@@ -65,5 +67,5 @@ scheduler:
 
 sso:
   bypass: true
-  redirect-url: http://13.209.95.3:9002/
+  url: http://sso.lge.com/agentless/seoul/winxAgentless.jsp
   cookie-secure: false # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
