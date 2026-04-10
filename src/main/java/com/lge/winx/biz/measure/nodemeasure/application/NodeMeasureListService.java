@@ -105,13 +105,17 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .filter(u -> u.getPositionCode() != null)
                 .collect(Collectors.toMap(User::getId, u -> positionNameMap.getOrDefault(u.getPositionCode(), ""), (a, b) -> a));
 
+        Map<Long, String> ownerDepartmentCodeMap = owners.stream()
+                .filter(u -> u.getDepartmentCode() != null)
+                .collect(Collectors.toMap(User::getId, User::getDepartmentCode, (a, b) -> a));
+
         Map<Long, MeasureListApprovalInfoDto> measureApprovalInfo = measureListApprovalInfoUseCase.getApprovalInfo(
                         page.getContent()).stream()
                 .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
 
         Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear(), request.getBusinessId());
 
-        return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
+        return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, ownerDepartmentCodeMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -206,14 +210,17 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .build();
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, String> ownerPositionNameMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, String> ownerPositionNameMap, Map<Long, String> ownerDepartmentCodeMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
         response.setName(dto.getName());
 
         response.setStatus(toMeasureStatusName(dto.getMeasureStatusCode()));
-        response.setDepartment(resolveDepartment(dto.getDepartmentCode(), lang));
+        String deptCode = dto.getDepartmentCode() != null
+                ? dto.getDepartmentCode()
+                : ownerDepartmentCodeMap.get(dto.getMeasureOwnerId());
+        response.setDepartment(resolveDepartment(deptCode, lang));
         response.setApprovalInfo(toApprovalInfo(dto, approvalInfo.get(dto.getId())));
         response.setMeasureOwner(dto.getMeasureOwnerId() != null
                 ? ownerNameMap.get(dto.getMeasureOwnerId())
