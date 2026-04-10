@@ -15,6 +15,9 @@ public class ImplementationStatusResponse {
     @Schema(description = "Act/FC 데이터 조회 일시 (stale 검증용)", example = "2026-02-27T15:00:00")
     private LocalDateTime fetchedAt;
 
+    @Schema(description = "이번 달 제출 코멘트 (제출 이력이 있는 경우, 없으면 null)", example = "이번 달 실적 반영 완료")
+    private String comment;
+
     @Schema(description = "통화 코드", example = "KRW")
     private String currency;
 

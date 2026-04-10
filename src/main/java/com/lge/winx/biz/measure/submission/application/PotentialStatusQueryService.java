@@ -164,7 +164,7 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
         // ── Previous Month ────────────────────────────────────────────────────────
 
         private List<PotentialStatusDetailResponse> buildPreviousMonthDetails(Long measureId) {
-                LocalDateTime now = LocalDateTime.now();
+                LocalDateTime now = AppClock.nowDateTime();
                 int currentYear = now.getYear();
                 int currentMonth = now.getMonthValue();
                 int prevYear = currentMonth == 1 ? currentYear - 1 : currentYear;

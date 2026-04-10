@@ -2,13 +2,16 @@ package com.lge.winx.biz.measure.submission.application;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
 import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
 import com.lge.winx.shared.AppClock;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,12 +25,20 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
     private final TaskExecutionQueryUseCase taskExecutionQueryUseCase;
     private final PotentialStatusQueryUseCase potentialStatusQueryUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
     @Override
     public ImplementationStatusResponse getImplementationStatus(Long measureId) {
         // NodeMeasure 조회 (통화 코드)
         String currency = nodeMeasureQueryPort.findById(measureId)
                 .map(NodeMeasure::getCurrencyCode)
+                .orElse(null);
+
+        // 이번 달 제출 코멘트 조회
+        LocalDate today = AppClock.today();
+        String comment = measureSubmissionQueryPort
+                .findByNodeMeasureIdAndYearAndMonth(measureId, today.getYear(), today.getMonthValue())
+                .map(MeasureSubmission::getComment)
                 .orElse(null);
 
         // Task 목록 조회
@@ -38,6 +49,7 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
 
         return ImplementationStatusResponse.builder()
                 .fetchedAt(AppClock.nowDateTime())
+                .comment(comment)
                 .currency(currency)
                 .tasks(tasks)
                 .potentials(potentials)
