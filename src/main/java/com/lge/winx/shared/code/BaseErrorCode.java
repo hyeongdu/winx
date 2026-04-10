@@ -111,6 +111,7 @@ public enum BaseErrorCode {
     NODE_MOVE_BUSINESS_MISMATCH(329, "이동 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_UNSUPPORTED_TYPE(330, "이동을 지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_INVALID_PARENT_TYPE(331, "이동 대상 부모 타입이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_RESTORE_PARENT_HISTORY_REQUIRED(332, "복구할 노드의 부모 삭제 이력이 필요합니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_INACTIVE_SOURCE(333, "비활성 노드는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_INACTIVE_TARGET(334, "비활성 부모 노드로 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_MOVE_TMP_NOT_ALLOWED(335, "임시 노드(is_tmp=true)는 이동할 수 없습니다.", HttpStatus.BAD_REQUEST),
@@ -139,6 +140,7 @@ public enum BaseErrorCode {
     NODE_DUPLICATE_NAME(356, "이미 사용 중인 이름입니다.", HttpStatus.CONFLICT),
     NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE(357, "해당 역할에 배정할 수 없는 사용자입니다.", HttpStatus.BAD_REQUEST),
     MEASURE_ANNUAL_FORECAST_SOURCE_NOT_FOUND(358, "저장할 forecast 원천 데이터가 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_RESTORE_HISTORY_INCONSISTENT(359, "복구 이력이 일치하지 않습니다.", HttpStatus.CONFLICT),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
