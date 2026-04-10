@@ -147,6 +147,8 @@ public enum BaseErrorCode {
     MODULE_TARGET_DUPLICATE(403, "이미 동일한 Module Target이 존재합니다.", HttpStatus.CONFLICT),
     MAIL_RECIPIENT_EMAIL_NOT_FOUND(404, "수신자 이메일을 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
 
+    ARCHIVING_NOT_FOUND(405, "아카이빙 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+
     ;
 
     private final int code;

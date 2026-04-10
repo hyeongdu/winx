@@ -139,7 +139,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
             }
         }
 
-        String othersKpiCode = MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode();
+        java.util.Set<String> excludedFromSumCodes = MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES;
 
         // 계정 매핑 사전 준비
         List<com.lge.winx.biz.lookup.persistence.entity.MeasureAccount> allAccounts = measureAccountJpaRepository.findAll();
@@ -239,7 +239,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
                 for (MeasurePotentialPlanDetail d : details) {
                     mapMonthlyDataPlan(pRow.getMonthlyData(), d.getYear(), d, "(Plan)");
-                    if (!othersKpiCode.equals(p.getMeasureAccountCode())) {
+                    if (!excludedFromSumCodes.contains(p.getMeasureAccountCode())) {
                         addMonthlyDataPlan(measureMonthlyPlanSum, d.getYear(), d);
                     }
                 }
@@ -291,7 +291,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
                 for (MeasurePotentialDetail d : details) {
                     mapMonthlyData(pRow.getMonthlyData(), d.getYear(), d, "(Act/FC)");
-                    if (!othersKpiCode.equals(p.getMeasureAccountCode())) {
+                    if (!excludedFromSumCodes.contains(p.getMeasureAccountCode())) {
                         addMonthlyData(measureMonthlyActSum, d.getYear(), d);
                     }
                 }
