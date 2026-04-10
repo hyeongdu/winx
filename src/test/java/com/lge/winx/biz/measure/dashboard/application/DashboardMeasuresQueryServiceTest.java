@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalCountForApproverUseCase;
 import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringTotalStatusResponse;
+import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
@@ -47,6 +49,9 @@ class DashboardMeasuresQueryServiceTest {
 
     @Mock
     private DashboardCurrencyConverter.RequestContext requestContext;
+
+    @Mock
+    private SubmissionMonitoringQueryUseCase submissionMonitoringQueryUseCase;
 
     @InjectMocks
     private DashboardMeasuresQueryService dashboardMeasuresQueryService;
@@ -103,8 +108,10 @@ class DashboardMeasuresQueryServiceTest {
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"),
                         new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("30"))));
-        when(dashboardMeasureQueryPort.countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue())).thenReturn(18L);
         when(measureApprovalCountForApproverUseCase.myApprovalCount(10L, currentYear)).thenReturn(6L);
+        SubmissionMonitoringTotalStatusResponse totalStatus =
+                SubmissionMonitoringTotalStatusResponse.of(30L, 18L, new BigDecimal("60"));
+        when(submissionMonitoringQueryUseCase.getTotalSubmissionStatus(10L)).thenReturn(totalStatus);
 
         List<DashboardMeasureQueryPort.MomHistoryEventRow> events = List.of(
                 new DashboardMeasureQueryPort.MomHistoryEventRow(
@@ -159,8 +166,8 @@ class DashboardMeasuresQueryServiceTest {
         assertThat(moduleB.getMomDelta()).isEqualTo(2L);
 
         verify(dashboardMeasureQueryPort).findMomHistoryEvents(eq(10L), eq(currentYear), any(), any());
-        verify(dashboardMeasureQueryPort).countMonthlySubmittedMeasures(10L, currentYear, now.getMonthValue());
         verify(measureApprovalCountForApproverUseCase).myApprovalCount(10L, currentYear);
+        verify(submissionMonitoringQueryUseCase).getTotalSubmissionStatus(10L);
     }
 }
 
