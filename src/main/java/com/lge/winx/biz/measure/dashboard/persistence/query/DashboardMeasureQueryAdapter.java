@@ -110,7 +110,13 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                         moduleTarget.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
-                .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
+                .join(nodeModule).on(nodeModule.id.eq(moduleTarget.nodeModuleId))
+                .where(
+                        moduleTarget.nodeBusinessId.eq(businessId),
+                        moduleTarget.year.eq(year),
+                        moduleTarget.isActive.isTrue(),
+                        nodeModule.isActive.isTrue(),
+                        nodeModule.isTmp.isFalse())
                 .groupBy(moduleTarget.currencyCode)
                 .fetch();
         if (rows.isEmpty()) {

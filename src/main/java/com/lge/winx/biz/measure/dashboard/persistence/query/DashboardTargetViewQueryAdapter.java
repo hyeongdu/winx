@@ -71,7 +71,13 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
         List<Tuple> rows = queryFactory
                 .select(moduleTarget.nodeModuleId, moduleTarget.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(moduleTarget)
-                .where(moduleTarget.nodeBusinessId.eq(businessId), moduleTarget.year.eq(year), moduleTarget.isActive.isTrue())
+                .join(nodeModule).on(nodeModule.id.eq(moduleTarget.nodeModuleId))
+                .where(
+                        moduleTarget.nodeBusinessId.eq(businessId),
+                        moduleTarget.year.eq(year),
+                        moduleTarget.isActive.isTrue(),
+                        nodeModule.isActive.isTrue(),
+                        nodeModule.isTmp.isFalse())
                 .groupBy(moduleTarget.nodeModuleId, moduleTarget.currencyCode)
                 .fetch();
 
