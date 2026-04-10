@@ -14,10 +14,11 @@ public class MeasureAnnualForecastCommandAdapter implements MeasureAnnualForecas
     private final MeasureAnnualForecastRepository measureAnnualForecastRepository;
 
     @Override
-    public void deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+    public int deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
             Long businessId, String captureYear, String captureMonth, String targetYear) {
-        measureAnnualForecastRepository.deleteAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonthAndTargetYear(
-                businessId, captureYear, captureMonth, targetYear);
+        return measureAnnualForecastRepository
+                .deleteAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonthAndTargetYear(
+                        businessId, captureYear, captureMonth, targetYear);
     }
 
     @Override

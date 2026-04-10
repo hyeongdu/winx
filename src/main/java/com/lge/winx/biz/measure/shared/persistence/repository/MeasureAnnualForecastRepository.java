@@ -10,7 +10,7 @@ public interface MeasureAnnualForecastRepository extends JpaRepository<MeasureAn
 
     @Modifying
     @Query("DELETE FROM MeasureAnnualForecast m WHERE m.nodeBusinessId = :nodeBusinessId AND m.captureForecastYear = :captureForecastYear AND m.captureForecastMonth = :captureForecastMonth AND m.targetYear = :targetYear")
-    void deleteAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonthAndTargetYear(
+    int deleteAllByNodeBusinessIdAndCaptureForecastYearAndCaptureForecastMonthAndTargetYear(
             @Param("nodeBusinessId") Long nodeBusinessId,
             @Param("captureForecastYear") String captureForecastYear,
             @Param("captureForecastMonth") String captureForecastMonth,
