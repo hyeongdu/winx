@@ -10,6 +10,7 @@ import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureListQueryRepository;
+import com.lge.winx.shared.AppClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -66,7 +67,7 @@ public class NodeMeasureQueryAdapter implements NodeMeasureQueryPort {
 
     @Override
     public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, java.util.List<Long> ownerKeywordIds, java.util.List<String> departmentKeywordCodes) {
-        return nodeMeasureListQueryRepository.findAll(pageable, request, java.time.LocalDate.now(), ownerKeywordIds, departmentKeywordCodes);
+        return nodeMeasureListQueryRepository.findAll(pageable, request, AppClock.today(), ownerKeywordIds, departmentKeywordCodes);
     }
 
     @Override

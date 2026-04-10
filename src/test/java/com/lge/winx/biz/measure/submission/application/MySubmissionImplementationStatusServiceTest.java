@@ -1,15 +1,21 @@
 package com.lge.winx.biz.measure.submission.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
 import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +34,12 @@ class MySubmissionImplementationStatusServiceTest {
 
     @Mock
     private PotentialStatusQueryUseCase potentialStatusQueryUseCase;
+
+    @Mock
+    private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+    @Mock
+    private MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
     @Test
     @DisplayName("measureId로 tasks와 potentials를 조합한 ImplementationStatusResponse를 반환한다")
@@ -54,6 +66,9 @@ class MySubmissionImplementationStatusServiceTest {
                 PotentialStatusItemResponse.builder().category("vs Plan").details(List.of()).build(),
                 PotentialStatusItemResponse.builder().category("vs PM").details(List.of()).build());
 
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
+        when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
+                .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(mockTasks);
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(mockPotentials);
 
@@ -78,11 +93,56 @@ class MySubmissionImplementationStatusServiceTest {
     }
 
     @Test
+    @DisplayName("이번 달 제출 이력이 있으면 comment를 응답에 포함한다")
+    void getImplementationStatus_withComment() {
+        // given
+        Long measureId = 1L;
+        String expectedComment = "이번 달 실적 반영 완료";
+
+        MeasureSubmission submission = new MeasureSubmission();
+        submission.setComment(expectedComment);
+
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
+        when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
+                .thenReturn(Optional.of(submission));
+        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
+
+        // when
+        ImplementationStatusResponse response = service.getImplementationStatus(measureId);
+
+        // then
+        assertThat(response.getComment()).isEqualTo(expectedComment);
+    }
+
+    @Test
+    @DisplayName("이번 달 제출 이력이 없으면 comment는 null이다")
+    void getImplementationStatus_withoutComment() {
+        // given
+        Long measureId = 2L;
+
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
+        when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
+                .thenReturn(Optional.empty());
+        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
+
+        // when
+        ImplementationStatusResponse response = service.getImplementationStatus(measureId);
+
+        // then
+        assertThat(response.getComment()).isNull();
+    }
+
+    @Test
     @DisplayName("tasks가 비어 있어도 정상 응답을 반환한다")
     void getImplementationStatus_withEmptyTasks() {
         // given
         Long measureId = 2L;
 
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
+        when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
+                .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
@@ -95,11 +155,14 @@ class MySubmissionImplementationStatusServiceTest {
     }
 
     @Test
-    @DisplayName("각 UseCase가 정확히 한 번씩 호출된다")
+    @DisplayName("각 UseCase와 Port가 정확히 한 번씩 호출된다")
     void getImplementationStatus_callsEachUseCaseOnce() {
         // given
         Long measureId = 3L;
 
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
+        when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
+                .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
@@ -109,5 +172,6 @@ class MySubmissionImplementationStatusServiceTest {
         // then
         verify(taskExecutionQueryUseCase).getTasks(measureId);
         verify(potentialStatusQueryUseCase).getPotentialStatus(measureId);
+        verify(measureSubmissionQueryPort).findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any());
     }
 }

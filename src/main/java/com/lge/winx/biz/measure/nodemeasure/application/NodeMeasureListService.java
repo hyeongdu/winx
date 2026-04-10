@@ -57,7 +57,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
     private final PotentialDataConvertWithFx potentialDataConvertWithFx;
 
-    private static final List<String> ALLOWED_SORT_FIELDS = List.of("regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode");
+    private static final List<String> ALLOWED_SORT_FIELDS = List.of(
+            "regDtm", "name", "trackingId", "measureLevelCode", "measureStatusCode",
+            "updDtm", "submission", "tasks.action", "tasks.startDate", "tasks.endDate", "tasks.days"
+    );
 
     @Override
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {

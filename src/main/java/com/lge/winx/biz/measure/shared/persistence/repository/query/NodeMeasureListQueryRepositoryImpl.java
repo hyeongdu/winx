@@ -30,11 +30,30 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
         @Override
         public Page<NodeMeasureListItemDto> findAll(Pageable pageable, NodeMeasureListRequest request, LocalDate today, List<Long> ownerKeywordIds, List<String> departmentKeywordCodes) {
+                boolean needsSubmissionJoin = pageable.getSort().stream()
+                                .anyMatch(o -> "submission".equals(o.getProperty()));
+                boolean needsTaskJoin = pageable.getSort().stream()
+                                .anyMatch(o -> o.getProperty().startsWith("tasks."));
+                boolean needsTodayParam = pageable.getSort().stream()
+                                .anyMatch(o -> "tasks.days".equals(o.getProperty()));
+
                 String from = " from NodeMeasure n " +
                                 "join NodeInitiative ni on ni.id = n.nodeInitiativeId " +
                                 "left join NodeProject np on np.id = ni.nodeProjectId " +
                                 "left join NodeWorkstream nw on (nw.id = ni.nodeWorkstreamId or nw.id = np.nodeWorkstreamId) " +
-                                "left join NodeModule nm on nm.id = nw.nodeModuleId ";
+                                "left join NodeModule nm on nm.id = nw.nodeModuleId " +
+                                (needsSubmissionJoin
+                                        ? "left join MeasureSubmission ms on ms.nodeMeasureId = n.id and ms.year = :subYear and ms.month = :subMonth "
+                                        : "") +
+                                (needsTaskJoin
+                                        ? "left join MeasureTask t on t.nodeMeasureId = n.id " +
+                                                "and t.taskStatusCode = :taskStatusCode " +
+                                                "and not exists (" +
+                                                "  select 1 from MeasureTask t2 " +
+                                                "  where t2.nodeMeasureId = t.nodeMeasureId " +
+                                                "  and t2.taskStatusCode = :taskStatusCode " +
+                                                "  and t2.trackingId < t.trackingId) "
+                                        : "");
 
                 boolean hasOwnerKeywordIds = ownerKeywordIds != null && !ownerKeywordIds.isEmpty();
                 boolean hasDeptKeywordCodes = departmentKeywordCodes != null && !departmentKeywordCodes.isEmpty();
@@ -51,7 +70,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 (hasOwnerKeywordIds ? " or n.measureOwnerId in :ownerKeywordIds" : "") +
                                 (hasDeptKeywordCodes ? " or n.departmentCode in :departmentKeywordCodes" : "") +
                                 ")";
-                String orderBy = buildOrderBy(pageable);
+                String orderBy = buildMeasureListOrderBy(pageable);
 
                 String keyword = (request.getKeyword() != null && !request.getKeyword().isBlank())
                                 ? request.getKeyword().trim() : null;
@@ -74,6 +93,16 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 if (hasDeptKeywordCodes) {
                         measuresQuery.setParameter("departmentKeywordCodes", departmentKeywordCodes);
                 }
+                if (needsSubmissionJoin) {
+                        measuresQuery.setParameter("subYear", today.getYear());
+                        measuresQuery.setParameter("subMonth", today.getMonthValue());
+                }
+                if (needsTaskJoin) {
+                        measuresQuery.setParameter("taskStatusCode", ComTaskStatusCode.STARTED.getCode());
+                }
+                if (needsTodayParam) {
+                        measuresQuery.setParameter("today", today);
+                }
                 List<NodeMeasure> measures = measuresQuery
                                 .setFirstResult((int) pageable.getOffset())
                                 .setMaxResults(pageable.getPageSize())
@@ -95,6 +124,13 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                 }
                 if (hasDeptKeywordCodes) {
                         countQuery.setParameter("departmentKeywordCodes", departmentKeywordCodes);
+                }
+                if (needsSubmissionJoin) {
+                        countQuery.setParameter("subYear", today.getYear());
+                        countQuery.setParameter("subMonth", today.getMonthValue());
+                }
+                if (needsTaskJoin) {
+                        countQuery.setParameter("taskStatusCode", ComTaskStatusCode.STARTED.getCode());
                 }
                 Long total = countQuery.getSingleResult();
 
@@ -120,6 +156,28 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                                 + order.getDirection().name().toLowerCase())
                                 .collect(Collectors.joining(", "));
                 return " order by " + orderBy;
+        }
+
+        private String buildMeasureListOrderBy(Pageable pageable) {
+                if (pageable.getSort().isUnsorted()) {
+                        return " order by n.regDtm desc";
+                }
+                String orderBy = pageable.getSort().stream()
+                                .map(order -> toMeasureListSortExpression(order.getProperty()) + " "
+                                                + order.getDirection().name().toLowerCase())
+                                .collect(Collectors.joining(", "));
+                return " order by " + orderBy;
+        }
+
+        private String toMeasureListSortExpression(String property) {
+                return switch (property) {
+                        case "submission" -> "ms.submittedDate";
+                        case "tasks.action" -> "t.action";
+                        case "tasks.startDate" -> "t.startDate";
+                        case "tasks.endDate" -> "t.endDate";
+                        case "tasks.days" -> "function('DATEDIFF', :today, t.endDate)";
+                        default -> "n." + property;
+                };
         }
 
         private Map<Long, MeasureSubmissionBriefDto> findSubmissionByMeasureId(List<Long> ids, LocalDate today) {
