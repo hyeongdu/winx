@@ -1,5 +1,6 @@
 package com.lge.winx.biz.biznodes.api;
 
+import com.lge.winx.biz.biznodes.api.dto.NodePermanentDeleteRequest;
 import com.lge.winx.biz.biznodes.api.dto.ModuleMeasureTypesResponse;
 import com.lge.winx.biz.biznodes.api.dto.MeasurePreOpenDeleteRequest;
 import com.lge.winx.biz.biznodes.api.dto.MeasurePreOpenDeleteResponse;
@@ -27,10 +28,12 @@ import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistoryItemDto;
 import com.lge.winx.biz.biznodes.application.dto.NodeDeleteHistorySearchCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeModuleUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodePermanentDeleteCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeUpdateResult;
+import com.lge.winx.biz.biznodes.application.port.NodePermanentDeleteUseCase;
 import com.lge.winx.biz.biznodes.application.port.ModuleMeasureTypeQueryUseCase;
 import com.lge.winx.biz.biznodes.application.port.MeasurePreOpenDeleteUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
@@ -85,6 +88,7 @@ public class NodeController {
     private final NodeMoveUseCase nodeMoveUseCase;
     private final NodeRestoreUseCase nodeRestoreUseCase;
     private final NodeDeleteHistoryQueryUseCase nodeDeleteHistoryQueryUseCase;
+    private final NodePermanentDeleteUseCase nodePermanentDeleteUseCase;
 
     @Operation(summary = "노드 트리 조회", description = "특정 사업부의 노드 트리를 조회합니다. "
             + "상위 노드(folder/module/workstream/project/initiative)는 사업부 기준 전체 노출됩니다. "
@@ -377,6 +381,19 @@ public class NodeController {
                 .pageInfo(result.getPageInfo())
                 .build();
         return BaseResDto.success(page);
+    }
+    @Operation(summary = "노드 영구삭제",
+            description = "삭제 히스토리 조회 API를 통해 얻은 목록에서 선택한 삭제 이력(historyId)들을 기준으로 노드를 영구삭제합니다. "
+                    + "하위 노드 중 영구삭제되지 않고 히스토리에 '복구 가능' 상태(is_rollback=false)로 남아있는 것이 있다면 보수적 정책에 의해 삭제가 실패합니다. "
+                    + "이때는 하위 노드를 먼저 영구삭제하도록 안내되어야 합니다. "
+                    + "성공 시 노드명은 __DELETED__{uuid8} 포맷으로 변경되고 관련 히스토리는 물리 삭제됩니다.")
+    @PostMapping("/permanent-delete")
+    public BaseResDto<Void> permanentDeleteNodes(@Valid @RequestBody NodePermanentDeleteRequest request) {
+        NodePermanentDeleteCommand command = new NodePermanentDeleteCommand(
+                request.getBusinessId(),
+                request.getHistoryIds());
+        nodePermanentDeleteUseCase.permanentDelete(command);
+        return BaseResDto.success(null);
     }
 
 }

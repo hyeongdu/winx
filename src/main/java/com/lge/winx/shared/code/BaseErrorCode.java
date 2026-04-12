@@ -141,6 +141,10 @@ public enum BaseErrorCode {
     NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE(357, "해당 역할에 배정할 수 없는 사용자입니다.", HttpStatus.BAD_REQUEST),
     MEASURE_ANNUAL_FORECAST_SOURCE_NOT_FOUND(358, "저장할 forecast 원천 데이터가 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_RESTORE_HISTORY_INCONSISTENT(359, "복구 이력이 일치하지 않습니다.", HttpStatus.CONFLICT),
+    NODE_PERMANENT_DELETE_NOT_FOUND(360, "영구삭제할 노드 이력을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    NODE_PERMANENT_DELETE_BUSINESS_MISMATCH(361, "영구삭제 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+    NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY(362, "하위 노드에 미복구 삭제 이력이 있어 영구삭제할 수 없습니다. 하위 노드를 먼저 영구삭제하세요.", HttpStatus.BAD_REQUEST),
+    NODE_PERMANENT_DELETE_ALREADY_RESTORED(363, "이미 복구된 노드 이력입니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

@@ -42,4 +42,27 @@ public class NodeDeleteHistoryAdapter implements NodeDeleteHistoryPort {
         return nodeDeleteHistoryDetailRepository.findActiveHistoryIdsByNode(nodeDeleteTableCode, nodeRefId).stream()
                 .findFirst();
     }
+
+    @Override
+    public List<NodeDeleteHistory> findHistoriesByIds(List<Long> historyIds) {
+        return nodeDeleteHistoryRepository.findAllById(historyIds);
+    }
+
+    @Override
+    public boolean existsUnrestoredChildHistoryDetails(List<String> nodeTableCodes, List<Long> nodeRefIds) {
+        if (nodeTableCodes == null || nodeTableCodes.isEmpty()
+                || nodeRefIds == null || nodeRefIds.isEmpty()) {
+            return false;
+        }
+        return nodeDeleteHistoryDetailRepository.existsByIsRollbackFalseAndNodeIn(nodeTableCodes, nodeRefIds);
+    }
+
+    @Override
+    public void deleteHistoriesAndDetails(List<Long> historyIds) {
+        if (historyIds == null || historyIds.isEmpty()) {
+            return;
+        }
+        nodeDeleteHistoryDetailRepository.deleteByNodeDeleteHistoryIdIn(historyIds);
+        nodeDeleteHistoryRepository.deleteAllByIdInBatch(historyIds);
+    }
 }

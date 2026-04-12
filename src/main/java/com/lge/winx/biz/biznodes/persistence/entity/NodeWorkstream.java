@@ -154,6 +154,13 @@ public class NodeWorkstream {
         this.updDtm = updDtm;
     }
 
+    public void permanentDelete(String deletedName, String updId, LocalDateTime updDtm) {
+        this.name = deletedName;
+        this.isActive = false;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
     public void moveToModule(Long moduleId, String updId, LocalDateTime updDtm) {
         this.nodeModuleId = moduleId;
         this.updId = updId;
