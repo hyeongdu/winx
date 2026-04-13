@@ -177,7 +177,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
         private boolean isNullableSort(String property) {
                 return switch (property) {
-                        case "submission", "tasks.action", "tasks.startDate", "tasks.endDate", "tasks.days" -> true;
+                        case "submission", "tasks.action", "tasks.startDate", "tasks.endDate", "tasks.days",
+                                "updDtm" -> true;
                         default -> false;
                 };
         }
