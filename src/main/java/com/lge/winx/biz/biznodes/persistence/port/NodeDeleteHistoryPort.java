@@ -15,4 +15,6 @@ public interface NodeDeleteHistoryPort {
     List<NodeDeleteHistoryDetail> findDetailsByHistoryId(Long historyId);
 
     Optional<Long> findActiveHistoryId(String nodeDeleteTableCode, Long nodeRefId);
+
+    List<NodeDeleteHistory> findHistoriesByIds(List<Long> historyIds);
 }

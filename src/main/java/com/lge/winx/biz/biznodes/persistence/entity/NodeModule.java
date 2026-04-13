@@ -148,6 +148,13 @@ public class NodeModule {
         this.updDtm = updDtm;
     }
 
+    public void permanentDelete(String deletedName, String updId, LocalDateTime updDtm) {
+        this.name = deletedName;
+        this.isActive = false;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
+
     public void activate(String updId, LocalDateTime updDtm) {
         this.isActive = true;
         this.updId = updId;
