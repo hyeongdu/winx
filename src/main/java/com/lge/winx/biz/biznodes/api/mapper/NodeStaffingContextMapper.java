@@ -95,6 +95,7 @@ public final class NodeStaffingContextMapper {
                 user.getName(),
                 user.getEmail(),
                 toResponse(user.getDepartment()),
+                toResponse(user.getLegalEntity()),
                 toResponse(user.getPosition()),
                 toResponse(user.getRole()),
                 user.getEligible());

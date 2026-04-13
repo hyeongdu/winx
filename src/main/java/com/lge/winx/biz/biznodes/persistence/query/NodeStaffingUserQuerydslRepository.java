@@ -3,6 +3,7 @@ package com.lge.winx.biz.biznodes.persistence.query;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
 import static com.lge.winx.common.persistence.entity.QDepartment.department;
+import static com.lge.winx.common.persistence.entity.QLegalEntity.legalEntity;
 import static com.lge.winx.common.persistence.entity.QPosition.position;
 
 import com.lge.winx.account.access.persistence.entity.QAuthority;
@@ -47,6 +48,10 @@ public class NodeStaffingUserQuerydslRepository {
                 .when(Expressions.asString("en").equalsIgnoreCase(lang))
                 .then(position.nameEn)
                 .otherwise(position.name);
+        StringExpression legalEntityNameExpr = new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(legalEntity.nameEn)
+                .otherwise(legalEntity.name);
         StringExpression resolvedRoleCode = new CaseBuilder()
                 .when(businessRole.code.isNotNull())
                 .then(businessRole.code)
@@ -66,6 +71,8 @@ public class NodeStaffingUserQuerydslRepository {
                         user.email,
                         user.departmentCode,
                         deptNameExpr,
+                        user.legalEntityCode,
+                        legalEntityNameExpr,
                         user.positionCode,
                         posNameExpr,
                         resolvedRoleCode,
@@ -92,6 +99,8 @@ public class NodeStaffingUserQuerydslRepository {
                         .and(systemAdminRole.isActive.isTrue()))
                 .leftJoin(department).on(department.code.eq(user.departmentCode)
                         .and(department.isActive.isTrue()))
+                .leftJoin(legalEntity).on(legalEntity.code.eq(user.legalEntityCode)
+                        .and(legalEntity.isActive.isTrue()))
                 .leftJoin(position).on(position.code.eq(user.positionCode)
                         .and(position.isActive.isTrue()))
                 .distinct()

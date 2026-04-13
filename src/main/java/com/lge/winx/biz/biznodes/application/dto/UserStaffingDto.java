@@ -13,6 +13,8 @@ public class UserStaffingDto {
     private String email;
     private String departmentCode;
     private String departmentName;
+    private String legalEntityCode;
+    private String legalEntityName;
     private String positionCode;
     private String positionName;
     private String roleCode;
@@ -21,12 +23,14 @@ public class UserStaffingDto {
     private Boolean userBusinessActive;
 
     public UserStaffingDto(Long userId, String userName, String email, String departmentCode,
-            String departmentName, String positionCode, String positionName, String roleCode, String roleName) {
+            String departmentName, String legalEntityCode, String legalEntityName, String positionCode, String positionName, String roleCode, String roleName) {
         this.userId = userId;
         this.userName = userName;
         this.email = email;
         this.departmentCode = departmentCode;
         this.departmentName = departmentName;
+        this.legalEntityCode = legalEntityCode;
+        this.legalEntityName = legalEntityName;
         this.positionCode = positionCode;
         this.positionName = positionName;
         this.roleCode = roleCode;
@@ -36,13 +40,16 @@ public class UserStaffingDto {
     }
 
     public UserStaffingDto(Long userId, String userName, String email, String departmentCode,
-            String departmentName, String positionCode, String positionName, String roleCode, String roleName,
+            String departmentName, String legalEntityCode, String legalEntityName, String positionCode,
+            String positionName, String roleCode, String roleName,
             Boolean userActive, Boolean userBusinessActive) {
         this.userId = userId;
         this.userName = userName;
         this.email = email;
         this.departmentCode = departmentCode;
         this.departmentName = departmentName;
+        this.legalEntityCode = legalEntityCode;
+        this.legalEntityName = legalEntityName;
         this.positionCode = positionCode;
         this.positionName = positionName;
         this.roleCode = roleCode;

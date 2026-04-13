@@ -28,6 +28,10 @@ public final class UserStaffingCandidateResponseMapper {
                 dto.getRoleCode(),
                 dto.getRoleName(),
                 dto.getDepartmentCode(),
-                dto.getDepartmentName());
+                dto.getDepartmentName(),
+                dto.getLegalEntityCode(),
+                dto.getLegalEntityName(),
+                dto.getPositionCode(),
+                dto.getPositionName());
     }
 }
