@@ -42,6 +42,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus.NOT_SUBMITTED;
 import static com.lge.winx.biz.measure.dashboard.api.dto.SubmissionStatus.SUBMITTED;
 
 @Slf4j
@@ -228,7 +229,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setMeasureOwnerPosition(dto.getMeasureOwnerId() != null
                 ? ownerPositionNameMap.get(dto.getMeasureOwnerId())
                 : null);
-        response.setSubmission(toSubmissionResponse(dto.getSubmission()));
+        response.setSubmission(toSubmissionResponse(dto.getMeasureLevelCode(), dto.getSubmission()));
         response.setAnnualPotential(annualPotentialMap.get(dto.getId()));
         response.setUpdDtm(dto.getUpdDtm());
         response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
@@ -261,11 +262,15 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return ComMeasureStatusCode.fromCode(measureStatusCode).getName();
     }
 
-    private NodeMeasureListResponse.SubmissionResponse toSubmissionResponse(MeasureSubmissionBriefDto dto) {
-        if (dto == null) {
+    private NodeMeasureListResponse.SubmissionResponse toSubmissionResponse(String measureLevelCode, MeasureSubmissionBriefDto dto) {
+        if (MeasureLevelCode.isIl0OrIl1(measureLevelCode)) {
             return null;
         }
         NodeMeasureListResponse.SubmissionResponse response = new NodeMeasureListResponse.SubmissionResponse();
+        if (dto == null) {
+            response.setSubmissionStatus(NOT_SUBMITTED.getLabel());
+            return response;
+        }
         response.setSubmissionStatus(SUBMITTED.getLabel());
         response.setDate(dto.getSubmittedDate().toLocalDate());
         return response;
