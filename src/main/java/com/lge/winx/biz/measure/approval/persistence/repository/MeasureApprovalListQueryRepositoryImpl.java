@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.application.dto.ApprovalListQueryFilter
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.common.enums.ComApprovalApproverStatusCode;
 import com.lge.winx.common.enums.ComApprovalStatusCode;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import jakarta.persistence.EntityManager;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Repository;
 /**
  * 승인 목록 동적 조회 구현.
  * JPQL로 MeasureApproval + NodeMeasure + MeasureLevelApproval(레벨상향 시) 조인 후,
- * 필터 조건에 따라 페이징 조회.
+ * 필터 조건에 따라 페이징 조회. NodeMeasure는 is_active=true 이고 measure_status가 Dropped가 아닌 건만 포함.
  * <p>
  * restrictToMyMeasures 시 역할별 단계 가시성: Controller/Leader는
  * {@code measure_approver}에 요청(00) 상태 행이 있을 때만 해당 {@code approval_order} 구간으로 노출한다.
@@ -153,11 +154,14 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
         params.put("businessId", filter.getBusinessId());
         params.put("requestCancelledStatus", ComApprovalStatusCode.CANCELLED.getCode());
         params.put("approvalCancelledStatus", ComApprovalStatusCode.APPROVAL_CANCELLED.getCode());
+        params.put("droppedMeasureStatus", ComMeasureStatusCode.DROP.getCode());
         StringBuilder jpql = new StringBuilder(
                 "select distinct a from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "left join MeasureLevelApproval la on la.measureApprovalId = a.id and a.approvalTypeCode = '00' " +
                         "where m.nodeBusinessId = :businessId " +
+                        "and m.isActive = true " +
+                        "and m.measureStatusCode <> :droppedMeasureStatus " +
                         "and a.approvalStatusCode <> :requestCancelledStatus ");
         if (filter.getContextUserId() != null) {
             params.put("approverApprovalCancelledStatus", ComApprovalApproverStatusCode.APPROVAL_CANCELLED.getCode());
@@ -274,12 +278,15 @@ public class MeasureApprovalListQueryRepositoryImpl implements MeasureApprovalLi
                 "select count(distinct a) from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where m.nodeBusinessId = :businessId " +
+                        "and m.isActive = true " +
+                        "and m.measureStatusCode <> :droppedMeasureStatus " +
                         "and m.startYear <= :year and (m.endYear is null or m.endYear >= :year) " +
                         "and a.approvalStatusCode = '00' " +
                         "and exists (select 1 from MeasureApprover ap where ap.measureApprovalId = a.id " +
                         "and ap.approvalApproverStatusCode = '00' and ap.approverId = :approverUserId)";
         TypedQuery<Long> query = entityManager.createQuery(jpql, Long.class);
         query.setParameter("businessId", businessId);
+        query.setParameter("droppedMeasureStatus", ComMeasureStatusCode.DROP.getCode());
         query.setParameter("year", year);
         query.setParameter("approverUserId", approverUserId);
         Long result = query.getSingleResult();
