@@ -81,6 +81,11 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 : toUserMap(nodeStaffingUserQueryPort.findUsersByBusinessIdAndUserIds(
                         businessId, staffingUserIds, lang));
 
+        if (log.isDebugEnabled()) {
+            log.debug("[StaffingContext] staffingUserIds={}, resolvedStaffingUserIds={}",
+                    staffingUserIds, staffingUserById.keySet());
+        }
+
         NodeStaffingDto staffing = staffingUserIds.isEmpty()
                 ? null
                 : buildStaffingResponse(context, staffingUserById);
@@ -266,10 +271,22 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         }
 
         Role role = Role.fromCode(dto.getRoleCode());
-        if (!Boolean.TRUE.equals(dto.getUserActive()) || !Boolean.TRUE.equals(dto.getUserBusinessActive()) || role == null) {
+        boolean userActive = Boolean.TRUE.equals(dto.getUserActive());
+        boolean businessActive = Boolean.TRUE.equals(dto.getUserBusinessActive());
+
+        // 현재 담당자 eligible 은 조회된 role 과 사업 소속 여부를 기준으로 계산한다.
+        // - ADMIN 은 사업 소속이 없어도 허용
+        // - BOARD_COACH: 해당 사업 소속 + exact match
+        // - 그 외: 해당 사업 소속 + minimum level
+        if (!userActive || role == null) {
             return false;
         }
-
+        if (role == Role.ADMIN) {
+            return true;
+        }
+        if (!businessActive) {
+            return false;
+        }
         if (candidateType.isExactMatch()) {
             return candidateType.getRoleCode().equals(dto.getRoleCode());
         }
