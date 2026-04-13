@@ -53,10 +53,13 @@ public class AccountInfoEnrichHelper {
             }
 
             String account2Name = resolveAccountName(acc2, lang);
+            Integer account2SortOrder = acc2.getSortOrder();
             String account1Code = acc2.getParentCode();
-            String account1Name = resolveAccountName(accountMap.get(account1Code), lang);
+            MeasureAccount acc1 = accountMap.get(account1Code);
+            String account1Name = resolveAccountName(acc1, lang);
+            Integer account1SortOrder = acc1 != null ? acc1.getSortOrder() : null;
 
-            return data.withAccountInfo(account2Name, account1Code, account1Name);
+            return data.withAccountInfo(account2Name, account2SortOrder, account1Code, account1Name, account1SortOrder);
         }).toList();
     }
 
