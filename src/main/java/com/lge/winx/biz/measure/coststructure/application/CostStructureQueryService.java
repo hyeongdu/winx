@@ -17,6 +17,7 @@ import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructu
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -124,8 +125,16 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
     private List<CostStructureAccount1RowResponse> buildFlatRows(
             List<CostStructureMeasureData> dataList, DisplayType displayType) {
 
+        List<CostStructureMeasureData> sorted = dataList.stream()
+                .sorted(Comparator
+                        .comparingInt((CostStructureMeasureData d) ->
+                                d.getAccount1SortOrder() != null ? d.getAccount1SortOrder() : Integer.MAX_VALUE)
+                        .thenComparingInt(d ->
+                                d.getAccount2SortOrder() != null ? d.getAccount2SortOrder() : Integer.MAX_VALUE))
+                .toList();
+
         Map<String, List<CostStructureMeasureData>> byAccount1 = new LinkedHashMap<>();
-        for (CostStructureMeasureData data : dataList) {
+        for (CostStructureMeasureData data : sorted) {
             String key = data.getAccount1Code() != null ? data.getAccount1Code() : data.getAccount2Code();
             byAccount1.computeIfAbsent(key, k -> new ArrayList<>()).add(data);
         }
