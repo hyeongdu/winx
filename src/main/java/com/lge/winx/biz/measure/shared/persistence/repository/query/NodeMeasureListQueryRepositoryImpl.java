@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -163,10 +164,22 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                         return " order by n.regDtm desc";
                 }
                 String orderBy = pageable.getSort().stream()
-                                .map(order -> toMeasureListSortExpression(order.getProperty()) + " "
-                                                + order.getDirection().name().toLowerCase())
+                                .map(this::toOrderClause)
                                 .collect(Collectors.joining(", "));
                 return " order by " + orderBy;
+        }
+
+        private String toOrderClause(Sort.Order order) {
+                String expr = toMeasureListSortExpression(order.getProperty());
+                String dir = order.getDirection().name().toLowerCase();
+                return isNullableSort(order.getProperty()) ? expr + " " + dir + " nulls last" : expr + " " + dir;
+        }
+
+        private boolean isNullableSort(String property) {
+                return switch (property) {
+                        case "submission", "tasks.action", "tasks.startDate", "tasks.endDate", "tasks.days" -> true;
+                        default -> false;
+                };
         }
 
         private String toMeasureListSortExpression(String property) {
