@@ -241,7 +241,9 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.currencyCode,
                         sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
-                .where(snapshotScope(businessId, year))
+                .where(
+                        snapshotScope(businessId, year),
+                        nodeMeasure.measureLevelCode.goe("02"))
                 .groupBy(
                         nodeMeasure.id,
                         nodeMeasure.trackingId,
