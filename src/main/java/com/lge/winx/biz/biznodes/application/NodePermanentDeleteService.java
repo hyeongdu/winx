@@ -13,7 +13,8 @@ import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeWorkstream;
 import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteHistoryPort;
-import com.lge.winx.biz.biznodes.persistence.port.NodeDeleteQueryPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodePermanentDeleteCommandPort;
+import com.lge.winx.biz.biznodes.persistence.port.NodePermanentDeleteQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureDeleteUseCase;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -42,7 +43,8 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
     private static final int NODE_NAME_MAX_LENGTH = 200;
 
     private final NodeDeleteHistoryPort nodeDeleteHistoryPort;
-    private final NodeDeleteQueryPort nodeDeleteQueryPort;
+    private final NodePermanentDeleteCommandPort nodePermanentDeleteCommandPort;
+    private final NodePermanentDeleteQueryPort nodePermanentDeleteQueryPort;
     private final MeasureDeleteUseCase measureDeleteUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
 
@@ -58,10 +60,16 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
 
         List<Long> historyIds = command.getHistoryIds();
 
+        log.info("===> [NodePermanentDelete] start businessId={}, userId={}, historyIds={}",
+                command.getBusinessId(), userId, historyIds);
+
         // 1. historyIds 조회 및 검증
         List<NodeDeleteHistory> histories = nodeDeleteHistoryPort.findHistoriesByIds(historyIds);
         if (histories.size() != historyIds.size()) {
             throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND);
+        }
+        if (log.isDebugEnabled()) {
+            log.debug("[NodePermanentDelete] histories={}", summarizeHistories(histories));
         }
         for (NodeDeleteHistory history : histories) {
             if (!command.getBusinessId().equals(history.getNodeBusinessId())) {
@@ -80,10 +88,16 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
             if (details == null || details.isEmpty()) {
                 throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND);
             }
+            if (log.isDebugEnabled()) {
+                log.debug("[NodePermanentDelete] historyId={} details={}", historyId, summarizeDetails(details));
+            }
             for (NodeDeleteHistoryDetail detail : details) {
                 String key = detail.getNodeDeleteTableCode() + ":" + detail.getNodeRefId();
                 uniqueDetails.putIfAbsent(key, detail);
             }
+        }
+        if (log.isDebugEnabled()) {
+            log.debug("[NodePermanentDelete] uniqueDetails={}", summarizeUniqueDetails(uniqueDetails));
         }
 
         // 3. 보수적 정책 체크: 대상 노드들의 하위 노드를 참조하는 미복구 history detail이 존재하면 실패
@@ -97,7 +111,7 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
         }
 
         // 5. history + detail 물리 삭제
-        nodeDeleteHistoryPort.deleteHistoriesAndDetails(historyIds);
+        nodePermanentDeleteCommandPort.deleteHistoriesAndDetails(historyIds);
 
         if (log.isInfoEnabled()) {
             log.info("===> [NodePermanentDelete] businessId={}, historyIds={}, targets={}",
@@ -105,17 +119,13 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
         }
     }
 
-    /**
-     * 대상 노드들의 하위 노드를 참조하는 미복구(is_rollback=false) history detail이 존재하면 예외.
-     * 전략: 각 타입별로 영구삭제 대상 nodeId를 상위로 가진 하위 노드 ID를 조회하고,
-     * 그 하위 노드들이 미복구 history detail에 존재하는지 확인.
-     */
     private void validateNoUnrestoredChildHistories(Map<String, NodeDeleteHistoryDetail> uniqueDetails) {
         List<Long> folderIds = new ArrayList<>();
         List<Long> moduleIds = new ArrayList<>();
         List<Long> workstreamIds = new ArrayList<>();
         List<Long> projectIds = new ArrayList<>();
         List<Long> initiativeIds = new ArrayList<>();
+        List<Long> measureIds = new ArrayList<>();
 
         for (NodeDeleteHistoryDetail detail : uniqueDetails.values()) {
             NodeType type = NodeDeleteTableCode.fromCode(detail.getNodeDeleteTableCode()).type();
@@ -125,73 +135,51 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
                 case WORKSTREAM -> workstreamIds.add(detail.getNodeRefId());
                 case PROJECT -> projectIds.add(detail.getNodeRefId());
                 case INITIATIVE -> initiativeIds.add(detail.getNodeRefId());
-                default -> { /* MEASURE는 최하위이므로 하위 체크 불필요 */ }
+                case MEASURE -> measureIds.add(detail.getNodeRefId());
+                default -> { }
             }
         }
 
-        // 계층적으로 영구삭제 대상 노드 하위의 nodeId 수집 (이미 영구삭제 대상인 것은 제외)
-        List<String> childTableCodes = new ArrayList<>();
-        List<Long> childNodeRefIds = new ArrayList<>();
-
-        // FOLDER -> MODULE 하위 조회
-        for (Long folderId : folderIds) {
-            List<Long> childModuleIds = new ArrayList<>(nodeDeleteQueryPort.findModuleIdsByFolderId(folderId));
-            childModuleIds.removeAll(moduleIds); // 이미 영구삭제 대상이면 제외
-            addChildEntries(NodeDeleteTableCode.MODULE, childModuleIds, childTableCodes, childNodeRefIds);
-            // 하위 모듈도 계층 체크에 포함
-            moduleIds.addAll(childModuleIds);
+        if (log.isDebugEnabled()) {
+            log.debug("[NodePermanentDelete] validate children folderIds={}, moduleIds={}, workstreamIds={}, projectIds={}, initiativeIds={}, measureIds={}",
+                    folderIds, moduleIds, workstreamIds, projectIds, initiativeIds, measureIds);
         }
 
-        // MODULE -> WORKSTREAM 하위 조회
-        if (!moduleIds.isEmpty()) {
-            List<Long> childWsIds = new ArrayList<>(nodeDeleteQueryPort.findWorkstreamIdsByModuleIds(moduleIds));
-            childWsIds.removeAll(workstreamIds);
-            addChildEntries(NodeDeleteTableCode.WORKSTREAM, childWsIds, childTableCodes, childNodeRefIds);
-            workstreamIds.addAll(childWsIds);
+        if (!folderIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredModuleHistoryByFolderIds(folderIds, moduleIds)) {
+            log.warn("Permanent delete blocked: parentType=FOLDER, parentIds={}, excludedModuleIds={}", folderIds, moduleIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
+        }
+        if (!moduleIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredWorkstreamHistoryByModuleIds(moduleIds, workstreamIds)) {
+            log.warn("Permanent delete blocked: parentType=MODULE, parentIds={}, excludedWorkstreamIds={}", moduleIds, workstreamIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
+        }
+        if (!workstreamIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredProjectHistoryByWorkstreamIds(workstreamIds, projectIds)) {
+            log.warn("Permanent delete blocked: parentType=WORKSTREAM, childType=PROJECT, parentIds={}, excludedProjectIds={}",
+                    workstreamIds, projectIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
+        }
+        if (!workstreamIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredInitiativeHistoryByWorkstreamIds(workstreamIds, initiativeIds)) {
+            log.warn("Permanent delete blocked: parentType=WORKSTREAM, childType=INITIATIVE, parentIds={}, excludedInitiativeIds={}",
+                    workstreamIds, initiativeIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
+        }
+        if (!projectIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredInitiativeHistoryByProjectIds(projectIds, initiativeIds)) {
+            log.warn("Permanent delete blocked: parentType=PROJECT, parentIds={}, excludedInitiativeIds={}",
+                    projectIds, initiativeIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
+        }
+        if (!initiativeIds.isEmpty()
+                && nodePermanentDeleteQueryPort.existsUnrestoredMeasureHistoryByInitiativeIds(initiativeIds, measureIds)) {
+            log.warn("Permanent delete blocked: parentType=INITIATIVE, parentIds={}, excludedMeasureIds={}",
+                    initiativeIds, measureIds);
+            throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
         }
 
-        // WORKSTREAM -> PROJECT 하위 조회
-        if (!workstreamIds.isEmpty()) {
-            List<Long> childProjIds = new ArrayList<>(nodeDeleteQueryPort.findProjectIdsByWorkstreamIds(workstreamIds));
-            childProjIds.removeAll(projectIds);
-            addChildEntries(NodeDeleteTableCode.PROJECT, childProjIds, childTableCodes, childNodeRefIds);
-            projectIds.addAll(childProjIds);
-        }
-
-        // PROJECT -> INITIATIVE 하위 조회
-        if (!projectIds.isEmpty()) {
-            List<Long> childInitByProjIds = new ArrayList<>(nodeDeleteQueryPort.findInitiativeIdsByProjectIds(projectIds));
-            childInitByProjIds.removeAll(initiativeIds);
-            addChildEntries(NodeDeleteTableCode.INITIATIVE, childInitByProjIds, childTableCodes, childNodeRefIds);
-            initiativeIds.addAll(childInitByProjIds);
-        }
-
-        // WORKSTREAM -> INITIATIVE (project 없이 직접 연결된 경우) 하위 조회
-        if (!workstreamIds.isEmpty()) {
-            List<Long> childInitByWsIds = new ArrayList<>(nodeDeleteQueryPort.findInitiativeIdsByWorkstreamIds(workstreamIds));
-            childInitByWsIds.removeAll(initiativeIds);
-            addChildEntries(NodeDeleteTableCode.INITIATIVE, childInitByWsIds, childTableCodes, childNodeRefIds);
-            initiativeIds.addAll(childInitByWsIds);
-        }
-
-        // INITIATIVE -> MEASURE: initiative 하위의 미복구 MEASURE history detail 체크
-        if (!initiativeIds.isEmpty()) {
-            addChildEntries(NodeDeleteTableCode.INITIATIVE, initiativeIds, childTableCodes, childNodeRefIds);
-        }
-
-        if (!childTableCodes.isEmpty() && !childNodeRefIds.isEmpty()) {
-            if (nodeDeleteHistoryPort.existsUnrestoredChildHistoryDetails(childTableCodes, childNodeRefIds)) {
-                throw new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY);
-            }
-        }
-    }
-
-    private void addChildEntries(NodeDeleteTableCode tableCode, List<Long> ids,
-            List<String> tableCodes, List<Long> nodeRefIds) {
-        for (Long id : ids) {
-            tableCodes.add(tableCode.code());
-            nodeRefIds.add(id);
-        }
     }
 
     private void permanentDeleteNode(NodeType type, Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
@@ -207,7 +195,7 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
     }
 
     private void permanentDeleteFolder(Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
-        NodeFolder folder = nodeDeleteQueryPort.findFolderById(nodeId)
+        NodeFolder folder = nodePermanentDeleteQueryPort.findFolderById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND));
         validateBusiness(businessId, folder.getNodeBusinessId());
         // NodeFolder has @Setter so setters are available
@@ -218,28 +206,28 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
     }
 
     private void permanentDeleteModule(Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
-        NodeModule module = nodeDeleteQueryPort.findModuleById(nodeId)
+        NodeModule module = nodePermanentDeleteQueryPort.findModuleById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND));
         validateBusiness(businessId, module.getNodeBusinessId());
         module.permanentDelete(buildDeletedName(module.getName()), updId, updDtm);
     }
 
     private void permanentDeleteWorkstream(Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
-        NodeWorkstream workstream = nodeDeleteQueryPort.findWorkstreamById(nodeId)
+        NodeWorkstream workstream = nodePermanentDeleteQueryPort.findWorkstreamById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND));
         validateBusiness(businessId, workstream.getNodeBusinessId());
         workstream.permanentDelete(buildDeletedName(workstream.getName()), updId, updDtm);
     }
 
     private void permanentDeleteProject(Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
-        NodeProject project = nodeDeleteQueryPort.findProjectById(nodeId)
+        NodeProject project = nodePermanentDeleteQueryPort.findProjectById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND));
         validateBusiness(businessId, project.getNodeBusinessId());
         project.permanentDelete(buildDeletedName(project.getName()), updId, updDtm);
     }
 
     private void permanentDeleteInitiative(Long nodeId, Long businessId, String updId, LocalDateTime updDtm) {
-        NodeInitiative initiative = nodeDeleteQueryPort.findInitiativeById(nodeId)
+        NodeInitiative initiative = nodePermanentDeleteQueryPort.findInitiativeById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_PERMANENT_DELETE_NOT_FOUND));
         validateBusiness(businessId, initiative.getNodeBusinessId());
         initiative.permanentDelete(buildDeletedName(initiative.getName()), updId, updDtm);
@@ -257,6 +245,28 @@ public class NodePermanentDeleteService implements NodePermanentDeleteUseCase {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
         return userId;
+    }
+
+    private List<String> summarizeHistories(List<NodeDeleteHistory> histories) {
+        return histories.stream()
+                .map(history -> "historyId=" + history.getId()
+                        + ", businessId=" + history.getNodeBusinessId()
+                        + ", rollback=" + history.getIsRollback())
+                .toList();
+    }
+
+    private List<String> summarizeDetails(List<NodeDeleteHistoryDetail> details) {
+        return details.stream()
+                .map(detail -> "historyId=" + detail.getNodeDeleteHistoryId()
+                        + ", tableCode=" + detail.getNodeDeleteTableCode()
+                        + ", nodeRefId=" + detail.getNodeRefId())
+                .toList();
+    }
+
+    private List<String> summarizeUniqueDetails(Map<String, NodeDeleteHistoryDetail> uniqueDetails) {
+        return uniqueDetails.values().stream()
+                .map(detail -> detail.getNodeDeleteTableCode() + ":" + detail.getNodeRefId())
+                .toList();
     }
 
     private String buildDeletedName(String originalName) {

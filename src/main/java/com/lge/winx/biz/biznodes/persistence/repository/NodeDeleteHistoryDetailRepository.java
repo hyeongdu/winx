@@ -24,17 +24,6 @@ public interface NodeDeleteHistoryDetailRepository extends JpaRepository<NodeDel
     List<Long> findActiveHistoryIdsByNode(@Param("nodeDeleteTableCode") String nodeDeleteTableCode,
             @Param("nodeRefId") Long nodeRefId);
 
-    @Query("""
-            select count(d) > 0
-            from NodeDeleteHistoryDetail d join NodeDeleteHistory h on d.nodeDeleteHistoryId = h.id
-            where h.isRollback = false
-              and d.nodeDeleteTableCode in :nodeTableCodes
-              and d.nodeRefId in :nodeRefIds
-            """)
-    boolean existsByIsRollbackFalseAndNodeIn(
-            @Param("nodeTableCodes") List<String> nodeTableCodes,
-            @Param("nodeRefIds") List<Long> nodeRefIds);
-
     @Modifying
     void deleteByNodeDeleteHistoryIdIn(List<Long> nodeDeleteHistoryIds);
 }
