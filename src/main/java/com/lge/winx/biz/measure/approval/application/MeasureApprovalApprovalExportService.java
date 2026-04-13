@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 승인 목록 전체 조회 Service (엑셀 등 내보내기용).
  * <p>
- * 동일 필터·권한 검증으로 페이징 없이 전체 목록을 반환. 클라이언트에서 JSON → 엑셀 변환.
+ * 동일 필터·권한 검증으로 페이징 없이 전체 목록을 반환(비활성·Dropped Measure 제외 동일). 클라이언트에서 JSON → 엑셀 변환.
  * </p>
  */
 @Service
