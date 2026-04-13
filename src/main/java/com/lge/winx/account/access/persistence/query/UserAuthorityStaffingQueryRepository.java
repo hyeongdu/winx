@@ -6,6 +6,7 @@ import static com.lge.winx.account.access.persistence.entity.QUserAuthority.user
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
 import static com.lge.winx.common.persistence.entity.QDepartment.department;
+import static com.lge.winx.common.persistence.entity.QLegalEntity.legalEntity;
 import static com.lge.winx.common.persistence.entity.QPosition.position;
 
 import com.lge.winx.account.access.application.dto.UserStaffingCandidateDto;
@@ -89,11 +90,14 @@ public class UserAuthorityStaffingQueryRepository {
             String lang
     ) {
         StringExpression departmentNameExpr = getDepartmentNameExpr(lang);
+        StringExpression legalEntityNameExpr = getLegalEntityNameExpr(lang);
         StringExpression positionNameExpr = getPositionNameExpr(lang);
 
         List<UserStaffingCandidateDto> rows = baseQuery()
                 .leftJoin(department).on(department.code.eq(user.departmentCode)
                         .and(department.isActive.isTrue()))
+                .leftJoin(legalEntity).on(legalEntity.code.eq(user.legalEntityCode)
+                        .and(legalEntity.isActive.isTrue()))
                 .leftJoin(position).on(position.code.eq(user.positionCode)
                         .and(position.isActive.isTrue()))
                 .where(
@@ -107,6 +111,8 @@ public class UserAuthorityStaffingQueryRepository {
                         user.email,
                         user.departmentCode,
                         departmentNameExpr,
+                        user.legalEntityCode,
+                        legalEntityNameExpr,
                         user.positionCode,
                         positionNameExpr,
                         role.code,
@@ -145,11 +151,14 @@ public class UserAuthorityStaffingQueryRepository {
         }
 
         StringExpression departmentNameExpr = getDepartmentNameExpr(lang);
+        StringExpression legalEntityNameExpr = getLegalEntityNameExpr(lang);
         StringExpression positionNameExpr = getPositionNameExpr(lang);
 
         List<UserStaffingCandidateDto> rows = baseQuery()
                 .leftJoin(department).on(department.code.eq(user.departmentCode)
                         .and(department.isActive.isTrue()))
+                .leftJoin(legalEntity).on(legalEntity.code.eq(user.legalEntityCode)
+                        .and(legalEntity.isActive.isTrue()))
                 .leftJoin(position).on(position.code.eq(user.positionCode)
                         .and(position.isActive.isTrue()))
                 .where(
@@ -163,6 +172,8 @@ public class UserAuthorityStaffingQueryRepository {
                         user.email,
                         user.departmentCode,
                         departmentNameExpr,
+                        user.legalEntityCode,
+                        legalEntityNameExpr,
                         user.positionCode,
                         positionNameExpr,
                         role.code,
@@ -186,6 +197,13 @@ public class UserAuthorityStaffingQueryRepository {
                 .when(Expressions.asString("en").equalsIgnoreCase(lang))
                 .then(position.nameEn)
                 .otherwise(position.name);
+    }
+
+    private StringExpression getLegalEntityNameExpr(String lang) {
+        return new CaseBuilder()
+                .when(Expressions.asString("en").equalsIgnoreCase(lang))
+                .then(legalEntity.nameEn)
+                .otherwise(legalEntity.name);
     }
 
     /**

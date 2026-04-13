@@ -32,7 +32,7 @@ class CandidateQueryServiceTest {
         Long businessId = 100L;
         String lang = "ko";
         List<UserStaffingCandidateDto> candidates = List.of(
-                new UserStaffingCandidateDto(1L, "Kim", "kim@lge.com", "D1", "Dept 1", "P1", "Pos 1", "01", "Board Coach")
+                new UserStaffingCandidateDto(1L, "Kim", "kim@lge.com", "D1", "Dept 1", null, null, "P1", "Pos 1", "01", "Board Coach")
         );
 
         when(userAuthorityStaffingQueryPort.findExactRoleCandidates(
@@ -58,8 +58,8 @@ class CandidateQueryServiceTest {
         Long businessId = 200L;
         String lang = "ko";
         List<UserStaffingCandidateDto> candidates = List.of(
-                new UserStaffingCandidateDto(2L, "Lee", "lee@lge.com", "D2", "Dept 2", "P2", "Pos 2", "02", "Measure Owner"),
-                new UserStaffingCandidateDto(3L, "Park", "park@lge.com", "D3", "Dept 3", "P3", "Pos 3", "05", "PMO")
+                new UserStaffingCandidateDto(2L, "Lee", "lee@lge.com", "D2", "Dept 2", null, null, "P2", "Pos 2", "02", "Measure Owner"),
+                new UserStaffingCandidateDto(3L, "Park", "park@lge.com", "D3", "Dept 3", null, null, "P3", "Pos 3", "05", "PMO")
         );
 
         when(userAuthorityStaffingQueryPort.findEligibleCandidates(
@@ -85,7 +85,7 @@ class CandidateQueryServiceTest {
         Long businessId = 300L;
         String lang = "en";
         List<UserStaffingCandidateDto> candidates = List.of(
-                new UserStaffingCandidateDto(4L, "Choi", "choi@lge.com", "D4", "Dept 4", "P4", "Pos 4", "03", "Module Controller")
+                new UserStaffingCandidateDto(4L, "Choi", "choi@lge.com", "D4", "Dept 4", null, null, "P4", "Pos 4", "03", "Module Controller")
         );
 
         when(userAuthorityStaffingQueryPort.findEligibleCandidates(

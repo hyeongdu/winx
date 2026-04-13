@@ -18,6 +18,8 @@ public class StaffingUserResponse {
     private String email;
     @Schema(description = "Department")
     private CodeNameResponse department;
+    @Schema(description = "Legal entity")
+    private CodeNameResponse legalEntity;
     @Schema(description = "Position")
     private CodeNameResponse position;
     @Schema(description = "Role")
@@ -26,11 +28,13 @@ public class StaffingUserResponse {
     private Boolean eligible;
 
     public StaffingUserResponse(Long id, String name, String email,
-            CodeNameResponse department, CodeNameResponse position, CodeNameResponse role, Boolean eligible) {
+            CodeNameResponse department, CodeNameResponse legalEntity, CodeNameResponse position,
+            CodeNameResponse role, Boolean eligible) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.department = department;
+        this.legalEntity = legalEntity;
         this.position = position;
         this.role = role;
         this.eligible = eligible;

@@ -232,7 +232,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
         }
         UserStaffingDto dto = staffingUserById.get(userId);
         if (dto == null) {
-            return StaffingUserDto.of(userId, null, null, null, null, null, false);
+            return StaffingUserDto.of(userId, null, null, null, null, null, null, false);
         }
         return toStaffingUserResponse(dto, isEligibleForCandidateType(dto, candidateType));
     }
@@ -246,6 +246,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 dto.getUserName(),
                 dto.getEmail(),
                 CodeNameDto.of(dto.getDepartmentCode(), dto.getDepartmentName()),
+                CodeNameDto.of(dto.getLegalEntityCode(), dto.getLegalEntityName()),
                 CodeNameDto.of(dto.getPositionCode(), dto.getPositionName()),
                 CodeNameDto.of(dto.getRoleCode(), dto.getRoleName()),
                 eligible);
@@ -260,6 +261,7 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 dto.getUserName(),
                 dto.getEmail(),
                 CodeNameDto.of(dto.getDepartmentCode(), dto.getDepartmentName()),
+                CodeNameDto.of(dto.getLegalEntityCode(), dto.getLegalEntityName()),
                 CodeNameDto.of(dto.getPositionCode(), dto.getPositionName()),
                 CodeNameDto.of(dto.getRoleCode(), dto.getRoleName()),
                 true);

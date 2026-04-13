@@ -115,7 +115,7 @@ class NodeStaffingContextQueryServiceTest {
         )).thenReturn(List.of(
                 new UserStaffingCandidateDto(
                         101L, "Board Coach Candidate", "bc@test.com",
-                        "D10", "Dept 10", "P10", "Pos 10",
+                        "D10", "Dept 10", null, null, "P10", "Pos 10",
                         Role.BOARD_COACH.getCode(), "Board Coach"
                 )
         ));
@@ -125,22 +125,22 @@ class NodeStaffingContextQueryServiceTest {
         )).thenReturn(List.of(
                 new UserStaffingCandidateDto(
                         201L, "Owner Candidate", "owner-c@test.com",
-                        "D11", "Dept 11", "P11", "Pos 11",
+                        "D11", "Dept 11", null, null, "P11", "Pos 11",
                         Role.MEASURE_OWNER.getCode(), "Measure Owner"
                 ),
                 new UserStaffingCandidateDto(
                         202L, "Controller Candidate", "controller-c@test.com",
-                        "D12", "Dept 12", "P12", "Pos 12",
+                        "D12", "Dept 12", null, null, "P12", "Pos 12",
                         Role.MODULE_CONTROLLER.getCode(), "Module Controller"
                 ),
                 new UserStaffingCandidateDto(
                         203L, "Leader Candidate", "leader-c@test.com",
-                        "D13", "Dept 13", "P13", "Pos 13",
+                        "D13", "Dept 13", null, null, "P13", "Pos 13",
                         Role.MODULE_LEADER.getCode(), "Module Leader"
                 ),
                 new UserStaffingCandidateDto(
                         204L, "PMO Candidate", "pmo-c@test.com",
-                        "D14", "Dept 14", "P14", "Pos 14",
+                        "D14", "Dept 14", null, null, "P14", "Pos 14",
                         Role.PMO.getCode(), "PMO"
                 )
         ));
