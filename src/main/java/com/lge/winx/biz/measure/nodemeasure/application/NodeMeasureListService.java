@@ -268,10 +268,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         }
         NodeMeasureListResponse.SubmissionResponse response = new NodeMeasureListResponse.SubmissionResponse();
         if (dto == null) {
-            response.setSubmissionStatus(NOT_SUBMITTED.getLabel());
+            response.setSubmissionStatus(NOT_SUBMITTED.getCode());
             return response;
         }
-        response.setSubmissionStatus(SUBMITTED.getLabel());
+        response.setSubmissionStatus(SUBMITTED.getCode());
         response.setDate(dto.getSubmittedDate().toLocalDate());
         return response;
     }
