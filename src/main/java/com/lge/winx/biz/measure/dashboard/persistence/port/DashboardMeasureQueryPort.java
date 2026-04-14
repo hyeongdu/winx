@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.persistence.port;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -25,11 +24,9 @@ public interface DashboardMeasureQueryPort {
     
     Map<Long, String> findActiveModuleNames(Long businessId);
 
-    List<MomHistoryEventRow> findMomHistoryEvents(Long businessId, int year, LocalDateTime from, LocalDateTime to);
+    List<String> findForecastCaptureMonths(Long businessId, int year);
 
-    Map<Long, String> findLatestLevelBefore(Long businessId, int year, LocalDateTime before, List<Long> measureIds);
-
-    Map<Long, Long> findModuleIdsByMeasureIds(List<Long> measureIds);
+    List<ForecastMeasureSnapshotRow> findForecastMeasureSnapshotRows(Long businessId, int year, int captureMonth);
 
     final class LevelCountRow {
         private final String levelCode;
@@ -179,54 +176,22 @@ public interface DashboardMeasureQueryPort {
         public long getCount() { return count; }
     }
 
-    final class MomHistoryEventRow {
-        private final Long historyId;
+    final class ForecastMeasureSnapshotRow {
         private final Long measureId;
-        private final String changeTypeCode;
+        private final Long moduleId;
         private final String levelCode;
-        private final Long fromNodeModuleId;
-        private final Long toNodeModuleId;
-        private final Boolean changedLevel;
-        private final Boolean changedModule;
-        private final Boolean changedStatus;
-        private final String statusCode;
-        private final LocalDateTime regDtm;
 
-        public MomHistoryEventRow(
-                Long historyId,
+        public ForecastMeasureSnapshotRow(
                 Long measureId,
-                String changeTypeCode,
-                String levelCode,
-                Long fromNodeModuleId,
-                Long toNodeModuleId,
-                Boolean changedLevel,
-                Boolean changedModule,
-                Boolean changedStatus,
-                String statusCode,
-                LocalDateTime regDtm) {
-            this.historyId = historyId;
+                Long moduleId,
+                String levelCode) {
             this.measureId = measureId;
-            this.changeTypeCode = changeTypeCode;
+            this.moduleId = moduleId;
             this.levelCode = levelCode;
-            this.fromNodeModuleId = fromNodeModuleId;
-            this.toNodeModuleId = toNodeModuleId;
-            this.changedLevel = changedLevel;
-            this.changedModule = changedModule;
-            this.changedStatus = changedStatus;
-            this.statusCode = statusCode;
-            this.regDtm = regDtm;
         }
 
-        public Long getHistoryId() { return historyId; }
         public Long getMeasureId() { return measureId; }
-        public String getChangeTypeCode() { return changeTypeCode; }
+        public Long getModuleId() { return moduleId; }
         public String getLevelCode() { return levelCode; }
-        public Long getFromNodeModuleId() { return fromNodeModuleId; }
-        public Long getToNodeModuleId() { return toNodeModuleId; }
-        public Boolean getChangedLevel() { return changedLevel; }
-        public Boolean getChangedModule() { return changedModule; }
-        public Boolean getChangedStatus() { return changedStatus; }
-        public String getStatusCode() { return statusCode; }
-        public LocalDateTime getRegDtm() { return regDtm; }
     }
 }

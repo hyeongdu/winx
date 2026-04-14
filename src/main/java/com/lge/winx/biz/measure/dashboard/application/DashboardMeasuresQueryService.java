@@ -7,8 +7,6 @@ import com.lge.winx.biz.measure.dashboard.application.port.DashboardMeasuresQuer
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQueryPort;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringTotalStatusResponse;
-import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
-import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
@@ -21,10 +19,12 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,6 +42,8 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
             MeasureLevelCode.IL2.getCode(),
             MeasureLevelCode.IL3.getCode(),
             MeasureLevelCode.IL4.getCode());
+    private static final Long DELETED_MODULE_ID = -1L;
+    private static final String DELETED_MODULE_NAME = "Deleted Module";
 
     private final DashboardMeasureQueryPort dashboardMeasureQueryPort;
     private final MeasureApprovalCountForApproverUseCase measureApprovalCountForApproverUseCase;
@@ -60,28 +62,28 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
                 dashboardCurrencyConverter.newContext(businessId, context.resolvedYear, requestedCurrency);
 
         log.info(
-                "===> [DashboardCommon] start. businessId={}, year={}, monthWindow={}~{}, currentUserId={}",
-                businessId, context.resolvedYear, context.monthStart, context.nextMonthStart, currentUserId);
+                "===> [DashboardCommon] start. businessId={}, year={}, currentMonth={}, currentUserId={}",
+                businessId, context.resolvedYear, context.now.getMonthValue(), currentUserId);
 
-        SnapshotAggregate snapshot = loadSnapshotAggregate(businessId, context.resolvedYear, fx);
-        MomDeltaResult momDelta = loadMomDelta(businessId, context);
+        CurrentAggregate current = loadCurrentAggregate(businessId, context.resolvedYear, fx);
+        MomDeltaResult momDelta = loadMomDelta(businessId, context, current);
 
         DashboardMeasuresResponse response = new DashboardMeasuresResponse();
         response.setAsOf(context.now.toOffsetDateTime());
         response.setScope(DashboardScopeMeta.ofCommon(
                 businessId, context.resolvedYear, requestedCurrency.getCode(), context.now));
         response.setTotalPotentialActFc(
-                buildTotalPotential(snapshot.totalPotential, snapshot.targetTotal, snapshot.totalPotential.subtract(snapshot.targetTotal)));
-        response.setTotalMeasures(buildTotalMeasures(snapshot.totalMeasures, momDelta.totalDelta));
-        response.setLevelDonut(buildLevelDonut(snapshot.totalMeasures, snapshot.levelSnapshot, momDelta.levelDelta));
-        response.setModuleDonut(buildModuleDonut(snapshot.totalMeasures, snapshot.moduleSnapshot, snapshot.moduleNames, momDelta.moduleDelta));
+                buildTotalPotential(current.totalPotential, current.targetTotal, current.totalPotential.subtract(current.targetTotal)));
+        response.setTotalMeasures(buildTotalMeasures(current.totalMeasures, momDelta.totalDelta));
+        response.setLevelDonut(buildLevelDonut(current.totalMeasures, current.levelCounts, momDelta.levelDelta));
+        response.setModuleDonut(buildModuleDonut(current.totalMeasures, current.moduleCounts, current.moduleNames, momDelta.moduleDelta));
         response.setMyMeasures(buildMyMeasures(businessId, context.resolvedYear, currentUserId, fx));
         response.setMyApprovals(buildMyApprovals(businessId, context.resolvedYear));
         response.setMonthlyUpdateSubmission(buildMonthlyUpdateSubmission(businessId));
 
         log.info(
                 "===> [DashboardCommon] done. businessId={}, year={}, totalMeasures={}, momDelta={}, moduleCount={}",
-                businessId, context.resolvedYear, snapshot.totalMeasures, momDelta.totalDelta, response.getModuleDonut().getItems().size());
+                businessId, context.resolvedYear, current.totalMeasures, momDelta.totalDelta, response.getModuleDonut().getItems().size());
         return response;
     }
 
@@ -99,9 +101,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         LocalDateTime nowDateTime = AppClock.nowDateTime();
         ZonedDateTime now = nowDateTime.atZone(AppClock.getDefaultZoneId());
         int resolvedYear = resolveAndValidateYear(year, now.getYear());
-        LocalDateTime monthStart = now.toLocalDate().withDayOfMonth(1).atStartOfDay();
-        LocalDateTime nextMonthStart = monthStart.plusMonths(1);
-        return new QueryContext(now, resolvedYear, monthStart, nextMonthStart);
+        return new QueryContext(now, resolvedYear);
     }
 
     private int resolveAndValidateYear(Integer requestYear, int currentYear) {
@@ -133,7 +133,7 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
      * - 모듈 도넛 현재 분포 (moduleDonut.items[].count)
      * - My Measures 현재값 (myMeasures)
      */
-    private SnapshotAggregate loadSnapshotAggregate(
+    private CurrentAggregate loadCurrentAggregate(
             Long businessId, int year, DashboardCurrencyConverter.RequestContext fx) {
         BigDecimal totalPotential = sumConverted(
                 fx, dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(businessId, year));
@@ -141,26 +141,26 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
                 fx, dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(businessId, year));
         long totalMeasures = dashboardMeasureQueryPort.countSnapshotMeasures(businessId, year);
 
-        Map<String, Long> levelSnapshot = toLevelMap(dashboardMeasureQueryPort.findSnapshotLevelCounts(businessId, year));
+        Map<String, Long> levelCounts = toLevelMap(dashboardMeasureQueryPort.findSnapshotLevelCounts(businessId, year));
 
         List<DashboardMeasureQueryPort.ModuleCountRow> moduleSnapshotRows =
                 dashboardMeasureQueryPort.findSnapshotModuleCounts(businessId, year);
-        Map<Long, Long> moduleSnapshot = new HashMap<>();
+        Map<Long, Long> moduleCounts = new HashMap<>();
         Map<Long, String> moduleNames = new HashMap<>(
                 Objects.requireNonNullElse(dashboardMeasureQueryPort.findActiveModuleNames(businessId), Map.of()));
         for (DashboardMeasureQueryPort.ModuleCountRow row : moduleSnapshotRows) {
             if (row.getModuleId() == null) {
                 continue;
             }
-            moduleSnapshot.put(row.getModuleId(), row.getCount());
+            moduleCounts.put(row.getModuleId(), row.getCount());
         }
 
         log.debug(
-                "===> [DashboardCommon] snapshot loaded. businessId={}, year={}, totalMeasures={}, levelKeys={}, moduleSnapshotSize={}, moduleNameSize={}",
-                businessId, year, totalMeasures, levelSnapshot.keySet(), moduleSnapshot.size(), moduleNames.size());
+                "===> [DashboardCommon] current aggregate loaded. businessId={}, year={}, totalMeasures={}, levelKeys={}, moduleCountSize={}, moduleNameSize={}",
+                businessId, year, totalMeasures, levelCounts.keySet(), moduleCounts.size(), moduleNames.size());
 
-        return new SnapshotAggregate(
-                totalPotential, targetTotal, totalMeasures, levelSnapshot, moduleSnapshot, moduleNames);
+        return new CurrentAggregate(
+                totalPotential, targetTotal, totalMeasures, levelCounts, moduleCounts, moduleNames);
     }
 
     /**
@@ -170,138 +170,83 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
      * - 레벨 도넛 level별 증감 (levelDonut.items[].momDelta)
      * - 모듈 도넛 module별 증감 (moduleDonut.items[].momDelta)
      */
-    private MomDeltaResult loadMomDelta(Long businessId, QueryContext context) {
-        List<DashboardMeasureQueryPort.MomHistoryEventRow> events = dashboardMeasureQueryPort.findMomHistoryEvents(
-                businessId, context.resolvedYear, context.monthStart, context.nextMonthStart);
+    private MomDeltaResult loadMomDelta(Long businessId, QueryContext context, CurrentAggregate current) {
+        // 비교 기준 월은 module trends 와 동일하게 snapshot 존재 월 목록을 먼저 확인한 뒤 결정한다.
+        Set<Integer> forecastCaptureMonths = parseForecastCaptureMonths(
+                dashboardMeasureQueryPort.findForecastCaptureMonths(businessId, context.resolvedYear));
+        int liveMonth = resolveLiveMonth(context.now.getMonthValue(), forecastCaptureMonths);
+        int comparisonMonth = liveMonth - 1;
+        boolean hasComparisonSnapshot = comparisonMonth >= 1 && forecastCaptureMonths.contains(comparisonMonth);
 
         log.debug(
-                "===> [DashboardCommon] mom events loaded. businessId={}, year={}, eventCount={}",
-                businessId, context.resolvedYear, events.size());
+                "===> [DashboardCommon] mom comparison resolved. businessId={}, year={}, snapshotMonths={}, liveMonth={}, comparisonMonth={}, hasComparisonSnapshot={}",
+                businessId, context.resolvedYear, forecastCaptureMonths, liveMonth, comparisonMonth, hasComparisonSnapshot);
 
-        return calculateMomDelta(businessId, context.resolvedYear, events);
-    }
-
-    private MomDeltaResult calculateMomDelta(
-            Long businessId,
-            int year,
-            List<DashboardMeasureQueryPort.MomHistoryEventRow> events) {
-        if (events.isEmpty()) {
-            return new MomDeltaResult(0L, Map.of(), Map.of());
+        if (!hasComparisonSnapshot) {
+            // 비교할 전월 snapshot 이 없으면 MoM 은 계산할 기준이 없으므로 0으로 처리한다.
+            log.debug(
+                    "===> [DashboardCommon] no comparison snapshot. businessId={}, year={}, comparisonMonth={}",
+                    businessId, context.resolvedYear, comparisonMonth);
+            return MomDeltaResult.zero();
         }
 
-        List<Long> measureIds = events.stream().map(DashboardMeasureQueryPort.MomHistoryEventRow::getMeasureId)
-                .distinct()
-                .toList();
-        Map<Long, Long> moduleByMeasure = dashboardMeasureQueryPort.findModuleIdsByMeasureIds(measureIds);
+        PreviousSnapshotAggregate previous =
+                loadPreviousSnapshotAggregate(businessId, context.resolvedYear, comparisonMonth);
+        log.debug(
+                "===> [DashboardCommon] previous snapshot aggregate loaded. businessId={}, year={}, comparisonMonth={}, totalMeasures={}, levelSize={}, moduleSize={}",
+                businessId, context.resolvedYear, comparisonMonth, previous.totalMeasures, previous.levelCounts.size(), previous.moduleCounts.size());
 
-        long totalDelta = 0L;
-        Map<String, Long> levelDelta = new HashMap<>();
-        Map<Long, Long> moduleDelta = new HashMap<>();
+        return calculateMomDelta(current, previous);
+    }
 
-        // events are already sorted in adapter query by regDtm asc, historyId asc.
-        for (DashboardMeasureQueryPort.MomHistoryEventRow event : events) {
-            applyLevelChangeDelta(levelDelta, event);
-            applyModuleMoveDelta(moduleDelta, event);
+    private PreviousSnapshotAggregate loadPreviousSnapshotAggregate(Long businessId, int year, int comparisonMonth) {
+        Map<String, Long> levelCounts = new HashMap<>();
+        Map<Long, Long> moduleCounts = new HashMap<>();
 
-            int sign = deltaSign(event);
-            if (sign != 0) {
-                totalDelta += sign;
-                applySignedLevelDelta(levelDelta, event.getLevelCode(), sign);
-                applySignedModuleDelta(moduleDelta, moduleByMeasure, event, sign);
+        List<DashboardMeasureQueryPort.ForecastMeasureSnapshotRow> rows =
+                dashboardMeasureQueryPort.findForecastMeasureSnapshotRows(businessId, year, comparisonMonth);
+        for (DashboardMeasureQueryPort.ForecastMeasureSnapshotRow row : rows) {
+            if (isLevelCode(row.getLevelCode())) {
+                levelCounts.merge(row.getLevelCode(), 1L, Long::sum);
+            }
+            if (row.getModuleId() != null) {
+                moduleCounts.merge(row.getModuleId(), 1L, Long::sum);
             }
         }
 
-        log.debug(
-                "===> [DashboardCommon] mom delta calculated. businessId={}, year={}, totalDelta={}, levelDeltaSize={}, moduleDeltaSize={}",
-                businessId, year, totalDelta, levelDelta.size(), moduleDelta.size());
+        return new PreviousSnapshotAggregate(rows.size(), levelCounts, moduleCounts);
+    }
+
+    private MomDeltaResult calculateMomDelta(CurrentAggregate current, PreviousSnapshotAggregate previous) {
+        long totalDelta = current.totalMeasures - previous.totalMeasures;
+        Map<String, Long> levelDelta = new HashMap<>();
+        for (String levelCode : LEVEL_CODES) {
+            levelDelta.put(
+                    levelCode,
+                    current.levelCounts.getOrDefault(levelCode, 0L) - previous.levelCounts.getOrDefault(levelCode, 0L));
+        }
+
+        Map<Long, Long> moduleDelta = new HashMap<>();
+        long deletedModuleDelta = 0L;
+        for (Long moduleId : current.moduleNames.keySet()) {
+            moduleDelta.put(
+                    moduleId,
+                    current.moduleCounts.getOrDefault(moduleId, 0L) - previous.moduleCounts.getOrDefault(moduleId, 0L));
+        }
+        for (Map.Entry<Long, Long> entry : previous.moduleCounts.entrySet()) {
+            Long moduleId = entry.getKey();
+            if (current.moduleNames.containsKey(moduleId)) {
+                continue;
+            }
+            // 이전 snapshot 에만 있고 현재 활성 모듈 목록에는 없는 값은 하나의 Deleted Module 버킷으로 모은다.
+            deletedModuleDelta -= entry.getValue();
+        }
+        if (deletedModuleDelta != 0L) {
+            moduleDelta.put(DELETED_MODULE_ID, deletedModuleDelta);
+            log.debug("===> [DashboardCommon] deleted module delta aggregated. delta={}", deletedModuleDelta);
+        }
 
         return new MomDeltaResult(totalDelta, levelDelta, moduleDelta);
-    }
-
-    private void applyLevelChangeDelta(
-            Map<String, Long> levelDelta,
-            DashboardMeasureQueryPort.MomHistoryEventRow event) {
-        if (!Boolean.TRUE.equals(event.getChangedLevel())) {
-            return;
-        }
-
-        String toLevel = event.getLevelCode();
-        if (!isLevelCode(toLevel)) {
-            return;
-        }
-
-        String fromLevel = previousLevelCode(toLevel);
-        if (fromLevel == null) {
-            return;
-        }
-
-        levelDelta.merge(fromLevel, -1L, Long::sum);
-        levelDelta.merge(toLevel, 1L, Long::sum);
-    }
-
-    private String previousLevelCode(String toLevel) {
-        int idx = LEVEL_CODES.indexOf(toLevel);
-        if (idx <= 0) {
-            return null;
-        }
-        return LEVEL_CODES.get(idx - 1);
-    }
-
-    private void applyModuleMoveDelta(
-            Map<Long, Long> moduleDelta,
-            DashboardMeasureQueryPort.MomHistoryEventRow event) {
-        if (!ComMeasureChangeTypeCode.MOVE_NODE.getCode().equals(event.getChangeTypeCode())
-                || !Boolean.TRUE.equals(event.getChangedModule())) {
-            return;
-        }
-        if (event.getFromNodeModuleId() != null) {
-            moduleDelta.merge(event.getFromNodeModuleId(), -1L, Long::sum);
-        }
-        if (event.getToNodeModuleId() != null) {
-            moduleDelta.merge(event.getToNodeModuleId(), 1L, Long::sum);
-        }
-    }
-
-    private void applySignedLevelDelta(Map<String, Long> levelDelta, String levelCode, int sign) {
-        if (isLevelCode(levelCode)) {
-            levelDelta.merge(levelCode, (long) sign, Long::sum);
-        }
-    }
-
-    private void applySignedModuleDelta(
-            Map<Long, Long> moduleDelta,
-            Map<Long, Long> moduleByMeasure,
-            DashboardMeasureQueryPort.MomHistoryEventRow event,
-            int sign) {
-        Long moduleId = event.getToNodeModuleId();
-        if (moduleId == null) {
-            moduleId = moduleByMeasure.get(event.getMeasureId());
-        }
-        if (moduleId != null) {
-            moduleDelta.merge(moduleId, (long) sign, Long::sum);
-        }
-    }
-
-    private int deltaSign(DashboardMeasureQueryPort.MomHistoryEventRow event) {
-        String changeType = event.getChangeTypeCode();
-        if (ComMeasureChangeTypeCode.RESTORE.getCode().equals(changeType)) {
-            return 1;
-        }
-        if (ComMeasureChangeTypeCode.CHANGE_STATUS.getCode().equals(changeType)
-                && Boolean.TRUE.equals(event.getChangedStatus())
-                && ComMeasureStatusCode.START.getCode().equals(event.getStatusCode())) {
-            return 1;
-        }
-        if (ComMeasureChangeTypeCode.DELETE.getCode().equals(changeType)
-                && !ComMeasureStatusCode.Ready.getCode().equals(event.getStatusCode())) {
-            return -1;
-        }
-        if (ComMeasureChangeTypeCode.CHANGE_STATUS.getCode().equals(changeType)
-                && Boolean.TRUE.equals(event.getChangedStatus())
-                && ComMeasureStatusCode.DROP.getCode().equals(event.getStatusCode())) {
-            return -1;
-        }
-        return 0;
     }
 
     private DashboardMeasuresResponse.TotalPotentialActFc buildTotalPotential(
@@ -349,6 +294,9 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         dto.setTotal(total);
 
         Map<Long, String> names = new HashMap<>(moduleNames);
+        if (moduleDelta.getOrDefault(DELETED_MODULE_ID, 0L) != 0L) {
+            names.put(DELETED_MODULE_ID, DELETED_MODULE_NAME);
+        }
 
         List<DashboardMeasuresResponse.ModuleItem> items = names.entrySet().stream()
                 .map(entry -> {
@@ -420,6 +368,37 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         return result;
     }
 
+    private Set<Integer> parseForecastCaptureMonths(List<String> captureMonths) {
+        Set<Integer> result = new HashSet<>();
+        for (String captureMonth : captureMonths) {
+            Integer month = parseMonth(captureMonth);
+            if (month != null) {
+                result.add(month);
+            }
+        }
+        return result;
+    }
+
+    private Integer parseMonth(String captureMonth) {
+        if (captureMonth == null || captureMonth.isBlank()) {
+            return null;
+        }
+        try {
+            int month = Integer.parseInt(captureMonth);
+            return month >= 1 && month <= 12 ? month : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private int resolveLiveMonth(int currentMonth, Set<Integer> forecastCaptureMonths) {
+        if (currentMonth <= 1) {
+            return 1;
+        }
+        int previousMonth = currentMonth - 1;
+        return forecastCaptureMonths.contains(previousMonth) ? currentMonth : previousMonth;
+    }
+
     private boolean isLevelCode(String levelCode) {
         return LEVEL_CODES.contains(levelCode);
     }
@@ -427,38 +406,46 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     private static class QueryContext {
         private final ZonedDateTime now;
         private final int resolvedYear;
-        private final LocalDateTime monthStart;
-        private final LocalDateTime nextMonthStart;
 
-        private QueryContext(ZonedDateTime now, int resolvedYear, LocalDateTime monthStart, LocalDateTime nextMonthStart) {
+        private QueryContext(ZonedDateTime now, int resolvedYear) {
             this.now = now;
             this.resolvedYear = resolvedYear;
-            this.monthStart = monthStart;
-            this.nextMonthStart = nextMonthStart;
         }
     }
 
-    private static class SnapshotAggregate {
+    private static class CurrentAggregate {
         private final BigDecimal totalPotential;
         private final BigDecimal targetTotal;
         private final long totalMeasures;
-        private final Map<String, Long> levelSnapshot;
-        private final Map<Long, Long> moduleSnapshot;
+        private final Map<String, Long> levelCounts;
+        private final Map<Long, Long> moduleCounts;
         private final Map<Long, String> moduleNames;
 
-        private SnapshotAggregate(
+        private CurrentAggregate(
                 BigDecimal totalPotential,
                 BigDecimal targetTotal,
                 long totalMeasures,
-                Map<String, Long> levelSnapshot,
-                Map<Long, Long> moduleSnapshot,
+                Map<String, Long> levelCounts,
+                Map<Long, Long> moduleCounts,
                 Map<Long, String> moduleNames) {
             this.totalPotential = totalPotential;
             this.targetTotal = targetTotal;
             this.totalMeasures = totalMeasures;
-            this.levelSnapshot = levelSnapshot;
-            this.moduleSnapshot = moduleSnapshot;
+            this.levelCounts = levelCounts;
+            this.moduleCounts = moduleCounts;
             this.moduleNames = moduleNames;
+        }
+    }
+
+    private static class PreviousSnapshotAggregate {
+        private final long totalMeasures;
+        private final Map<String, Long> levelCounts;
+        private final Map<Long, Long> moduleCounts;
+
+        private PreviousSnapshotAggregate(long totalMeasures, Map<String, Long> levelCounts, Map<Long, Long> moduleCounts) {
+            this.totalMeasures = totalMeasures;
+            this.levelCounts = levelCounts;
+            this.moduleCounts = moduleCounts;
         }
     }
 
