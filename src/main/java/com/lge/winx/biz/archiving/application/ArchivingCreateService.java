@@ -54,6 +54,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
     private final com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final ExchangeRateQueryUseCase exchangeRateQueryUseCase;
+    private final com.lge.winx.fx.persistence.repository.ExchangeRateJpaRepository exchangeRateJpaRepository;
     private final ArchivingMonthlySubmissionFetcher archivingMonthlySubmissionFetcher;
     private final ObjectMapper objectMapper;
 
@@ -355,6 +356,8 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                     .measureType(typeMap.getOrDefault(m.getMeasureTypeCode(), m.getMeasureTypeCode()))
                     .frequency(freqMap.getOrDefault(m.getMeasureFrequencyCode(), m.getMeasureFrequencyCode()))
                     .customized(custMap.getOrDefault(m.getMeasureCustomizedCode(), m.getMeasureCustomizedCode()))
+                    .measureDescription(m.getDescription())
+                    .assumptionOfMeasure(m.getAssumptionOfMeasure())
                     .moduleLeader(userNameMap.getOrDefault(m.getModuleLeaderId(), ""))
                     .controller(userNameMap.getOrDefault(m.getModuleControllerId(), ""))
                     .implementationLevel(com.lge.winx.common.enums.MeasureLevelCode.fromCode(m.getMeasureLevelCode()).getGateLevelName())
@@ -367,7 +370,36 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                     .build());
         }
 
-        // 5. Monthly Submission 탭 — flat 구조로 변환하여 저장
+        // 5. FX 탭 — exchange_rate 테이블에서 현재 연도 환율 조회
+        Map<String, String> exchangeTypeNameMap = comCodeQueryUseCase.getCodesByGroupCode("exchange_type_code", "en")
+                .stream().collect(Collectors.toMap(
+                        com.lge.winx.common.api.dto.ComCodeResponse::getCode,
+                        com.lge.winx.common.api.dto.ComCodeResponse::getName,
+                        (a, b) -> a));
+        List<String[]> fxPairs = List.of(
+                new String[]{"USD", "KRW"},
+                new String[]{"EUR", "KRW"},
+                new String[]{"KRW", "USD"},
+                new String[]{"KRW", "EUR"});
+        List<ArchivingExcelDataResponse.FxRow> fxTab = new ArrayList<>();
+        for (String[] pair : fxPairs) {
+            List<com.lge.winx.fx.persistence.entity.ExchangeRate> rates =
+                    exchangeRateJpaRepository.findRatesWithFallback(
+                            currentYear, currentYear, pair[0], pair[1], "01", nodeBusinessId);
+            for (com.lge.winx.fx.persistence.entity.ExchangeRate rate : rates) {
+                fxTab.add(ArchivingExcelDataResponse.FxRow.builder()
+                        .fromCurrency(rate.getFromCurrencyCode())
+                        .toCurrency(rate.getToCurrencyCode())
+                        .exchangeType(exchangeTypeNameMap.getOrDefault(rate.getExchangeTypeCode(), rate.getExchangeTypeCode()))
+                        .jan(rate.getJan()).feb(rate.getFeb()).mar(rate.getMar())
+                        .apr(rate.getApr()).may(rate.getMay()).jun(rate.getJun())
+                        .jul(rate.getJul()).aug(rate.getAug()).sep(rate.getSep())
+                        .oct(rate.getOct()).nov(rate.getNov()).dec(rate.getDec())
+                        .build());
+            }
+        }
+
+        // 6. Monthly Submission 탭 — flat 구조로 변환하여 저장
         List<SubmissionMonitoringSubmissionPageResponse.Item> monthlySubmissionItems =
                 archivingMonthlySubmissionFetcher.fetch(nodeBusinessId, SNAPSHOT_LANG);
         log.info("Archive 스냅샷 - monthlySubmissionTab 데이터 건수: {}", monthlySubmissionItems.size());
@@ -425,6 +457,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                 .potentialTabUsd(potentialTabUsd)
                 .potentialTabEur(potentialTabEur)
                 .taskTab(taskTab)
+                .fxTab(fxTab)
                 .submissionTab(submissionTab)
                 .monthlySubmissionTab(monthlySubmissionTab)
                 .build();

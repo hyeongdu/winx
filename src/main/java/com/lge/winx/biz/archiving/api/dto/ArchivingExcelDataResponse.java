@@ -28,6 +28,7 @@ public class ArchivingExcelDataResponse {
     private List<PotentialRow> potentialTabUsd;
     private List<PotentialRow> potentialTabEur;
     private List<TaskRow> taskTab;
+    private List<FxRow> fxTab;
     private List<SubmissionRow> submissionTab;
     private List<MonthlySubmissionRow> monthlySubmissionTab;
 
@@ -39,6 +40,7 @@ public class ArchivingExcelDataResponse {
         "Measure ID", "Module", "Workstream", "Project", "Initiative", "Measure Name",
         "Legal Entity", "Department", "Measure Owner", "Start Year", "End Year",
         "Measure Type", "Frequency", "Customized",
+        "Measure Description", "Assumption",
         "Module Leader", "Controller", "Implementation Level", "Status",
         "Creation Date", "Last update Date", "Submission Status", "Submission Date", "OH Account"
     })
@@ -73,6 +75,10 @@ public class ArchivingExcelDataResponse {
         private String frequency;
         @com.fasterxml.jackson.annotation.JsonProperty("Customized")
         private String customized;    // Customized (Y/N)
+        @com.fasterxml.jackson.annotation.JsonProperty("Measure Description")
+        private String measureDescription;
+        @com.fasterxml.jackson.annotation.JsonProperty("Assumption")
+        private String assumptionOfMeasure;
         @com.fasterxml.jackson.annotation.JsonProperty("Module Leader")
         private String moduleLeader;
         @com.fasterxml.jackson.annotation.JsonProperty("Controller")
@@ -234,6 +240,48 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Last Update Date")
         @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime lastUpdateDate;
+    }
+
+    /**
+     * FX 탭 한 행 정보 (exchange_rate 테이블의 연도별 월별 환율)
+     */
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
+    @com.fasterxml.jackson.annotation.JsonPropertyOrder({
+        "From Currency", "To Currency", "Exchange Type",
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    })
+    public static class FxRow {
+        @com.fasterxml.jackson.annotation.JsonProperty("From Currency")
+        private String fromCurrency;
+        @com.fasterxml.jackson.annotation.JsonProperty("To Currency")
+        private String toCurrency;
+        @com.fasterxml.jackson.annotation.JsonProperty("Exchange Type")
+        private String exchangeType;
+        @com.fasterxml.jackson.annotation.JsonProperty("Jan")
+        private BigDecimal jan;
+        @com.fasterxml.jackson.annotation.JsonProperty("Feb")
+        private BigDecimal feb;
+        @com.fasterxml.jackson.annotation.JsonProperty("Mar")
+        private BigDecimal mar;
+        @com.fasterxml.jackson.annotation.JsonProperty("Apr")
+        private BigDecimal apr;
+        @com.fasterxml.jackson.annotation.JsonProperty("May")
+        private BigDecimal may;
+        @com.fasterxml.jackson.annotation.JsonProperty("Jun")
+        private BigDecimal jun;
+        @com.fasterxml.jackson.annotation.JsonProperty("Jul")
+        private BigDecimal jul;
+        @com.fasterxml.jackson.annotation.JsonProperty("Aug")
+        private BigDecimal aug;
+        @com.fasterxml.jackson.annotation.JsonProperty("Sep")
+        private BigDecimal sep;
+        @com.fasterxml.jackson.annotation.JsonProperty("Oct")
+        private BigDecimal oct;
+        @com.fasterxml.jackson.annotation.JsonProperty("Nov")
+        private BigDecimal nov;
+        @com.fasterxml.jackson.annotation.JsonProperty("Dec")
+        private BigDecimal dec;
     }
 
     /**
