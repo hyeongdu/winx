@@ -221,6 +221,26 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
     }
 
     @Override
+    public List<SubmissionMonitoringSubmissionPageResponse.Item> getSubmissionsInternal(Long businessId, String lang) {
+        if (businessId == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");
+        }
+        ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
+        int year = now.getYear();
+        int month = now.getMonthValue();
+
+        Sort sort = Sort.by(Sort.Direction.ASC, "trackingId");
+        SubmissionMonitoringQueryPort.SubmissionSearchQuery searchQuery =
+                new SubmissionMonitoringQueryPort.SubmissionSearchQuery(
+                        businessId, null, null, null, null, null, null, null, List.of());
+
+        List<SubmissionMonitoringQueryPort.SubmissionRow> rows =
+                submissionMonitoringQueryPort.findSubmissionList(searchQuery, year, month, sort, lang);
+
+        return toItems(rows, lang);
+    }
+
+    @Override
     public SubmissionMonitoringTotalStatusResponse getTotalSubmissionStatus(Long businessId) {
         if (businessId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "businessId is required.");

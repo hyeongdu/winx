@@ -24,9 +24,12 @@ import lombok.Setter;
 public class ArchivingExcelDataResponse {
 
     private List<MeasureRow> measureTab;
-    private List<PotentialRow> potentialTab;
+    private List<PotentialRow> potentialTabKrw;
+    private List<PotentialRow> potentialTabUsd;
+    private List<PotentialRow> potentialTabEur;
     private List<TaskRow> taskTab;
     private List<SubmissionRow> submissionTab;
+    private List<MonthlySubmissionRow> monthlySubmissionTab;
 
     /**
      * Measure 탭 한 행 정보 (78개 컬럼 대응)
@@ -35,7 +38,7 @@ public class ArchivingExcelDataResponse {
     @com.fasterxml.jackson.annotation.JsonPropertyOrder({
         "Measure ID", "Module", "Workstream", "Project", "Initiative", "Measure Name",
         "Legal Entity", "Department", "Measure Owner", "Start Year", "End Year",
-        "Measure Type", "Frequency", "Customized", "Signal 1", "Signal 2",
+        "Measure Type", "Frequency", "Customized",
         "Module Leader", "Controller", "Implementation Level", "Status",
         "Creation Date", "Last update Date", "Submission Status", "Submission Date", "OH Account"
     })
@@ -70,10 +73,6 @@ public class ArchivingExcelDataResponse {
         private String frequency;
         @com.fasterxml.jackson.annotation.JsonProperty("Customized")
         private String customized;    // Customized (Y/N)
-        @com.fasterxml.jackson.annotation.JsonProperty("Signal 1")
-        private String signal1;       // Signal 1
-        @com.fasterxml.jackson.annotation.JsonProperty("Signal 2")
-        private String signal2;       // Signal 2
         @com.fasterxml.jackson.annotation.JsonProperty("Module Leader")
         private String moduleLeader;
         @com.fasterxml.jackson.annotation.JsonProperty("Controller")
@@ -83,59 +82,19 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Status")
         private String status;        // Measure Status
         @com.fasterxml.jackson.annotation.JsonProperty("Creation Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime creationDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Last update Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime lastUpdateDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Status")
         private String submissionStatus; // Monthly Update Submission
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime submissionDate;
         @com.fasterxml.jackson.annotation.JsonProperty("OH Account")
         private String ohAccount;     // OH Account Name
 
-        // Potential (Plan/ActFC) 데이터는 Dynamic하게 합쳐서 내보내거나, 
-        // 엑셀 툴에서 Map 구조를 지원하지 않는 경우를 위해 별도 처리 필요함.
-        // 여기서는 일단 @JsonIgnore 처리하고, 합쳐서 Flattening 하는 방식 고려.
-        @com.fasterxml.jackson.annotation.JsonIgnore
-        @Builder.Default
-        private Map<String, BigDecimal> monthlyPlan = new LinkedHashMap<>();
-        
-        @com.fasterxml.jackson.annotation.JsonIgnore
-        @Builder.Default
-        private Map<String, BigDecimal> monthlyActFc = new LinkedHashMap<>();
-
-        @com.fasterxml.jackson.annotation.JsonAnySetter
-        public void setAny(String key, Object value) {
-            if (value == null) return;
-            BigDecimal val;
-            try {
-                val = new BigDecimal(value.toString());
-            } catch (Exception e) {
-                return;
-            }
-            
-            if (key.endsWith("(Plan)")) {
-                String originalKey = key.substring(0, key.lastIndexOf("(Plan)")).trim();
-                monthlyPlan.put(originalKey, val);
-            } else if (key.endsWith("(Act/FC)")) {
-                String originalKey = key.substring(0, key.lastIndexOf("(Act/FC)")).trim();
-                monthlyActFc.put(originalKey, val);
-            }
-        }
-
-        @com.fasterxml.jackson.annotation.JsonAnyGetter
-        public Map<String, BigDecimal> getFinancialData() {
-            Map<String, BigDecimal> combined = new LinkedHashMap<>();
-            if (monthlyPlan != null) {
-                // Key format: "Y2026 (Plan)", "202601 (Plan)"...
-                monthlyPlan.forEach((k, v) -> combined.put(k + " (Plan)", v));
-            }
-            if (monthlyActFc != null) {
-                // Key format: "Y2026 (Act/FC)", "202601 (Act/FC)"...
-                monthlyActFc.forEach((k, v) -> combined.put(k + " (Act/FC)", v));
-            }
-            return combined;
-        }
     }
 
     /**
@@ -144,7 +103,7 @@ public class ArchivingExcelDataResponse {
     @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
     @com.fasterxml.jackson.annotation.JsonPropertyOrder({
         "Measure ID", "Module", "Workstream", "Project", "Initiative", "Measure",
-        "Account 1", "Account 2", "Input Currency"
+        "Account(Large)", "Account(Medium)", "Input Currency"
     })
     public static class PotentialRow {
         @com.fasterxml.jackson.annotation.JsonProperty("Measure ID")
@@ -159,9 +118,9 @@ public class ArchivingExcelDataResponse {
         private String initiative;
         @com.fasterxml.jackson.annotation.JsonProperty("Measure")
         private String measureName;
-        @com.fasterxml.jackson.annotation.JsonProperty("Account 1")
+        @com.fasterxml.jackson.annotation.JsonProperty("Account(Large)")
         private String account1;
-        @com.fasterxml.jackson.annotation.JsonProperty("Account 2")
+        @com.fasterxml.jackson.annotation.JsonProperty("Account(Medium)")
         private String account2;
         @com.fasterxml.jackson.annotation.JsonProperty("Input Currency")
         private String inputCurrency;
@@ -214,12 +173,16 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Status")
         private String taskStatus;
         @com.fasterxml.jackson.annotation.JsonProperty("Plan Start date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
         private LocalDate planStartDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Plan End date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
         private LocalDate planEndDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Act. Start date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
         private LocalDate actStartDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Act. End date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
         private LocalDate actEndDate;
     }
 
@@ -255,10 +218,12 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Implementation Level")
         private String implementationLevel;
         @com.fasterxml.jackson.annotation.JsonProperty("Approved Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime approvedDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Status")
         private String submissionStatus;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime submissionDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Comment")
         private String comment;
@@ -267,6 +232,60 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Potential")
         private Integer potential;
         @com.fasterxml.jackson.annotation.JsonProperty("Last Update Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
         private LocalDateTime lastUpdateDate;
+    }
+
+    /**
+     * Monthly Update Submission 탭 한 행 정보 (flat 구조)
+     * SubmissionMonitoringSubmissionPageResponse.Item의 중첩 구조를 풀어서 저장한다.
+     */
+    @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
+    @com.fasterxml.jackson.annotation.JsonPropertyOrder({
+        "Measure ID", "Module", "Workstream", "Project", "Initiative", "Measure Name",
+        "Legal Entity", "Department", "Measure Owner", "Current IL", "IL Approved Date",
+        "Submission Status", "Submission Date", "Comment",
+        "Task", "Potential", "Last Update Date", "Approval In Progress"
+    })
+    public static class MonthlySubmissionRow {
+        @com.fasterxml.jackson.annotation.JsonProperty("Measure ID")
+        private String measureId;
+        @com.fasterxml.jackson.annotation.JsonProperty("Module")
+        private String moduleName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Workstream")
+        private String workstreamName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Project")
+        private String project;
+        @com.fasterxml.jackson.annotation.JsonProperty("Initiative")
+        private String initiative;
+        @com.fasterxml.jackson.annotation.JsonProperty("Measure Name")
+        private String measureName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Legal Entity")
+        private String legalEntity;
+        @com.fasterxml.jackson.annotation.JsonProperty("Department")
+        private String departmentName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Measure Owner")
+        private String measureOwnerName;
+        @com.fasterxml.jackson.annotation.JsonProperty("Current IL")
+        private String currentIl;
+        @com.fasterxml.jackson.annotation.JsonProperty("IL Approved Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
+        private LocalDate ilApprovedDate;
+        @com.fasterxml.jackson.annotation.JsonProperty("Submission Status")
+        private String submissionStatus;
+        @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
+        private LocalDateTime submissionDate;
+        @com.fasterxml.jackson.annotation.JsonProperty("Comment")
+        private String comment;
+        @com.fasterxml.jackson.annotation.JsonProperty("Task")
+        private String taskUpdatedYn;
+        @com.fasterxml.jackson.annotation.JsonProperty("Potential")
+        private String potentialUpdatedYn;
+        @com.fasterxml.jackson.annotation.JsonProperty("Last Update Date")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
+        private LocalDateTime lastUpdateDate;
+        @com.fasterxml.jackson.annotation.JsonProperty("Approval In Progress")
+        private String approvalInProgress;
     }
 }

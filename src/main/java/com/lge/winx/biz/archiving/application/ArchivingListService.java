@@ -111,7 +111,18 @@ public class ArchivingListService implements ArchivingListUseCase {
                 return new com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse();
             }
 
-            return objectMapper.readValue(snapshotBytes, com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse.class);
+            com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse result =
+                    objectMapper.readValue(snapshotBytes, com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse.class);
+            log.info("Archive 엑셀 데이터 역직렬화 완료 - archivingId={}, measureTab={}, potentialTabKrw={}, potentialTabUsd={}, potentialTabEur={}, taskTab={}, submissionTab={}, monthlySubmissionTab={}",
+                    archivingId,
+                    result.getMeasureTab() == null ? "null" : result.getMeasureTab().size(),
+                    result.getPotentialTabKrw() == null ? "null" : result.getPotentialTabKrw().size(),
+                    result.getPotentialTabUsd() == null ? "null" : result.getPotentialTabUsd().size(),
+                    result.getPotentialTabEur() == null ? "null" : result.getPotentialTabEur().size(),
+                    result.getTaskTab() == null ? "null" : result.getTaskTab().size(),
+                    result.getSubmissionTab() == null ? "null" : result.getSubmissionTab().size(),
+                    result.getMonthlySubmissionTab() == null ? "null" : result.getMonthlySubmissionTab().size());
+            return result;
         } catch (com.lge.winx.shared.exception.CustomApiException e) {
             log.warn("Archive 첨부파일을 찾을 수 없습니다. ID: {}", archivingId);
             return new com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse();

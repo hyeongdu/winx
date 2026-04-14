@@ -8,16 +8,22 @@ import com.lge.winx.biz.archiving.api.dto.ArchivingCreateResponse;
 import com.lge.winx.biz.archiving.api.dto.ArchivingExcelDataResponse;
 import com.lge.winx.biz.archiving.api.dto.CreateArchivingRequest;
 import com.lge.winx.biz.archiving.application.port.ArchivingCreateUseCase;
-import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.actfcsnap.application.port.MeasureAnnualForecastSnapshotSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.repository.*;
 import com.lge.winx.common.enums.AttachmentTypeCode;
+import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringSubmissionPageResponse;
+import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
+import com.lge.winx.fx.api.dto.ExchangeRateQueryRequest;
+import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
+import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -47,7 +53,14 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
     private final com.lge.winx.common.application.port.ComCodeQueryUseCase comCodeQueryUseCase;
     private final com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
+    private final ExchangeRateQueryUseCase exchangeRateQueryUseCase;
+    private final ArchivingMonthlySubmissionFetcher archivingMonthlySubmissionFetcher;
     private final ObjectMapper objectMapper;
+
+    private static final BigDecimal SCALE_TO_K = BigDecimal.valueOf(1000);
+    private static final BigDecimal KRW_DIVISOR = BigDecimal.valueOf(1_000_000);
+    private static final int AMOUNT_SCALE = 0;
+    private static final String SNAPSHOT_LANG = "en";
 
     @Override
     public ArchivingCreateResponse createArchiving(CreateArchivingRequest request) {
@@ -123,9 +136,13 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
      */
     private byte[] createDataSnapshot(Long nodeBusinessId) {
         List<NodeMeasure> measures = nodeMeasureRepository.findByNodeBusinessIdAndIsActiveTrue(nodeBusinessId);
-        
+
         List<ArchivingExcelDataResponse.MeasureRow> measureTab = new ArrayList<>();
-        List<ArchivingExcelDataResponse.PotentialRow> potentialTab = new ArrayList<>();
+        // trackingId → [projectName, initiativeName, legalEntity] (monthly submission 탭 enriching용)
+        Map<String, String[]> measureContextByTrackingId = new HashMap<>();
+        List<ArchivingExcelDataResponse.PotentialRow> potentialTabKrw = new ArrayList<>();
+        List<ArchivingExcelDataResponse.PotentialRow> potentialTabUsd = new ArrayList<>();
+        List<ArchivingExcelDataResponse.PotentialRow> potentialTabEur = new ArrayList<>();
         List<ArchivingExcelDataResponse.TaskRow> taskTab = new ArrayList<>();
         List<ArchivingExcelDataResponse.SubmissionRow> submissionTab = new ArrayList<>();
 
@@ -139,7 +156,11 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
             }
         }
 
-        java.util.Set<String> excludedFromSumCodes = MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES;
+        // FX 환율 사전 조회 (KRW→USD, KRW→EUR) — 루프 밖에서 1회씩만 호출
+        Map<Integer, ExchangeRateByYearResponse> usdRateByYear =
+                fetchFxRatesByYear(nodeBusinessId, currentYear, currentYear + 1, CurrencyCode.KRW, CurrencyCode.USD);
+        Map<Integer, ExchangeRateByYearResponse> eurRateByYear =
+                fetchFxRatesByYear(nodeBusinessId, currentYear, currentYear + 1, CurrencyCode.KRW, CurrencyCode.EUR);
 
         // 계정 매핑 사전 준비
         List<com.lge.winx.biz.lookup.persistence.entity.MeasureAccount> allAccounts = measureAccountJpaRepository.findAll();
@@ -155,8 +176,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
             if (m.getModuleLeaderId() != null) userIds.add(m.getModuleLeaderId());
             if (m.getModuleControllerId() != null) userIds.add(m.getModuleControllerId());
         }
-        // 코드-이름 매핑용 캐시 (성능 최적화)
-        String lang = "en"; // 기본 언어
+        String lang = SNAPSHOT_LANG;
 
         Map<Long, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
@@ -168,18 +188,15 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
         Map<String, String> typeMap = new HashMap<>();
         lookUpCodeQueryUseCase.getMeasureType(lang).forEach(c -> typeMap.put(c.getCode(), c.getName()));
-        
+
         Map<String, String> freqMap = new HashMap<>();
         lookUpCodeQueryUseCase.getMeasureFrequency(lang).forEach(c -> freqMap.put(c.getCode(), c.getName()));
-        
+
         Map<String, String> custMap = new HashMap<>();
         lookUpCodeQueryUseCase.getMeasureCustomized(lang).forEach(c -> custMap.put(c.getCode(), c.getName()));
-        
+
         Map<String, String> leMap = new HashMap<>();
         comCodeQueryUseCase.getLegalEntity(lang).forEach(c -> leMap.put(c.getCode(), c.getName()));
-        
-        Map<String, String> ccMap = new HashMap<>();
-        comCodeQueryUseCase.getCostCenter(lang).forEach(c -> ccMap.put(c.getCode(), c.getName()));
 
         Map<String, String> deptMap = new HashMap<>();
         comCodeQueryUseCase.getDepartment(lang).forEach(c -> deptMap.put(c.getCode(), c.getName()));
@@ -199,115 +216,80 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                 moduleName = ctx.getModuleName();
             }
 
-            // 1. Financial Data Aggregation (OI calculation)
-            Map<String, BigDecimal> measureMonthlyPlanSum = initializeTimelineMap(timelineKeys); // Plan 합계 (AC0052 제외)
-            Map<String, BigDecimal> measureMonthlyActSum = initializeTimelineMap(timelineKeys);  // Act/FC 합계 (AC0052 제외)
-
             // 1-1. Plan Data (measure_potential_plan_detail)
             List<MeasurePotentialPlan> plans = measurePotentialPlanRepository.findByNodeMeasureIdAndIsActiveTrue(m.getId());
             for (MeasurePotentialPlan p : plans) {
                 List<MeasurePotentialPlanDetail> details = measurePotentialPlanDetailRepository.findByMeasurePotentialPlanId(p.getId());
-                
-                // Account Hierarchy Mapping
+
                 String acc1 = "";
                 String acc2 = "";
                 var acc = accountMap.get(p.getMeasureAccountCode());
                 if (acc != null) {
                     if (acc.getParentCode() != null) {
                         var parentAcc = accountMap.get(acc.getParentCode());
-                        acc1 = (parentAcc != null) ? parentAcc.getName() : "";
-                        acc2 = acc.getName();
+                        acc1 = (parentAcc != null) ? parentAcc.getNameEn() : "";
+                        acc2 = acc.getNameEn();
                     } else {
-                        acc1 = acc.getName();
+                        acc1 = acc.getNameEn();
                         acc2 = "-";
                     }
                 }
 
-                // Potential 탭용 데이터 (Plan 정보 먼저 담기)
-                ArchivingExcelDataResponse.PotentialRow pRow = ArchivingExcelDataResponse.PotentialRow.builder()
-                        .measureId(m.getTrackingId())
-                        .module(moduleName)
-                        .workstream(workstreamName)
-                        .project(projectName)
-                        .initiative(initiativeName)
-                        .measureName(m.getName())
-                        .account1(acc1)
-                        .account2(acc2)
-                        .inputCurrency(m.getCurrencyCode() + " (백만원)")
-                        .monthlyData(initializeTimelineMapWithSuffix(timelineKeys, "(Plan)", "(Act/FC)"))
-                        .build();
+                ArchivingExcelDataResponse.PotentialRow krwRow = buildPotentialRow(m, moduleName, workstreamName, projectName, initiativeName, acc1, acc2, "KRW (백만원)", timelineKeys);
+                ArchivingExcelDataResponse.PotentialRow usdRow = buildPotentialRow(m, moduleName, workstreamName, projectName, initiativeName, acc1, acc2, "USD (K$)", timelineKeys);
+                ArchivingExcelDataResponse.PotentialRow eurRow = buildPotentialRow(m, moduleName, workstreamName, projectName, initiativeName, acc1, acc2, "EUR (K€)", timelineKeys);
 
                 for (MeasurePotentialPlanDetail d : details) {
-                    mapMonthlyDataPlan(pRow.getMonthlyData(), d.getYear(), d, "(Plan)");
-                    if (!excludedFromSumCodes.contains(p.getMeasureAccountCode())) {
-                        addMonthlyDataPlan(measureMonthlyPlanSum, d.getYear(), d);
-                    }
+                    mapMonthlyDataPlan(krwRow.getMonthlyData(), d.getYear(), d, "(Plan)");
+                    mapMonthlyDataPlanFx(usdRow.getMonthlyData(), d.getYear(), d, "(Plan)", usdRateByYear.get(d.getYear()));
+                    mapMonthlyDataPlanFx(eurRow.getMonthlyData(), d.getYear(), d, "(Plan)", eurRateByYear.get(d.getYear()));
                 }
-                potentialTab.add(pRow);
+                potentialTabKrw.add(krwRow);
+                potentialTabUsd.add(usdRow);
+                potentialTabEur.add(eurRow);
             }
 
             // 1-2. Act/FC Data (measure_potential_detail)
             List<MeasurePotential> potentials = measurePotentialRepository.findByNodeMeasureIdAndIsActiveTrue(m.getId());
             for (MeasurePotential p : potentials) {
                 List<MeasurePotentialDetail> details = measurePotentialDetailRepository.findByMeasurePotentialId(p.getId());
-                
-                // Account Hierarchy Mapping for Matching
+
                 String acc1 = "";
                 String acc2 = "";
                 var acc = accountMap.get(p.getMeasureAccountCode());
                 if (acc != null) {
                     if (acc.getParentCode() != null) {
                         var parentAcc = accountMap.get(acc.getParentCode());
-                        acc1 = (parentAcc != null) ? parentAcc.getName() : "";
-                        acc2 = acc.getName();
+                        acc1 = (parentAcc != null) ? parentAcc.getNameEn() : "";
+                        acc2 = acc.getNameEn();
                     } else {
-                        acc1 = acc.getName();
+                        acc1 = acc.getNameEn();
                         acc2 = "-";
                     }
                 }
 
-                // 기존에 매칭되는 PotentialRow가 있다면 거기에 Act/FC 정보를 채움 (account2 기준)
                 String finalAcc2 = acc2;
-                ArchivingExcelDataResponse.PotentialRow pRow = potentialTab.stream()
-                        .filter(pr -> pr.getMeasureId().equals(m.getTrackingId()) && pr.getAccount2().equals(finalAcc2))
-                        .findFirst()
-                        .orElse(null);
+                String finalAcc1 = acc1;
 
-                if (pRow == null) {
-                    pRow = ArchivingExcelDataResponse.PotentialRow.builder()
-                            .measureId(m.getTrackingId())
-                            .module(moduleName)
-                            .workstream(workstreamName)
-                            .project(projectName)
-                            .initiative(initiativeName)
-                            .measureName(m.getName())
-                            .account1(acc1)
-                            .account2(acc2)
-                            .inputCurrency(m.getCurrencyCode() + " (백만원)")
-                            .monthlyData(initializeTimelineMapWithSuffix(timelineKeys, "(Plan)", "(Act/FC)"))
-                            .build();
-                    potentialTab.add(pRow);
-                }
+                // 각 탭에서 account2 기준으로 매칭되는 Plan 행에 Act/FC 데이터를 채움
+                ArchivingExcelDataResponse.PotentialRow krwRow = findOrCreatePotentialRow(
+                        potentialTabKrw, m, moduleName, workstreamName, projectName, initiativeName, finalAcc1, finalAcc2, "KRW (백만원)", timelineKeys);
+                ArchivingExcelDataResponse.PotentialRow usdRow = findOrCreatePotentialRow(
+                        potentialTabUsd, m, moduleName, workstreamName, projectName, initiativeName, finalAcc1, finalAcc2, "USD (K$)", timelineKeys);
+                ArchivingExcelDataResponse.PotentialRow eurRow = findOrCreatePotentialRow(
+                        potentialTabEur, m, moduleName, workstreamName, projectName, initiativeName, finalAcc1, finalAcc2, "EUR (K€)", timelineKeys);
 
                 for (MeasurePotentialDetail d : details) {
-                    mapMonthlyData(pRow.getMonthlyData(), d.getYear(), d, "(Act/FC)");
-                    if (!excludedFromSumCodes.contains(p.getMeasureAccountCode())) {
-                        addMonthlyData(measureMonthlyActSum, d.getYear(), d);
-                    }
+                    mapMonthlyData(krwRow.getMonthlyData(), d.getYear(), d, "(Act/FC)");
+                    mapMonthlyDataFx(usdRow.getMonthlyData(), d.getYear(), d, "(Act/FC)", usdRateByYear.get(d.getYear()));
+                    mapMonthlyDataFx(eurRow.getMonthlyData(), d.getYear(), d, "(Act/FC)", eurRateByYear.get(d.getYear()));
                 }
             }
 
             // 2. Task 정보 수집
             List<MeasureTask> tasks = measureTaskRepository.findByNodeMeasureIdAndIsActiveTrue(m.getId());
-            LocalDate earliestPlanStart = null;
-            LocalDate latestPlanEnd = null;
-            LocalDate earliestActStart = null;
-            LocalDate latestActEnd = null;
-            StringBuilder actionPlans = new StringBuilder();
-            StringBuilder remarkPlans = new StringBuilder();
-
             for (MeasureTask t : tasks) {
-                ArchivingExcelDataResponse.TaskRow tRow = ArchivingExcelDataResponse.TaskRow.builder()
+                taskTab.add(ArchivingExcelDataResponse.TaskRow.builder()
                         .measureId(m.getTrackingId())
                         .module(moduleName)
                         .workstream(workstreamName)
@@ -322,15 +304,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                         .planEndDate(t.getPlanEndDate())
                         .actStartDate(t.getStartDate())
                         .actEndDate(t.getEndDate())
-                        .build();
-                taskTab.add(tRow);
-
-                if (earliestPlanStart == null || (t.getPlanStartDate() != null && t.getPlanStartDate().isBefore(earliestPlanStart))) earliestPlanStart = t.getPlanStartDate();
-                if (latestPlanEnd == null || (t.getPlanEndDate() != null && t.getPlanEndDate().isAfter(latestPlanEnd))) latestPlanEnd = t.getPlanEndDate();
-                if (earliestActStart == null || (t.getStartDate() != null && t.getStartDate().isBefore(earliestActStart))) earliestActStart = t.getStartDate();
-                if (latestActEnd == null || (t.getEndDate() != null && t.getEndDate().isAfter(latestActEnd))) latestActEnd = t.getEndDate();
-                if (t.getAction() != null) actionPlans.append(t.getAction()).append("\n");
-                if (t.getRemarks() != null) remarkPlans.append(t.getRemarks()).append("\n");
+                        .build());
             }
 
             // 3. Submission 정보 수집 (최신 데이터 1건 기준)
@@ -348,7 +322,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                         .measureOwner(userNameMap.getOrDefault(m.getMeasureOwnerId(), ""))
                         .implementationLevel(com.lge.winx.common.enums.MeasureLevelCode.fromCode(m.getMeasureLevelCode()).getGateLevelName())
                         .approvedDate(sub.get().getSubmittedDate())
-                        .submissionStatus("제출완료")
+                        .submissionStatus("Submitted")
                         .submissionDate(sub.get().getRegDtm())
                         .comment(sub.get().getComment())
                         .task(tasks.size())
@@ -357,7 +331,14 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                         .build());
             }
 
-            // 4. Measure 탭용 요약 행 추가 (Operation Income 대응)
+            // 4-0. Monthly Submission 탭 enriching용 context 저장
+            measureContextByTrackingId.put(m.getTrackingId(), new String[]{
+                    projectName,
+                    initiativeName,
+                    leMap.getOrDefault(m.getMeasureLegalEntityCode(), m.getMeasureLegalEntityCode())
+            });
+
+            // 4. Measure 탭용 요약 행 추가
             var ohAcc = accountMap.get(m.getMeasureAccountCode());
             measureTab.add(ArchivingExcelDataResponse.MeasureRow.builder()
                     .measureId(m.getTrackingId())
@@ -374,27 +355,78 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                     .measureType(typeMap.getOrDefault(m.getMeasureTypeCode(), m.getMeasureTypeCode()))
                     .frequency(freqMap.getOrDefault(m.getMeasureFrequencyCode(), m.getMeasureFrequencyCode()))
                     .customized(custMap.getOrDefault(m.getMeasureCustomizedCode(), m.getMeasureCustomizedCode()))
-                    .signal1("") // Signal 필드 필요 시 로직 추가
-                    .signal2("")
                     .moduleLeader(userNameMap.getOrDefault(m.getModuleLeaderId(), ""))
                     .controller(userNameMap.getOrDefault(m.getModuleControllerId(), ""))
                     .implementationLevel(com.lge.winx.common.enums.MeasureLevelCode.fromCode(m.getMeasureLevelCode()).getGateLevelName())
                     .status(com.lge.winx.common.enums.ComMeasureStatusCode.fromCode(m.getMeasureStatusCode()).getName())
                     .creationDate(m.getRegDtm())
                     .lastUpdateDate(m.getUpdDtm())
-                    .submissionStatus(sub.isPresent() ? "제출완료" : "")
-                    .submissionDate(sub.isPresent() ? sub.get().getRegDtm() : null)
-                    .ohAccount(ohAcc != null ? ohAcc.getName() : m.getMeasureAccountCode())
-                    .monthlyPlan(measureMonthlyPlanSum)
-                    .monthlyActFc(measureMonthlyActSum)
+                    .submissionStatus(isSubmissionEligible(m) ? (sub.isPresent() ? "Submitted" : "Not Submitted") : null)
+                    .submissionDate(isSubmissionEligible(m) && sub.isPresent() ? sub.get().getRegDtm() : null)
+                    .ohAccount(ohAcc != null ? ohAcc.getNameEn() : m.getMeasureAccountCode())
                     .build());
         }
 
+        // 5. Monthly Submission 탭 — flat 구조로 변환하여 저장
+        List<SubmissionMonitoringSubmissionPageResponse.Item> monthlySubmissionItems =
+                archivingMonthlySubmissionFetcher.fetch(nodeBusinessId, SNAPSHOT_LANG);
+        log.info("Archive 스냅샷 - monthlySubmissionTab 데이터 건수: {}", monthlySubmissionItems.size());
+        List<ArchivingExcelDataResponse.MonthlySubmissionRow> monthlySubmissionTab =
+                monthlySubmissionItems.stream().map(item -> {
+                    String submissionStatus = null;
+                    java.time.LocalDateTime submissionDate = null;
+                    if (item.getSubmission() != null) {
+                        if (item.getSubmission().getStatus() != null) {
+                            String code = item.getSubmission().getStatus().getCode();
+                            submissionStatus = "SUBMITTED".equals(code) ? "Submitted" : "Not Submitted";
+                        }
+                        submissionDate = item.getSubmission().getSubmissionDate();
+                    }
+                    String comment = null;
+                    String taskUpdatedYn = null;
+                    String potentialUpdatedYn = null;
+                    java.time.LocalDateTime lastUpdateDate = null;
+                    if (item.getUpdateStatus() != null) {
+                        comment = item.getUpdateStatus().getComment();
+                        taskUpdatedYn = item.getUpdateStatus().getTaskUpdatedYn();
+                        potentialUpdatedYn = item.getUpdateStatus().getPotentialUpdatedYn();
+                        lastUpdateDate = item.getUpdateStatus().getLastUpdateDate();
+                    }
+                    // measure 루프에서 수집한 context로 project/initiative/legalEntity enriching
+                    String[] ctx = measureContextByTrackingId.getOrDefault(item.getTrackingId(), new String[]{"", "", ""});
+                    String project = ctx[0];
+                    String initiative = ctx[1];
+                    String legalEntity = ctx[2];
+                    return ArchivingExcelDataResponse.MonthlySubmissionRow.builder()
+                            .measureId(item.getTrackingId())
+                            .moduleName(item.getModuleName())
+                            .workstreamName(item.getWorkstreamName())
+                            .project(project)
+                            .initiative(initiative)
+                            .measureName(item.getMeasureName())
+                            .legalEntity(legalEntity)
+                            .departmentName(item.getDepartmentName())
+                            .measureOwnerName(item.getMeasureOwnerName())
+                            .currentIl(item.getCurrentIl())
+                            .ilApprovedDate(item.getIlApprovedDate())
+                            .submissionStatus(submissionStatus)
+                            .submissionDate(submissionDate)
+                            .comment(comment)
+                            .taskUpdatedYn(taskUpdatedYn)
+                            .potentialUpdatedYn(potentialUpdatedYn)
+                            .lastUpdateDate(lastUpdateDate)
+                            .approvalInProgress(item.isApprovalInProgress() ? "In Approval" : null)
+                            .build();
+                }).collect(java.util.stream.Collectors.toList());
+
         ArchivingExcelDataResponse response = ArchivingExcelDataResponse.builder()
                 .measureTab(measureTab)
-                .potentialTab(potentialTab)
+                .potentialTabKrw(potentialTabKrw)
+                .potentialTabUsd(potentialTabUsd)
+                .potentialTabEur(potentialTabEur)
                 .taskTab(taskTab)
                 .submissionTab(submissionTab)
+                .monthlySubmissionTab(monthlySubmissionTab)
                 .build();
 
         try {
@@ -406,90 +438,173 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
         }
     }
 
+    // ── KRW 원본 매핑 ──────────────────────────────────────────────────────────
+
     private void mapMonthlyData(Map<String, BigDecimal> map, Integer year, MeasurePotentialDetail d, String suffix) {
         if (year == null) return;
-        String s = (suffix == null || suffix.isEmpty()) ? "" : " " + suffix;
-        map.put("Y" + year + s, d.getTotalAmount());
-        map.put(year + "01" + s, d.getAmountJan());
-        map.put(year + "02" + s, d.getAmountFeb());
-        map.put(year + "03" + s, d.getAmountMar());
-        map.put(year + "04" + s, d.getAmountApr());
-        map.put(year + "05" + s, d.getAmountMay());
-        map.put(year + "06" + s, d.getAmountJun());
-        map.put(year + "07" + s, d.getAmountJul());
-        map.put(year + "08" + s, d.getAmountAug());
-        map.put(year + "09" + s, d.getAmountSep());
-        map.put(year + "10" + s, d.getAmountOct());
-        map.put(year + "11" + s, d.getAmountNov());
-        map.put(year + "12" + s, d.getAmountDec());
+        String s = suffix(suffix);
+        BigDecimal jan = krwScale(d.getAmountJan()), feb = krwScale(d.getAmountFeb()), mar = krwScale(d.getAmountMar());
+        BigDecimal apr = krwScale(d.getAmountApr()), may = krwScale(d.getAmountMay()), jun = krwScale(d.getAmountJun());
+        BigDecimal jul = krwScale(d.getAmountJul()), aug = krwScale(d.getAmountAug()), sep = krwScale(d.getAmountSep());
+        BigDecimal oct = krwScale(d.getAmountOct()), nov = krwScale(d.getAmountNov()), dec = krwScale(d.getAmountDec());
+        putMonths(map, year, s, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+        map.put("Y" + year + s, sumNonNull(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec));
     }
 
     private void mapMonthlyDataPlan(Map<String, BigDecimal> map, Integer year, MeasurePotentialPlanDetail d, String suffix) {
         if (year == null) return;
-        String s = (suffix == null || suffix.isEmpty()) ? "" : " " + suffix;
-        map.put("Y" + year + s, d.getTotalAmount());
-        map.put(year + "01" + s, d.getAmountJan());
-        map.put(year + "02" + s, d.getAmountFeb());
-        map.put(year + "03" + s, d.getAmountMar());
-        map.put(year + "04" + s, d.getAmountApr());
-        map.put(year + "05" + s, d.getAmountMay());
-        map.put(year + "06" + s, d.getAmountJun());
-        map.put(year + "07" + s, d.getAmountJul());
-        map.put(year + "08" + s, d.getAmountAug());
-        map.put(year + "09" + s, d.getAmountSep());
-        map.put(year + "10" + s, d.getAmountOct());
-        map.put(year + "11" + s, d.getAmountNov());
-        map.put(year + "12" + s, d.getAmountDec());
+        String s = suffix(suffix);
+        BigDecimal jan = krwScale(d.getAmountJan()), feb = krwScale(d.getAmountFeb()), mar = krwScale(d.getAmountMar());
+        BigDecimal apr = krwScale(d.getAmountApr()), may = krwScale(d.getAmountMay()), jun = krwScale(d.getAmountJun());
+        BigDecimal jul = krwScale(d.getAmountJul()), aug = krwScale(d.getAmountAug()), sep = krwScale(d.getAmountSep());
+        BigDecimal oct = krwScale(d.getAmountOct()), nov = krwScale(d.getAmountNov()), dec = krwScale(d.getAmountDec());
+        putMonths(map, year, s, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+        map.put("Y" + year + s, sumNonNull(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec));
     }
 
-    private void addMonthlyData(Map<String, BigDecimal> map, Integer year, MeasurePotentialDetail d) {
+    // ── FX 변환 매핑 (KRW 백만원 → K$ / K€, ×1000 스케일링 포함) ──────────────
+
+    private void mapMonthlyDataFx(Map<String, BigDecimal> map, Integer year, MeasurePotentialDetail d, String suffix, ExchangeRateByYearResponse rate) {
         if (year == null) return;
-        addToMap(map, "Y" + year, d.getTotalAmount());
-        addToMap(map, year + "01", d.getAmountJan());
-        addToMap(map, year + "02", d.getAmountFeb());
-        addToMap(map, year + "03", d.getAmountMar());
-        addToMap(map, year + "04", d.getAmountApr());
-        addToMap(map, year + "05", d.getAmountMay());
-        addToMap(map, year + "06", d.getAmountJun());
-        addToMap(map, year + "07", d.getAmountJul());
-        addToMap(map, year + "08", d.getAmountAug());
-        addToMap(map, year + "09", d.getAmountSep());
-        addToMap(map, year + "10", d.getAmountOct());
-        addToMap(map, year + "11", d.getAmountNov());
-        addToMap(map, year + "12", d.getAmountDec());
+        String s = suffix(suffix);
+        BigDecimal jan = fxScale(d.getAmountJan(), rate != null ? rate.getJan() : null);
+        BigDecimal feb = fxScale(d.getAmountFeb(), rate != null ? rate.getFeb() : null);
+        BigDecimal mar = fxScale(d.getAmountMar(), rate != null ? rate.getMar() : null);
+        BigDecimal apr = fxScale(d.getAmountApr(), rate != null ? rate.getApr() : null);
+        BigDecimal may = fxScale(d.getAmountMay(), rate != null ? rate.getMay() : null);
+        BigDecimal jun = fxScale(d.getAmountJun(), rate != null ? rate.getJun() : null);
+        BigDecimal jul = fxScale(d.getAmountJul(), rate != null ? rate.getJul() : null);
+        BigDecimal aug = fxScale(d.getAmountAug(), rate != null ? rate.getAug() : null);
+        BigDecimal sep = fxScale(d.getAmountSep(), rate != null ? rate.getSep() : null);
+        BigDecimal oct = fxScale(d.getAmountOct(), rate != null ? rate.getOct() : null);
+        BigDecimal nov = fxScale(d.getAmountNov(), rate != null ? rate.getNov() : null);
+        BigDecimal dec = fxScale(d.getAmountDec(), rate != null ? rate.getDec() : null);
+        putMonths(map, year, s, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+        map.put("Y" + year + s, sumNonNull(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec));
     }
 
-    private void addMonthlyDataPlan(Map<String, BigDecimal> map, Integer year, MeasurePotentialPlanDetail d) {
+    private void mapMonthlyDataPlanFx(Map<String, BigDecimal> map, Integer year, MeasurePotentialPlanDetail d, String suffix, ExchangeRateByYearResponse rate) {
         if (year == null) return;
-        addToMap(map, "Y" + year, d.getTotalAmount());
-        addToMap(map, year + "01", d.getAmountJan());
-        addToMap(map, year + "02", d.getAmountFeb());
-        addToMap(map, year + "03", d.getAmountMar());
-        addToMap(map, year + "04", d.getAmountApr());
-        addToMap(map, year + "05", d.getAmountMay());
-        addToMap(map, year + "06", d.getAmountJun());
-        addToMap(map, year + "07", d.getAmountJul());
-        addToMap(map, year + "08", d.getAmountAug());
-        addToMap(map, year + "09", d.getAmountSep());
-        addToMap(map, year + "10", d.getAmountOct());
-        addToMap(map, year + "11", d.getAmountNov());
-        addToMap(map, year + "12", d.getAmountDec());
+        String s = suffix(suffix);
+        BigDecimal jan = fxScale(d.getAmountJan(), rate != null ? rate.getJan() : null);
+        BigDecimal feb = fxScale(d.getAmountFeb(), rate != null ? rate.getFeb() : null);
+        BigDecimal mar = fxScale(d.getAmountMar(), rate != null ? rate.getMar() : null);
+        BigDecimal apr = fxScale(d.getAmountApr(), rate != null ? rate.getApr() : null);
+        BigDecimal may = fxScale(d.getAmountMay(), rate != null ? rate.getMay() : null);
+        BigDecimal jun = fxScale(d.getAmountJun(), rate != null ? rate.getJun() : null);
+        BigDecimal jul = fxScale(d.getAmountJul(), rate != null ? rate.getJul() : null);
+        BigDecimal aug = fxScale(d.getAmountAug(), rate != null ? rate.getAug() : null);
+        BigDecimal sep = fxScale(d.getAmountSep(), rate != null ? rate.getSep() : null);
+        BigDecimal oct = fxScale(d.getAmountOct(), rate != null ? rate.getOct() : null);
+        BigDecimal nov = fxScale(d.getAmountNov(), rate != null ? rate.getNov() : null);
+        BigDecimal dec = fxScale(d.getAmountDec(), rate != null ? rate.getDec() : null);
+        putMonths(map, year, s, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec);
+        map.put("Y" + year + s, sumNonNull(jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec));
     }
 
-    private void addToMap(Map<String, BigDecimal> map, String key, BigDecimal value) {
-        if (value == null) return;
-        map.put(key, map.getOrDefault(key, BigDecimal.ZERO).add(value));
+    // ── 공통 유틸 ─────────────────────────────────────────────────────────────
+
+    /** DB 원(KRW raw) → 백만원 단위. amount null이면 null 반환. */
+    private BigDecimal krwScale(BigDecimal amount) {
+        if (amount == null) return null;
+        return amount.divide(KRW_DIVISOR, AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
-    /**
-     * 타임라인 맵을 0으로 초기화하여 모든 행이 동일한 키를 갖도록 보장한다. (엑셀 컬럼 생성용)
-     */
-    private Map<String, BigDecimal> initializeTimelineMap(List<String> keys) {
-        Map<String, BigDecimal> map = new LinkedHashMap<>();
-        for (String k : keys) {
-            map.put(k, BigDecimal.ZERO);
+    /** DB 원(KRW raw) → 대상통화 K단위: (amount / 1,000,000) × fxRate × 1000. amount null이면 null 반환. */
+    private BigDecimal fxScale(BigDecimal amount, BigDecimal fxRate) {
+        if (amount == null) return null;
+        BigDecimal rate = (fxRate != null) ? fxRate : BigDecimal.ONE;
+        return amount.divide(KRW_DIVISOR, 10, RoundingMode.HALF_UP)
+                     .multiply(rate).multiply(SCALE_TO_K).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private void putMonths(Map<String, BigDecimal> map, Integer year, String s,
+            BigDecimal jan, BigDecimal feb, BigDecimal mar, BigDecimal apr,
+            BigDecimal may, BigDecimal jun, BigDecimal jul, BigDecimal aug,
+            BigDecimal sep, BigDecimal oct, BigDecimal nov, BigDecimal dec) {
+        // 같은 measure에 potential이 여러 개인 경우 null 덮어쓰기 방지 — null은 무시하고 non-null은 합산
+        addMonth(map, year + "01" + s, jan); addMonth(map, year + "02" + s, feb); addMonth(map, year + "03" + s, mar);
+        addMonth(map, year + "04" + s, apr); addMonth(map, year + "05" + s, may); addMonth(map, year + "06" + s, jun);
+        addMonth(map, year + "07" + s, jul); addMonth(map, year + "08" + s, aug); addMonth(map, year + "09" + s, sep);
+        addMonth(map, year + "10" + s, oct); addMonth(map, year + "11" + s, nov); addMonth(map, year + "12" + s, dec);
+    }
+
+    /** null이면 무시, non-null이면 기존 값에 더함 (같은 row를 여러 potential이 공유할 때 데이터 유실 방지) */
+    private void addMonth(Map<String, BigDecimal> map, String key, BigDecimal value) {
+        if (value != null) {
+            map.merge(key, value, BigDecimal::add);
         }
-        return map;
+    }
+
+    private BigDecimal sumNonNull(BigDecimal... vals) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (BigDecimal v : vals) {
+            if (v != null) sum = sum.add(v);
+        }
+        return sum;
+    }
+
+    /** status=Started(00) 이면서 IL >= 2(IL2~IL4)인 경우에만 제출 상태 표시 대상 */
+    private boolean isSubmissionEligible(NodeMeasure m) {
+        return com.lge.winx.common.enums.ComMeasureStatusCode.START.getCode().equals(m.getMeasureStatusCode())
+                && !com.lge.winx.common.enums.MeasureLevelCode.isIl0OrIl1(m.getMeasureLevelCode());
+    }
+
+    private String suffix(String s) {
+        return (s == null || s.isEmpty()) ? "" : " " + s;
+    }
+
+    /** FX 환율 연도별 맵 조회. 조회 실패 시 경고 로그 후 빈 맵 반환. */
+    private Map<Integer, ExchangeRateByYearResponse> fetchFxRatesByYear(
+            Long nodeBusinessId, int startYear, int endYear, CurrencyCode from, CurrencyCode to) {
+        try {
+            var response = exchangeRateQueryUseCase.getExchangeRates(
+                    ExchangeRateQueryRequest.builder()
+                            .nodeBusinessId(nodeBusinessId)
+                            .startYear(startYear)
+                            .endYear(endYear)
+                            .fromCurrency(from)
+                            .toCurrency(to)
+                            .build());
+            return response.getByYear().stream()
+                    .collect(Collectors.toMap(ExchangeRateByYearResponse::getYear, r -> r));
+        } catch (Exception e) {
+            log.warn("FX 환율 조회 실패 - from={}, to={}: {}", from, to, e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
+    /** PotentialRow 신규 생성 헬퍼. */
+    private ArchivingExcelDataResponse.PotentialRow buildPotentialRow(
+            NodeMeasure m, String moduleName, String workstreamName, String projectName, String initiativeName,
+            String acc1, String acc2, String inputCurrency, List<String> timelineKeys) {
+        return ArchivingExcelDataResponse.PotentialRow.builder()
+                .measureId(m.getTrackingId())
+                .module(moduleName)
+                .workstream(workstreamName)
+                .project(projectName)
+                .initiative(initiativeName)
+                .measureName(m.getName())
+                .account1(acc1)
+                .account2(acc2)
+                .inputCurrency(inputCurrency)
+                .monthlyData(initializeTimelineMapWithSuffix(timelineKeys, "(Plan)", "(Act/FC)"))
+                .build();
+    }
+
+    /** 탭 리스트에서 measureId + account2 로 기존 행 조회, 없으면 신규 생성 후 리스트에 추가. */
+    private ArchivingExcelDataResponse.PotentialRow findOrCreatePotentialRow(
+            List<ArchivingExcelDataResponse.PotentialRow> tab,
+            NodeMeasure m, String moduleName, String workstreamName, String projectName, String initiativeName,
+            String acc1, String acc2, String inputCurrency, List<String> timelineKeys) {
+        return tab.stream()
+                .filter(pr -> pr.getMeasureId().equals(m.getTrackingId()) && pr.getAccount2().equals(acc2))
+                .findFirst()
+                .orElseGet(() -> {
+                    var row = buildPotentialRow(m, moduleName, workstreamName, projectName, initiativeName, acc1, acc2, inputCurrency, timelineKeys);
+                    tab.add(row);
+                    return row;
+                });
     }
 
     /**
