@@ -573,7 +573,7 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         if (value == null) {
             return null;
         }
-        BigDecimal normalized = value.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros();
+        BigDecimal normalized = value.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros();
         return normalized.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : normalized;
     }
 
