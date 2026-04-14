@@ -229,7 +229,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setMeasureOwnerPosition(dto.getMeasureOwnerId() != null
                 ? ownerPositionNameMap.get(dto.getMeasureOwnerId())
                 : null);
-        response.setSubmission(toSubmissionResponse(dto.getMeasureLevelCode(), dto.getSubmission()));
+        response.setSubmission(toSubmissionResponse(dto.getMeasureLevelCode(), dto.getMeasureStatusCode(), dto.getSubmission()));
         response.setAnnualPotential(annualPotentialMap.get(dto.getId()));
         response.setUpdDtm(dto.getUpdDtm());
         response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
@@ -262,8 +262,12 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         return ComMeasureStatusCode.fromCode(measureStatusCode).getName();
     }
 
-    private NodeMeasureListResponse.SubmissionResponse toSubmissionResponse(String measureLevelCode, MeasureSubmissionBriefDto dto) {
+    private NodeMeasureListResponse.SubmissionResponse toSubmissionResponse(String measureLevelCode, String measureStatusCode, MeasureSubmissionBriefDto dto) {
         if (MeasureLevelCode.isIl0OrIl1(measureLevelCode)) {
+            return null;
+        }
+        if (ComMeasureStatusCode.COMPLETED.getCode().equals(measureStatusCode)
+                || ComMeasureStatusCode.DROP.getCode().equals(measureStatusCode)) {
             return null;
         }
         NodeMeasureListResponse.SubmissionResponse response = new NodeMeasureListResponse.SubmissionResponse();
