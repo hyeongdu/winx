@@ -185,7 +185,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
         private String toMeasureListSortExpression(String property) {
                 return switch (property) {
-                        case "submission" -> "ms.submittedDate";
+                        case "submission" -> "case when n.measureLevelCode in ('00', '01') or n.measureStatusCode in ('01', '02') then null else ms.submittedDate end";
                         case "tasks.action" -> "t.action";
                         case "tasks.startDate" -> "t.startDate";
                         case "tasks.endDate" -> "t.endDate";
