@@ -8,12 +8,17 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum SubmissionStatus {
-    SUBMITTED("제출 완료", 1, "00"),
-    NOT_SUBMITTED("미제출", 2, "01");
+    SUBMITTED("제출 완료", "Submitted", 1, "00"),
+    NOT_SUBMITTED("미제출", "Not Submitted", 2, "01");
 
-    private final String label;
+    private final String labelKo;
+    private final String labelEn;
     private final int rank;
     private final String code;
+
+    public String getLabel(String lang) {
+        return "en".equalsIgnoreCase(lang) ? labelEn : labelKo;
+    }
 
     public static SubmissionStatus from(String raw) {
         if (raw == null || raw.isBlank()) {

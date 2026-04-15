@@ -12,6 +12,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureTask.measureTask;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardHighRiskMeasuresQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasureTask;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
@@ -225,7 +226,8 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
             query = query
                     .join(measurePotential).on(
                             measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                            measurePotential.isActive.isTrue())
+                            measurePotential.isActive.isTrue(),
+                            excludeAnnualForecastSnapshotPotentialAccounts())
                     .join(measurePotentialDetail).on(
                             measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                             measurePotentialDetail.year.eq(year));
@@ -315,6 +317,12 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                 .leftJoin(nodeWorkstream).on(
                         nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
+    }
+
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
+        return measurePotential.measureAccountCode.isNull()
+                .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
     private BigDecimal nz(BigDecimal value) {
