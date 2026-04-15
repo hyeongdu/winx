@@ -180,7 +180,7 @@ public class MeasureAnnualForecastSnapshotSourceQueryAdapter implements MeasureA
     private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
         return measurePotential.measureAccountCode.isNull()
                 .or(measurePotential.measureAccountCode.notIn(
-                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_SNAPSHOT_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
     /** DB에는 {@code measure_level_code}가 02~04(공통코드)로만 저장된다. */

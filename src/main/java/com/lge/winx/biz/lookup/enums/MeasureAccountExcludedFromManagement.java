@@ -42,10 +42,10 @@ public enum MeasureAccountExcludedFromManagement {
             Set.of(MeasureSystemAccount.NON_OPERATING_CHILD.getCode(), OTHERS_KPIS_CHILD.getCode());
 
     /**
-     * 연간 Forecast 스냅샷(IL2+ Potential 월별 합산) 시 제외할 {@code measure_potential.measure_account_code}.
-     * Measure 헤더({@code node_measure.measure_account_code})가 아니라 Potential 행의 계정 코드 기준이다.
+     *  Act/fc 시 제외할 {@code measure_potential.measure_account_code}.
+     *  Potential 행의 계정 코드 기준이다.
      */
-    public static final Set<String> ANNUAL_FORECAST_SNAPSHOT_EXCLUDED_POTENTIAL_ACCOUNT_CODES = Set.of(
+    public static final Set<String> ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES = Set.of(
             OTHERS_KPIS_CHILD.getCode(),
             NOT_APPLICABLE_CHILD.getCode(),
             MeasureSystemAccount.NON_OPERATING_CHILD.getCode());
