@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "V2 Target Upload", description = "Target Upload 조회/저장 API")
+@Tag(name = "V2 Target Upload", description = "Target Upload 조회/수정 API")
 @RestController
 @RequestMapping("/v2/target-upload")
 @RequiredArgsConstructor
@@ -68,15 +68,15 @@ public class TargetUploadController {
 
     @Operation(
             summary = "Target Upload 생성",
-            description = "module/business/year 기준의 신규 target을 생성합니다.")
+            description = "module/business/year 기준의 신규 target을 생성합니다. 월별 Target 및 연간 Target 합계는 음수값도 허용합니다.")
     @PostMapping
     public BaseResDto<Long> createTargetUpload(@Valid @RequestBody TargetUploadCreateRequest request) {
         return BaseResDto.success(targetUploadCommandUseCase.createTargetUpload(request));
     }
 
     @Operation(
-            summary = "Target Upload 저장",
-            description = "선택한 targetId의 target 값을 수정합니다. FE에서 전달한 값을 그대로 저장합니다.")
+            summary = "Target Upload 수정",
+            description = "선택한 targetId의 target 값을 수정합니다. FE에서 전달한 값을 그대로 저장합니다. 월별 Target 및 연간 Target 합계는 음수값도 허용합니다.")
     @PutMapping("/{targetId}")
     public BaseResDto<Void> updateTargetUpload(
             @Parameter(description = "Target ID", example = "1")
