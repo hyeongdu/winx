@@ -9,6 +9,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetail.measurePotentialDetail;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardModuleTrendQueryPort;
 import com.lge.winx.biz.moduletarget.persistence.entity.QModuleTarget;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
@@ -102,7 +103,10 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
         NumberExpression<BigDecimal> sumDec = measurePotentialDetail.amountDec.sum();
 
         List<Tuple> rows = baseMeasureToModuleQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(
                         nodeModule.id,
@@ -113,7 +117,6 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .where(
                         snapshotScope(businessId, year),
                         nodeModule.id.isNotNull(),
-                        measurePotential.isActive.isTrue(),
                         measurePotentialDetail.year.eq(year))
                 .groupBy(nodeModule.id, nodeModule.name, nodeMeasure.currencyCode)
                 .fetch();
@@ -224,6 +227,12 @@ public class DashboardModuleTrendQueryAdapter implements DashboardModuleTrendQue
                 .leftJoin(nodeWorkstream).on(
                         nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
+    }
+
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
+        return measurePotential.measureAccountCode.isNull()
+                .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
     private BigDecimal nz(BigDecimal value) {

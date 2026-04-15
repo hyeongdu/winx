@@ -10,6 +10,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureSubmission.measureSubmission;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQueryPort;
 import com.lge.winx.biz.moduletarget.persistence.entity.QModuleTarget;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
@@ -73,10 +74,13 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .select(nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .from(nodeMeasure)
                 .join(nodeInitiative).on(nodeInitiative.id.eq(nodeMeasure.nodeInitiativeId))
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .where(where)
-                .where(measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                .where(measurePotentialDetail.year.eq(year))
                 .groupBy(nodeMeasure.currencyCode)
                 .fetch();
 
@@ -280,6 +284,12 @@ public class DashboardMeasureQueryAdapter implements DashboardMeasureQueryPort {
                 .leftJoin(nodeWorkstream).on(
                         nodeWorkstream.id.eq(nodeInitiative.nodeWorkstreamId.coalesce(nodeProject.nodeWorkstreamId)))
                 .leftJoin(nodeModule).on(nodeModule.id.eq(nodeWorkstream.nodeModuleId));
+    }
+
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
+        return measurePotential.measureAccountCode.isNull()
+                .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
     private BigDecimal nz(BigDecimal value) {

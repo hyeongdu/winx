@@ -9,6 +9,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasureAnnualForecast.measureAnnualForecast;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressViewV2QueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -72,11 +73,14 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         NumberExpression<BigDecimal> dec = measurePotentialDetail.amountDec.sum();
 
         List<Tuple> rows = baseMeasureQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(nodeMeasure.currencyCode, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(effectiveFilter),
-                        measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                        measurePotentialDetail.year.eq(year))
                 .groupBy(nodeMeasure.currencyCode)
                 .fetch();
 
@@ -106,7 +110,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> rows = baseMeasureQuery()
                 .leftJoin(measurePotential).on(
                         measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .leftJoin(measurePotentialDetail).on(
                         measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                         measurePotentialDetail.year.eq(year))
@@ -133,7 +138,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> projectRows = baseMeasureQuery()
                 .leftJoin(measurePotential).on(
                         measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .leftJoin(measurePotentialDetail).on(
                         measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                         measurePotentialDetail.year.eq(year))
@@ -147,7 +153,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> directInitiativeRows = baseMeasureQuery()
                 .leftJoin(measurePotential).on(
                         measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .leftJoin(measurePotentialDetail).on(
                         measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                         measurePotentialDetail.year.eq(year))
@@ -204,13 +211,16 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         String typeLabel = dimension.name().toLowerCase();
 
         List<Tuple> rows = baseMeasureQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(idExpr, nameExpr, nodeMeasure.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(filter),
                         idExpr.isNotNull(),
-                        measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                        measurePotentialDetail.year.eq(year))
                 .groupBy(idExpr, nameExpr, nodeMeasure.currencyCode)
                 .fetch();
 
@@ -283,25 +293,31 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
             NumberExpression<BigDecimal> nov, NumberExpression<BigDecimal> dec) {
 
         List<Tuple> projectRows = baseMeasureQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(nodeProject.id, nodeProject.name, nodeMeasure.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(filter),
                         nodeProject.id.isNotNull(),
-                        measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                        measurePotentialDetail.year.eq(year))
                 .groupBy(nodeProject.id, nodeProject.name, nodeMeasure.currencyCode)
                 .fetch();
 
         // ✅ 직속 initiative 개별 row
         List<Tuple> directInitiativeRows = baseMeasureQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(nodeInitiative.id, nodeInitiative.name, nodeMeasure.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(filter),
                         nodeProject.id.isNull(),
-                        measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                        measurePotentialDetail.year.eq(year))
                 .groupBy(nodeInitiative.id, nodeInitiative.name, nodeMeasure.currencyCode)
                 .fetch();
 
@@ -381,7 +397,8 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         List<Tuple> rows = baseMeasureQuery()
                 .leftJoin(measurePotential).on(
                         measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .leftJoin(measurePotentialDetail).on(
                         measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                         measurePotentialDetail.year.eq(year))
@@ -414,13 +431,16 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
         NumberExpression<BigDecimal> dec = measurePotentialDetail.amountDec.sum();
 
         List<Tuple> rows = baseMeasureQuery()
-                .join(measurePotential).on(measurePotential.nodeMeasureId.eq(nodeMeasure.id))
+                .join(measurePotential).on(
+                        measurePotential.nodeMeasureId.eq(nodeMeasure.id),
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
                 .join(measurePotentialDetail).on(measurePotentialDetail.measurePotentialId.eq(measurePotential.id))
                 .select(nodeMeasure.measureLevelCode, nodeMeasure.currencyCode,
                         jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .where(snapshotScope(businessId, year), effectiveFilterPredicate(effectiveFilter),
                         nodeMeasure.measureLevelCode.in(LEVEL_CODES),
-                        measurePotential.isActive.isTrue(), measurePotentialDetail.year.eq(year))
+                        measurePotentialDetail.year.eq(year))
                 .groupBy(nodeMeasure.measureLevelCode, nodeMeasure.currencyCode)
                 .fetch();
 
@@ -582,6 +602,12 @@ public class DashboardProgressViewV2QueryAdapter implements DashboardProgressVie
                 .leftJoin(nodeProject).on(nodeProject.id.eq(measureAnnualForecast.nodeProjectId))
                 .leftJoin(nodeInitiative).on(nodeInitiative.id.eq(measureAnnualForecast.nodeInitiativeId))
                 .leftJoin(nodeMeasure).on(nodeMeasure.id.eq(measureAnnualForecast.nodeMeasureId));
+    }
+
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
+        return measurePotential.measureAccountCode.isNull()
+                .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
     private BigDecimal nz(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
