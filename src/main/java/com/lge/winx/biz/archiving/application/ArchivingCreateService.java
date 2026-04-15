@@ -226,10 +226,14 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                 String acc2 = "";
                 var acc = accountMap.get(p.getMeasureAccountCode());
                 if (acc != null) {
+                    boolean isOthersKpisChild = com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode()
+                            .equals(p.getMeasureAccountCode());
                     if (acc.getParentCode() != null) {
                         var parentAcc = accountMap.get(acc.getParentCode());
                         acc1 = (parentAcc != null) ? parentAcc.getNameEn() : "";
-                        acc2 = acc.getNameEn();
+                        acc2 = isOthersKpisChild
+                                ? (p.getMeasureAccountName() != null ? p.getMeasureAccountName() : "")
+                                : acc.getNameEn();
                     } else {
                         acc1 = acc.getNameEn();
                         acc2 = "-";
@@ -259,10 +263,14 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                 String acc2 = "";
                 var acc = accountMap.get(p.getMeasureAccountCode());
                 if (acc != null) {
+                    boolean isOthersKpisChild = com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement.OTHERS_KPIS_CHILD.getCode()
+                            .equals(p.getMeasureAccountCode());
                     if (acc.getParentCode() != null) {
                         var parentAcc = accountMap.get(acc.getParentCode());
                         acc1 = (parentAcc != null) ? parentAcc.getNameEn() : "";
-                        acc2 = acc.getNameEn();
+                        acc2 = isOthersKpisChild
+                                ? (p.getMeasureAccountName() != null ? p.getMeasureAccountName() : "")
+                                : acc.getNameEn();
                     } else {
                         acc1 = acc.getNameEn();
                         acc2 = "-";
@@ -447,7 +455,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
                             .taskUpdatedYn(taskUpdatedYn)
                             .potentialUpdatedYn(potentialUpdatedYn)
                             .lastUpdateDate(lastUpdateDate)
-                            .approvalInProgress(item.isApprovalInProgress() ? "In Approval" : null)
+                            .approvalInProgress(item.isApprovalInProgress() ? "In Approval" : "-")
                             .build();
                 }).collect(java.util.stream.Collectors.toList());
 

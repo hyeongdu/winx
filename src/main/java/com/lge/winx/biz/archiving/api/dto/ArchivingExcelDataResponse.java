@@ -179,16 +179,16 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Status")
         private String taskStatus;
         @com.fasterxml.jackson.annotation.JsonProperty("Plan Start date")
-        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
         private LocalDate planStartDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Plan End date")
-        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
         private LocalDate planEndDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Act. Start date")
-        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
         private LocalDate actStartDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Act. End date")
-        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
         private LocalDate actEndDate;
     }
 
