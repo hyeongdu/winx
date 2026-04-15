@@ -25,7 +25,7 @@ public class FreezingPotentialCommandService implements FreezingPotentialCommand
         LocalDateTime now = LocalDateTime.now();
 
         // 1. 기존 활성 데이터 모두 비활성화
-        int updateCount = freezingPotentialRepository.deactivateAllActiveSettings();
+        int updateCount = freezingPotentialRepository.deactivateAllActiveSettings(req.getNodeBusinessId());
         log.info("Deactivated {} active freezing potential settings.", updateCount);
 
         // 2. 신규 데이터 등록
