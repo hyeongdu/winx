@@ -2,13 +2,12 @@ package com.lge.winx.biz.moduletarget.api.dto;
 
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 
-@Schema(description = "Target Upload 저장 요청")
+@Schema(description = "Target Upload 수정 요청")
 public record TargetUploadUpdateRequest(
         @NotNull
         @Positive
@@ -19,46 +18,45 @@ public record TargetUploadUpdateRequest(
         CurrencyCode currency,
 
         @NotNull
-        @DecimalMin(value = "0.0")
         @Digits(integer = 15, fraction = 2)
-        @Schema(description = "연간 Target 합계", example = "770.00")
+        @Schema(description = "연간 Target 합계 (음수 허용)", example = "770.00")
         BigDecimal annualTarget,
 
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "1월", example = "55.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "1월(음수 허용)", example = "55.00")
         BigDecimal jan,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "2월", example = "55.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "2월(음수 허용)", example = "55.00")
         BigDecimal feb,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "3월", example = "55.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "3월(음수 허용)", example = "55.00")
         BigDecimal mar,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "4월", example = "65.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "4월(음수 허용)", example = "65.00")
         BigDecimal apr,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "5월", example = "65.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "5월(음수 허용)", example = "65.00")
         BigDecimal may,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "6월", example = "75.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "6월(음수 허용)", example = "75.00")
         BigDecimal jun,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "7월", example = "55.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "7월(음수 허용)", example = "55.00")
         BigDecimal jul,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "8월", example = "55.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "8월(음수 허용)", example = "55.00")
         BigDecimal aug,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "9월", example = "65.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "9월(음수 허용)", example = "65.00")
         BigDecimal sep,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "10월", example = "75.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "10월(음수 허용)", example = "75.00")
         BigDecimal oct,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "11월", example = "85.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "11월(음수 허용)", example = "85.00")
         BigDecimal nov,
-        @NotNull @DecimalMin(value = "0.0") @Digits(integer = 15, fraction = 2)
-        @Schema(description = "12월", example = "65.00")
+        @NotNull @Digits(integer = 15, fraction = 2)
+        @Schema(description = "12월(음수 허용)", example = "65.00")
         BigDecimal dec
 ) {
 }
