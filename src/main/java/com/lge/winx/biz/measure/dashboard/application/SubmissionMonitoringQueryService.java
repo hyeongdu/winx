@@ -321,19 +321,20 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                                                 user.getPositionCode() == null ? null : positionNameByCode.get(user.getPositionCode())),
                                         (a, b) -> a))));
         return rows.stream()
-                .map(row -> toItem(row, ownerInfoMap))
+                .map(row -> toItem(row, ownerInfoMap, lang))
                 .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
             SubmissionMonitoringQueryPort.SubmissionRow row,
-            Map<Long, OwnerInfo> ownerInfoMap) {
+            Map<Long, OwnerInfo> ownerInfoMap,
+            String lang) {
         SubmissionStatus status = resolveStatus(row.isSubmitted());
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
         SubmissionMonitoringSubmissionPageResponse.Status statusDto = new SubmissionMonitoringSubmissionPageResponse.Status();
         statusDto.setCode(status.name());
-        statusDto.setLabel(status.getLabel());
+        statusDto.setLabel(status.getLabel(lang));
 
         SubmissionMonitoringSubmissionPageResponse.Submission submission =
                 new SubmissionMonitoringSubmissionPageResponse.Submission();
@@ -358,7 +359,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         item.setMeasureOwnerName(ownerInfo != null ? ownerInfo.name() : null);
         item.setMeasureOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setCurrentIl(toGateLevel(row.getCurrentIlCode()));
-        item.setIlApprovedDate(row.getIlApprovedDateTime() == null ? null : row.getIlApprovedDateTime().toLocalDate());
+        item.setIlApprovedDate(row.getIlApprovedDateTime());
         item.setSubmission(submission);
         item.setUpdateStatus(updateStatus);
         item.setApprovalInProgress(row.isApprovalInProgress());

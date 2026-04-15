@@ -317,8 +317,8 @@ public class ArchivingExcelDataResponse {
         @com.fasterxml.jackson.annotation.JsonProperty("Current IL")
         private String currentIl;
         @com.fasterxml.jackson.annotation.JsonProperty("IL Approved Date")
-        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy")
-        private LocalDate ilApprovedDate;
+        @com.fasterxml.jackson.annotation.JsonFormat(pattern = "M/d/yy H:mm")
+        private LocalDateTime ilApprovedDate;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Status")
         private String submissionStatus;
         @com.fasterxml.jackson.annotation.JsonProperty("Submission Date")

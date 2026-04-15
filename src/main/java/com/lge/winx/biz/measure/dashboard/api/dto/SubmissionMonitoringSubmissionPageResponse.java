@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.dashboard.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -144,8 +143,8 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private String measureOwnerPositionName;
         @Schema(description = "현재 IL (예: IL2)")
         private String currentIl;
-        @Schema(description = "IL 승인일")
-        private LocalDate ilApprovedDate;
+        @Schema(description = "IL 승인일시")
+        private LocalDateTime ilApprovedDate;
         @Schema(description = "제출 정보")
         private Submission submission;
         @Schema(description = "업데이트 상태")
