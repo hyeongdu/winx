@@ -7,6 +7,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDe
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmissionPotentialDetail;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanDetailQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialPlanQueryPort;
@@ -106,9 +107,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                         return List.of();
                 }
 
-                // AC0000 제외 후 ID 추출
+                // AC0000 제외 + AC0051(영업외이익), AC0052(기타KPIs) 제외
                 List<Long> planIds = plans.stream()
                                 .filter(p -> !EXCLUDED_ACCOUNT_CODE.equals(p.getMeasureAccountCode()))
+                                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                                                .contains(p.getMeasureAccountCode()))
                                 .map(MeasurePotentialPlan::getId)
                                 .toList();
                 if (planIds.isEmpty()) {
@@ -136,9 +139,11 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                         return new ActFcResult(List.of(), null);
                 }
 
-                // AC0000 제외 후 ID 추출
+                // AC0000 제외 + AC0051(영업외이익), AC0052(기타KPIs) 제외
                 List<MeasurePotential> filtered = potentials.stream()
                                 .filter(p -> !EXCLUDED_ACCOUNT_CODE.equals(p.getMeasureAccountCode()))
+                                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                                                .contains(p.getMeasureAccountCode()))
                                 .toList();
                 if (filtered.isEmpty()) {
                         return new ActFcResult(List.of(), null);

@@ -113,7 +113,7 @@ class NodeMeasureListServiceTest {
         when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
-        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
                 .thenReturn(List.of(annualDto(1L,
                         new BigDecimal("100.00"), new BigDecimal("200.00"), null, null,
                         null, null, null, null, null, null, null, null)));
@@ -133,7 +133,7 @@ class NodeMeasureListServiceTest {
         when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
-        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
                 .thenReturn(List.of(annualDto(1L,
                         null, null, null, null, null, null,
                         null, null, null, null, null, null)));
@@ -154,7 +154,7 @@ class NodeMeasureListServiceTest {
         when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
-        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
                 .thenReturn(List.of(annualDto(1L,
                         new BigDecimal("500.00"), null, null, null,
                         null, null, null, null, null, null, null, null)));
@@ -182,7 +182,7 @@ class NodeMeasureListServiceTest {
         when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
-        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
                 .thenReturn(List.of(
                         annualDto(1L, new BigDecimal("100.00"), null, null, null, null, null, null, null, null, null, null, null),
                         annualDto(2L, new BigDecimal("200.00"), null, null, null, null, null, null, null, null, null, null, null)));
@@ -209,7 +209,7 @@ class NodeMeasureListServiceTest {
         when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
         when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
         when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
-        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026)))
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
                 .thenReturn(Collections.emptyList());
 
         Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2026));
