@@ -61,14 +61,17 @@ public class PotentialStatusQueryService implements PotentialStatusQueryUseCase 
                                 .toList();
 
                 // 4. Previous Month 행: 데이터 없으면 reference year 수만큼 0으로 채움
-                List<PotentialStatusDetailResponse> pmDetails = fillWithZeros(
-                                buildPreviousMonthDetails(measureId), referenceYears);
+                List<PotentialStatusDetailResponse> rawPmDetails = buildPreviousMonthDetails(measureId);
+                boolean hasPmData = !rawPmDetails.isEmpty();
+                List<PotentialStatusDetailResponse> pmDetails = fillWithZeros(rawPmDetails, referenceYears);
 
                 // 5. vs Plan = Act/FC - Plan
                 List<PotentialStatusDetailResponse> vsPlanDetails = diffDetails(actFcDetails, planDetails);
 
-                // 6. vs PM = Act/FC - Previous Month
-                List<PotentialStatusDetailResponse> vsPmDetails = diffDetails(actFcDetails, pmDetails);
+                // 6. vs PM = Act/FC - Previous Month (PM 실데이터 없으면 0으로 채움)
+                List<PotentialStatusDetailResponse> vsPmDetails = hasPmData
+                                ? diffDetails(actFcDetails, pmDetails)
+                                : fillWithZeros(List.of(), referenceYears);
 
                 return List.of(
                                 toRow(PotentialRowType.PLAN, planDetails),

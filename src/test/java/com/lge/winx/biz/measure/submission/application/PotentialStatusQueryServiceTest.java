@@ -420,6 +420,65 @@ class PotentialStatusQueryServiceTest {
         }
 
         @Test
+        @DisplayName("vs PM 행 - Previous Month 실데이터 없으면 Act/FC 값 대신 0으로 채워진다")
+        void getPotentialStatus_vsPmRow_returnsZerosWhenNoPreviousMonthData() {
+                Long measureId = 1L;
+
+                // Act/FC에 데이터 있음 (jan=300)
+                MeasurePotential potential = potentialWith(200L);
+                MeasurePotentialDetail potentialDetail = potentialDetailWith(200L, 2026,
+                                BigDecimal.valueOf(300), BigDecimal.ZERO);
+
+                when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId)).thenReturn(List.of());
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(measureId)).thenReturn(List.of(potential));
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(anyList()))
+                                .thenReturn(List.of(potentialDetail));
+                // PM 제출 데이터 없음
+                when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(anyLong(), anyInt(), anyInt()))
+                                .thenReturn(Optional.empty());
+
+                List<PotentialStatusItemResponse> result = potentialStatusQueryService.getPotentialStatus(measureId);
+                PotentialStatusItemResponse vsPmRow = result.get(4);
+
+                assertThat(vsPmRow.getCategory()).isEqualTo("vs PM");
+                // PM 실데이터 없으면 Act/FC 값(300)이 그대로 오지 않고 0으로 채워져야 함
+                assertThat(vsPmRow.getDetails()).hasSize(1);
+                assertThat(detail(vsPmRow).getJan()).isEqualByComparingTo(BigDecimal.ZERO);
+                assertThat(detail(vsPmRow).getYearTotal()).isEqualByComparingTo(BigDecimal.ZERO);
+        }
+
+        @Test
+        @DisplayName("vs PM 행 - Previous Month 실데이터 있으면 Act/FC - PM 차이로 계산된다 (기존 동작 유지)")
+        void getPotentialStatus_vsPmRow_calculatesDiffWhenPreviousMonthDataExists() {
+                Long measureId = 1L;
+
+                // Act/FC jan=300, PM jan=50 → vs PM jan=250
+                MeasurePotential potential = potentialWith(200L);
+                MeasurePotentialDetail potentialDetail = potentialDetailWith(200L, 2026,
+                                BigDecimal.valueOf(300), BigDecimal.ZERO);
+                MeasureSubmission submission = submissionWith(300L, 2026, 1);
+                MeasureSubmissionPotential sp = submissionPotentialWith(400L, 300L);
+                MeasureSubmissionPotentialDetail spd = submissionPotentialDetailWith(400L,
+                                BigDecimal.valueOf(50), BigDecimal.ZERO);
+
+                when(measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId)).thenReturn(List.of());
+                when(measurePotentialQueryPort.findActiveByNodeMeasureId(measureId)).thenReturn(List.of(potential));
+                when(measurePotentialDetailQueryPort.findByMeasurePotentialIdIn(anyList()))
+                                .thenReturn(List.of(potentialDetail));
+                when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(anyLong(), anyInt(), anyInt()))
+                                .thenReturn(Optional.of(submission));
+                when(measureSubmissionPotentialQueryPort.findByMeasureSubmissionId(300L)).thenReturn(List.of(sp));
+                when(measureSubmissionPotentialQueryPort.findDetailByMeasureSubmissionPotentialId(400L))
+                                .thenReturn(List.of(spd));
+
+                List<PotentialStatusItemResponse> result = potentialStatusQueryService.getPotentialStatus(measureId);
+                PotentialStatusItemResponse vsPmRow = result.get(4);
+
+                assertThat(vsPmRow.getCategory()).isEqualTo("vs PM");
+                assertThat(detail(vsPmRow).getJan()).isEqualByComparingTo(BigDecimal.valueOf(250)); // 300-50
+        }
+
+        @Test
         @DisplayName("Act/FC 행 - AC0000 accountCode인 Potential은 집계에서 제외된다")
         void getPotentialStatus_actFcRow_excludesAC0000() {
                 Long measureId = 1L;

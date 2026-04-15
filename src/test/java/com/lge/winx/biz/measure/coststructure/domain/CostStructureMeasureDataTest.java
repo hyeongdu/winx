@@ -133,7 +133,7 @@ class CostStructureMeasureDataTest {
                     .build();
 
             CostStructureMeasureData result =
-                    data.withAccountInfo("정확한 중분류명", "AC00", "대분류명");
+                    data.withAccountInfo("정확한 중분류명", null, "AC00", "대분류명", null);
 
             assertThat(result.getAccount2Code()).isEqualTo("AC001"); // code는 유지
             assertThat(result.getAccount2Name()).isEqualTo("정확한 중분류명");
