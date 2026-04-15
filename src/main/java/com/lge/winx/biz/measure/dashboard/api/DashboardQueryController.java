@@ -37,14 +37,16 @@ public class DashboardQueryController {
 
     @GetMapping("/business-home/common")
     @Operation(
-            summary = "공통 대시보드 집계 조회",
-            description = "공통 대시보드의 핵심 위젯을 단일 응답으로 조회합니다. "
-                    + "현재 버전은 현재 연도(currentYear, Asia/Seoul)만 지원합니다. "
-                    + "year 미입력 시 서버 현재 연도를 사용하며, year 입력 시 currentYear와 다르면 400(INVALID_REQUEST)를 반환합니다. "
-                    + "스냅샷 집계는 status(Drop/Ready) 제외 + is_active=true 조건을 적용합니다. "
-                    + "temp 노드(is_tmp=true) 하위 measure는 집계에서 제외합니다. "
-                    + "MoM(전월 대비) 모수는 status/is_active 필터 없이 business/year 범위만 적용합니다. "
-                    + "실질 유입(+1)은 CHANGE_STATUS(05) + is_changed_measure_status_code=true + measure_status_code=START(00) 조건입니다.")
+            summary = "공통 대시보드 지표 조회",
+            description = "공통 대시보드의 요약 지표를 단일 응답으로 조회합니다. "
+                    + "현재 버전은 현재 연도(currentYear, Asia/Seoul)만 지원합니다. year 미입력 시 서버 현재 연도를 사용하고, year 입력 값이 currentYear와 다르면 400(INVALID_REQUEST)을 반환합니다. "
+                    + "현재 집계(live)는 business 하위 measure 중 is_active=true, initiative.is_tmp=false, status(Drop/Ready 제외), startYear~endYear에 현재 연도가 포함되는 measure를 대상으로 계산합니다. "
+                    + "Total Measures, Level Donut, Module Donut의 현재값은 모두 이 live 기준 모집단을 사용합니다. "
+                    + "MoM(전월 대비)은 node_measure_history 이벤트가 아니라 measure_annual_forecast snapshot과 현재 live 값을 직접 비교해서 계산합니다. "
+                    + "비교 기준 월은 Module Trends와 동일한 live month 규칙을 사용합니다. 이전달 snapshot이 있으면 현재달 live를 사용하고, 이전달 snapshot이 없으면 이전달 live를 사용합니다. "
+                    + "그 다음 비교 월은 liveMonth-1로 계산하며, 해당 월 snapshot이 실제로 존재할 때만 MoM을 계산합니다. 비교 월 snapshot이 없으면 total/level/module의 momDelta는 모두 0으로 반환합니다. "
+                    + "이전 snapshot 비교는 measure_annual_forecast에 저장된 당시 measure_status_code 기준으로 Drop/Ready를 제외한 measure를 대상으로 하며, 통화별 row 중복은 measure 기준으로 제거한 뒤 count를 계산합니다. "
+                    + "Module Donut의 momDelta는 현재 활성 모듈 기준으로 노출하되, 이전 snapshot에만 있고 현재는 없는 모듈 감소분은 Deleted Module 버킷으로 합산하며 값이 0이 아닐 때만 응답에 포함합니다.")
     public DashboardMeasuresResponse getCommonMeasures(
             @Parameter(description = "사업 ID", example = "1")
             @NotNull

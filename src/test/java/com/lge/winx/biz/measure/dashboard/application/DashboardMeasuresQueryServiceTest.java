@@ -5,8 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,13 +15,12 @@ import com.lge.winx.biz.measure.dashboard.api.dto.DashboardMeasuresResponse;
 import com.lge.winx.biz.measure.dashboard.api.dto.SubmissionMonitoringTotalStatusResponse;
 import com.lge.winx.biz.measure.dashboard.application.port.SubmissionMonitoringQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardMeasureQueryPort;
-import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
-import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import com.lge.winx.shared.AppClock;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -77,8 +77,8 @@ class DashboardMeasuresQueryServiceTest {
     @DisplayName("공통 대시보드 집계 조회 시 MoM 변화량과 비어 있는 모듈 정보를 함께 응답한다")
     void getCommonMeasures_returnsMomDeltaAndEmptyModuleInfo() {
         // Given
-        int currentYear = AppClock.nowDateTime().getYear();
-        LocalDateTime now = AppClock.nowDateTime();
+        LocalDateTime now = LocalDateTime.of(2026, 4, 14, 9, 0);
+        int currentYear = now.getYear();
 
         when(dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(10L, currentYear)).thenReturn(List.of(
                 new DashboardMeasureQueryPort.CurrencyMonthlyAmountRow(
@@ -92,12 +92,13 @@ class DashboardMeasuresQueryServiceTest {
                         new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
                         new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"),
                         new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3333"), new BigDecimal("208.3337"))));
-        when(dashboardMeasureQueryPort.countSnapshotMeasures(10L, currentYear)).thenReturn(30L);
+        when(dashboardMeasureQueryPort.countSnapshotMeasures(10L, currentYear)).thenReturn(4L);
         when(dashboardMeasureQueryPort.findSnapshotLevelCounts(10L, currentYear)).thenReturn(List.of(
-                new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL2.getCode(), 10L),
-                new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL3.getCode(), 5L)));
+                new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL1.getCode(), 1L),
+                new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL2.getCode(), 2L),
+                new DashboardMeasureQueryPort.LevelCountRow(MeasureLevelCode.IL3.getCode(), 1L)));
         when(dashboardMeasureQueryPort.findSnapshotModuleCounts(10L, currentYear)).thenReturn(List.of(
-                new DashboardMeasureQueryPort.ModuleCountRow(101L, "Module A", 30L)));
+                new DashboardMeasureQueryPort.ModuleCountRow(101L, "Module A", 3L)));
         when(dashboardMeasureQueryPort.findActiveModuleNames(10L)).thenReturn(Map.of(
                 101L, "Module A",
                 202L, "Module B"));
@@ -113,29 +114,20 @@ class DashboardMeasuresQueryServiceTest {
                 SubmissionMonitoringTotalStatusResponse.of(30L, 18L, new BigDecimal("60"));
         when(submissionMonitoringQueryUseCase.getTotalSubmissionStatus(10L)).thenReturn(totalStatus);
 
-        List<DashboardMeasureQueryPort.MomHistoryEventRow> events = List.of(
-                new DashboardMeasureQueryPort.MomHistoryEventRow(
-                        1L, 10001L, ComMeasureChangeTypeCode.CREATE.getCode(), MeasureLevelCode.IL0.getCode(),
-                        null, 101L, false, false, false, ComMeasureStatusCode.Ready.getCode(), now.minusHours(2)),
-                new DashboardMeasureQueryPort.MomHistoryEventRow(
-                        2L, 10001L, ComMeasureChangeTypeCode.MOVE_NODE.getCode(), MeasureLevelCode.IL2.getCode(),
-                        101L, 202L, false, true, false, ComMeasureStatusCode.START.getCode(), now.minusHours(1)),
-                new DashboardMeasureQueryPort.MomHistoryEventRow(
-                        3L, 10001L, ComMeasureChangeTypeCode.CHANGE_LEVEL_STATUS.getCode(), MeasureLevelCode.IL1.getCode(),
-                        null, null, true, false, false, ComMeasureStatusCode.START.getCode(), now.minusMinutes(30)),
-                new DashboardMeasureQueryPort.MomHistoryEventRow(
-                        4L, 10001L, ComMeasureChangeTypeCode.CHANGE_STATUS.getCode(), MeasureLevelCode.IL1.getCode(),
-                        null, null, false, false, true, ComMeasureStatusCode.START.getCode(), now.minusMinutes(20))
-        );
-        when(dashboardMeasureQueryPort.findMomHistoryEvents(eq(10L), eq(currentYear), any(), any())).thenReturn(events);
-        when(dashboardMeasureQueryPort.findModuleIdsByMeasureIds(anyList())).thenReturn(Map.of(10001L, 202L));
+        when(dashboardMeasureQueryPort.findForecastCaptureMonths(10L, currentYear)).thenReturn(List.of("02"));
+        when(dashboardMeasureQueryPort.findForecastMeasureSnapshotRows(10L, currentYear, 2)).thenReturn(List.of(
+                new DashboardMeasureQueryPort.ForecastMeasureSnapshotRow(10001L, 101L, MeasureLevelCode.IL1.getCode()),
+                new DashboardMeasureQueryPort.ForecastMeasureSnapshotRow(10002L, 101L, MeasureLevelCode.IL2.getCode())));
 
         // When
-        DashboardMeasuresResponse response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear, CurrencyCode.KRW);
+        DashboardMeasuresResponse response;
+        try (MockedStatic<AppClock> appClock = mockClock(now)) {
+            response = dashboardMeasuresQueryService.getCommonMeasures(10L, currentYear, CurrencyCode.KRW);
+        }
 
         // Then
         assertThat(response).isNotNull();
-        assertThat(response.getTotalMeasures().getMomDelta()).isEqualTo(1L);
+        assertThat(response.getTotalMeasures().getMomDelta()).isEqualTo(2L);
         assertThat(response.getMyApprovals().getMyApprovalCount()).isEqualTo(6L);
         assertThat(response.getMonthlyUpdateSubmission().getTotalCount()).isEqualTo(30L);
         assertThat(response.getMonthlyUpdateSubmission().getSubmittedCount()).isEqualTo(18L);
@@ -149,8 +141,13 @@ class DashboardMeasuresQueryServiceTest {
                 .filter(i -> MeasureLevelCode.IL2.getCode().equals(i.getLevelCode()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(il1.getMomDelta()).isEqualTo(1L);
-        assertThat(il2.getMomDelta()).isEqualTo(0L);
+        DashboardMeasuresResponse.LevelItem il3 = response.getLevelDonut().getItems().stream()
+                .filter(i -> MeasureLevelCode.IL3.getCode().equals(i.getLevelCode()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(il1.getMomDelta()).isEqualTo(0L);
+        assertThat(il2.getMomDelta()).isEqualTo(1L);
+        assertThat(il3.getMomDelta()).isEqualTo(1L);
 
         DashboardMeasuresResponse.ModuleItem moduleA = response.getModuleDonut().getItems().stream()
                 .filter(i -> Long.valueOf(101L).equals(i.getModuleId()))
@@ -160,14 +157,22 @@ class DashboardMeasuresQueryServiceTest {
                 .filter(i -> Long.valueOf(202L).equals(i.getModuleId()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(moduleA.getMomDelta()).isEqualTo(-1L);
+        assertThat(moduleA.getMomDelta()).isEqualTo(1L);
         assertThat(moduleB.getModuleName()).isEqualTo("Module B");
         assertThat(moduleB.getCount()).isEqualTo(0L);
-        assertThat(moduleB.getMomDelta()).isEqualTo(2L);
+        assertThat(moduleB.getMomDelta()).isEqualTo(0L);
 
-        verify(dashboardMeasureQueryPort).findMomHistoryEvents(eq(10L), eq(currentYear), any(), any());
+        verify(dashboardMeasureQueryPort).findForecastCaptureMonths(10L, currentYear);
+        verify(dashboardMeasureQueryPort).findForecastMeasureSnapshotRows(10L, currentYear, 2);
         verify(measureApprovalCountForApproverUseCase).myApprovalCount(10L, currentYear);
         verify(submissionMonitoringQueryUseCase).getTotalSubmissionStatus(10L);
+    }
+
+    private MockedStatic<AppClock> mockClock(LocalDateTime now) {
+        MockedStatic<AppClock> appClock = mockStatic(AppClock.class);
+        appClock.when(AppClock::nowDateTime).thenReturn(now);
+        appClock.when(AppClock::getDefaultZoneId).thenReturn(ZoneId.of("Asia/Seoul"));
+        return appClock;
     }
 }
 
