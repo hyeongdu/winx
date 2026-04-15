@@ -1,7 +1,6 @@
 package com.lge.winx.biz.measure.shared.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -16,10 +15,10 @@ import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecast
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort.SnapshotSourceRow;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureAnnualForecast;
+import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.fx.api.dto.ExchangeRateByYearResponse;
 import com.lge.winx.fx.api.dto.ExchangeRateQueryResponse;
 import com.lge.winx.fx.application.port.ExchangeRateQueryUseCase;
-import com.lge.winx.shared.exception.CustomApiException;
 import java.math.BigDecimal;
 import java.util.List;
 import org.mockito.ArgumentCaptor;
@@ -64,7 +63,7 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     private SnapshotSourceRow il1Row() {
         return new SnapshotSourceRow(
                 BUSINESS_ID, 10L, 20L, null, 30L, 40L,
-                "READY", "IL1", "KRW",
+                "READY", MeasureLevelCode.IL1.getCode(), "KRW",
                 null,
                 null,
                 null,
@@ -162,16 +161,18 @@ class MeasureAnnualForecastSnapshotSaveServiceTest {
     }
 
     @Test
-    @DisplayName("snapshot 원천 데이터가 없으면 CustomApiException을 던지고 저장하지 않는다")
-    void save_noSourceRows_throwsExceptionAndNeverSaves() {
-        // Given
+    @DisplayName("snapshot 원천 데이터가 없으면 기존 스냅샷만 삭제하고 0을 반환하며 saveAll은 호출하지 않는다")
+    void save_noSourceRows_deletesAndReturnsZeroWithoutSave() {
         mockSecurityContext("123");
         when(snapshotSourceQueryPort.findSnapshotSourceRows(eq(BUSINESS_ID), eq(CAPTURE_YEAR)))
                 .thenReturn(List.of());
 
-        // When & Then
-        assertThatThrownBy(() -> service.save(BUSINESS_ID, CAPTURE_YEAR, CAPTURE_MONTH))
-                .isInstanceOf(CustomApiException.class);
+        long result = service.save(BUSINESS_ID, CAPTURE_YEAR, CAPTURE_MONTH);
+
+        assertThat(result).isEqualTo(0L);
+        verify(measureAnnualForecastCommandPort)
+                .deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
+                        eq(BUSINESS_ID), anyString(), anyString(), anyString());
         verify(measureAnnualForecastCommandPort, never()).saveAll(anyList());
     }
 }

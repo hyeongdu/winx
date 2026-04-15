@@ -62,19 +62,17 @@ public class MeasureAnnualForecastSnapshotSaveService implements MeasureAnnualFo
         log.info("[AnnualForecastSnapshot] 원천 데이터 조회 완료 - businessId={}, captureYear={}, sourceRowCount={}",
                 businessId, captureYear, sourceRows.size());
 
-        if (sourceRows.isEmpty()) {
-            // 저장할 원천 데이터가 없으면 비즈니스 예외를 반환한다.
-            log.info("[AnnualForecastSnapshot] 저장할 원천 데이터 없음 - businessId={}, captureYear={}", businessId, captureYear);
-            throw new CustomApiException(
-                    BaseErrorCode.MEASURE_ANNUAL_FORECAST_SOURCE_NOT_FOUND,
-                    "저장할 forecast 원천 데이터가 없습니다.");
-        }
-
-        // 같은 캡처/타깃 조건의 기존 스냅샷은 전부 삭제한다.
+        // 같은 캡처/타깃 조건의 기존 스냅샷은 항상 먼저 삭제한다(재캡처할 원천이 없어도 동일).
         int removedExisting = measureAnnualForecastCommandPort.deleteAllByBusinessIdAndCaptureYearAndCaptureMonthAndTargetYear(
                 businessId, formattedCaptureYear, formattedCaptureMonth, targetYear);
         log.info("[AnnualForecastSnapshot] 기존 스냅샷 삭제 완료 - businessId={}, captureYear={}, captureMonth={}, removedRows={}",
                 businessId, formattedCaptureYear, formattedCaptureMonth, removedExisting);
+
+        if (sourceRows.isEmpty()) {
+            log.info("[AnnualForecastSnapshot] 재저장할 원천 데이터 없음 - businessId={}, captureYear={}, captureMonth={}, savedCount=0",
+                    businessId, captureYear, captureMonth);
+            return 0L;
+        }
 
         // 원천 row 를 스냅샷 엔티티로 변환해 일괄 저장 리스트를 구성한다.
         List<MeasureAnnualForecast> newRows = new ArrayList<>();
