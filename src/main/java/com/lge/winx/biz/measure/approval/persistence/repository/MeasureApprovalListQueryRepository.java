@@ -10,7 +10,7 @@ import org.springframework.data.domain.Pageable;
  * 승인 목록 동적 조회 Repository.
  * <p>
  * MeasureApproval을 NodeMeasure, MeasureLevelApproval과 조인하여 필터(사업·본인 Measure·상태·타입 등) 조건으로 페이징 조회.
- * 비활성(is_active=false) Measure·Dropped(measure_status_code) Measure에 연결된 승인 건은 제외.
+ * 비활성(is_active=false) Measure에 연결된 승인 건은 제외 (Dropped Measure는 포함).
  * 요청취소(approval_status_code=02) 건은 항상 WHERE 조건으로 제외.
  * </p>
  */
