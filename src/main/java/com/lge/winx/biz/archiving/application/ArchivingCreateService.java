@@ -60,7 +60,6 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
 
     private static final BigDecimal SCALE_TO_K = BigDecimal.valueOf(1000);
     private static final BigDecimal KRW_DIVISOR = BigDecimal.valueOf(1_000_000);
-    private static final int AMOUNT_SCALE = 0;
     private static final String SNAPSHOT_LANG = "en";
 
     @Override
@@ -548,7 +547,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
     /** DB 원(KRW raw) → 백만원 단위. amount null이면 null 반환. */
     private BigDecimal krwScale(BigDecimal amount) {
         if (amount == null) return null;
-        return amount.divide(KRW_DIVISOR, AMOUNT_SCALE, RoundingMode.HALF_UP);
+        return amount.divide(KRW_DIVISOR, 10, RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
     /** DB 원(KRW raw) → 대상통화 K단위: (amount / 1,000,000) × fxRate × 1000. amount null이면 null 반환. */
@@ -556,7 +555,7 @@ public class ArchivingCreateService implements ArchivingCreateUseCase {
         if (amount == null) return null;
         BigDecimal rate = (fxRate != null) ? fxRate : BigDecimal.ONE;
         return amount.divide(KRW_DIVISOR, 10, RoundingMode.HALF_UP)
-                     .multiply(rate).multiply(SCALE_TO_K).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+                     .multiply(rate).multiply(SCALE_TO_K).stripTrailingZeros();
     }
 
     private void putMonths(Map<String, BigDecimal> map, Integer year, String s,

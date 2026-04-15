@@ -111,12 +111,9 @@ public class ReportPreviewService implements ReportPreviewUseCase {
 
     private BigDecimal resolveDisplayDivisor(CurrencyCode targetCurrency) {
         if (targetCurrency == CurrencyCode.KRW) {
-            return new BigDecimal("100000000");
-        }
-        if (targetCurrency == CurrencyCode.USD || targetCurrency == CurrencyCode.EUR) {
             return new BigDecimal("1000000");
         }
-        return BigDecimal.ONE;
+        return new BigDecimal("1000");
     }
 
     private List<String> resolveSelectedViews(ReportFilters filters) {
@@ -617,8 +614,11 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         if (value == null) {
             return null;
         }
-        BigDecimal normalized = value.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros();
-        return normalized.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : normalized;
+        // 추후 소수점 자리수 제한 적용 가능성 있음 (피드백 시 아래 주석 해제 후 사용)
+        // BigDecimal normalized = value.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+        // return normalized.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : normalized;
+        BigDecimal stripped = value.stripTrailingZeros();
+        return stripped.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : stripped;
     }
 
     private BigDecimal zeroIfNull(BigDecimal value) {
