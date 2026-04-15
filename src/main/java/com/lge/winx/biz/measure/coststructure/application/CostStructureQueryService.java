@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.coststructure.application.helper.ExchangeRateMap
 import com.lge.winx.biz.measure.coststructure.domain.ExchangeRateByMonth;
 import com.lge.winx.biz.measure.coststructure.domain.MonthlyAmounts;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.enums.MeasureSystemAccount;
 import com.lge.winx.biz.measure.coststructure.persistence.repository.CostStructureQuerydslRepository;
 import com.lge.winx.fx.domain.enums.CurrencyCode;
 import java.math.BigDecimal;
@@ -75,24 +76,24 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
                 .map(data -> data.applyExchangeRate(exchangeRateMap))
                 .toList();
 
-        // 6. 데이터 분리: Operating Income 제외 계정(AC0051 영업외이익, AC0052 기타KPIs) vs 나머지
+        // 6. 데이터 분리: Operating Income 제외 계정(NON_OPERATING_CHILD 영업외이익, OTHERS_KPIS_CHILD 기타KPIs) vs 나머지
         List<CostStructureMeasureData> regularData = convertedList.stream()
                 .filter(d -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
                         .contains(d.getAccount2Code()))
                 .toList();
         List<CostStructureMeasureData> ac0051Data = convertedList.stream()
-                .filter(d -> "AC0051".equals(d.getAccount2Code()))
+                .filter(d -> MeasureSystemAccount.NON_OPERATING_CHILD.getCode().equals(d.getAccount2Code()))
                 .toList();
 
-        // 7. 일반 flat 리스트 구성 (AC0051 제외)
+        // 7. 일반 flat 리스트 구성 (NON_OPERATING_CHILD 제외)
         List<CostStructureAccount1RowResponse> regularRows = buildFlatRows(regularData, effectiveDisplayType);
 
-        // 8. Operating Income: AC0051 제외 account2 합산
+        // 8. Operating Income: NON_OPERATING_CHILD 제외 account2 합산
         List<CostStructureAccount1RowResponse> regularAccount2Rows = getAccount2Rows(regularRows);
         CostStructureAccount1RowResponse operatingIncomeRow =
                 buildNamedSummaryRow("Operating Income", regularAccount2Rows, effectiveDisplayType);
 
-        // 9. Non-Operating 섹션: 다른 account와 동일하게 부모-자식 구조로 flat 리스트 구성
+        // 9. Non-Operating 섹션 (MeasureSystemAccount.NON_OPERATING_CHILD): 다른 account와 동일하게 부모-자식 구조로 flat 리스트 구성
         List<CostStructureAccount1RowResponse> nonOpRows =
                 ac0051Data.isEmpty() ? List.of() : buildFlatRows(ac0051Data, effectiveDisplayType);
 

@@ -8,6 +8,7 @@ import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotenti
 import static com.lge.winx.biz.measure.shared.persistence.entity.QMeasurePotentialDetail.measurePotentialDetail;
 import static com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure.nodeMeasure;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.actfcsnap.persistence.port.MeasureAnnualForecastSnapshotSourceQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -72,16 +73,19 @@ public class MeasureAnnualForecastSnapshotSourceQueryAdapter implements MeasureA
         NumberExpression<BigDecimal> nov = measurePotentialDetail.amountNov.sum();
         NumberExpression<BigDecimal> dec = measurePotentialDetail.amountDec.sum();
 
+        // IL2+만 집계. Potential·Detail은 LEFT JOIN → 없으면 SUM NULL(nz로 0). 계정 제외는 WHERE가 아니라 mp JOIN ON에 둔다
+        // (제외 계정만 있어도 measure 행이 사라지지 않음).
         List<Tuple> rows = queryFactory
                 .from(nodeMeasure)
                 .join(nodeInitiative).on(nodeInitiative.id.eq(nodeMeasure.nodeInitiativeId))
-                .join(measurePotential).on(
+                .leftJoin(measurePotential).on(
                         measurePotential.nodeMeasureId.eq(nodeMeasure.id),
-                        measurePotential.isActive.isTrue())
-                .join(measurePotentialDetail).on(
+                        measurePotential.isActive.isTrue(),
+                        excludeAnnualForecastSnapshotPotentialAccounts())
+                .leftJoin(measurePotentialDetail).on(
                         measurePotentialDetail.measurePotentialId.eq(measurePotential.id),
                         measurePotentialDetail.year.eq(captureYear))
-                .where(snapshotScope(businessId, captureYear))
+                .where(snapshotScopeIl2Plus(businessId, captureYear))
                 .groupBy(nodeMeasure.id)
                 .select(nodeMeasure.id, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec)
                 .fetch();
@@ -168,6 +172,28 @@ public class MeasureAnnualForecastSnapshotSourceQueryAdapter implements MeasureA
         BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
         BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
     };
+
+    /**
+     * {@link com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential#getMeasureAccountCode()
+     * measure_potential.measure_account_code} 기준으로 집계에 포함할 Potential만 JOIN한다 (LEFT JOIN ON).
+     */
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
+        return measurePotential.measureAccountCode.isNull()
+                .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_SNAPSHOT_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
+    }
+
+    /** DB에는 {@code measure_level_code}가 02~04(공통코드)로만 저장된다. */
+    private BooleanExpression measureLevelIl2OrHigher() {
+        return nodeMeasure.measureLevelCode.in(
+                MeasureLevelCode.IL2.getCode(),
+                MeasureLevelCode.IL3.getCode(),
+                MeasureLevelCode.IL4.getCode());
+    }
+
+    private BooleanExpression snapshotScopeIl2Plus(Long businessId, int captureYear) {
+        return snapshotScope(businessId, captureYear).and(measureLevelIl2OrHigher());
+    }
 
     private BooleanExpression snapshotScope(Long businessId, int captureYear) {
         return nodeMeasure.nodeBusinessId.eq(businessId)
