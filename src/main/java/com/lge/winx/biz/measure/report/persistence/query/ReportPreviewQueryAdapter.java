@@ -269,10 +269,13 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
         StringExpression accountLargeNameExpr = coalesce(
                 preferredName(parent.nameEn, parent.name),
                 preferredName(medium.nameEn, medium.name));
-        StringExpression accountMediumNameExpr = coalesce(
-                preferredName(medium.nameEn, medium.name),
-                measurePotentialPlan.measureAccountName,
-                measurePotentialPlan.measureAccountCode);
+        StringExpression accountMediumNameExpr = new CaseBuilder()
+                .when(measurePotentialPlan.measureAccountCode.eq("AC0052"))
+                .then(coalesce(measurePotentialPlan.measureAccountName, measurePotentialPlan.measureAccountCode))
+                .otherwise(coalesce(
+                        preferredName(medium.nameEn, medium.name),
+                        measurePotentialPlan.measureAccountName,
+                        measurePotentialPlan.measureAccountCode));
 
         List<Tuple> rows = queryFactory
                 .select(
@@ -351,10 +354,13 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
         StringExpression accountLargeNameExpr = coalesce(
                 preferredName(parent.nameEn, parent.name),
                 preferredName(medium.nameEn, medium.name));
-        StringExpression accountMediumNameExpr = coalesce(
-                preferredName(medium.nameEn, medium.name),
-                measurePotential.measureAccountName,
-                measurePotential.measureAccountCode);
+        StringExpression accountMediumNameExpr = new CaseBuilder()
+                .when(measurePotential.measureAccountCode.eq("AC0052"))
+                .then(coalesce(measurePotential.measureAccountName, measurePotential.measureAccountCode))
+                .otherwise(coalesce(
+                        preferredName(medium.nameEn, medium.name),
+                        measurePotential.measureAccountName,
+                        measurePotential.measureAccountCode));
 
         List<Tuple> rows = queryFactory
                 .select(
@@ -557,6 +563,10 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
     }
 
     private String buildAccountKey(String accountCode, String accountMediumName) {
+        if ("AC0052".equals(accountCode)) {
+            String name = (accountMediumName != null) ? accountMediumName : "";
+            return accountCode + "\u0001" + name;
+        }
         if (accountCode != null && !accountCode.isBlank()) {
             return accountCode;
         }

@@ -53,18 +53,19 @@ public class ReportPreviewService implements ReportPreviewUseCase {
             measureById.put(measure.nodeMeasureId(), measure);
         }
 
-        Map<Long, ReportPreviewQueryPort.TaskRow> firstTaskByMeasure = pickFirstTasks(rawData.tasks());
+        Map<Long, List<ReportPreviewQueryPort.TaskRow>> tasksByMeasure = groupTasksByMeasure(rawData.tasks());
         NormalizedOptions options = normalizeOptions(request.getFilters(), rawData);
         List<PotentialDimension> activeDimensions = resolveActiveDimensions(request.getColumnFields());
         Map<Integer, DashboardCurrencyConverter.RequestContext> fxContextByYear = new LinkedHashMap<>();
-        Map<DynamicPotentialKey, MonthlyAmounts> potentialAmounts = aggregatePotential(rawData, request, options, fxContextByYear, activeDimensions);
 
         boolean includePotentialMatrix = shouldIncludePotentialMatrix(request, options);
         boolean expandByAccount = shouldExpandByAccount(request, includePotentialMatrix);
+        boolean expandByTask = shouldExpandByTask(request.getRowFields());
+        Map<DynamicPotentialKey, MonthlyAmounts> potentialAmounts = aggregatePotential(rawData, request, options, fxContextByYear, activeDimensions, expandByAccount);
         List<RowSeed> rowSeeds = buildRowSeeds(measureById, rawData, expandByAccount);
         List<StaticColumnDef> staticColumns = resolveStaticColumns(request.getRowFields());
         List<ReportPreviewColumn> columns = buildColumns(staticColumns, options, includePotentialMatrix, activeDimensions);
-        List<Map<String, Object>> rows = buildRows(rowSeeds, measureById, firstTaskByMeasure, staticColumns, columns, potentialAmounts, activeDimensions);
+        List<Map<String, Object>> rows = buildRows(rowSeeds, measureById, tasksByMeasure, expandByTask, staticColumns, columns, potentialAmounts, activeDimensions);
         List<String> headers = columns.stream()
                 .map(ReportPreviewColumn::getKey)
                 .toList();
@@ -72,10 +73,10 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         return new ReportPreviewResponse(headers, columns, rows);
     }
 
-    private Map<Long, ReportPreviewQueryPort.TaskRow> pickFirstTasks(List<ReportPreviewQueryPort.TaskRow> tasks) {
-        Map<Long, ReportPreviewQueryPort.TaskRow> result = new LinkedHashMap<>();
+    private Map<Long, List<ReportPreviewQueryPort.TaskRow>> groupTasksByMeasure(List<ReportPreviewQueryPort.TaskRow> tasks) {
+        Map<Long, List<ReportPreviewQueryPort.TaskRow>> result = new LinkedHashMap<>();
         for (ReportPreviewQueryPort.TaskRow task : tasks) {
-            result.putIfAbsent(task.nodeMeasureId(), task);
+            result.computeIfAbsent(task.nodeMeasureId(), k -> new ArrayList<>()).add(task);
         }
         return result;
     }
@@ -176,10 +177,11 @@ public class ReportPreviewService implements ReportPreviewUseCase {
             ReportPreviewRequest request,
             NormalizedOptions options,
             Map<Integer, DashboardCurrencyConverter.RequestContext> fxContextByYear,
-            List<PotentialDimension> activeDimensions) {
+            List<PotentialDimension> activeDimensions,
+            boolean expandByAccount) {
         Map<DynamicPotentialKey, MonthlyAmounts> result = new LinkedHashMap<>();
-        aggregateScenario(result, rawData.planAmounts(), SCENARIO_PLAN, request, options, fxContextByYear, activeDimensions);
-        aggregateScenario(result, rawData.actFcAmounts(), SCENARIO_ACT_FC, request, options, fxContextByYear, activeDimensions);
+        aggregateScenario(result, rawData.planAmounts(), SCENARIO_PLAN, request, options, fxContextByYear, activeDimensions, expandByAccount);
+        aggregateScenario(result, rawData.actFcAmounts(), SCENARIO_ACT_FC, request, options, fxContextByYear, activeDimensions, expandByAccount);
         return result;
     }
 
@@ -190,7 +192,8 @@ public class ReportPreviewService implements ReportPreviewUseCase {
             ReportPreviewRequest request,
             NormalizedOptions options,
             Map<Integer, DashboardCurrencyConverter.RequestContext> fxContextByYear,
-            List<PotentialDimension> activeDimensions) {
+            List<PotentialDimension> activeDimensions,
+            boolean expandByAccount) {
         if (!options.selectedScenarios().contains(scenario)) {
             return;
         }
@@ -225,7 +228,11 @@ public class ReportPreviewService implements ReportPreviewUseCase {
                 }
             }
 
-            DynamicPotentialKey key = new DynamicPotentialKey(row.nodeMeasureId(), row.accountKey(), values);
+            if (!expandByAccount && isSuppressedWhenCollapsed(row)) {
+                continue;
+            }
+            String effectiveAccountKey = expandByAccount ? row.accountKey() : null;
+            DynamicPotentialKey key = new DynamicPotentialKey(row.nodeMeasureId(), effectiveAccountKey, values);
             target.merge(key, MonthlyAmounts.of(scaledMonthly), MonthlyAmounts::merge);
         }
     }
@@ -283,6 +290,15 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         }
     }
 
+    /** AC0006(large)/AC0051(medium): Account 미선택 시 목록에서 완전 제외 */
+    private boolean isSuppressedWhenCollapsed(ReportPreviewQueryPort.PotentialAmountRow row) {
+        if ("AC0006".equals(row.accountLargeCode())) {
+            return true;
+        }
+        return "AC0051".equals(row.accountKey());
+    }
+
+
     private boolean shouldIncludePotentialMatrix(ReportPreviewRequest request, NormalizedOptions options) {
         return request.getColumnFields() != null && !request.getColumnFields().isEmpty();
     }
@@ -297,9 +313,6 @@ public class ReportPreviewService implements ReportPreviewUseCase {
     }
 
     private boolean shouldExpandByAccount(ReportPreviewRequest request, boolean includePotentialMatrix) {
-        if (includePotentialMatrix) {
-            return true;
-        }
         if (request.getRowFields() == null) {
             return false;
         }
@@ -309,6 +322,27 @@ public class ReportPreviewService implements ReportPreviewUseCase {
                     || "accountmedium".equals(normalized)
                     || "inputcurrency".equals(normalized)
                     || "potentialview".equals(normalized)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean shouldExpandByTask(List<String> rowFields) {
+        if (rowFields == null) {
+            return false;
+        }
+        for (String field : rowFields) {
+            String normalized = normalizeField(field);
+            if ("taskno".equals(normalized)
+                    || "actionplan".equals(normalized) || "taskaction".equals(normalized)
+                    || "issuesandremarks".equals(normalized)
+                    || "taskstatus".equals(normalized)
+                    || "startdateplan".equals(normalized)
+                    || "enddateplan".equals(normalized)
+                    || "startdateactfc".equals(normalized)
+                    || "enddateactfc".equals(normalized)
+                    || "signaltask".equals(normalized)) {
                 return true;
             }
         }
@@ -459,7 +493,8 @@ public class ReportPreviewService implements ReportPreviewUseCase {
     private List<Map<String, Object>> buildRows(
             List<RowSeed> rowSeeds,
             Map<Long, ReportPreviewQueryPort.MeasureBaseRow> measureById,
-            Map<Long, ReportPreviewQueryPort.TaskRow> firstTaskByMeasure,
+            Map<Long, List<ReportPreviewQueryPort.TaskRow>> tasksByMeasure,
+            boolean expandByTask,
             List<StaticColumnDef> staticColumns,
             List<ReportPreviewColumn> columns,
             Map<DynamicPotentialKey, MonthlyAmounts> potentialAmounts,
@@ -467,31 +502,40 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (RowSeed rowSeed : rowSeeds) {
             ReportPreviewQueryPort.MeasureBaseRow base = measureById.get(rowSeed.nodeMeasureId());
-            ReportPreviewQueryPort.TaskRow task = firstTaskByMeasure.get(rowSeed.nodeMeasureId());
-            RowContext context = new RowContext(base, task, rowSeed);
-            Map<String, Object> row = new LinkedHashMap<>();
+            List<ReportPreviewQueryPort.TaskRow> tasks = tasksByMeasure.getOrDefault(rowSeed.nodeMeasureId(), List.of());
 
-            for (StaticColumnDef staticColumn : staticColumns) {
-                row.put(staticColumn.key(), staticColumn.extractor().extract(context));
+            List<ReportPreviewQueryPort.TaskRow> taskIter;
+            if (expandByTask) {
+                if (tasks.isEmpty()) {
+                    continue;
+                }
+                taskIter = tasks;
+            } else {
+                taskIter = Collections.singletonList(tasks.isEmpty() ? null : tasks.get(0));
             }
 
-            for (ReportPreviewColumn column : columns) {
-                if (column.getGroup1() == null && isPotentialColumnKey(column.getKey())) {
-                    // This is a dynamic column but with no groups (e.g. only total amounts)
-                    // Or it could be a static column. We check group1/2/3 to differentiate.
-                }
-                if (column.getGroup1() == null) {
-                    continue; // Skip static columns
+            for (ReportPreviewQueryPort.TaskRow task : taskIter) {
+                RowContext context = new RowContext(base, task, rowSeed);
+                Map<String, Object> row = new LinkedHashMap<>();
+
+                for (StaticColumnDef staticColumn : staticColumns) {
+                    row.put(staticColumn.key(), staticColumn.extractor().extract(context));
                 }
 
-                Map<PotentialDimension, Object> values = new LinkedHashMap<>();
-                extractDimensionValues(column, activeDimensions, values);
-                DynamicPotentialKey key = new DynamicPotentialKey(rowSeed.nodeMeasureId(), rowSeed.accountKey(), values);
-                MonthlyAmounts amounts = potentialAmounts.get(key);
-                row.put(column.getKey(), amounts == null ? BigDecimal.ZERO : amounts.value(column.getLabel()));
+                for (ReportPreviewColumn column : columns) {
+                    if (column.getGroup1() == null) {
+                        continue; // Skip static columns
+                    }
+
+                    Map<PotentialDimension, Object> values = new LinkedHashMap<>();
+                    extractDimensionValues(column, activeDimensions, values);
+                    DynamicPotentialKey key = new DynamicPotentialKey(rowSeed.nodeMeasureId(), rowSeed.accountKey(), values);
+                    MonthlyAmounts amounts = potentialAmounts.get(key);
+                    row.put(column.getKey(), amounts == null ? BigDecimal.ZERO : amounts.value(column.getLabel()));
+                }
+
+                rows.add(row);
             }
-
-            rows.add(row);
         }
         return rows;
     }
