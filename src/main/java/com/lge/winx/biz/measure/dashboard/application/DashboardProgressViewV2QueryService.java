@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.dashboard.application;
 
+import com.lge.winx.biz.biznodes.api.dto.NodeSelectOptionResponse;
+import com.lge.winx.biz.biznodes.application.port.NodeSelectQueryUseCase;
 import com.lge.winx.biz.measure.dashboard.api.dto.ProgressViewV2Response;
 import com.lge.winx.biz.measure.dashboard.application.port.DashboardProgressViewV2QueryUseCase;
 import com.lge.winx.biz.measure.dashboard.persistence.port.DashboardProgressViewV2QueryPort;
@@ -44,6 +46,7 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
             new EffectiveFilter(DashboardProgressViewV2QueryPort.FilterType.NONE, null);
 
     private final DashboardProgressViewV2QueryPort port;
+    private final NodeSelectQueryUseCase nodeSelectQueryUseCase;
     private final DashboardCurrencyConverter dashboardCurrencyConverter;
 
     @Override
@@ -83,6 +86,10 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         // 각 항목의 Measure 개수와 단순 합계 금액
         List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> dimAggRows =
                 port.findDimensionAggregates(businessId, resolvedYear, effectiveFilter, dimension);
+        dimAggRows = mergeDimensionAggregateRows(
+                dimAggRows,
+                loadActiveDimensionOptions(businessId, effectiveFilter, dimension),
+                dimension);
         // 각 항목의 월별 potential 원천 데이터 (1~12월)
         List<DashboardProgressViewV2QueryPort.DimensionMonthlyRow> dimMonthlyRows =
                 port.findDimensionMonthlyPotential(businessId, resolvedYear, effectiveFilter, dimension);
@@ -184,6 +191,77 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
     }
 
     // ── build 메서드 ────────────────────────────────────────
+
+    private List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> mergeDimensionAggregateRows(
+            List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> aggregateRows,
+            List<ActiveDimensionOption> activeOptions,
+            DimensionType dimension) {
+        if (dimension == DimensionType.MEASURE || activeOptions.isEmpty()) {
+            return aggregateRows;
+        }
+
+        Map<Long, DashboardProgressViewV2QueryPort.DimensionAggregateRow> aggregateById = new LinkedHashMap<>();
+        for (DashboardProgressViewV2QueryPort.DimensionAggregateRow row : aggregateRows) {
+            aggregateById.put(row.getId(), row);
+        }
+
+        List<DashboardProgressViewV2QueryPort.DimensionAggregateRow> merged = new ArrayList<>();
+        for (ActiveDimensionOption option : activeOptions) {
+            DashboardProgressViewV2QueryPort.DimensionAggregateRow existing = aggregateById.get(option.id());
+            merged.add(existing != null
+                    ? existing
+                    : new DashboardProgressViewV2QueryPort.DimensionAggregateRow(
+                            option.id(),
+                            option.name(),
+                            option.type(),
+                            0L,
+                            BigDecimal.ZERO));
+        }
+
+        log.debug(
+                "[DashboardProgressViewV2] merged active dimension options. dimension={}, activeOptions={}, aggregateRows={}, mergedRows={}",
+                dimension, activeOptions.size(), aggregateRows.size(), merged.size());
+        return merged;
+    }
+
+    private List<ActiveDimensionOption> loadActiveDimensionOptions(
+            Long businessId,
+            EffectiveFilter effectiveFilter,
+            DimensionType dimension) {
+        return switch (dimension) {
+            case MODULE -> toActiveOptions(nodeSelectQueryUseCase.getModules(businessId), "module");
+            case WORKSTREAM -> effectiveFilter.getType() == DashboardProgressViewV2QueryPort.FilterType.MODULE
+                    && effectiveFilter.getId() != null
+                    ? toActiveOptions(nodeSelectQueryUseCase.getWorkstreams(effectiveFilter.getId()), "workstream")
+                    : List.of();
+            case PROJECT -> loadWorkstreamChildOptions(effectiveFilter);
+            case INITIATIVE -> effectiveFilter.getType() == DashboardProgressViewV2QueryPort.FilterType.PROJECT
+                    && effectiveFilter.getId() != null
+                    ? toActiveOptions(nodeSelectQueryUseCase.getInitiatives(null, effectiveFilter.getId()), "initiative")
+                    : List.of();
+            case MEASURE -> List.of();
+        };
+    }
+
+    private List<ActiveDimensionOption> loadWorkstreamChildOptions(EffectiveFilter effectiveFilter) {
+        if (effectiveFilter.getType() != DashboardProgressViewV2QueryPort.FilterType.WORKSTREAM
+                || effectiveFilter.getId() == null) {
+            return List.of();
+        }
+
+        List<ActiveDimensionOption> result = new ArrayList<>();
+        result.addAll(toActiveOptions(nodeSelectQueryUseCase.getProjects(effectiveFilter.getId()), "project"));
+        result.addAll(toActiveOptions(nodeSelectQueryUseCase.getInitiatives(effectiveFilter.getId(), null), "initiative"));
+        return result;
+    }
+
+    private List<ActiveDimensionOption> toActiveOptions(
+            List<NodeSelectOptionResponse> options,
+            String type) {
+        return options.stream()
+                .map(option -> new ActiveDimensionOption(option.getId(), option.getName(), type))
+                .toList();
+    }
 
     private ProgressViewV2Response.Scope buildScope(
             Long businessId, int year, int currentMonth,
@@ -558,6 +636,12 @@ public class DashboardProgressViewV2QueryService implements DashboardProgressVie
         BigDecimal safeTotal = nz(total);
         if (safeTotal.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO;
         return nz(value).divide(safeTotal, 6, RoundingMode.HALF_UP);
+    }
+
+    private record ActiveDimensionOption(
+            Long id,
+            String name,
+            String type) {
     }
 
     private BigDecimal nz(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
