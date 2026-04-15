@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.approval.application.dto.MeasureListApprovalInfoDto;
 import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInfoUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.NodeMeasureListRequest;
@@ -150,6 +151,8 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     }
 
     private Map<Long, Long> buildAnnualPotentialMap(List<NodeMeasureListItemDto> content, Integer year, Long nodeBusinessId) {
+        log.info("year: {}, content: {}",year, content);
+
         if (year == null || content.isEmpty()) {
             return Map.of();
         }
@@ -158,7 +161,10 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
         List<Long> measureIds = content.stream().map(NodeMeasureListItemDto::getId).toList();
         List<AnnualPotentialDto> rawList = measurePotentialDetailRepository
-                .sumTotalAmountByNodeMeasureIdsAndYear(measureIds, year);
+                .sumTotalAmountByNodeMeasureIdsAndYear(measureIds, year,
+                        MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES);
+
+        log.info("rawList: {}", rawList);
 
         // KRW: 월별 합산. non-KRW: currency별로 그룹화 후 convertList로 월별 환율 적용
         Map<Long, Long> result = new HashMap<>();

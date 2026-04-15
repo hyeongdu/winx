@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
@@ -81,8 +82,12 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
     }
 
     private List<MeasurePotentialPlanDetail> loadPlanDetails(Long measureId) {
-        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId);
-        if (plans == null || plans.isEmpty()) {
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(measureId)
+                .stream()
+                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                        .contains(p.getMeasureAccountCode()))
+                .toList();
+        if (plans.isEmpty()) {
             return List.of();
         }
         List<MeasurePotentialPlanDetail> details = new ArrayList<>();
@@ -97,8 +102,12 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
     }
 
     private List<MeasurePotentialDetail> loadRealizationDetails(Long measureId) {
-        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId);
-        if (potentials == null || potentials.isEmpty()) {
+        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(measureId)
+                .stream()
+                .filter(p -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
+                        .contains(p.getMeasureAccountCode()))
+                .toList();
+        if (potentials.isEmpty()) {
             return List.of();
         }
         List<MeasurePotentialDetail> details = new ArrayList<>();
