@@ -187,6 +187,7 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                 .modifiedAt(history.getRegDtm())
                 .modifiedBy(modifiedBy)
                 .accountName(accountName)
+                .currency(history.getCurrencyCode())
                 .isChanged(snapshotChanged(history))
                 .details(details)
                 .build();
@@ -266,6 +267,7 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
                 .potentialChangeType(changeType)
                 .modifiedAt(first.getRegDtm())
                 .modifiedBy(modifiedBy)
+                .currency(first.getCurrencyCode())
                 .details(null)
                 .accountCodes(accountCodes)
                 .build();

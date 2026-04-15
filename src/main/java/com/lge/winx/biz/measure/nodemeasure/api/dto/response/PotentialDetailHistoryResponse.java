@@ -33,6 +33,9 @@ public class PotentialDetailHistoryResponse {
     @Schema(description = "계정 명")
     private String accountName;
 
+    @Schema(description = "통화 코드", example = "USD")
+    private String currency;
+
     @Schema(description = "해당 스냅샷에서 금액·계정 등 변경이 있었으면 true (헤더 is_changed 및 계정 변경 플래그)")
     private Boolean isChanged;
 
