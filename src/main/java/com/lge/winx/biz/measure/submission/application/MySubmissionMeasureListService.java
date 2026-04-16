@@ -77,11 +77,9 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                         return nodeMeasureQueryPort.findByBusinessIdAndStatusAndLevel(
                                         businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
                 }
-                if (role == Role.MEASURE_OWNER) {
-                        return nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                                        userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
-                }
-                return List.of();
+
+                return nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                        userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
         }
 
         private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission,
