@@ -205,7 +205,8 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
             query = query
                     .join(measurePotentialPlan).on(
                             measurePotentialPlan.nodeMeasureId.eq(nodeMeasure.id),
-                            measurePotentialPlan.isActive.isTrue())
+                            measurePotentialPlan.isActive.isTrue(),
+                            excludeAnnualForecastSnapshotPotentialPlanAccounts())
                     .join(measurePotentialPlanDetail).on(
                             measurePotentialPlanDetail.measurePotentialPlanId.eq(measurePotentialPlan.id),
                             measurePotentialPlanDetail.year.eq(year));
@@ -322,6 +323,12 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
     private BooleanExpression excludeAnnualForecastSnapshotPotentialAccounts() {
         return measurePotential.measureAccountCode.isNull()
                 .or(measurePotential.measureAccountCode.notIn(
+                        MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
+    }
+
+    private BooleanExpression excludeAnnualForecastSnapshotPotentialPlanAccounts() {
+        return measurePotentialPlan.measureAccountCode.isNull()
+                .or(measurePotentialPlan.measureAccountCode.notIn(
                         MeasureAccountExcludedFromManagement.ANNUAL_FORECAST_EXCLUDED_POTENTIAL_ACCOUNT_CODES));
     }
 
