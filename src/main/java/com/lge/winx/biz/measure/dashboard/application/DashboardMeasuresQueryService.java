@@ -65,15 +65,32 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
                 "===> [DashboardCommon] start. businessId={}, year={}, currentMonth={}, currentUserId={}",
                 businessId, context.resolvedYear, context.now.getMonthValue(), currentUserId);
 
-        CurrentAggregate current = loadCurrentAggregate(businessId, context.resolvedYear, fx);
-        MomDeltaResult momDelta = loadMomDelta(businessId, context, current);
+        // live month 규칙과 snapshot 존재 월 목록을 먼저 계산해서 scope, MoM, 금액 분리에 공통 사용한다.
+        LiveDataContext liveData = resolveLiveDataContext(
+                businessId, context.resolvedYear, context.now.getMonthValue());
+
+        CurrentAggregate current = loadCurrentAggregate(businessId, context.resolvedYear, fx, liveData.liveMonth);
+        MomDeltaResult momDelta = loadMomDelta(businessId, context, current, liveData);
 
         DashboardMeasuresResponse response = new DashboardMeasuresResponse();
         response.setAsOf(context.now.toOffsetDateTime());
         response.setScope(DashboardScopeMeta.ofCommon(
-                businessId, context.resolvedYear, requestedCurrency.getCode(), context.now));
+                businessId,
+                context.resolvedYear,
+                requestedCurrency.getCode(),
+                context.now,
+                liveData.liveMonth,
+                liveData.comparisonMonth,
+                liveData.snapshotMonthSet.stream()
+                        .sorted()
+                        .toList()));
         response.setTotalPotentialActFc(
-                buildTotalPotential(current.totalPotential, current.targetTotal, current.totalPotential.subtract(current.targetTotal)));
+                buildTotalPotential(
+                        current.totalPotential,
+                        current.actualPotential,
+                        current.forecastPotential,
+                        current.targetTotal,
+                        current.totalPotential.subtract(current.targetTotal)));
         response.setTotalMeasures(buildTotalMeasures(current.totalMeasures, momDelta.totalDelta));
         response.setLevelDonut(buildLevelDonut(current.totalMeasures, current.levelCounts, momDelta.levelDelta));
         response.setModuleDonut(buildModuleDonut(current.totalMeasures, current.moduleCounts, current.moduleNames, momDelta.moduleDelta));
@@ -134,9 +151,14 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
      * - My Measures 현재값 (myMeasures)
      */
     private CurrentAggregate loadCurrentAggregate(
-            Long businessId, int year, DashboardCurrencyConverter.RequestContext fx) {
-        BigDecimal totalPotential = sumConverted(
-                fx, dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(businessId, year));
+            Long businessId, int year, DashboardCurrencyConverter.RequestContext fx, int liveMonth) {
+        List<DashboardMeasureQueryPort.CurrencyMonthlyAmountRow> potentialRows =
+                dashboardMeasureQueryPort.findSnapshotPotentialByCurrency(businessId, year);
+        // live month 기준으로 월별 현행화 금액을 ACT/FC 로 나누기 위해 먼저 월별 환산 합계를 만든다.
+        List<BigDecimal> monthlyPotentialTotals = aggregateConvertedMonthly(fx, potentialRows);
+        BigDecimal actualPotential = sumMonthlyRange(monthlyPotentialTotals, 1, liveMonth);
+        BigDecimal forecastPotential = sumMonthlyRange(monthlyPotentialTotals, liveMonth + 1, 12);
+        BigDecimal totalPotential = actualPotential.add(forecastPotential);
         BigDecimal targetTotal = sumConverted(
                 fx, dashboardMeasureQueryPort.findModuleTargetMonthlyTotal(businessId, year));
         long totalMeasures = dashboardMeasureQueryPort.countSnapshotMeasures(businessId, year);
@@ -156,11 +178,11 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         }
 
         log.debug(
-                "===> [DashboardCommon] current aggregate loaded. businessId={}, year={}, totalMeasures={}, levelKeys={}, moduleCountSize={}, moduleNameSize={}",
-                businessId, year, totalMeasures, levelCounts.keySet(), moduleCounts.size(), moduleNames.size());
+                "===> [DashboardCommon] current aggregate loaded. businessId={}, year={}, liveMonth={}, actualPotential={}, forecastPotential={}, totalMeasures={}, levelKeys={}, moduleCountSize={}, moduleNameSize={}",
+                businessId, year, liveMonth, actualPotential, forecastPotential, totalMeasures, levelCounts.keySet(), moduleCounts.size(), moduleNames.size());
 
         return new CurrentAggregate(
-                totalPotential, targetTotal, totalMeasures, levelCounts, moduleCounts, moduleNames);
+                actualPotential, forecastPotential, totalPotential, targetTotal, totalMeasures, levelCounts, moduleCounts, moduleNames);
     }
 
     /**
@@ -170,31 +192,29 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
      * - 레벨 도넛 level별 증감 (levelDonut.items[].momDelta)
      * - 모듈 도넛 module별 증감 (moduleDonut.items[].momDelta)
      */
-    private MomDeltaResult loadMomDelta(Long businessId, QueryContext context, CurrentAggregate current) {
+    private MomDeltaResult loadMomDelta(
+            Long businessId, QueryContext context, CurrentAggregate current, LiveDataContext liveData) {
         // 비교 기준 월은 module trends 와 동일하게 snapshot 존재 월 목록을 먼저 확인한 뒤 결정한다.
-        Set<Integer> forecastCaptureMonths = parseForecastCaptureMonths(
-                dashboardMeasureQueryPort.findForecastCaptureMonths(businessId, context.resolvedYear));
-        int liveMonth = resolveLiveMonth(context.now.getMonthValue(), forecastCaptureMonths);
-        int comparisonMonth = liveMonth - 1;
-        boolean hasComparisonSnapshot = comparisonMonth >= 1 && forecastCaptureMonths.contains(comparisonMonth);
+        boolean hasComparisonSnapshot = liveData.comparisonMonth >= 1
+                && liveData.snapshotMonthSet.contains(liveData.comparisonMonth);
 
         log.debug(
                 "===> [DashboardCommon] mom comparison resolved. businessId={}, year={}, snapshotMonths={}, liveMonth={}, comparisonMonth={}, hasComparisonSnapshot={}",
-                businessId, context.resolvedYear, forecastCaptureMonths, liveMonth, comparisonMonth, hasComparisonSnapshot);
+                businessId, context.resolvedYear, liveData.snapshotMonthSet, liveData.liveMonth, liveData.comparisonMonth, hasComparisonSnapshot);
 
         if (!hasComparisonSnapshot) {
             // 비교할 전월 snapshot 이 없으면 MoM 은 계산할 기준이 없으므로 0으로 처리한다.
             log.debug(
                     "===> [DashboardCommon] no comparison snapshot. businessId={}, year={}, comparisonMonth={}",
-                    businessId, context.resolvedYear, comparisonMonth);
+                    businessId, context.resolvedYear, liveData.comparisonMonth);
             return MomDeltaResult.zero();
         }
 
         PreviousSnapshotAggregate previous =
-                loadPreviousSnapshotAggregate(businessId, context.resolvedYear, comparisonMonth);
+                loadPreviousSnapshotAggregate(businessId, context.resolvedYear, liveData.comparisonMonth);
         log.debug(
                 "===> [DashboardCommon] previous snapshot aggregate loaded. businessId={}, year={}, comparisonMonth={}, totalMeasures={}, levelSize={}, moduleSize={}",
-                businessId, context.resolvedYear, comparisonMonth, previous.totalMeasures, previous.levelCounts.size(), previous.moduleCounts.size());
+                businessId, context.resolvedYear, liveData.comparisonMonth, previous.totalMeasures, previous.levelCounts.size(), previous.moduleCounts.size());
 
         return calculateMomDelta(current, previous);
     }
@@ -250,9 +270,15 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
     }
 
     private DashboardMeasuresResponse.TotalPotentialActFc buildTotalPotential(
-            BigDecimal totalPotential, BigDecimal targetTotal, BigDecimal deltaToTarget) {
+            BigDecimal totalPotential,
+            BigDecimal actualPotential,
+            BigDecimal forecastPotential,
+            BigDecimal targetTotal,
+            BigDecimal deltaToTarget) {
         DashboardMeasuresResponse.TotalPotentialActFc dto = new DashboardMeasuresResponse.TotalPotentialActFc();
         dto.setTotalPotential(totalPotential);
+        dto.setActualPotential(actualPotential);
+        dto.setForecastPotential(forecastPotential);
         dto.setTargetTotal(targetTotal);
         dto.setDeltaToTarget(deltaToTarget);
         dto.setDeltaDirection(deltaToTarget.signum() > 0 ? "UP" : deltaToTarget.signum() < 0 ? "DOWN" : "FLAT");
@@ -344,6 +370,19 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
                 row.getAmountSep(), row.getAmountOct(), row.getAmountNov(), row.getAmountDec());
     }
 
+    private List<BigDecimal> aggregateConvertedMonthly(
+            DashboardCurrencyConverter.RequestContext fx,
+            List<DashboardMeasureQueryPort.CurrencyMonthlyAmountRow> rows) {
+        List<BigDecimal> totals = zeroMonths();
+        for (DashboardMeasureQueryPort.CurrencyMonthlyAmountRow row : rows) {
+            List<BigDecimal> converted = fx.convertMonthly(row.getCurrencyCode(), toMonthlyList(row));
+            for (int i = 0; i < 12; i++) {
+                totals.set(i, totals.get(i).add(nz(converted.get(i))));
+            }
+        }
+        return totals;
+    }
+
     private DashboardMeasuresResponse.MyApprovals buildMyApprovals(Long businessId, int year) {
         DashboardMeasuresResponse.MyApprovals dto = new DashboardMeasuresResponse.MyApprovals();
         dto.setMyApprovalCount(measureApprovalCountForApproverUseCase.myApprovalCount(businessId, year));
@@ -399,6 +438,41 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         return forecastCaptureMonths.contains(previousMonth) ? currentMonth : previousMonth;
     }
 
+    private LiveDataContext resolveLiveDataContext(Long businessId, int year, int currentMonth) {
+        Set<Integer> snapshotMonthSet = parseForecastCaptureMonths(
+                dashboardMeasureQueryPort.findForecastCaptureMonths(businessId, year));
+        int liveMonth = resolveLiveMonth(currentMonth, snapshotMonthSet);
+        int comparisonMonth = liveMonth - 1;
+
+        log.debug(
+                "===> [DashboardCommon] live data window resolved. businessId={}, year={}, snapshotMonths={}, liveMonth={}, comparisonMonth={}",
+                businessId, year, snapshotMonthSet, liveMonth, comparisonMonth);
+        return new LiveDataContext(snapshotMonthSet, liveMonth, comparisonMonth);
+    }
+
+    private List<BigDecimal> zeroMonths() {
+        List<BigDecimal> totals = new ArrayList<>(12);
+        for (int i = 0; i < 12; i++) {
+            totals.add(BigDecimal.ZERO);
+        }
+        return totals;
+    }
+
+    private BigDecimal sumMonthlyRange(List<BigDecimal> monthlyValues, int fromMonth, int toMonth) {
+        if (fromMonth > toMonth) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (int month = Math.max(fromMonth, 1); month <= Math.min(toMonth, 12); month++) {
+            total = total.add(nz(monthlyValues.get(month - 1)));
+        }
+        return total;
+    }
+
+    private BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
     private boolean isLevelCode(String levelCode) {
         return LEVEL_CODES.contains(levelCode);
     }
@@ -413,7 +487,24 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         }
     }
 
+    private static class LiveDataContext {
+        private final Set<Integer> snapshotMonthSet;
+        private final int liveMonth;
+        private final int comparisonMonth;
+
+        private LiveDataContext(
+                Set<Integer> snapshotMonthSet,
+                int liveMonth,
+                int comparisonMonth) {
+            this.snapshotMonthSet = snapshotMonthSet;
+            this.liveMonth = liveMonth;
+            this.comparisonMonth = comparisonMonth;
+        }
+    }
+
     private static class CurrentAggregate {
+        private final BigDecimal actualPotential;
+        private final BigDecimal forecastPotential;
         private final BigDecimal totalPotential;
         private final BigDecimal targetTotal;
         private final long totalMeasures;
@@ -422,12 +513,16 @@ public class DashboardMeasuresQueryService implements DashboardMeasuresQueryUseC
         private final Map<Long, String> moduleNames;
 
         private CurrentAggregate(
+                BigDecimal actualPotential,
+                BigDecimal forecastPotential,
                 BigDecimal totalPotential,
                 BigDecimal targetTotal,
                 long totalMeasures,
                 Map<String, Long> levelCounts,
                 Map<Long, Long> moduleCounts,
                 Map<Long, String> moduleNames) {
+            this.actualPotential = actualPotential;
+            this.forecastPotential = forecastPotential;
             this.totalPotential = totalPotential;
             this.targetTotal = targetTotal;
             this.totalMeasures = totalMeasures;
