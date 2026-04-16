@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.shared.persistence.dto.NodeMeasureListItemDto;
 import com.lge.winx.biz.measure.shared.persistence.dto.OwnerTransferListFilter;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
+import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import jakarta.persistence.EntityManager;
@@ -137,7 +138,11 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
 
                 List<Long> ids = measures.stream().map(NodeMeasure::getId).toList();
                 Map<Long, MeasureSubmissionBriefDto> submissionByMeasureId = findSubmissionByMeasureId(ids, today);
-                Map<Long, List<MeasureTaskBriefDto>> tasksByMeasureId = findTasksByMeasureId(ids);
+                List<Long> nonDropIds = measures.stream()
+                                .filter(m -> !ComMeasureStatusCode.DROP.getCode().equals(m.getMeasureStatusCode()))
+                                .map(NodeMeasure::getId)
+                                .toList();
+                Map<Long, List<MeasureTaskBriefDto>> tasksByMeasureId = findTasksByMeasureId(nonDropIds);
 
                 List<NodeMeasureListItemDto> content = measures.stream()
                                 .map(measure -> toDto(measure,
@@ -186,10 +191,10 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
         private String toMeasureListSortExpression(String property) {
                 return switch (property) {
                         case "submission" -> "case when n.measureLevelCode in ('00', '01') or n.measureStatusCode in ('01', '02') then null else ms.submittedDate end";
-                        case "tasks.action" -> "t.action";
-                        case "tasks.startDate" -> "t.startDate";
-                        case "tasks.endDate" -> "t.endDate";
-                        case "tasks.days" -> "function('DATEDIFF', :today, t.endDate)";
+                        case "tasks.action" -> "case when n.measureStatusCode = '02' then null else t.action end";
+                        case "tasks.startDate" -> "case when n.measureStatusCode = '02' then null else t.startDate end";
+                        case "tasks.endDate" -> "case when n.measureStatusCode = '02' then null else t.endDate end";
+                        case "tasks.days" -> "case when n.measureStatusCode = '02' then null else function('DATEDIFF', :today, t.endDate) end";
                         default -> "n." + property;
                 };
         }
