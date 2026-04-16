@@ -36,9 +36,6 @@ public class PotentialHistoryItemResponse {
     @Schema(description = "수정자 이름 (회원명)")
     private String modifiedBy;
 
-    @Schema(description = "통화 코드")
-    private String currency;
-
     @Schema(description = "연도별 변경 요약 목록")
     private List<PotentialDetailSummaryResponse> details;
 
