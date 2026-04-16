@@ -31,8 +31,17 @@ public class DashboardScopeMeta {
     private MomPopulationScope momPopulation;
     @Schema(description = "MoM 집계 윈도우")
     private MomWindow momWindow;
+    @Schema(description = "Live 데이터 기준 월 정보")
+    private LiveDataWindow liveDataWindow;
 
-    public static DashboardScopeMeta ofCommon(Long businessId, Integer year, String currencyCode, ZonedDateTime now) {
+    public static DashboardScopeMeta ofCommon(
+            Long businessId,
+            Integer year,
+            String currencyCode,
+            ZonedDateTime now,
+            Integer liveMonth,
+            Integer comparisonMonth,
+            List<Integer> snapshotMonths) {
         DashboardScopeMeta scope = new DashboardScopeMeta();
         scope.businessId = businessId;
         scope.year = year;
@@ -53,6 +62,11 @@ public class DashboardScopeMeta {
         window.setType("MONTH");
         window.setMonth(String.format("%04d-%02d", now.getYear(), now.getMonthValue()));
         scope.momWindow = window;
+        LiveDataWindow liveWindow = new LiveDataWindow();
+        liveWindow.setLiveMonth(liveMonth);
+        liveWindow.setComparisonMonth(comparisonMonth);
+        liveWindow.setSnapshotMonths(snapshotMonths);
+        scope.liveDataWindow = liveWindow;
         return scope;
     }
 
@@ -98,6 +112,18 @@ public class DashboardScopeMeta {
         private String type;
         @Schema(description = "기준 월(yyyy-MM)")
         private String month;
+    }
+
+    @Getter
+    @Setter
+    @Schema(description = "Live 데이터 기준 월 정보")
+    public static class LiveDataWindow {
+        @Schema(description = "현행화 집계 기준 월")
+        private Integer liveMonth;
+        @Schema(description = "MoM 비교 기준 월")
+        private Integer comparisonMonth;
+        @Schema(description = "연도 내 snapshot 존재 월 목록")
+        private List<Integer> snapshotMonths;
     }
 }
 

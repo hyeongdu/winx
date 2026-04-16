@@ -45,6 +45,10 @@ public class DashboardMeasuresResponse {
     public static class TotalPotentialActFc {
         @Schema(description = "올해 Potential 합계")
         private java.math.BigDecimal totalPotential = java.math.BigDecimal.ZERO;
+        @Schema(description = "현행화 기준 AC 금액 합계")
+        private java.math.BigDecimal actualPotential = java.math.BigDecimal.ZERO;
+        @Schema(description = "현행화 기준 FC 금액 합계")
+        private java.math.BigDecimal forecastPotential = java.math.BigDecimal.ZERO;
         @Schema(description = "올해 Module Target 합계")
         private java.math.BigDecimal targetTotal = java.math.BigDecimal.ZERO;
         @Schema(description = "Target 대비 차이")
