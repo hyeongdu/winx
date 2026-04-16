@@ -217,6 +217,42 @@ class NodeMeasureListServiceTest {
         assertThat(result.getContent().get(0).getAnnualPotential()).isNull();
     }
 
+    // ── DROP 상태 task 제외 ──────────────────────────────────
+
+    @Test
+    @DisplayName("DROP 상태 Measure는 repo에서 task가 조회되지 않아 응답에서 tasks가 null이다")
+    void getMeasures_dropMeasure_tasksIsNull() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureStatusCode("02"); // DROP — repo의 nonDropIds 필터로 tasks가 조회되지 않음
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(result.getContent().get(0).getTasks()).isNull();
+    }
+
+    @Test
+    @DisplayName("tasks.* 정렬 요청 시 DROP 상태 Measure의 tasks는 null이다")
+    void getMeasures_dropMeasure_withTaskSort_tasksIsNull() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureStatusCode("02"); // DROP — tasks 정렬 JOIN에서 CASE WHEN으로 null 처리됨
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        NodeMeasureListRequest req = request(1L, null);
+        req.setSort("tasks.action,asc");
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(req);
+
+        assertThat(result.getContent().get(0).getTasks()).isNull();
+    }
+
     // ── keyword 검색 ──────────────────────────────────────
 
     @Test
