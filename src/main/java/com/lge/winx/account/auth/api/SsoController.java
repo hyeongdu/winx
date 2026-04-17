@@ -9,6 +9,7 @@ import com.lge.winx.account.auth.application.dto.TokenResult;
 import com.lge.winx.common.enums.GuestUser;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -41,11 +42,19 @@ public class SsoController {
     @Value("${sso.redirect-url-for-token-expired:/}")
     private String ssoRedirectUrl;
 
+    @Value("${sso.cookie-secure}")
+    private boolean cookieSecure;
+
     private final SsoLoginUseCase ssoLoginUseCase;
     private final BypassLoginUseCase bypassLoginUseCase;
     private final TokenRefreshUseCase tokenRefreshUseCase;
     private final JwtProvider jwtProvider;
     private final Environment environment;
+
+    @PostConstruct
+    public void logCookieConfig() {
+        log.info("[SsoController] cookie-secure={}", cookieSecure);
+    }
 
     @PostMapping("/login")
     public ResponseEntity<Void> login(HttpServletRequest request,
@@ -115,7 +124,7 @@ public class SsoController {
     private ResponseCookie buildCookie(String name, String value, long maxAgeSeconds) {
         return ResponseCookie.from(name, value)
                 .httpOnly(true)
-                .secure(false)
+                .secure(cookieSecure)
                 .path("/")
                 .sameSite("Lax")
                 .maxAge(maxAgeSeconds)
