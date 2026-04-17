@@ -8,7 +8,7 @@ import static com.lge.winx.common.persistence.entity.QPosition.position;
 
 import com.lge.winx.account.access.persistence.entity.QAuthority;
 import com.lge.winx.account.access.persistence.entity.QRole;
-import com.lge.winx.account.access.persistence.entity.QUserAuthority;
+import com.lge.winx.account.access.persistence.entity.QSystemUserAuthority;
 import com.lge.winx.biz.biznodes.application.dto.UserStaffingDto;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
@@ -32,10 +32,10 @@ public class NodeStaffingUserQuerydslRepository {
         if (userIds == null || userIds.isEmpty()) {
             return List.of();
         }
-        QUserAuthority businessUserAuthority = new QUserAuthority("businessUserAuthority");
+        QSystemUserAuthority businessUserAuthority = new QSystemUserAuthority("businessUserAuthority");
         QAuthority businessAuthority = new QAuthority("businessAuthority");
         QRole businessRole = new QRole("businessRole");
-        QUserAuthority systemAdminUserAuthority = new QUserAuthority("systemAdminUserAuthority");
+        QSystemUserAuthority systemAdminUserAuthority = new QSystemUserAuthority("systemAdminUserAuthority");
         QAuthority systemAdminAuthority = new QAuthority("systemAdminAuthority");
         QRole systemAdminRole = new QRole("systemAdminRole");
 
