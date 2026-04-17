@@ -7,7 +7,7 @@ import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
-import com.lge.winx.account.access.persistence.entity.UserAuthority;
+import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
 import com.lge.winx.account.user.enums.Role;
@@ -171,7 +171,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
         // USER_AUTHORITY는 생성/재활성화/수정을 하나의 upsert 흐름으로 처리한다.
         CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthorityResult = createOrReactivateUserAuthority(user, business, role, normalized.remarks());
-        UserAuthority authority = createOrReactivateUserAuthorityResult.authority();
+        SystemUserAuthority authority = createOrReactivateUserAuthorityResult.authority();
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
         SystemLogActionTypeCode actionType = createOrReactivateUserAuthorityResult.changeType() == UserAuthorityChangeType.CREATE
                 ? SystemLogActionTypeCode.CREATE
@@ -203,7 +203,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         Role role = validateRoleCode(command.roleCode());
         String remarks = trimToNull(command.remarks());
 
-        List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
                 user.getUserCode(), business.getCode());
 
         if (authorities.isEmpty()) {
@@ -215,7 +215,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         }
 
-        UserAuthority authority = authorities.get(0);
+        SystemUserAuthority authority = authorities.get(0);
         String responsibilityCode = business.getCode() + role.getCode();
 
         authority.setResponsibilityCode(responsibilityCode);
@@ -250,7 +250,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         User user = userQueryPort.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 정보를 찾을 수 없습니다."));
 
-        List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
                 user.getUserCode(), business.getCode());
 
         if (authorities.isEmpty()) {
@@ -262,7 +262,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         }
 
-        UserAuthority authority = authorities.get(0);
+        SystemUserAuthority authority = authorities.get(0);
 
         authority.setUseFlag(FLAG_N);
         authority.setApigwTransferFlag(FLAG_N);
@@ -516,7 +516,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
     private CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthority(User user, NodeBusiness business, Role role, String remarks) {
         // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
-        List<UserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
                 user.getUserCode(), business.getCode());
 
         if (authorities.size() > 1) {
@@ -530,11 +530,11 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         String actorId = resolveActorId();
         String responsibilityCode = business.getCode() + role.getCode();
 
-        UserAuthority authority;
+        SystemUserAuthority authority;
         UserAuthorityChangeType changeType;
 
         if (authorities.isEmpty()) {
-            authority = new UserAuthority();
+            authority = new SystemUserAuthority();
             changeType = UserAuthorityChangeType.CREATE;
 
             authority.setSystemCode(SYSTEM_CODE);
@@ -572,7 +572,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         return new CreateOrReactivateUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);
     }
 
-    private UserAuthorityDetailDto toDetailDto(User user, UserAuthority authority, NodeBusiness business, Role role) {
+    private UserAuthorityDetailDto toDetailDto(User user, SystemUserAuthority authority, NodeBusiness business, Role role) {
         Department department = departmentQueryPort.findByCode(user.getDepartmentCode()).orElse(null);
         LegalEntity legalEntity = legalEntityQueryPort.findByCode(user.getLegalEntityCode()).orElse(null);
         Position position = positionQueryPort.findByCode(user.getPositionCode()).orElse(null);
@@ -790,7 +790,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         REACTIVATE
     }
 
-    private record CreateOrReactivateUserAuthorityResult(UserAuthority authority, UserAuthorityChangeType changeType) {
+    private record CreateOrReactivateUserAuthorityResult(SystemUserAuthority authority, UserAuthorityChangeType changeType) {
     }
 
     private record NormalizedRequest(String email, String userCode, String roleCode, String remarks) {

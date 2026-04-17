@@ -2,7 +2,7 @@ package com.lge.winx.account.access.persistence.query;
 
 import static com.lge.winx.account.access.persistence.entity.QAuthority.authority;
 import static com.lge.winx.account.access.persistence.entity.QRole.role;
-import static com.lge.winx.account.access.persistence.entity.QUserAuthority.userAuthority;
+import static com.lge.winx.account.access.persistence.entity.QSystemUserAuthority.systemUserAuthority;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
 import static com.lge.winx.common.persistence.entity.QDepartment.department;
@@ -44,17 +44,17 @@ public class UserAuthorityStaffingQueryRepository {
      */
     private JPAQuery<?> baseQuery() {
         return queryFactory
-                .from(userAuthority)
-                .join(user).on(user.userCode.eq(userAuthority.userCode)
+                .from(systemUserAuthority)
+                .join(user).on(user.userCode.eq(systemUserAuthority.userCode)
                         .and(user.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
+                .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(systemUserAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))
-                .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
-                        .and(authority.responsibilityOptionCode.eq(userAuthority.responsibilityOptionCode))
+                .join(authority).on(authority.responsibilityCode.eq(systemUserAuthority.responsibilityCode)
+                        .and(authority.responsibilityOptionCode.eq(systemUserAuthority.responsibilityOptionCode))
                         .and(authority.useFlag.eq("Y")))
                 .join(role).on(role.code.eq(authority.roleCode)
                         .and(role.isActive.isTrue()))
-                .where(userAuthority.useFlag.eq("Y"));
+                .where(systemUserAuthority.useFlag.eq("Y"));
     }
 
     /**
@@ -81,7 +81,7 @@ public class UserAuthorityStaffingQueryRepository {
             return businessMember;
         }
 
-        return businessMember.or(userAuthority.responsibilityOptionCode.eq(SYSTEM_ADMIN_OPTION_CODE));
+        return businessMember.or(systemUserAuthority.responsibilityOptionCode.eq(SYSTEM_ADMIN_OPTION_CODE));
     }
 
     public List<UserStaffingCandidateDto> findEligibleCandidates(

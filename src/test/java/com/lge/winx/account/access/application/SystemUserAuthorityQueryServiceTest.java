@@ -29,7 +29,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
-class UserAuthorityQueryServiceTest {
+class SystemUserAuthorityQueryServiceTest {
 
     @Mock
     private UserAuthorityListQueryPort userAuthorityListQueryPort;

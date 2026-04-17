@@ -1,13 +1,13 @@
 package com.lge.winx.account.access.persistence.repository;
 
-import com.lge.winx.account.access.persistence.entity.UserAuthority;
+import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.repository.projection.UserBusinessRoleCodeProjection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthority, Long> {
+public interface UserAuthorityAccessRepository extends JpaRepository<SystemUserAuthority, Long> {
 
     /*
      * 시스템 관리자 판정 기준
@@ -23,7 +23,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
      */
     @Query("""
             select count(a) > 0
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
             where u.id = :userId
@@ -51,7 +51,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
      */
     @Query("""
             select a.roleCode
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
@@ -67,7 +67,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
     @Query("""
             select nb.id as nodeBusinessId,
                    a.roleCode as roleCode
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
@@ -80,7 +80,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
 
     @Query("""
             select distinct nb.id
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
@@ -93,7 +93,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
 
     @Query("""
             select distinct u.id
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
@@ -107,7 +107,7 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
 
     @Query("""
             select distinct u.id
-            from UserAuthority ua
+            from SystemUserAuthority ua
             join User u on u.userCode = ua.userCode and u.isActive = true
             join NodeBusiness nb on nb.code = ua.responsibilityOptionCode and nb.isActive = true
             join Authority a on a.responsibilityCode = ua.responsibilityCode
@@ -118,5 +118,5 @@ public interface UserAuthorityAccessRepository extends JpaRepository<UserAuthori
             """)
     List<Long> findActiveUserIdsByBusinessIdWithAssignedRole(@Param("businessId") Long businessId);
 
-    List<UserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode);
+    List<SystemUserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode);
 }

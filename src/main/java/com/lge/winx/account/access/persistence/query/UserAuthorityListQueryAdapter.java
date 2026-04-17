@@ -2,7 +2,7 @@ package com.lge.winx.account.access.persistence.query;
 
 import static com.lge.winx.account.access.persistence.entity.QAuthority.authority;
 import static com.lge.winx.account.access.persistence.entity.QRole.role;
-import static com.lge.winx.account.access.persistence.entity.QUserAuthority.userAuthority;
+import static com.lge.winx.account.access.persistence.entity.QSystemUserAuthority.systemUserAuthority;
 import static com.lge.winx.account.user.persistence.entity.QUser.user;
 import static com.lge.winx.biz.biznodes.persistence.entity.QNodeBusiness.nodeBusiness;
 import static com.lge.winx.common.persistence.entity.QDepartment.department;
@@ -48,7 +48,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                 .fetch();
 
         Long total = baseCountQuery(query)
-                .select(userAuthority.ifUserResponsibilityId.countDistinct())
+                .select(systemUserAuthority.ifUserResponsibilityId.countDistinct())
                 .fetchOne();
 
         return new PageImpl<>(content, pageable, total == null ? 0L : total);
@@ -72,12 +72,12 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         user.id,
                         user.name,
                         user.positionCode))
-                .from(userAuthority)
-                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode)
+                .from(systemUserAuthority)
+                .join(user).on(user.userCode.eq(systemUserAuthority.userCode).and(user.isActive.isTrue()))
+                .leftJoin(nodeBusiness).on(nodeBusiness.code.eq(systemUserAuthority.responsibilityOptionCode)
                         .and(nodeBusiness.isActive.isTrue()))
                 .where(nodeBusiness.id.eq(businessId)
-                        .or(userAuthority.responsibilityOptionCode.eq(SYSTEM_ADMIN_OPTION_CODE)))
+                        .or(systemUserAuthority.responsibilityOptionCode.eq(SYSTEM_ADMIN_OPTION_CODE)))
                 .orderBy(user.name.asc(), user.id.asc())
                 .fetch();
     }
@@ -96,12 +96,12 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         nodeBusiness.name,
                         authority.roleCode,
                         role.name,
-                        userAuthority.remarks,
-                        userAuthority.creationDate))
-                .from(userAuthority)
-                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode))
-                .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
+                        systemUserAuthority.remarks,
+                        systemUserAuthority.creationDate))
+                .from(systemUserAuthority)
+                .join(user).on(user.userCode.eq(systemUserAuthority.userCode).and(user.isActive.isTrue()))
+                .join(nodeBusiness).on(nodeBusiness.code.eq(systemUserAuthority.responsibilityOptionCode))
+                .join(authority).on(authority.responsibilityCode.eq(systemUserAuthority.responsibilityCode)
                         .and(authority.useFlag.eq("Y"))
                         .and(authority.roleCode.in(USER_INFORMATION_ROLE_CODES)))
                 .join(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
@@ -113,10 +113,10 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
 
     private JPAQuery<?> baseCountQuery(UserAuthorityListQuery query) {
         return queryFactory
-                .from(userAuthority)
-                .join(user).on(user.userCode.eq(userAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(userAuthority.responsibilityOptionCode))
-                .join(authority).on(authority.responsibilityCode.eq(userAuthority.responsibilityCode)
+                .from(systemUserAuthority)
+                .join(user).on(user.userCode.eq(systemUserAuthority.userCode).and(user.isActive.isTrue()))
+                .join(nodeBusiness).on(nodeBusiness.code.eq(systemUserAuthority.responsibilityOptionCode))
+                .join(authority).on(authority.responsibilityCode.eq(systemUserAuthority.responsibilityCode)
                         .and(authority.useFlag.eq("Y"))
                         .and(authority.roleCode.in(USER_INFORMATION_ROLE_CODES)))
                 .join(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
@@ -128,7 +128,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
 
     private BooleanBuilder where(UserAuthorityListQuery query) {
         BooleanBuilder where = new BooleanBuilder()
-                .and(userAuthority.useFlag.eq("Y"));
+                .and(systemUserAuthority.useFlag.eq("Y"));
 
         if (query.businessId() != null) {
             where.and(nodeBusiness.id.eq(query.businessId()));
@@ -156,12 +156,12 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
         if (sort != null && sort.isSorted()) {
             for (Sort.Order order : sort) {
                 ComparableExpressionBase<?> target = switch (order.getProperty()) {
-                    case "regDtm" -> userAuthority.creationDate;
+                    case "regDtm" -> systemUserAuthority.creationDate;
                     case "userName" -> user.name;
                     case "email" -> user.email;
                     case "businessName" -> nodeBusiness.name;
                     case "positionName" -> position.name;
-                    case "remarks" -> userAuthority.remarks;
+                    case "remarks" -> systemUserAuthority.remarks;
                     default -> null;
                 };
                 if (target != null) {
@@ -171,10 +171,10 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
         }
 
         if (orders.isEmpty()) {
-            orders.add(new OrderSpecifier<>(Order.DESC, userAuthority.creationDate));
+            orders.add(new OrderSpecifier<>(Order.DESC, systemUserAuthority.creationDate));
         }
 
-        orders.add(userAuthority.ifUserResponsibilityId.desc());
+        orders.add(systemUserAuthority.ifUserResponsibilityId.desc());
         return orders.toArray(OrderSpecifier[]::new);
     }
 }
