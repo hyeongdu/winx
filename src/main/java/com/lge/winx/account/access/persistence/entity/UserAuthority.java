@@ -16,7 +16,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class UserAuthority {
+public class SystemUserAuthority {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
