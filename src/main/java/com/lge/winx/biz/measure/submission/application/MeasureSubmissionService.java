@@ -226,7 +226,8 @@ public class MeasureSubmissionService implements MeasureSubmissionUseCase {
         if (role == Role.PMO || role == Role.ADMIN) {
             return;
         }
-        if (role == Role.MEASURE_OWNER && userId.equals(nodeMeasure.getMeasureOwnerId())) {
+
+        if (userId.equals(nodeMeasure.getMeasureOwnerId())) {
             return;
         }
         throw new CustomApiException(BaseErrorCode.ACCESS_DENIED);
