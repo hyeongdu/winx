@@ -9,6 +9,7 @@ import com.lge.winx.common.enums.ComApprovalStatusCode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -50,5 +51,10 @@ public class MeasureOwnerTransferApprovalQueryAdapter implements MeasureOwnerTra
     @Override
     public List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId) {
         return measureOwnerTransferApprovalQueryRepository.findRequestOwnerTransfer(businessId, measureOwnerId);
+    }
+
+    @Override
+    public Optional<OwnerTransferRequestItemDto> findRequestOwnerTransferByApprovalId(Long approvalId) {
+        return measureOwnerTransferApprovalQueryRepository.findRequestOwnerTransferByApprovalId(approvalId);
     }
 }

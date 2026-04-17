@@ -80,7 +80,7 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
                 .collect(Collectors.toMap(p -> p.getCode(), p -> p.getName(), (a, b) -> a));
 
         return list.stream()
-                .map(dto -> toResponse(dto, userMap, positionCodeToName))
+                .map(dto -> MeasureOwnerTransferRequestItemMapping.toResponse(dto, userMap, positionCodeToName))
                 .toList();
     }
 
@@ -92,38 +92,5 @@ public class MeasureOwnerTransferRequestListService implements MeasureOwnerTrans
         Role role = userBusinessRoleResolver.findRole(contextUserId, nodeBusinessId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED));
         return role != Role.PMO && role != Role.ADMIN;
-    }
-
-    /**
-     * approval에서 조회한 DTO에 Owner 이름·직책, toOwner 이름·직책을 채워 API 응답 DTO로 변환한다.
-     */
-    private static MeasureOwnerTransferRequestItemResponse toResponse(
-            OwnerTransferRequestItemDto dto, Map<Long, User> userMap, Map<String, String> positionCodeToName) {
-        MeasureOwnerTransferRequestItemResponse res = new MeasureOwnerTransferRequestItemResponse();
-        res.setApprovalId(dto.getApprovalId());
-        res.setMeasureId(dto.getMeasureId());
-        res.setMeasureTrackingId(dto.getMeasureTrackingId());
-        res.setMeasureName(dto.getMeasureName());
-
-        User owner = dto.getMeasureOwnerId() != null ? userMap.get(dto.getMeasureOwnerId()) : null;
-        res.setMeasureOwnerId(dto.getMeasureOwnerId());
-        if (owner != null) {
-            res.setMeasureOwnerName(owner.getName());
-            res.setMeasureOwnerPositionCode(owner.getPositionCode());
-            res.setMeasureOwnerPositionName(owner.getPositionCode() != null
-                    ? positionCodeToName.get(owner.getPositionCode()) : null);
-        }
-
-        User toOwner = dto.getToOwnerId() != null ? userMap.get(dto.getToOwnerId()) : null;
-        res.setToOwnerId(dto.getToOwnerId());
-        if (toOwner != null) {
-            res.setToOwnerName(toOwner.getName());
-            res.setToOwnerPositionCode(toOwner.getPositionCode());
-            res.setToOwnerPositionName(toOwner.getPositionCode() != null
-                    ? positionCodeToName.get(toOwner.getPositionCode()) : null);
-        }
-
-        res.setRequestDate(dto.getRequestDate());
-        return res;
     }
 }

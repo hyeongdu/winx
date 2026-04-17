@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.approval.persistence.repository;
 import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 권한이관 승인 정보 목록 조회용 Repository.
@@ -37,4 +38,11 @@ public interface MeasureOwnerTransferApprovalQueryRepository {
      * @return {@link OwnerTransferRequestItemDto} 목록 (필드 순서는 DTO 전체 인자 생성자와 동일)
      */
     List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId);
+
+    /**
+     * 권한이관(02) 승인 요청(00) 상태인 건을 approval ID로 단건 조회.
+     *
+     * @return 조건에 맞는 건이 없으면 empty
+     */
+    Optional<OwnerTransferRequestItemDto> findRequestOwnerTransferByApprovalId(Long approvalId);
 }

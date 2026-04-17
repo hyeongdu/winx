@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestIte
 import com.lge.winx.biz.measure.approval.application.port.MeasureOwnerTransferRequestQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureOwnerTransferApprovalQueryPort;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,5 +22,13 @@ public class MeasureOwnerTransferRequestQueryService implements MeasureOwnerTran
             return List.of();
         }
         return measureOwnerTransferApprovalQueryPort.findRequestOwnerTransfer(businessId, measureOwnerId);
+    }
+
+    @Override
+    public Optional<OwnerTransferRequestItemDto> getRequestByApprovalId(Long approvalId) {
+        if (approvalId == null) {
+            return Optional.empty();
+        }
+        return measureOwnerTransferApprovalQueryPort.findRequestOwnerTransferByApprovalId(approvalId);
     }
 }

@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.approval.application.port;
 
 import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 권한이관 승인 요청(REQUEST) 상태인 건만 목록 조회.
@@ -17,4 +18,9 @@ public interface MeasureOwnerTransferRequestQueryUseCase {
      * @return approvalId, measureId, measureTrackingId, measureName, measureOwnerId, toOwnerId, requestDate 목록
      */
     List<OwnerTransferRequestItemDto> getRequestList(Long businessId, Long measureOwnerId);
+
+    /**
+     * 권한이관 승인 요청(REQUEST) 상태인 건을 approval ID로 단건 조회.
+     */
+    Optional<OwnerTransferRequestItemDto> getRequestByApprovalId(Long approvalId);
 }

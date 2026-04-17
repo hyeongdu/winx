@@ -23,4 +23,6 @@ public class OwnerTransferRequestItemDto {
     /** 이관받을 Owner ID (measure_owner_transfer_approval.to_owner_id) */
     private Long toOwnerId;
     private LocalDateTime requestDate;
+    /** 사업 ID (조회·권한 검증용) */
+    private Long nodeBusinessId;
 }
