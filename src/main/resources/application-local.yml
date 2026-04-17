@@ -59,6 +59,9 @@ scheduler:
         enabled: false
         cron: "0 19 15 * * *"
         daysBefore: 7
+      iamCommonCodeSync:
+        enabled: false
+        cron: "0 0 3 * * *"
 
 sso:
   bypass: true

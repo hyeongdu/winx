@@ -3,6 +3,9 @@ package com.lge.winx.scheduler;
 import com.lge.winx.biz.measure.approval.application.port.ApprovalDailyMailUseCase;
 import com.lge.winx.biz.measure.submission.application.port.SubmissionDeadlineReminderMailUseCase;
 import com.lge.winx.biz.syslog.application.port.SystemLogCleanupUseCase;
+import com.lge.winx.common.application.port.DepartmentDailySyncUseCase;
+import com.lge.winx.common.application.port.LegalEntityDailySyncUseCase;
+import com.lge.winx.common.application.port.PositionDailySyncUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,9 +26,15 @@ public class GlobalScheduler {
     @Value("${scheduler.global.jobs.submissionDeadlineReminder.enabled:false}")
     private boolean submissionDeadlineReminderEnabled;
 
+    @Value("${scheduler.global.jobs.iamCommonCodeSync.enabled:false}")
+    private boolean iamCommonCodeSyncEnabled;
+
     private final SystemLogCleanupUseCase systemLogCleanupUseCase;
     private final ApprovalDailyMailUseCase approvalDailyMailUseCase;
     private final SubmissionDeadlineReminderMailUseCase submissionDeadlineReminderMailUseCase;
+    private final DepartmentDailySyncUseCase departmentDailySyncUseCase;
+    private final LegalEntityDailySyncUseCase legalEntityDailySyncUseCase;
+    private final PositionDailySyncUseCase positionDailySyncUseCase;
 
     @Scheduled(cron = "${scheduler.global.jobs.systemLogCleanup.cron}", zone = "${scheduler.global.zone}")
     public void systemLogCleanup() {
@@ -52,6 +61,17 @@ public class GlobalScheduler {
         }
         log.info("[Scheduler] triggerName=submissionDeadlineReminder");
         submissionDeadlineReminderMailUseCase.execute();
+    }
+
+    @Scheduled(cron = "${scheduler.global.jobs.iamCommonCodeSync.cron}", zone = "${scheduler.global.zone}")
+    public void iamCommonCodeSync() {
+        if (!iamCommonCodeSyncEnabled) {
+            return;
+        }
+        log.info("[Scheduler] triggerName=iamCommonCodeSync");
+        departmentDailySyncUseCase.execute();
+        legalEntityDailySyncUseCase.execute();
+        positionDailySyncUseCase.execute();
     }
 }
 
