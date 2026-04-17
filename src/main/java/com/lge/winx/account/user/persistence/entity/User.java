@@ -27,6 +27,9 @@ public class User {
     @Column(name = "user_code", length = 100, nullable = false)
     private String userCode;
 
+    @Column(name = "employee_number", length = 30)
+    private String employeeNumber;
+
     @Column(name = "name", length = 100)
     private String name;
 
