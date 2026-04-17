@@ -1,12 +1,12 @@
 spring:
   datasource:
     primary:
-      url: jdbc:mariadb://10.185.220.64:3310/winxq?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      url: jdbc:mariadb://10.185.220.64:3310/winxp?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
       driver-class-name: org.mariadb.jdbc.Driver
       username: winx_app
       password: winxP26#-App
     old:
-      url: jdbc:mariadb://10.185.220.64:3310/winxq?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
+      url: jdbc:mariadb://10.185.220.64:3310/winxp?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false&disableSslHostnameVerification=true
       driver-class-name: org.mariadb.jdbc.Driver
       username: winx_app
       password: winxP26#-App
@@ -58,5 +58,6 @@ scheduler:
 
 sso:
   bypass: false
-  redirect-url: http://10.185.246.7/
-  cookie-secure: false # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
+  redirect-url: https://winx.lge.com/
+  redirect-url-for-token-expired: http://sso.lge.com/agentless/seoul/winxAgentless.jsp
+  cookie-secure: true # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경
