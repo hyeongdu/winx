@@ -13,6 +13,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.freezing.application.port.FreezingActiveCheckUseCase;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
@@ -30,6 +32,8 @@ import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotenti
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionPotentialSavePort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionSavePort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionTaskSavePort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.request.SubmitMeasureRequest;
 import com.lge.winx.shared.AppClock;
@@ -83,6 +87,12 @@ class MeasureSubmissionServiceTest {
     private FreezingActiveCheckUseCase freezingActiveCheckUseCase;
     @Mock
     private DeadlineSettingQueryPort deadlineSettingQueryPort;
+    @Mock
+    private UserBusinessRoleResolver userBusinessRoleResolver;
+    @Mock
+    private MeasureSubmissionTaskSavePort measureSubmissionTaskSavePort;
+    @Mock
+    private MeasureTaskQueryPort measureTaskQueryPort;
 
     private MockedStatic<AppClock> appClockMock;
     private MockedStatic<ContextInfoUtil> contextInfoUtilMock;
@@ -99,6 +109,10 @@ class MeasureSubmissionServiceTest {
 
         contextInfoUtilMock = mockStatic(ContextInfoUtil.class);
         contextInfoUtilMock.when(ContextInfoUtil::getContextMemberNoToString).thenReturn("tester01");
+        contextInfoUtilMock.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(100L);
+
+        // 기본 역할: PMO (기존 테스트가 권한 검증을 통과하도록)
+        when(userBusinessRoleResolver.findRole(anyLong(), anyLong())).thenReturn(Optional.of(Role.PMO));
     }
 
     @AfterEach
@@ -115,8 +129,8 @@ class MeasureSubmissionServiceTest {
         nm.setNodeBusinessId(businessId);
         nm.setTrackingId("TRK-001");
         nm.setName("테스트 Measure");
-        nm.setMeasureLevelCode("IL1");
-        nm.setMeasureStatusCode("ACTIVE");
+        nm.setMeasureLevelCode("02"); // IL2
+        nm.setMeasureStatusCode("00"); // START
         nm.setNodeInitiativeId(10L);
         nm.setIsActive(true);
         nm.setRegId("tester01");
@@ -621,6 +635,76 @@ class MeasureSubmissionServiceTest {
         // then: submissionId=100L, requesterId="tester01" 로 로그 저장 호출 검증
         verify(measureHistoryLogSaveUseCase).saveSubmissionLog(
                 eq(nodeMeasure), eq(100L), eq("tester01"));
+    }
+
+    // ── 권한 검증 케이스 ─────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("TC-P01: 사업 내 역할이 없으면 ACCESS_DENIED 예외 발생")
+    void validateSubmitPermission_noRole_throwsAccessDenied() {
+        // given
+        Long measureId = 1L;
+        Long businessId = 99L;
+        Long userId = 100L;
+        NodeMeasure nodeMeasure = nodeMeasureWith(measureId, businessId);
+
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.of(nodeMeasure));
+        when(userBusinessRoleResolver.findRole(userId, businessId)).thenReturn(Optional.empty());
+
+        SubmitMeasureRequest request = requestWith(null, null, null);
+
+        // when & then
+        assertThatThrownBy(() -> measureSubmissionService.submit(measureId, request))
+                .isInstanceOf(CustomApiException.class)
+                .satisfies(ex -> assertThat(((CustomApiException) ex).getErrorCode())
+                        .isEqualTo(BaseErrorCode.ACCESS_DENIED));
+    }
+
+    @Test
+    @DisplayName("TC-P02: PMO/ADMIN이 아닌 역할이라도 userId가 measureOwnerId와 일치하면 권한 통과 (POTENTIAL_NOT_EXISTS 단계까지 진행)")
+    void validateSubmitPermission_anyRoleMatchingUserId_passesPermission() {
+        // given: BOARD_COACH 역할 — PMO/ADMIN이 아닌 역할로 userId == measureOwnerId 조건만으로 통과함을 검증
+        Long measureId = 1L;
+        Long businessId = 99L;
+        Long userId = 100L;
+        NodeMeasure nodeMeasure = nodeMeasureWith(measureId, businessId);
+        nodeMeasure.setMeasureOwnerId(userId); // userId와 동일한 ownerId
+
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.of(nodeMeasure));
+        when(userBusinessRoleResolver.findRole(userId, businessId)).thenReturn(Optional.of(Role.BOARD_COACH));
+        // potential 없음 — 권한 통과 후 다음 단계 검증 목적
+        when(measurePotentialQueryPort.findActiveByNodeMeasureId(measureId)).thenReturn(List.of());
+
+        SubmitMeasureRequest request = requestWith(null, null, null);
+
+        // when & then: 권한 체크를 통과하고 POTENTIAL_NOT_EXISTS 단계에서 실패해야 함
+        assertThatThrownBy(() -> measureSubmissionService.submit(measureId, request))
+                .isInstanceOf(CustomApiException.class)
+                .satisfies(ex -> assertThat(((CustomApiException) ex).getErrorCode())
+                        .isEqualTo(BaseErrorCode.POTENTIAL_NOT_EXISTS));
+    }
+
+    @Test
+    @DisplayName("TC-P03: PMO/ADMIN이 아닌 역할이고 userId가 measureOwnerId와 다르면 ACCESS_DENIED 예외 발생")
+    void validateSubmitPermission_anyRoleDifferentUserId_throwsAccessDenied() {
+        // given: BOARD_COACH 역할 — PMO/ADMIN이 아니며 userId != measureOwnerId → ACCESS_DENIED
+        Long measureId = 1L;
+        Long businessId = 99L;
+        Long userId = 100L;
+        Long anotherOwnerId = 999L;
+        NodeMeasure nodeMeasure = nodeMeasureWith(measureId, businessId);
+        nodeMeasure.setMeasureOwnerId(anotherOwnerId); // userId와 다른 ownerId
+
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.of(nodeMeasure));
+        when(userBusinessRoleResolver.findRole(userId, businessId)).thenReturn(Optional.of(Role.BOARD_COACH));
+
+        SubmitMeasureRequest request = requestWith(null, null, null);
+
+        // when & then
+        assertThatThrownBy(() -> measureSubmissionService.submit(measureId, request))
+                .isInstanceOf(CustomApiException.class)
+                .satisfies(ex -> assertThat(((CustomApiException) ex).getErrorCode())
+                        .isEqualTo(BaseErrorCode.ACCESS_DENIED));
     }
 
     @Test
