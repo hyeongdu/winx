@@ -35,9 +35,9 @@ public class DashboardShortfallCalculator {
                             annualPlan,
                             annualPotential);
                 })
-                .filter(result -> result.annualDiff().compareTo(BigDecimal.ZERO) > 0)
+                // .filter(result -> result.annualDiff().compareTo(BigDecimal.ZERO) > 0)
                 .sorted((a, b) -> {
-                    int diffCompare = b.annualDiff().compareTo(a.annualDiff());
+                    int diffCompare = a.annualDiff().compareTo(b.annualDiff());
                     if (diffCompare != 0) {
                         return diffCompare;
                     }

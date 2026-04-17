@@ -13,7 +13,7 @@ public record ShortfallResult(
         BigDecimal annualPotential) {
 
     public BigDecimal annualDiff() {
-        return annualPlan.subtract(annualPotential);
+        return annualPotential.subtract(annualPlan);
     }
 }
 
