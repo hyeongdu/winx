@@ -14,7 +14,7 @@ import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
-import com.lge.winx.account.access.persistence.entity.UserAuthority;
+import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
 import com.lge.winx.account.user.enums.Role;
@@ -59,7 +59,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
 
 @ExtendWith(MockitoExtension.class)
-class UserAuthorityCommandServiceTest {
+class SystemUserAuthorityCommandServiceTest {
 
 
     @Mock
@@ -118,7 +118,7 @@ class UserAuthorityCommandServiceTest {
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
@@ -127,9 +127,9 @@ class UserAuthorityCommandServiceTest {
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
         // then
-        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        ArgumentCaptor<SystemUserAuthority> authorityCaptor = ArgumentCaptor.forClass(SystemUserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
-        UserAuthority savedAuthority = authorityCaptor.getValue();
+        SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
         assertThat(savedAuthority.getSystemCode()).isEqualTo("WINX");
         assertThat(savedAuthority.getUserCode()).isEqualTo("user1");
@@ -162,7 +162,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        UserAuthority inactiveAuthority = new UserAuthority();
+        SystemUserAuthority inactiveAuthority = new SystemUserAuthority();
         inactiveAuthority.setSystemCode("WINX");
         inactiveAuthority.setUserCode("user1");
         inactiveAuthority.setResponsibilityOptionCode("B001");
@@ -174,7 +174,7 @@ class UserAuthorityCommandServiceTest {
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(inactiveAuthority));
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
@@ -183,9 +183,9 @@ class UserAuthorityCommandServiceTest {
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
         // then
-        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        ArgumentCaptor<SystemUserAuthority> authorityCaptor = ArgumentCaptor.forClass(SystemUserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
-        UserAuthority savedAuthority = authorityCaptor.getValue();
+        SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
         assertThat(savedAuthority.getUserCode()).isEqualTo("user1");
         assertThat(savedAuthority.getResponsibilityOptionCode()).isEqualTo("B001");
@@ -212,7 +212,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        UserAuthority activeAuthority = new UserAuthority();
+        SystemUserAuthority activeAuthority = new SystemUserAuthority();
         activeAuthority.setSystemCode("WINX");
         activeAuthority.setUserCode("user1");
         activeAuthority.setResponsibilityOptionCode("B001");
@@ -272,7 +272,7 @@ class UserAuthorityCommandServiceTest {
             return saved;
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("newuser", "B001")).thenReturn(List.of());
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(department));
         when(legalEntityQueryPort.findByCode("LE0001")).thenReturn(Optional.of(legalEntity));
         when(positionQueryPort.findByCode("P000001")).thenReturn(Optional.of(position));
@@ -345,7 +345,7 @@ class UserAuthorityCommandServiceTest {
             return saved;
         });
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("fresh", "B001")).thenReturn(List.of());
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(createDepartment("D000001", "Dept B")));
         when(legalEntityQueryPort.findByCode("LE0001")).thenReturn(Optional.of(createLegalEntity("LE0001", "Legal B")));
         when(positionQueryPort.findByCode("P000001")).thenReturn(Optional.of(createPosition("P000001", "Senior Manager", "Senior Manager EN")));
@@ -440,7 +440,7 @@ class UserAuthorityCommandServiceTest {
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
-                .thenReturn(List.of(new UserAuthority(), new UserAuthority()));
+                .thenReturn(List.of(new SystemUserAuthority(), new SystemUserAuthority()));
 
         // when
         CustomApiException ex = assertThrows(
@@ -511,7 +511,7 @@ class UserAuthorityCommandServiceTest {
         when(userQueryPort.findByUserCode("user2")).thenReturn(Optional.of(user2));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user2", "B001")).thenReturn(List.of());
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
@@ -540,7 +540,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        UserAuthority activeAuthority = new UserAuthority();
+        SystemUserAuthority activeAuthority = new SystemUserAuthority();
         activeAuthority.setUserCode("user1");
         activeAuthority.setResponsibilityOptionCode("B001");
         activeAuthority.setUseFlag("Y");
@@ -578,7 +578,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(businessId, "B001", "Business A");
         User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        UserAuthority authority = new UserAuthority();
+        SystemUserAuthority authority = new SystemUserAuthority();
         authority.setSystemCode("WINX");
         authority.setUserCode("user1");
         authority.setResponsibilityOptionCode("B001");
@@ -588,7 +588,7 @@ class UserAuthorityCommandServiceTest {
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(authority));
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
@@ -597,9 +597,9 @@ class UserAuthorityCommandServiceTest {
         UserAuthorityDetailDto result = userAuthorityCommandService.updateUserAuthority(businessId, userId, command);
 
         // then
-        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        ArgumentCaptor<SystemUserAuthority> authorityCaptor = ArgumentCaptor.forClass(SystemUserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
-        UserAuthority savedAuthority = authorityCaptor.getValue();
+        SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
         assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
         assertThat(savedAuthority.getRemarks()).isEqualTo("updated remark");
@@ -624,7 +624,7 @@ class UserAuthorityCommandServiceTest {
         NodeBusiness business = createBusiness(businessId, "B001", "Business A");
         User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
-        UserAuthority authority = new UserAuthority();
+        SystemUserAuthority authority = new SystemUserAuthority();
         authority.setSystemCode("WINX");
         authority.setUserCode("user1");
         authority.setResponsibilityOptionCode("B001");
@@ -635,16 +635,16 @@ class UserAuthorityCommandServiceTest {
         when(userQueryPort.findById(userId)).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
                 .thenReturn(List.of(authority));
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
 
         // when
         userAuthorityCommandService.deleteUserAuthority(businessId, userId);
 
         // then
-        ArgumentCaptor<UserAuthority> authorityCaptor = ArgumentCaptor.forClass(UserAuthority.class);
+        ArgumentCaptor<SystemUserAuthority> authorityCaptor = ArgumentCaptor.forClass(SystemUserAuthority.class);
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
-        UserAuthority savedAuthority = authorityCaptor.getValue();
+        SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
         assertThat(savedAuthority.getUseFlag()).isEqualTo("N");
         assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
@@ -699,7 +699,7 @@ class UserAuthorityCommandServiceTest {
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryPort.findByUserCode("user1")).thenReturn(Optional.of(user));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001")).thenReturn(List.of());
-        when(userAuthorityCommandPort.save(any(UserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
         when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
         when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
