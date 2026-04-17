@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -51,7 +52,7 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
                 "select new com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto(" +
                         "a.id, m.id, m.trackingId, m.name, m.measureOwnerId, " +
                         "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id), " +
-                        "a.requestDate) " +
+                        "a.requestDate, m.nodeBusinessId) " +
                         "from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where m.nodeBusinessId = :businessId " +
@@ -69,5 +70,27 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
             query.setParameter("measureOwnerId", measureOwnerId);
         }
         return query.getResultList();
+    }
+
+    @Override
+    public Optional<OwnerTransferRequestItemDto> findRequestOwnerTransferByApprovalId(Long approvalId) {
+        if (approvalId == null) {
+            return Optional.empty();
+        }
+        String jpql =
+                "select new com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto(" +
+                        "a.id, m.id, m.trackingId, m.name, m.measureOwnerId, " +
+                        "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id), " +
+                        "a.requestDate, m.nodeBusinessId) " +
+                        "from MeasureApproval a " +
+                        "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
+                        "where a.id = :approvalId " +
+                        "and m.isActive = true " +
+                        "and a.approvalTypeCode = '02' " +
+                        "and a.approvalStatusCode = '00'";
+        var query = entityManager.createQuery(jpql, OwnerTransferRequestItemDto.class);
+        query.setParameter("approvalId", approvalId);
+        List<OwnerTransferRequestItemDto> list = query.getResultList();
+        return list.isEmpty() ? Optional.empty() : Optional.of(list.get(0));
     }
 }

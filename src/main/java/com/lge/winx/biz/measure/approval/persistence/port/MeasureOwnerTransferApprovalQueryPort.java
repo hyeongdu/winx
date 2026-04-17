@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.approval.application.dto.MeasureOwnerTransferApp
 import com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 권한이관 승인 정보 조회 Port.
@@ -33,4 +34,6 @@ public interface MeasureOwnerTransferApprovalQueryPort {
      * 권한이관 승인 요청(REQUEST) 상태인 건만 조회. measureOwnerId null이면 전체, 아니면 해당 Owner만.
      */
     List<OwnerTransferRequestItemDto> findRequestOwnerTransfer(Long businessId, Long measureOwnerId);
+
+    Optional<OwnerTransferRequestItemDto> findRequestOwnerTransferByApprovalId(Long approvalId);
 }
