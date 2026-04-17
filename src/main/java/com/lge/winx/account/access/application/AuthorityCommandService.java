@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class AuthorityCommandService implements AuthorityCommandUseCase {
 
-    private static final String SYSTEM_CODE = "WINIX";
+    private static final String SYSTEM_CODE = "WINX";
     private static final String USE_FLAG_Y = "Y";
     private static final String TRANSFER_FLAG_N = "N";
     private static final String ATTRIBUTE6_BUSINESS = "BUSINESS";
