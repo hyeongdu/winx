@@ -116,6 +116,13 @@ public class NodeMeasure {
     @Column(name = "assumption_of_measure")
     private String assumptionOfMeasure;
 
+    @Lob
+    @Column(name = "realization_comment")
+    private String realizationComment;
+
+    @Column(name = "is_secured", nullable = false)
+    private Boolean isSecured = false;
+
     @Column(name = "start_year")
     private Integer startYear;
 
