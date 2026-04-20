@@ -117,4 +117,9 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 AppClock.nowDateTime()
         );
     }
+
+    @Override
+    public void updateRealizationComment(Long measureId, String realizationComment, String updId) {
+        nodeMeasureRepository.updateRealizationComment(measureId, realizationComment, updId, AppClock.nowDateTime());
+    }
 }
