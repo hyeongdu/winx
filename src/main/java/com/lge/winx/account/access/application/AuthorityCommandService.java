@@ -8,13 +8,16 @@ import com.lge.winx.shared.AppClock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class AuthorityCommandService implements AuthorityCommandUseCase {
 
     private static final String SYSTEM_CODE = "WINX";
@@ -37,6 +40,35 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
                 .toList());
     }
 
+    @Override
+    public void updateBusinessAuthorities(String businessCode, String businessName, String updId) {
+        LocalDate today = AppClock.today();
+        List<Authority> authorities = authorityRepository.findByResponsibilityOptionCode(businessCode);
+
+        if (authorities.isEmpty()) {
+            log.info("===> [AuthorityCommandService] no authority rows to update. businessCode={}, businessName={}",
+                    businessCode, businessName);
+            return;
+        }
+
+        // 사업명 변경 시 AUTHORITY의 사업명 표시 컬럼도 함께 갱신한다.
+        for (Authority authority : authorities) {
+            String roleName = resolveRoleName(authority);
+            authority.setResponsibilityName(buildResponsibilityName(businessName, roleName));
+            authority.setResponsibilityEngName(buildResponsibilityName(businessName, roleName));
+            authority.setAttribute8(businessName);
+            authority.setTransferFlag(TRANSFER_FLAG_N);
+            authority.setApigwTransferFlag(TRANSFER_FLAG_N);
+            authority.setLastUpdateDate(today);
+            authority.setLastUpdatedByCode(updId);
+        }
+
+        authorityRepository.saveAll(authorities);
+
+        log.info("===> [AuthorityCommandService] business authority names updated. businessCode={}, businessName={}, size={}",
+                businessCode, businessName, authorities.size());
+    }
+
     private Authority toAuthority(String businessCode, String businessName, String regId,
             LocalDate today, String effectiveDate, Role role) {
         Authority authority = new Authority();
@@ -44,8 +76,8 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
         authority.setResponsibilityCode(businessCode + role.getCode());
         authority.setResponsibilityOptionCode(businessCode);
         authority.setRoleCode(role.getCode());
-        authority.setResponsibilityName(businessName + " " + role.getName());
-        authority.setResponsibilityEngName(businessName + " " + role.getName());
+        authority.setResponsibilityName(buildResponsibilityName(businessName, role.getName()));
+        authority.setResponsibilityEngName(buildResponsibilityName(businessName, role.getName()));
         authority.setRespAffiliateMngFlag(RESP_AFFILIATE_MNG_FLAG_Y);
         authority.setDivisionCode(businessCode);
         authority.setUseFlag(USE_FLAG_Y);
@@ -62,5 +94,17 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
         authority.setAttribute9(role.getCode());
         authority.setAttribute10(role.getName());
         return authority;
+    }
+
+    private String resolveRoleName(Authority authority) {
+        Role role = Role.fromCode(authority.getRoleCode());
+        if (role != null) {
+            return role.getName();
+        }
+        return authority.getAttribute10();
+    }
+
+    private String buildResponsibilityName(String businessName, String roleName) {
+        return businessName + " " + roleName;
     }
 }
