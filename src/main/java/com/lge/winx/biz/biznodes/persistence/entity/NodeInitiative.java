@@ -31,6 +31,9 @@ public class NodeInitiative {
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
+    @Column(name = "is_auth_inheritance_detached", nullable = false)
+    private Boolean isAuthInheritanceDetached;
+
     @Lob
     @Column(name = "description")
     private String description;
@@ -93,7 +96,16 @@ public class NodeInitiative {
     private NodeInitiative(String name, Long nodeBusinessId, Long nodeWorkstreamId, Long nodeProjectId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
+        this(name, nodeBusinessId, nodeWorkstreamId, nodeProjectId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm, false);
+    }
+
+    private NodeInitiative(String name, Long nodeBusinessId, Long nodeWorkstreamId, Long nodeProjectId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm, boolean isAuthInheritanceDetached) {
         this.name = name;
+        this.isAuthInheritanceDetached = isAuthInheritanceDetached;
         this.nodeBusinessId = nodeBusinessId;
         this.nodeWorkstreamId = nodeWorkstreamId;
         this.nodeProjectId = nodeProjectId;
@@ -113,6 +125,14 @@ public class NodeInitiative {
         return new NodeInitiative(name, nodeBusinessId, nodeWorkstreamId, nodeProjectId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
+    }
+
+    public static NodeInitiative create(String name, Long nodeBusinessId, Long nodeWorkstreamId, Long nodeProjectId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm, boolean isAuthInheritanceDetached) {
+        return new NodeInitiative(name, nodeBusinessId, nodeWorkstreamId, nodeProjectId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm, isAuthInheritanceDetached);
     }
 
     public static NodeInitiative createTemp(String name, Long nodeBusinessId, Long nodeProjectId,

@@ -31,6 +31,9 @@ public class NodeWorkstream {
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
+    @Column(name = "is_auth_inheritance_detached", nullable = false)
+    private Boolean isAuthInheritanceDetached;
+
     @Lob
     @Column(name = "description")
     private String description;
@@ -85,7 +88,16 @@ public class NodeWorkstream {
     private NodeWorkstream(String name, Long nodeBusinessId, Long nodeModuleId,
             Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
             String regId, LocalDateTime regDtm) {
+        this(name, nodeBusinessId, nodeModuleId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm, false);
+    }
+
+    private NodeWorkstream(String name, Long nodeBusinessId, Long nodeModuleId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm, boolean isAuthInheritanceDetached) {
         this.name = name;
+        this.isAuthInheritanceDetached = isAuthInheritanceDetached;
         this.nodeBusinessId = nodeBusinessId;
         this.nodeModuleId = nodeModuleId;
         this.pmoId = pmoId;
@@ -104,6 +116,14 @@ public class NodeWorkstream {
         return new NodeWorkstream(name, nodeBusinessId, nodeModuleId,
                 pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
                 regId, regDtm);
+    }
+
+    public static NodeWorkstream create(String name, Long nodeBusinessId, Long nodeModuleId,
+            Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
+            String regId, LocalDateTime regDtm, boolean isAuthInheritanceDetached) {
+        return new NodeWorkstream(name, nodeBusinessId, nodeModuleId,
+                pmoId, moduleLeaderId, moduleControllerId, boardCoachId,
+                regId, regDtm, isAuthInheritanceDetached);
     }
 
     public static NodeWorkstream createTemp(String name, Long nodeBusinessId, Long nodeModuleId,
