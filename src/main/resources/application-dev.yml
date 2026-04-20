@@ -11,7 +11,7 @@ spring:
       username: lgwinx
       password: lgwinxdbpw!!
   mail:
-    enabled: true
+    enabled: false
     host: smtp.gmail.com
     port: 587
     username: ${MAIL_USERNAME}
