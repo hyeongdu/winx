@@ -1,5 +1,7 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
+import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.content.notice.api.dto.CreateNoticeV2Request;
 import com.lge.winx.content.notice.api.dto.UpdateNoticeRequest;
 import com.lge.winx.content.notice.persistence.entity.Notice;
@@ -12,7 +14,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -20,6 +24,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,6 +41,9 @@ class NoticeCommandServiceTest {
     @Mock
     private NoticeRolePermissionCommandPort noticeRolePermissionCommandPort;
 
+    @Mock
+    private AttachmentCommandUseCase attachmentCommandUseCase;
+
     @InjectMocks
     private NoticeCommandService noticeCommandService;
 
@@ -47,10 +55,11 @@ class NoticeCommandServiceTest {
         CreateNoticeV2Request request = createNoticeRequest(List.of("999"));
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
-        noticeCommandService.create(request);
+        noticeCommandService.create(request, null);
 
         verify(noticeCommandPort).save(any());
         verify(noticeRolePermissionCommandPort, never()).saveAll(any());
+        verify(attachmentCommandUseCase, never()).saveUpload(any(), any());
     }
 
     @Test
@@ -59,10 +68,11 @@ class NoticeCommandServiceTest {
         CreateNoticeV2Request request = createNoticeRequest(List.of("01", "02"));
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
-        noticeCommandService.create(request);
+        noticeCommandService.create(request, null);
 
         verify(noticeCommandPort).save(any());
         verify(noticeRolePermissionCommandPort).saveAll(any());
+        verify(attachmentCommandUseCase, never()).saveUpload(any(), any());
     }
 
     @Test
@@ -71,10 +81,24 @@ class NoticeCommandServiceTest {
         CreateNoticeV2Request request = createNoticeRequest(null);
         when(noticeCommandPort.save(any())).thenReturn(1L);
 
-        noticeCommandService.create(request);
+        noticeCommandService.create(request, null);
 
         verify(noticeCommandPort).save(any());
         verify(noticeRolePermissionCommandPort, never()).saveAll(any());
+        verify(attachmentCommandUseCase, never()).saveUpload(any(), any());
+    }
+
+    @Test
+    void create_success_withFiles() {
+        // 파일 포함 → saveUpload 호출
+        CreateNoticeV2Request request = createNoticeRequest(List.of("01"));
+        List<MultipartFile> files = List.of(mockFile("file1.pdf"), mockFile("file2.pdf"));
+        when(noticeCommandPort.save(any())).thenReturn(1L);
+
+        noticeCommandService.create(request, files);
+
+        verify(noticeCommandPort).save(any());
+        verify(attachmentCommandUseCase, org.mockito.Mockito.times(2)).saveUpload(any(), any());
     }
 
     @Test
@@ -82,7 +106,7 @@ class NoticeCommandServiceTest {
         // Role enum에 없는 코드 → CustomApiException 발생
         CreateNoticeV2Request request = createNoticeRequest(List.of("01", "INVALID"));
 
-        assertThrows(CustomApiException.class, () -> noticeCommandService.create(request));
+        assertThrows(CustomApiException.class, () -> noticeCommandService.create(request, null));
 
         verify(noticeCommandPort, never()).save(any());
     }
@@ -96,11 +120,13 @@ class NoticeCommandServiceTest {
         when(noticeQueryPort.findById(10L)).thenReturn(Optional.of(notice));
         when(noticeCommandPort.save(any())).thenReturn(10L);
 
-        noticeCommandService.update(10L, request);
+        noticeCommandService.update(10L, request, null);
 
         verify(noticeCommandPort).save(any());
         verify(noticeRolePermissionCommandPort).deleteByNoticeId(10L);
         verify(noticeRolePermissionCommandPort).saveAll(any());
+        verify(attachmentCommandUseCase).removeActive(eq(AttachmentTypeCode.NOTICE.getCode()), eq(10L), any());
+        verify(attachmentCommandUseCase, never()).saveUpload(any(), any());
     }
 
     @Test
@@ -111,10 +137,26 @@ class NoticeCommandServiceTest {
         when(noticeQueryPort.findById(10L)).thenReturn(Optional.of(notice));
         when(noticeCommandPort.save(any())).thenReturn(10L);
 
-        noticeCommandService.update(10L, request);
+        noticeCommandService.update(10L, request, null);
 
         verify(noticeRolePermissionCommandPort).deleteByNoticeId(10L);
         verify(noticeRolePermissionCommandPort, never()).saveAll(any());
+        verify(attachmentCommandUseCase).removeActive(eq(AttachmentTypeCode.NOTICE.getCode()), eq(10L), any());
+    }
+
+    @Test
+    void update_success_withFiles() {
+        // 파일 포함 → 기존 첨부 제거 후 새 파일 saveUpload
+        Notice notice = createNotice(10L);
+        UpdateNoticeRequest request = createUpdateRequest(List.of("01"));
+        List<MultipartFile> files = List.of(mockFile("updated.pdf"));
+        when(noticeQueryPort.findById(10L)).thenReturn(Optional.of(notice));
+        when(noticeCommandPort.save(any())).thenReturn(10L);
+
+        noticeCommandService.update(10L, request, files);
+
+        verify(attachmentCommandUseCase).removeActive(eq(AttachmentTypeCode.NOTICE.getCode()), eq(10L), any());
+        verify(attachmentCommandUseCase).saveUpload(any(), any());
     }
 
     @Test
@@ -122,7 +164,7 @@ class NoticeCommandServiceTest {
         UpdateNoticeRequest request = createUpdateRequest(List.of("01"));
         when(noticeQueryPort.findById(99L)).thenReturn(Optional.empty());
 
-        assertThrows(CustomApiException.class, () -> noticeCommandService.update(99L, request));
+        assertThrows(CustomApiException.class, () -> noticeCommandService.update(99L, request, null));
 
         verify(noticeCommandPort, never()).save(any());
     }
@@ -132,7 +174,7 @@ class NoticeCommandServiceTest {
         // Role enum에 없는 코드 → CustomApiException 발생
         UpdateNoticeRequest request = createUpdateRequest(List.of("01", "INVALID"));
 
-        assertThrows(CustomApiException.class, () -> noticeCommandService.update(10L, request));
+        assertThrows(CustomApiException.class, () -> noticeCommandService.update(10L, request, null));
 
         verify(noticeCommandPort, never()).save(any());
     }
@@ -161,6 +203,10 @@ class NoticeCommandServiceTest {
         request.setBusinessId(1L);
         request.setRoleCodes(roleCodes);
         return request;
+    }
+
+    private MultipartFile mockFile(String filename) {
+        return new MockMultipartFile("files", filename, "application/pdf", new byte[]{1, 2, 3});
     }
 
     private Notice createNotice(Long id) {

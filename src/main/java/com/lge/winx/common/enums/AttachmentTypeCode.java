@@ -31,6 +31,12 @@ public enum AttachmentTypeCode {
     ARCHIVING("03", "Archiving", "Archiving",
             20L * 1024 * 1024,
             Set.of(FileTypeCode.JSON)),
+
+    /** Measure 가정 문서 */
+    NOTICE("04", "Notice", "Notice",
+                          20L * 1024 * 1024,
+                          Set.of(FileTypeCode.PDF, FileTypeCode.PPT, FileTypeCode.PPTX, FileTypeCode.DOC, FileTypeCode.DOCX,
+                                 FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG)),
     ;
 
     /** com_code.code 에 저장되는 실제 코드 값 */
