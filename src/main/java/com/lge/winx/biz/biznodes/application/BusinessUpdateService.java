@@ -1,5 +1,6 @@
 package com.lge.winx.biz.biznodes.application;
 
+import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +30,11 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class BusinessUpdateService implements BusinessUpdateUseCase {
 
     private final BusinessUpdatePort businessUpdatePort;
+    private final AuthorityCommandUseCase authorityCommandUseCase;
     private final AttachmentCommandUseCase attachmentCommandUseCase;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
     private final BusinessCardUpdateSystemLogUseCase businessCardUpdateSystemLogUseCase;
@@ -43,6 +47,7 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
 
         NodeBusiness business = getBusiness(command.businessId());
         validateDuplicateBusinessName(normalizedBusinessName, command.businessId());
+        boolean businessNameChanged = !Objects.equals(business.getName(), normalizedBusinessName);
         List<SysLogBusinessCardDetailCode> changedDetails =
                 resolveChangedDetails(command, image, business, normalizedBusinessName);
 
@@ -52,6 +57,13 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
                 command.isHidden(),
                 actorId,
                 AppClock.nowDateTime());
+
+        // 사업명이 변경된 경우 AUTHORITY의 사업명 표시 컬럼도 함께 동기화한다.
+        if (businessNameChanged) {
+            authorityCommandUseCase.updateBusinessAuthorities(business.getCode(), normalizedBusinessName, actorId);
+            log.info("===> [BusinessUpdateService] synced authority business name. businessId={}, businessCode={}, businessName={}",
+                    business.getId(), business.getCode(), normalizedBusinessName);
+        }
 
         // 이미지 제거, 교체, 유지 3가지 경우를 여기서만 분기한다.
         updateBusinessImage(command, image, business.getId(), actorId);

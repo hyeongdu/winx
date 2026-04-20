@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.application.port.AuthorityCommandUseCase;
 import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
@@ -17,9 +18,9 @@ import com.lge.winx.biz.biznodes.api.dto.BusinessUpdateResponse;
 import com.lge.winx.biz.biznodes.application.dto.BusinessUpdateCommand;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessUpdatePort;
+import com.lge.winx.biz.biznodes.support.BusinessImageUrls;
 import com.lge.winx.biz.syslog.application.enums.businesscard.SysLogBusinessCardDetailCode;
 import com.lge.winx.biz.syslog.application.port.BusinessCardUpdateSystemLogUseCase;
-import com.lge.winx.biz.biznodes.support.BusinessImageUrls;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -49,6 +50,8 @@ class BusinessUpdateServiceTest {
     @Mock
     private BusinessUpdatePort businessUpdatePort;
     @Mock
+    private AuthorityCommandUseCase authorityCommandUseCase;
+    @Mock
     private AttachmentCommandUseCase attachmentCommandUseCase;
     @Mock
     private AttachmentQueryUseCase attachmentQueryUseCase;
@@ -67,10 +70,10 @@ class BusinessUpdateServiceTest {
 
         business = new NodeBusiness();
         ReflectionTestUtils.setField(business, "id", BUSINESS_ID);
+        business.setCode("B0001");
         business.setName("Old Business");
         business.setIsHidden(false);
         business.setIsActive(true);
-
     }
 
     @AfterEach
@@ -122,7 +125,46 @@ class BusinessUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("사업카드 수정 시 이미지 삭제 요청이면 이미지를 삭제하고 변경 항목 로그를 처리한다")
+    @DisplayName("사업카드 수정 시 사업명이 변경되면 AUTHORITY 사업명도 함께 동기화한다")
+    void update_withChangedBusinessName_updatesBusinessAuthorities() {
+        // Given
+        when(businessUpdatePort.findActiveBusinessById(BUSINESS_ID)).thenReturn(Optional.of(business));
+        when(businessUpdatePort.existsActiveBusinessByNameAndIdNot("New Business", BUSINESS_ID)).thenReturn(false);
+        when(attachmentQueryUseCase.findActive(AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(), BUSINESS_ID))
+                .thenReturn(Optional.empty());
+
+        // When
+        businessUpdateService.update(
+                new BusinessUpdateCommand(BUSINESS_ID, "New Business", false, false),
+                null);
+
+        // Then
+        verify(authorityCommandUseCase).updateBusinessAuthorities(
+                "B0001",
+                "New Business",
+                String.valueOf(USER_ID));
+    }
+
+    @Test
+    @DisplayName("사업카드 수정 시 사업명이 같으면 AUTHORITY 동기화를 호출하지 않는다")
+    void update_withSameBusinessName_doesNotUpdateBusinessAuthorities() {
+        // Given
+        when(businessUpdatePort.findActiveBusinessById(BUSINESS_ID)).thenReturn(Optional.of(business));
+        when(businessUpdatePort.existsActiveBusinessByNameAndIdNot("Old Business", BUSINESS_ID)).thenReturn(false);
+        when(attachmentQueryUseCase.findActive(AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(), BUSINESS_ID))
+                .thenReturn(Optional.empty());
+
+        // When
+        businessUpdateService.update(
+                new BusinessUpdateCommand(BUSINESS_ID, "Old Business", false, false),
+                null);
+
+        // Then
+        verify(authorityCommandUseCase, never()).updateBusinessAuthorities(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("사업카드 수정 시 이미지 제거 요청이면 이미지를 제거하고 변경 항목 로그를 처리한다")
     void update_withRemoveImage_softDeletesExistingImage() {
         // Given
         when(businessUpdatePort.findActiveBusinessById(BUSINESS_ID)).thenReturn(Optional.of(business));
@@ -151,7 +193,7 @@ class BusinessUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("사업카드 수정 시 이미지 삭제와 새 이미지 업로드를 동시에 요청하면 INVALID_REQUEST 예외를 던진다")
+    @DisplayName("사업카드 수정 시 이미지 제거와 이미지 업로드를 동시에 요청하면 INVALID_REQUEST 예외를 던진다")
     void update_withRemoveImageAndNewImage_throwsInvalidRequest() {
         // Given
         MockMultipartFile image = new MockMultipartFile(
