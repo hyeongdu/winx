@@ -51,6 +51,9 @@ public class NodeMeasure {
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
+    @Column(name = "is_auth_inheritance_detached", nullable = false)
+    private Boolean isAuthInheritanceDetached = false;
+
     @Lob
     @Column(name = "description")
     private String description;
