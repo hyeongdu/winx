@@ -38,7 +38,7 @@ jwt:
 app:
   base-url: http://localhost:9001
   index-url: https://winx.lge.com/
-  email-url: https://winx.lge.com/api/be/v2/users/email-redirect
+  email-url: https://winx.lge.com/api/be/v2/mail/email-redirect
   file:
     storage-root: '/data001'
 

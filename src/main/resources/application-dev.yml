@@ -38,7 +38,7 @@ jwt:
 app:
   base-url: http://localhost:9001
   index-url: http://13.209.95.3/
-  email-url: http://13.209.95.3/api/be/v2/users/email-redirect
+  email-url: http://13.209.95.3/api/be/v2/mail/email-redirect
   file:
     storage-root: '/home/ubuntu/winx_be/attachments'
 

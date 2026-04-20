@@ -43,7 +43,7 @@ management:
 app:
   base-url: http://localhost:9001
   index-url: http://localhost:3000
-  email-url: http://localhost:9001/api/be/v2/users/email-redirect
+  email-url: http://localhost:9001/api/be/v2/mail/email-redirect
   file:
     storage-root: ${FILE_STORAGE_ROOT:/home/ubuntu/winx_be/attachments}
 

@@ -38,7 +38,7 @@ jwt:
 app:
   base-url: http://localhost:9001
   index-url: http://10.185.246.7/
-  email-url: http://10.185.246.7/api/be/v2/users/email-redirect
+  email-url: http://10.185.246.7/api/be/v2/mail/email-redirect
   file:
     storage-root: '/data001'
 
