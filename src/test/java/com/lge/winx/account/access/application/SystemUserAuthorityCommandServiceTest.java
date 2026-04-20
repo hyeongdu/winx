@@ -131,13 +131,10 @@ class SystemUserAuthorityCommandServiceTest {
         verify(userAuthorityCommandPort).save(authorityCaptor.capture());
         SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
-        assertThat(savedAuthority.getSystemCode()).isEqualTo("WINX");
         assertThat(savedAuthority.getUserCode()).isEqualTo("user1");
         assertThat(savedAuthority.getResponsibilityOptionCode()).isEqualTo("B001");
         assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00105");
         assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
-        assertThat(savedAuthority.getTransferFlag()).isEqualTo("N");
-        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getRemarks()).isEqualTo("remark");
 
         assertThat(result.getUserId()).isEqualTo(101L);
@@ -163,7 +160,6 @@ class SystemUserAuthorityCommandServiceTest {
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
         SystemUserAuthority inactiveAuthority = new SystemUserAuthority();
-        inactiveAuthority.setSystemCode("WINX");
         inactiveAuthority.setUserCode("user1");
         inactiveAuthority.setResponsibilityOptionCode("B001");
         inactiveAuthority.setResponsibilityCode("B00105");
@@ -192,7 +188,6 @@ class SystemUserAuthorityCommandServiceTest {
         assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
         assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
         assertThat(savedAuthority.getRemarks()).isEqualTo("reactivated");
-        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
 
         assertThat(result.getUserId()).isEqualTo(101L);
         assertThat(result.getRoleCode()).isEqualTo(Role.MEASURE_OWNER.getCode());
@@ -213,7 +208,6 @@ class SystemUserAuthorityCommandServiceTest {
         User user = createUser(101L, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
         SystemUserAuthority activeAuthority = new SystemUserAuthority();
-        activeAuthority.setSystemCode("WINX");
         activeAuthority.setUserCode("user1");
         activeAuthority.setResponsibilityOptionCode("B001");
         activeAuthority.setResponsibilityCode("B00105");
@@ -579,7 +573,6 @@ class SystemUserAuthorityCommandServiceTest {
         User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
         SystemUserAuthority authority = new SystemUserAuthority();
-        authority.setSystemCode("WINX");
         authority.setUserCode("user1");
         authority.setResponsibilityOptionCode("B001");
         authority.setResponsibilityCode("B00105");
@@ -604,7 +597,6 @@ class SystemUserAuthorityCommandServiceTest {
         assertThat(savedAuthority.getResponsibilityCode()).isEqualTo("B00102");
         assertThat(savedAuthority.getRemarks()).isEqualTo("updated remark");
         assertThat(savedAuthority.getUseFlag()).isEqualTo("Y");
-        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
 
         assertThat(result.getRoleCode()).isEqualTo("02");
@@ -625,7 +617,6 @@ class SystemUserAuthorityCommandServiceTest {
         User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
         SystemUserAuthority authority = new SystemUserAuthority();
-        authority.setSystemCode("WINX");
         authority.setUserCode("user1");
         authority.setResponsibilityOptionCode("B001");
         authority.setResponsibilityCode("B00105");
@@ -647,7 +638,6 @@ class SystemUserAuthorityCommandServiceTest {
         SystemUserAuthority savedAuthority = authorityCaptor.getValue();
 
         assertThat(savedAuthority.getUseFlag()).isEqualTo("N");
-        assertThat(savedAuthority.getApigwTransferFlag()).isEqualTo("N");
         assertThat(savedAuthority.getLastUpdatedByCode()).isEqualTo("999");
 
         verify(userInformationCrudSystemLogUseCase)

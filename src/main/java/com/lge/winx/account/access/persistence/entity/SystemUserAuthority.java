@@ -26,7 +26,7 @@ public class SystemUserAuthority {
     @Column(name = "USER_CODE", length = 100, nullable = false)
     private String userCode;
 
-    @Column(name = "employee_number", length = 30)
+    @Column(name = "EMPLOYEE_NUMBER", length = 30)
     private String employeeNumber;
 
     @Column(name = "RESPONSIBILITY_CODE", length = 30, nullable = false)

@@ -221,7 +221,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setResponsibilityCode(responsibilityCode);
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
@@ -265,7 +264,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         SystemUserAuthority authority = authorities.get(0);
 
         authority.setUseFlag(FLAG_N);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
@@ -537,13 +535,10 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             authority = new SystemUserAuthority();
             changeType = UserAuthorityChangeType.CREATE;
 
-            authority.setSystemCode(SYSTEM_CODE);
             authority.setUserCode(user.getUserCode());
             authority.setResponsibilityOptionCode(business.getCode());
             authority.setCreationDate(now);
             authority.setCreatedByCode(actorId);
-            authority.setEffectiveStartYyyymmdd(today.format(YYYYMMDD));
-            authority.setTransferFlag(FLAG_N);
 
             log.info("===> [UserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
@@ -565,8 +560,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setResponsibilityCode(responsibilityCode);
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
-        authority.setTransferFlag(FLAG_N);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(actorId);
         return new CreateOrReactivateUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);
