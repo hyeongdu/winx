@@ -6,7 +6,7 @@ import com.lge.winx.common.persistence.dto.NamePairDto;
 import com.lge.winx.common.persistence.entity.Department;
 import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
-import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
+import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
 import com.lge.winx.shared.AppClock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;

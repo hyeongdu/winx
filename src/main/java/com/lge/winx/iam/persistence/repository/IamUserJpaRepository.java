@@ -1,6 +1,6 @@
-package com.lge.winx.common.persistence.repository;
+package com.lge.winx.iam.persistence.repository;
 
-import com.lge.winx.common.persistence.entity.IamUser;
+import com.lge.winx.iam.persistence.entity.IamUser;
 import com.lge.winx.common.persistence.repository.projection.NamePairProjection;
 import java.util.List;
 import java.util.Optional;

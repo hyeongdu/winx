@@ -1,9 +1,9 @@
-package com.lge.winx.common.persistence.adapter;
+package com.lge.winx.iam.persistence.adapter;
 
-import com.lge.winx.common.persistence.entity.IamOrganization;
+import com.lge.winx.iam.persistence.entity.IamOrganization;
 import com.lge.winx.common.persistence.dto.NamePairDto;
-import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
-import com.lge.winx.common.persistence.repository.IamOrganizationJpaRepository;
+import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
+import com.lge.winx.iam.persistence.repository.IamOrganizationJpaRepository;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

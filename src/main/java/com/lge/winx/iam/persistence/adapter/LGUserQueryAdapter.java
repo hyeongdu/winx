@@ -1,8 +1,8 @@
-package com.lge.winx.common.persistence.adapter;
+package com.lge.winx.iam.persistence.adapter;
 
-import com.lge.winx.common.persistence.entity.LGUser;
-import com.lge.winx.common.persistence.port.LGUserQueryPort;
-import com.lge.winx.common.persistence.repository.LGUserJpaRepository;
+import com.lge.winx.iam.persistence.entity.LGUser;
+import com.lge.winx.iam.persistence.port.LGUserQueryPort;
+import com.lge.winx.iam.persistence.repository.LGUserJpaRepository;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;

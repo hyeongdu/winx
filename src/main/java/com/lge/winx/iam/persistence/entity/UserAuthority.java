@@ -1,4 +1,4 @@
-package com.lge.winx.account.access.persistence.entity;
+package com.lge.winx.iam.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,6 +28,9 @@ public class UserAuthority {
 
     @Column(name = "USER_CODE", length = 100, nullable = false)
     private String userCode;
+
+    @Column(name = "employee_number", length = 30)
+    private String employeeNumber;
 
     @Column(name = "USER_AFFILIATE_CODE", length = 4)
     private String userAffiliateCode;

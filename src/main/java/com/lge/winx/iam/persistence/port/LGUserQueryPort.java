@@ -1,6 +1,6 @@
-package com.lge.winx.common.persistence.port;
+package com.lge.winx.iam.persistence.port;
 
-import com.lge.winx.common.persistence.entity.LGUser;
+import com.lge.winx.iam.persistence.entity.LGUser;
 import java.util.Optional;
 
 public interface LGUserQueryPort {
