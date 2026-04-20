@@ -76,7 +76,7 @@ public class ApprovalRequestMailSender {
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
                 .collect(Collectors.toMap(User::getId, u -> u));
-        sendInternal(approverUserId, requesterIdLong, measureTitle, requestType, userMap);
+        sendInternal(approverUserId, requesterIdLong, null, measureTitle, requestType, userMap);
     }
 
     /**
@@ -117,7 +117,7 @@ public class ApprovalRequestMailSender {
                         item.getMeasureApprovalId(), item.getApprovalTypeCode());
                 continue;
             }
-            sendInternal(approverUserId, requesterIdLong, item.getMeasureName(), requestType, userMap);
+            sendInternal(approverUserId, requesterIdLong, item.getNodeBusinessId(), item.getMeasureName(), requestType, userMap);
         }
     }
 
@@ -134,7 +134,7 @@ public class ApprovalRequestMailSender {
         List<Long> toUserIds = List.of(currentApproverUserId);
         String subject = LEVEL_UP_MAIL_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + LEVEL_UP_MAIL_SUBJECT_SUFFIX;
         String levelStageDescription = process.getStageDescription();
-        String myApprovalsLink = buildMailRedirectLink(MY_APPROVALS_TARGET_URL);
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
 
         Set<Long> userIdsForNames = new HashSet<>(toUserIds);
         Long requesterIdLong = UserIdParseUtil.parseLongOrNull(requesterId);
@@ -299,7 +299,7 @@ public class ApprovalRequestMailSender {
                 ? measure.getTrackingId()
                 : String.valueOf(measure.getId());
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + trackingId + "] Drop 요청";
-        String myApprovalsLink = buildMailRedirectLink(MY_APPROVALS_TARGET_URL);
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
         String reason = dropReason != null ? dropReason : "";
         DropRequestMailDto dto = DropRequestMailDto.builder()
                 .measureName(measure.getName())
@@ -333,7 +333,7 @@ public class ApprovalRequestMailSender {
         if (targetName.isEmpty() && toOwnerUserId != null) {
             targetName = String.valueOf(toOwnerUserId);
         }
-        String myApprovalsLink = buildMailRedirectLink(MY_APPROVALS_TARGET_URL);
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
         String reason = comment != null ? comment : "";
         AuthorityTransferRequestMailDto dto = AuthorityTransferRequestMailDto.builder()
                 .measureName(measure.getName())
@@ -410,13 +410,14 @@ public class ApprovalRequestMailSender {
         ApprovalReminderMailDto mailData = ApprovalReminderMailDto.builder()
                 .approverName(approverName)
                 .measureIdListText(measureIdListText)
-                .myApprovalsLink(buildMailRedirectLink(MY_APPROVALS_TARGET_URL))
+                .myApprovalsLink(buildMyApprovalsLink(null))
                 .build();
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL_REMINDER, mailData);
     }
 
     private void sendInternal(Long approverUserId,
                               Long requesterIdLong,
+                              Long nodeBusinessId,
                               String measureTitle,
                               ComApprovalTypeCode requestType,
                               Map<Long, User> userMap) {
@@ -438,9 +439,16 @@ public class ApprovalRequestMailSender {
                 .requestType(requestType)
                 .measureTitle(measureTitle)
                 .requestDate(requestDate)
-                .myApprovalsLink(buildMailRedirectLink(MY_APPROVALS_TARGET_URL))
+                .myApprovalsLink(buildMyApprovalsLink(nodeBusinessId))
                 .build();
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL, mailData);
+    }
+
+    private String buildMyApprovalsLink(Long nodeBusinessId) {
+        if (nodeBusinessId != null) {
+            return buildMailRedirectLink("/business/" + nodeBusinessId + "/approvals/my-approvals");
+        }
+        return buildMailRedirectLink(MY_APPROVALS_TARGET_URL);
     }
 
     private String buildMailRedirectLink(String targetUrl) {
