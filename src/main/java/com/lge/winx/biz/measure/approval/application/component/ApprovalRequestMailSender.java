@@ -198,7 +198,7 @@ public class ApprovalRequestMailSender {
             default -> null;
         };
 
-        String processLink = buildMeasureProcessLink(measure.getId());
+        String processLink = buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId());
 
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + " 승인 완료";
 
@@ -235,7 +235,7 @@ public class ApprovalRequestMailSender {
         String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
                                ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
-        String processLink = buildMeasureProcessLink(measure.getId());
+        String processLink = buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId());
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] "
                 + process.getLevelName() + " 재검토 요청";
 
@@ -280,7 +280,7 @@ public class ApprovalRequestMailSender {
                 .trackingId(measure.getTrackingId())
                 .levelName(process.getLevelName())
                 .reasonComment(reason)
-                .processScreenLink(buildMeasureProcessLink(measure.getId()))
+                .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
         sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), null, subject, MailTemplate.LEVEL_UP_APPROVAL_CANCELED, dto);
     }
@@ -378,14 +378,18 @@ public class ApprovalRequestMailSender {
                 .measureName(measure.getName())
                 .measureTrackingId(trackingId)
                 .newOwnerName(newOwnerName)
-                .processScreenLink(buildMeasureProcessLink(measure.getId()))
+                .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
         sendTemplateMailUseCase.sendToUserIds(new ArrayList<>(toIds), null, subject,
                 MailTemplate.AUTHORITY_TRANSFER_APPROVAL_COMPLETE, dto);
     }
 
-    private String buildMeasureProcessLink(Long nodeMeasureId) {
-        return buildMailRedirectLink("/measure/" + nodeMeasureId + "/process");
+    private String buildMeasureProcessLink(Long nodeBusinessId, Long nodeMeasureId) {
+        if (nodeBusinessId == null || nodeMeasureId == null) {
+            return null;
+        }
+        return buildMailRedirectLink(
+                "/business/" + nodeBusinessId + "/workbook/measures/" + nodeMeasureId + "/process");
     }
 
     /**
