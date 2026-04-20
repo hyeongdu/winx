@@ -1,6 +1,6 @@
-package com.lge.winx.common.persistence.repository;
+package com.lge.winx.iam.persistence.repository;
 
-import com.lge.winx.common.persistence.entity.LGUser;
+import com.lge.winx.iam.persistence.entity.LGUser;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 

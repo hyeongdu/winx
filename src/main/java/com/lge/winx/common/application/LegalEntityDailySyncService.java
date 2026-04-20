@@ -4,7 +4,7 @@ import com.lge.winx.common.application.port.LegalEntityDailySyncUseCase;
 import com.lge.winx.common.constants.SystemConstant;
 import com.lge.winx.common.persistence.dto.NamePairDto;
 import com.lge.winx.common.persistence.entity.LegalEntity;
-import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
+import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
 import com.lge.winx.common.persistence.port.LegalEntityCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityQueryPort;
 import com.lge.winx.shared.AppClock;

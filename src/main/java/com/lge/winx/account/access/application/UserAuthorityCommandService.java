@@ -20,16 +20,16 @@ import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseC
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
-import com.lge.winx.common.persistence.entity.IamOrganization;
-import com.lge.winx.common.persistence.entity.IamUser;
-import com.lge.winx.common.persistence.entity.LGUser;
+import com.lge.winx.iam.persistence.entity.IamOrganization;
+import com.lge.winx.iam.persistence.entity.IamUser;
+import com.lge.winx.iam.persistence.entity.LGUser;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.entity.Position;
 import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
-import com.lge.winx.common.persistence.port.IamOrganizationQueryPort;
-import com.lge.winx.common.persistence.port.IamUserQueryPort;
-import com.lge.winx.common.persistence.port.LGUserCommandPort;
+import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
+import com.lge.winx.iam.persistence.port.IamUserQueryPort;
+import com.lge.winx.iam.persistence.port.LGUserCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityQueryPort;
 import com.lge.winx.common.persistence.port.PositionCommandPort;
@@ -221,7 +221,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setResponsibilityCode(responsibilityCode);
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
@@ -265,7 +264,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         SystemUserAuthority authority = authorities.get(0);
 
         authority.setUseFlag(FLAG_N);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
@@ -537,13 +535,10 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             authority = new SystemUserAuthority();
             changeType = UserAuthorityChangeType.CREATE;
 
-            authority.setSystemCode(SYSTEM_CODE);
             authority.setUserCode(user.getUserCode());
             authority.setResponsibilityOptionCode(business.getCode());
             authority.setCreationDate(now);
             authority.setCreatedByCode(actorId);
-            authority.setEffectiveStartYyyymmdd(today.format(YYYYMMDD));
-            authority.setTransferFlag(FLAG_N);
 
             log.info("===> [UserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
@@ -565,8 +560,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setResponsibilityCode(responsibilityCode);
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
-        authority.setTransferFlag(FLAG_N);
-        authority.setApigwTransferFlag(FLAG_N);
         authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(actorId);
         return new CreateOrReactivateUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);

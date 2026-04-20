@@ -1,6 +1,6 @@
-package com.lge.winx.common.persistence.port;
+package com.lge.winx.iam.persistence.port;
 
-import com.lge.winx.common.persistence.entity.IamUser;
+import com.lge.winx.iam.persistence.entity.IamUser;
 import com.lge.winx.common.persistence.dto.NamePairDto;
 import java.util.List;
 import java.util.Optional;

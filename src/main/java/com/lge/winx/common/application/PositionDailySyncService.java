@@ -4,7 +4,7 @@ import com.lge.winx.common.application.port.PositionDailySyncUseCase;
 import com.lge.winx.common.constants.SystemConstant;
 import com.lge.winx.common.persistence.dto.NamePairDto;
 import com.lge.winx.common.persistence.entity.Position;
-import com.lge.winx.common.persistence.port.IamUserQueryPort;
+import com.lge.winx.iam.persistence.port.IamUserQueryPort;
 import com.lge.winx.common.persistence.port.PositionCommandPort;
 import com.lge.winx.common.persistence.port.PositionQueryPort;
 import com.lge.winx.shared.AppClock;

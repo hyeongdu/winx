@@ -1,4 +1,4 @@
-package com.lge.winx.common.persistence.entity;
+package com.lge.winx.iam.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

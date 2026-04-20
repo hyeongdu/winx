@@ -1,4 +1,4 @@
-package com.lge.winx.common.persistence.entity;
+package com.lge.winx.iam.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,16 +12,16 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "`USER`")
+@Table(name = "`USER_AUTHORITY`")
 @Getter
 @Setter
 @NoArgsConstructor
-public class LGUser {
+public class UserAuthority {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "IF_USER_ID", nullable = false)
-    private Long ifUserId;
+    @Column(name = "IF_USER_RESPONSIBILITY_ID", nullable = false)
+    private Long ifUserResponsibilityId;
 
     @Column(name = "SYSTEM_CODE", length = 30, nullable = false)
     private String systemCode;
@@ -29,59 +29,23 @@ public class LGUser {
     @Column(name = "USER_CODE", length = 100, nullable = false)
     private String userCode;
 
-    @Column(name = "AFFILIATE_CODE", length = 4)
-    private String affiliateCode;
+    @Column(name = "EMPLOYEE_NUMBER", length = 30)
+    private String employeeNumber;
 
-    @Column(name = "CORPORATION_CODE", length = 8)
-    private String corporationCode;
+    @Column(name = "USER_AFFILIATE_CODE", length = 4)
+    private String userAffiliateCode;
 
-    @Column(name = "SSO_USER_ID", length = 40, nullable = false)
-    private String ssoUserId;
+    @Column(name = "USER_CORPORATION_CODE", length = 8)
+    private String userCorporationCode;
 
-    @Column(name = "USER_NAME", length = 100)
-    private String userName;
+    @Column(name = "RESPONSIBILITY_CODE", length = 30, nullable = false)
+    private String responsibilityCode;
 
-    @Column(name = "MAIL_ADDR", length = 100)
-    private String mailAddr;
+    @Column(name = "RESPONSIBILITY_OPTION_CODE", length = 30, nullable = false)
+    private String responsibilityOptionCode;
 
-    @Column(name = "EMPLOYEE_NO", length = 30, nullable = false)
-    private String employeeNo;
-
-    @Column(name = "KOR_EMPLOYEE_NO", length = 30)
-    private String korEmployeeNo;
-
-    @Column(name = "EMPLOYEE_ENG_NAME", length = 300)
-    private String employeeEngName;
-
-    @Column(name = "DIVISION_CODE", length = 3)
-    private String divisionCode;
-
-    @Column(name = "ORGANIZATION_ID")
-    private Long organizationId;
-
-    @Column(name = "DEPARTMENT_CODE", length = 10)
-    private String departmentCode;
-
-    @Column(name = "DEPARTMENT_NAME", length = 100)
-    private String departmentName;
-
-    @Column(name = "LEGAL_ENTITY_CODE", length = 50)
-    private String legalEntityCode;
-
-    @Column(name = "JOB_NAME", length = 300)
-    private String jobName;
-
-    @Column(name = "POSITION_CODE", length = 50)
-    private String positionCode;
-
-    @Column(name = "POSITION_NAME", length = 300)
-    private String positionName;
-
-    @Column(name = "SOD_EXCEPTION_FLAG", length = 1)
-    private String sodExceptionFlag;
-
-    @Column(name = "SOD_EXCEPTION_REASON_DESC", length = 1000)
-    private String sodExceptionReasonDesc;
+    @Column(name = "INQUIRY_AUTHORITY_FLAG", length = 1)
+    private String inquiryAuthorityFlag;
 
     @Column(name = "EFFECTIVE_START_YYYYMMDD", length = 8)
     private String effectiveStartYyyymmdd;
@@ -89,14 +53,17 @@ public class LGUser {
     @Column(name = "EFFECTIVE_END_YYYYMMDD", length = 8)
     private String effectiveEndYyyymmdd;
 
+    @Column(name = "USE_FLAG", length = 1)
+    private String useFlag;
+
     @Column(name = "REMARKS", length = 2000)
     private String remarks;
 
-    @Column(name = "USE_FLAG", length = 1, nullable = false)
-    private String useFlag;
-
     @Column(name = "GERP_USER_NAME", length = 100)
     private String gerpUserName;
+
+    @Column(name = "APPLICATION_SHORT_NAME", length = 30)
+    private String applicationShortName;
 
     @Column(name = "ATTRIBUTE1", length = 150)
     private String attribute1;
