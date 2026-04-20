@@ -1,6 +1,9 @@
 package com.lge.winx.content.notice.application;
 
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
+import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
+import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.content.notice.api.dto.CreateNoticeV2Request;
 import com.lge.winx.content.notice.api.dto.UpdateNoticeRequest;
 import com.lge.winx.content.notice.application.dto.NoticeRolePermissionSaveCommand;
@@ -21,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @Service
@@ -33,10 +37,11 @@ public class NoticeCommandService implements NoticeCommandUseCase {
     private final NoticeQueryPort noticeQueryPort;
     private final NoticeCommandPort noticeCommandPort;
     private final NoticeRolePermissionCommandPort noticeRolePermissionCommandPort;
+    private final AttachmentCommandUseCase attachmentCommandUseCase;
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'NOTICE_EDIT')")
-    public void create(CreateNoticeV2Request request) {
+    public void create(CreateNoticeV2Request request, List<MultipartFile> files) {
         validateRoleCodes(request.getRoleCodes());
         List<String> targetRoles = request.getRoleCodes();
         boolean isAllRole = targetRoles != null && targetRoles.contains("999");
@@ -62,11 +67,13 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         if (!isAllRole) {
             saveRolePermissions(userId, noticeId, targetRoles);
         }
+
+        saveAttachments(noticeId, userId, files);
     }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#request.businessId, 'NOTICE_EDIT')")
-    public void update(Long noticeId, UpdateNoticeRequest request) {
+    public void update(Long noticeId, UpdateNoticeRequest request, List<MultipartFile> files) {
 
         String userId = ContextInfoUtil.getContextMemberNoToString();
         log.info("[Notice] update - requester: {}, noticeId: {}, request: {}", userId, noticeId, request);
@@ -99,6 +106,19 @@ public class NoticeCommandService implements NoticeCommandUseCase {
         if (!isAllRole) {
             saveRolePermissions(userId, savedNoticeId, targetRoles);
         }
+
+        attachmentCommandUseCase.removeActive(AttachmentTypeCode.NOTICE.getCode(), savedNoticeId, userId);
+        saveAttachments(savedNoticeId, userId, files);
+    }
+
+    private void saveAttachments(Long noticeId, String userId, List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+        AttachmentSaveCommand command = new AttachmentSaveCommand(AttachmentTypeCode.NOTICE.getCode(), noticeId, userId);
+        files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .forEach(file -> attachmentCommandUseCase.saveUpload(command, file));
     }
 
     private void saveRolePermissions(String userId, Long noticeId, List<String> roleCodes) {

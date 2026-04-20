@@ -1,7 +1,11 @@
 package com.lge.winx.content.notice.application;
 
-import com.lge.winx.content.notice.api.dto.NoticeDetailResponse;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
+import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
+import com.lge.winx.common.enums.AttachmentTypeCode;
+import com.lge.winx.content.notice.api.dto.NoticeAttachmentResponse;
+import com.lge.winx.content.notice.api.dto.NoticeDetailResponse;
 import com.lge.winx.content.notice.application.port.NoticeDetailUseCase;
 import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
@@ -9,7 +13,6 @@ import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,6 +26,7 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
     private final NoticeQueryPort noticeQueryPort;
     private final NoticeRolePermissionQueryPort noticeRolePermissionQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final AttachmentQueryUseCase attachmentQueryUseCase;
 
     @Override
     public NoticeDetailResponse getNoticeDetail(Long noticeId) {
@@ -41,7 +45,8 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         }
 
         String regName = resolveRegName(notice.getRegId());
-        return toResponse(notice, roleCodes, regName);
+        List<NoticeAttachmentResponse> attachments = resolveAttachments(noticeId);
+        return toResponse(notice, roleCodes, regName, attachments);
     }
 
     private String resolveRegName(String regId) {
@@ -57,7 +62,19 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         }
     }
 
-    private NoticeDetailResponse toResponse(Notice notice, List<String> roleCodes, String regName) {
+    private List<NoticeAttachmentResponse> resolveAttachments(Long noticeId) {
+        List<AttachmentMetadataDto> attachments = attachmentQueryUseCase.findAllActive(
+                AttachmentTypeCode.NOTICE.getCode(), noticeId);
+        return attachments.stream()
+                .map(a -> new NoticeAttachmentResponse(
+                        a.id(),
+                        a.originalFilename(),
+                        "/v2/notices/" + noticeId + "/attachments/" + a.id()))
+                .toList();
+    }
+
+    private NoticeDetailResponse toResponse(Notice notice, List<String> roleCodes, String regName,
+            List<NoticeAttachmentResponse> attachments) {
         NoticeDetailResponse response = new NoticeDetailResponse();
         response.setId(notice.getId());
         response.setBusinessId(notice.getNodeBusinessId());
@@ -69,6 +86,7 @@ public class NoticeDetailServiceV2 implements NoticeDetailUseCase {
         response.setRoleCodes(roleCodes);
         response.setRegName(regName);
         response.setRegDtm(notice.getRegDtm());
+        response.setAttachments(attachments);
         return response;
     }
 }

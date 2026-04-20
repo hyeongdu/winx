@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,8 +25,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NoticeCommandController.class)
@@ -47,15 +48,26 @@ class NoticeCommandControllerTest {
 
     @Test
     void createNotice_success() throws Exception {
-        Map<String, Object> body = createBody();
-        doNothing().when(noticeCommandUseCase).create(any());
+        doNothing().when(noticeCommandUseCase).create(any(), any());
 
-        mockMvc.perform(post("/v2/notices")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
+        mockMvc.perform(multipart("/v2/notices")
+                        .file(requestPart(createBody())))
                 .andExpect(status().isOk());
 
-        verify(noticeCommandUseCase).create(any());
+        verify(noticeCommandUseCase).create(any(), any());
+    }
+
+    @Test
+    void createNotice_success_withFiles() throws Exception {
+        doNothing().when(noticeCommandUseCase).create(any(), any());
+
+        mockMvc.perform(multipart("/v2/notices")
+                        .file(requestPart(createBody()))
+                        .file(mockFile("file1.pdf"))
+                        .file(mockFile("file2.pdf")))
+                .andExpect(status().isOk());
+
+        verify(noticeCommandUseCase).create(any(), any());
     }
 
     @Test
@@ -67,18 +79,15 @@ class NoticeCommandControllerTest {
                 "endDate", LocalDate.now().plusDays(7).toString()
         );
 
-        mockMvc.perform(post("/v2/notices")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
+        mockMvc.perform(multipart("/v2/notices")
+                        .file(requestPart(body)))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void createNotice_fail_whenRequiredFieldsMissing() throws Exception {
-        // title, content, startDate, endDate 모두 누락
-        mockMvc.perform(post("/v2/notices")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+        mockMvc.perform(multipart("/v2/notices")
+                        .file(requestPart(Map.of())))
                 .andExpect(status().isBadRequest());
     }
 
@@ -86,15 +95,25 @@ class NoticeCommandControllerTest {
 
     @Test
     void updateNotice_success() throws Exception {
-        Map<String, Object> body = createBody();
-        doNothing().when(noticeCommandUseCase).update(eq(1L), any());
+        doNothing().when(noticeCommandUseCase).update(eq(1L), any(), any());
 
-        mockMvc.perform(put("/v2/notices/1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
+        mockMvc.perform(multipart(HttpMethod.PUT, "/v2/notices/1")
+                        .file(requestPart(createBody())))
                 .andExpect(status().isOk());
 
-        verify(noticeCommandUseCase).update(eq(1L), any());
+        verify(noticeCommandUseCase).update(eq(1L), any(), any());
+    }
+
+    @Test
+    void updateNotice_success_withFiles() throws Exception {
+        doNothing().when(noticeCommandUseCase).update(eq(1L), any(), any());
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/v2/notices/1")
+                        .file(requestPart(createBody()))
+                        .file(mockFile("updated.pdf")))
+                .andExpect(status().isOk());
+
+        verify(noticeCommandUseCase).update(eq(1L), any(), any());
     }
 
     @Test
@@ -106,9 +125,8 @@ class NoticeCommandControllerTest {
                 "endDate", LocalDate.now().plusDays(7).toString()
         );
 
-        mockMvc.perform(put("/v2/notices/1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(body)))
+        mockMvc.perform(multipart(HttpMethod.PUT, "/v2/notices/1")
+                        .file(requestPart(body)))
                 .andExpect(status().isBadRequest());
     }
 
@@ -134,6 +152,16 @@ class NoticeCommandControllerTest {
     }
 
     // ======================== helpers ========================
+
+    private MockMultipartFile requestPart(Object body) throws Exception {
+        return new MockMultipartFile(
+                "request", "", MediaType.APPLICATION_JSON_VALUE,
+                objectMapper.writeValueAsBytes(body));
+    }
+
+    private MockMultipartFile mockFile(String filename) {
+        return new MockMultipartFile("files", filename, "application/pdf", new byte[]{1, 2, 3});
+    }
 
     private Map<String, Object> createBody() {
         return Map.of(

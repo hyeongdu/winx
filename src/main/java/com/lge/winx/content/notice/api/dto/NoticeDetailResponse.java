@@ -43,4 +43,7 @@ public class NoticeDetailResponse {
 
     @Schema(description = "등록일")
     private LocalDateTime regDtm;
+
+    @Schema(description = "첨부파일 목록")
+    private List<NoticeAttachmentResponse> attachments;
 }
