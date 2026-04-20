@@ -15,7 +15,6 @@ import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.mail.application.port.SendTemplateMailUseCase;
 import com.lge.winx.mail.enums.MailTemplate;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,7 +43,7 @@ public class MailService implements SendTemplateMailUseCase {
     private static final String SUBJECT = "subject";
 
     /** DB 불명확 시 임시: 실제 수신자 대신 이 주소로 발송. 나중에 주석 처리 후 요청자(to) 사용 */
-    private static final String TEMP_OVERRIDE_TO = "sungh.lee@lgepartner.com";
+    private static final String TEMP_OVERRIDE_TO = "ifos.dev@gmail.com";
 
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
@@ -84,7 +83,7 @@ public class MailService implements SendTemplateMailUseCase {
         String templateName = template.getTemplateName();
 
         // TODO: DB 확정 후 제거. 그때는 아래 한 줄 주석 처리하고 actualTo = to 사용
-        String actualTo = TEMP_OVERRIDE_TO;
+        String actualTo = to;
 
         log.info("[Mail] 템플릿 메일 발송 → to={} (actualTo={}), template={}, subject={}", to, actualTo, templateName, resolvedSubject);
 
@@ -117,11 +116,9 @@ public class MailService implements SendTemplateMailUseCase {
             return false;
         }
         List<String> validCc = ccList != null ? filterValidEmails(ccList) : null;
-        List<String> tmp = new ArrayList<>();
-        tmp.add(TEMP_OVERRIDE_TO);
         // TODO: DB 확정 후 제거. 단건 send(String)과 동일하게 임시 수신자 1곳으로만 발송(일배치·To+CC 메일 포함)
-        List<String> real_ccList = tmp;
-        List<String> real_toList = tmp;
+        List<String> real_ccList = ccList;
+        List<String> real_toList = toList;
         log.info("[Mail] 템플릿 메일 발송 → toList={}, ccList={}, template={}, subject={}",
                 validTo, validCc,  template.getTemplateName(), resolvedSubject);
         return sendMessage(real_toList, real_ccList, resolvedSubject, htmlBody);
