@@ -14,9 +14,11 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUs
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureListCompleteRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureListDropRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SavePotentialExecutionRequest;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveRealizationRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListCompleteUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureListDropUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentUploadUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationSaveUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -44,6 +46,7 @@ public class NodeMeasureCommandController {
     private final NodeMeasureIl2SaveUseCase nodeMeasureIl2SaveUseCase;
     private final TaskExecutionSaveUseCase taskExecutionSaveUseCase;
     private final PotentialExecutionSaveUseCase potentialExecutionSaveUseCase;
+    private final NodeMeasureRealizationSaveUseCase nodeMeasureRealizationSaveUseCase;
     private final MeasureListDropUseCase measureListDropUseCase;
     private final MeasureListCompleteUseCase measureListCompleteUseCase;
     private final NodeMeasureAssumptionAttachmentUploadUseCase nodeMeasureAssumptionAttachmentUploadUseCase;
@@ -92,6 +95,12 @@ public class NodeMeasureCommandController {
     @Operation(summary = "실행 Potential 저장", description = "실행 Potential 현황 일괄 저장 (월별 금액 수정)")
     public void saveExecutionPotentials(@Valid @RequestBody SavePotentialExecutionRequest request) {
         potentialExecutionSaveUseCase.savePotentials(request);
+    }
+
+    @PostMapping("/save/realization")
+    @Operation(summary = "Realization 저장", description = "수익화 코멘트 저장")
+    public void saveRealization(@Valid @RequestBody SaveRealizationRequest request) {
+        nodeMeasureRealizationSaveUseCase.saveRealization(request);
     }
 
     @PostMapping("/save/drop")

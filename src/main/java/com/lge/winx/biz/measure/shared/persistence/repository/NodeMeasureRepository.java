@@ -364,6 +364,13 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("isActive") Boolean isActive,
                         @Param("keyword") String keyword);
 
+        @Modifying
+        @Query("update NodeMeasure n set n.realizationComment = :realizationComment, n.updId = :updId, n.updDtm = :updDtm where n.id = :id")
+        int updateRealizationComment(@Param("id") Long id,
+                        @Param("realizationComment") String realizationComment,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
         @Query("select n from NodeMeasure n where n.isActive = true " +
                         "order by n.trackingId desc")
         List<NodeMeasure> findOptions();

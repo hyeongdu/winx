@@ -31,4 +31,6 @@ public interface NodeMeasureCommandPort {
                         String updId);
 
     void updateIsActive(Long businessId, Long measureId, boolean isActive, String updId);
+
+    void updateRealizationComment(Long measureId, String realizationComment, String updId);
 }
