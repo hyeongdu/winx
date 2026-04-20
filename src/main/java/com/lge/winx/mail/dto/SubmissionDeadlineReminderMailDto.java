@@ -19,4 +19,6 @@ public class SubmissionDeadlineReminderMailDto {
     private final String businessName;
     /** 마감일 표시 문자열 (예: 2026-03-25 23:59) */
     private final String deadlineText;
+    /** Submission Monitoring 페이지 이동 링크 URL (email-redirect 경유) */
+    private final String link;
 }

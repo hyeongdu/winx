@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Slf4j
 @Service
@@ -52,6 +53,8 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
 
     @Value("${app.base-url:}")
     private String appBaseUrl;
+    @Value("${app.email-url:}")
+    private String appEmailUrl;
 
     private final SubmissionMonitoringMailTargetQueryPort submissionMonitoringMailTargetQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
@@ -263,6 +266,13 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
     }
 
     private String buildSubmissionMonitoringLink(Long businessId) {
+        String targetUrl = "/business/" + businessId + "/dashboard/submission-monitoring";
+        if (appEmailUrl != null && !appEmailUrl.isBlank()) {
+            return UriComponentsBuilder.fromUriString(appEmailUrl.trim())
+                    .queryParam("targetUrl", targetUrl)
+                    .build()
+                    .toUriString();
+        }
         if (appBaseUrl == null || appBaseUrl.isBlank()) {
             return null;
         }
@@ -270,7 +280,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
-        return base + "/business/" + businessId + "/dashboard/submission-monitoring";
+        return base + targetUrl;
     }
 
     private SubmissionMonitoringMailReminderResponse.ExcludedMeasure toExcludedMeasure(

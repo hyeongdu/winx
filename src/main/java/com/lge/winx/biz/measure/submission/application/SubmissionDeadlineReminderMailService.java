@@ -28,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * 제출 마감 N일 전 도래 알림 메일 일배치 Service.
@@ -51,6 +52,10 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
 
     @Value("${scheduler.global.jobs.submissionDeadlineReminder.daysBefore:7}")
     private int daysBefore;
+    @Value("${app.base-url:}")
+    private String appBaseUrl;
+    @Value("${app.email-url:}")
+    private String appEmailUrl;
 
     private final DeadlineSettingQueryPort deadlineSettingQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
@@ -116,6 +121,7 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
                     .recipientName(user.getName() != null ? user.getName() : "")
                     .businessName(businessName)
                     .deadlineText(deadlineText)
+                    .link(buildSubmissionMonitoringLink(key.businessId()))
                     .build();
             sendTemplateMailUseCase.send(user.getEmail(), MailTemplate.SUBMISSION_DEADLINE_REMINDER, dto);
             sent++;
@@ -153,6 +159,24 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
             }
         }
         return keys;
+    }
+
+    private String buildSubmissionMonitoringLink(Long businessId) {
+        String targetUrl = "/business/" + businessId + "/dashboard/submission-monitoring";
+        if (appEmailUrl != null && !appEmailUrl.isBlank()) {
+            return UriComponentsBuilder.fromUriString(appEmailUrl.trim())
+                    .queryParam("targetUrl", targetUrl)
+                    .build()
+                    .toUriString();
+        }
+        if (appBaseUrl == null || appBaseUrl.isBlank()) {
+            return null;
+        }
+        String base = appBaseUrl.trim();
+        if (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + targetUrl;
     }
 
     private record OwnerBusinessKey(Long ownerId, Long businessId) {}

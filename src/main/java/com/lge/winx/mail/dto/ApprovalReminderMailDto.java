@@ -18,4 +18,6 @@ public class ApprovalReminderMailDto {
     private final String approverName;
     /** 미처리 Measure 목록 표시용 문자열 (예: "M00001, M00002, M00003") */
     private final String measureIdListText;
+    /** 결재 페이지 이동 링크 URL (email-redirect 경유) */
+    private final String myApprovalsLink;
 }
