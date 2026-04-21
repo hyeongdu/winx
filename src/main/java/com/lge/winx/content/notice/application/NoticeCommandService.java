@@ -5,6 +5,7 @@ import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.port.AttachmentCommandUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.content.notice.api.dto.CreateNoticeV2Request;
+import com.lge.winx.content.notice.api.dto.NoticeAttachmentResponse;
 import com.lge.winx.content.notice.api.dto.UpdateNoticeRequest;
 import com.lge.winx.content.notice.application.dto.NoticeRolePermissionSaveCommand;
 import com.lge.winx.content.notice.application.dto.NoticeSaveCommand;
@@ -107,7 +108,11 @@ public class NoticeCommandService implements NoticeCommandUseCase {
             saveRolePermissions(userId, savedNoticeId, targetRoles);
         }
 
-        attachmentCommandUseCase.removeActive(AttachmentTypeCode.NOTICE.getCode(), savedNoticeId, userId);
+        List<Long> keepAttachmentIds = request.getAttachments() == null ? List.of()
+                : request.getAttachments().stream()
+                        .map(NoticeAttachmentResponse::attachmentId)
+                        .toList();
+        attachmentCommandUseCase.removeActiveExcluding(AttachmentTypeCode.NOTICE.getCode(), savedNoticeId, userId, keepAttachmentIds);
         saveAttachments(savedNoticeId, userId, files);
     }
 

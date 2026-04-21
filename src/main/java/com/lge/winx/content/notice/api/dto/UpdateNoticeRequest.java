@@ -1,5 +1,6 @@
 package com.lge.winx.content.notice.api.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
@@ -35,5 +36,8 @@ public class UpdateNoticeRequest {
 
     /** 역할 권한 코드 목록 (예: ["ROLE_ADMIN", "ROLE_USER"]) */
     private List<String> roleCodes;
+
+    @Schema(description = "유지할 기존 첨부파일 목록 (포함되지 않은 첨부파일은 삭제됨)")
+    private List<NoticeAttachmentResponse> attachments;
 
 }

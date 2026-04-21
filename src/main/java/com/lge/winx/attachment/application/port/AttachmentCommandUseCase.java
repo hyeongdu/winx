@@ -3,6 +3,7 @@ package com.lge.winx.attachment.application.port;
 import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import com.lge.winx.attachment.application.dto.AttachmentSaveCommand;
 import com.lge.winx.attachment.application.dto.GeneratedFileCommand;
+import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -59,4 +60,14 @@ public interface AttachmentCommandUseCase {
      * @param updId 수정자 ID
      */
     void removeActive(String attachTypeCode, Long refId, String updId);
+
+    /**
+     * 지정된 ID 목록을 제외한 활성 첨부를 soft delete 처리한다.
+     *
+     * @param attachTypeCode 첨부 타입 코드
+     * @param refId 업무 데이터의 참조 ID
+     * @param updId 수정자 ID
+     * @param excludeIds 삭제에서 제외할 첨부 ID 목록
+     */
+    void removeActiveExcluding(String attachTypeCode, Long refId, String updId, List<Long> excludeIds);
 }
