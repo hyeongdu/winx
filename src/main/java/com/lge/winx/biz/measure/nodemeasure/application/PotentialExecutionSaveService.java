@@ -339,6 +339,8 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                         .orElse(null);
                 }
 
+                applyPotentialHeaderUpdate(potential, item, userId, now);
+
                 if (originalDetail != null) {
                         applyPotentialUpdateAndSave(originalDetail, item, userId, now);
                         item.setDetailId(originalDetail.getId());
@@ -356,6 +358,21 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
                 }
                 return potential;
+        }
+
+        /** measureAccountCode 업데이트, AC0052인 경우 measureAccountName도 업데이트. */
+        private void applyPotentialHeaderUpdate(
+                        MeasurePotential potential,
+                        SavePotentialExecutionItemRequest item,
+                        String userId,
+                        LocalDateTime now) {
+                potential.setMeasureAccountCode(item.getMeasureAccountCode());
+                if (OTHERS_KPIS_CHILD_CODE.equals(item.getMeasureAccountCode())) {
+                        potential.setMeasureAccountName(item.getMeasureAccountName());
+                }
+                potential.setUpdId(userId);
+                potential.setUpdDtm(now);
+                measurePotentialQueryPort.save(potential);
         }
 
         /** 월별 금액·합계·수정자 반영 후 detail 저장. orig 또는 req가 null이면 아무 것도 하지 않는다. */
