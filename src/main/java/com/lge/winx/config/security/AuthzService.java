@@ -5,6 +5,7 @@ import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase
 import com.lge.winx.account.access.enums.FunctionCode;
 import com.lge.winx.account.access.persistence.port.FunctionRolePermissionQueryPort;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.projection.NodeMeasureStaffingProjection;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -29,9 +30,14 @@ public class AuthzService {
     private final FunctionRolePermissionQueryPort functionRolePermissionQueryPort;
     private final UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final BusinessCardQueryPort businessCardQueryPort;
 
     /**
      * 정책 1) Business 단위 기능 권한 검증.
+     * <ul>
+     *   <li>is_active = false → 무조건 접근 불가</li>
+     *   <li>is_hidden = true  → admin만 접근 가능, 일반 사용자 차단</li>
+     * </ul>
      */
     public boolean canAccessBusinessFunction(Long businessId, String functionName) {
         FunctionCode functionCode = resolveFunctionCode(functionName);
@@ -40,6 +46,21 @@ public class AuthzService {
             return false;
         }
         AuthContext authContext = authContextOpt.get();
+
+        // is_active / is_hidden 상태 기반 접근 제어
+        AuthzBusinessStatus status = resolveBusinessStatus(businessId);
+        if (!status.isActive()) {
+            log.debug("====> [Authz] 비활성 사업 접근 차단. businessId={}, userId={}",
+                    businessId, authContext.userId());
+            return false;
+        }
+        if (status.isHidden()) {
+            boolean isAdmin = authContext.myRole() == Role.ADMIN;
+            log.debug("====> [Authz] 숨김 사업 접근 시도. businessId={}, userId={}, isAdmin={}",
+                    businessId, authContext.userId(), isAdmin);
+            return isAdmin;
+        }
+
         return functionRolePermissionQueryPort.existsAccessible(
                 authContext.myRoleCode(), functionCode.getCode());
     }
@@ -63,6 +84,20 @@ public class AuthzService {
             return false;
         }
         AuthContext authContext = authContextOpt.get();
+
+        // is_active / is_hidden 상태 기반 접근 제어
+        AuthzBusinessStatus status = resolveBusinessStatus(businessId);
+        if (!status.isActive()) {
+            log.debug("====> [Authz] 비활성 사업 접근 차단. businessId={}, userId={}",
+                    businessId, authContext.userId());
+            return false;
+        }
+        if (status.isHidden()) {
+            boolean isAdmin = authContext.myRole() == Role.ADMIN;
+            log.debug("====> [Authz] 숨김 사업 접근 시도. businessId={}, userId={}, isAdmin={}",
+                    businessId, authContext.userId(), isAdmin);
+            return isAdmin;
+        }
 
         // 이 기능의 허용된 role
         Set<Role> allowedRolesForFunction = resolveAllowedRoles(functionCode);
@@ -164,6 +199,22 @@ public class AuthzService {
             case PMO -> userId.equals(staffing.getPmoId());
             case ADMIN -> false;
         };
+    }
+
+    /**
+     * businessId로 사업의 is_active, is_hidden 상태를 조회합니다.
+     * 사업이 존재하지 않는 경우 isActive=false로 처리하여 접근을 차단합니다.
+     */
+    private AuthzBusinessStatus resolveBusinessStatus(Long businessId) {
+        return businessCardQueryPort.findBusinessById(businessId)
+                .map(b -> new AuthzBusinessStatus(b.getIsActive(), b.getIsHidden()))
+                .orElseGet(() -> {
+                    log.warn("====> [Authz] 사업 상태 조회 실패 - 존재하지 않는 businessId. businessId={}", businessId);
+                    return new AuthzBusinessStatus(false, false);
+                });
+    }
+
+    private record AuthzBusinessStatus(boolean isActive, boolean isHidden) {
     }
 
     private record AuthContext(Long userId, String myRoleCode, Role myRole) {
