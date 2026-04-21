@@ -33,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * 승인 요청 메일 발송 공통 컴포넌트.
@@ -52,9 +53,12 @@ public class ApprovalRequestMailSender {
     private static final String LEVEL_UP_COMPLETE_SUBJECT_PREFIX = "[LG WinX] [";
     private static final String LEVEL_UP_MAIL_FALLBACK_RECIPIENT_NAME = "결재 담당자";
     private static final String LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME = "요청자";
+    private static final String MY_APPROVALS_TARGET_URL = "/my-approvals";
 
     @Value("${app.base-url:}")
     private String appBaseUrl;
+    @Value("${app.email-url:}")
+    private String appEmailUrl;
 
     private final UserQueryPort userQueryPort;
     private final SendTemplateMailUseCase sendTemplateMailUseCase;
@@ -72,7 +76,7 @@ public class ApprovalRequestMailSender {
         }
         Map<Long, User> userMap = userQueryPort.findAllById(userIds).stream()
                 .collect(Collectors.toMap(User::getId, u -> u));
-        sendInternal(approverUserId, requesterIdLong, measureTitle, requestType, userMap);
+        sendInternal(approverUserId, requesterIdLong, null, measureTitle, requestType, userMap);
     }
 
     /**
@@ -113,7 +117,7 @@ public class ApprovalRequestMailSender {
                         item.getMeasureApprovalId(), item.getApprovalTypeCode());
                 continue;
             }
-            sendInternal(approverUserId, requesterIdLong, item.getMeasureName(), requestType, userMap);
+            sendInternal(approverUserId, requesterIdLong, item.getNodeBusinessId(), item.getMeasureName(), requestType, userMap);
         }
     }
 
@@ -130,7 +134,7 @@ public class ApprovalRequestMailSender {
         List<Long> toUserIds = List.of(currentApproverUserId);
         String subject = LEVEL_UP_MAIL_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + LEVEL_UP_MAIL_SUBJECT_SUFFIX;
         String levelStageDescription = process.getStageDescription();
-        String myApprovalsLink = (appBaseUrl != null && !appBaseUrl.isBlank()) ? appBaseUrl.trim() : null;
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
 
         Set<Long> userIdsForNames = new HashSet<>(toUserIds);
         Long requesterIdLong = UserIdParseUtil.parseLongOrNull(requesterId);
@@ -194,7 +198,7 @@ public class ApprovalRequestMailSender {
             default -> null;
         };
 
-        String processLink = buildMeasureProcessLink(measure.getId());
+        String processLink = buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId());
 
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] " + process.getLevelName() + " 승인 완료";
 
@@ -231,7 +235,7 @@ public class ApprovalRequestMailSender {
         String recipientName = (owner != null && owner.getName() != null && !owner.getName().isBlank())
                                ? owner.getName() : LEVEL_UP_MAIL_FALLBACK_REQUESTER_NAME;
 
-        String processLink = buildMeasureProcessLink(measure.getId());
+        String processLink = buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId());
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + measure.getTrackingId() + "] "
                 + process.getLevelName() + " 재검토 요청";
 
@@ -276,7 +280,7 @@ public class ApprovalRequestMailSender {
                 .trackingId(measure.getTrackingId())
                 .levelName(process.getLevelName())
                 .reasonComment(reason)
-                .processScreenLink(buildMeasureProcessLink(measure.getId()))
+                .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
         sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), null, subject, MailTemplate.LEVEL_UP_APPROVAL_CANCELED, dto);
     }
@@ -295,7 +299,7 @@ public class ApprovalRequestMailSender {
                 ? measure.getTrackingId()
                 : String.valueOf(measure.getId());
         String subject = LEVEL_UP_COMPLETE_SUBJECT_PREFIX + trackingId + "] Drop 요청";
-        String myApprovalsLink = (appBaseUrl != null && !appBaseUrl.isBlank()) ? appBaseUrl.trim() : null;
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
         String reason = dropReason != null ? dropReason : "";
         DropRequestMailDto dto = DropRequestMailDto.builder()
                 .measureName(measure.getName())
@@ -329,7 +333,7 @@ public class ApprovalRequestMailSender {
         if (targetName.isEmpty() && toOwnerUserId != null) {
             targetName = String.valueOf(toOwnerUserId);
         }
-        String myApprovalsLink = (appBaseUrl != null && !appBaseUrl.isBlank()) ? appBaseUrl.trim() : null;
+        String myApprovalsLink = buildMyApprovalsLink(measure.getNodeBusinessId());
         String reason = comment != null ? comment : "";
         AuthorityTransferRequestMailDto dto = AuthorityTransferRequestMailDto.builder()
                 .measureName(measure.getName())
@@ -374,21 +378,18 @@ public class ApprovalRequestMailSender {
                 .measureName(measure.getName())
                 .measureTrackingId(trackingId)
                 .newOwnerName(newOwnerName)
-                .processScreenLink(buildMeasureProcessLink(measure.getId()))
+                .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
         sendTemplateMailUseCase.sendToUserIds(new ArrayList<>(toIds), null, subject,
                 MailTemplate.AUTHORITY_TRANSFER_APPROVAL_COMPLETE, dto);
     }
 
-    private String buildMeasureProcessLink(Long nodeMeasureId) {
-        if (appBaseUrl == null || appBaseUrl.isBlank()) {
+    private String buildMeasureProcessLink(Long nodeBusinessId, Long nodeMeasureId) {
+        if (nodeBusinessId == null || nodeMeasureId == null) {
             return null;
         }
-        String base = appBaseUrl.trim();
-        if (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
-        return base + "/measure/" + nodeMeasureId + "/process";
+        return buildMailRedirectLink(
+                "/business/" + nodeBusinessId + "/workbook/measures/" + nodeMeasureId + "/process");
     }
 
     /**
@@ -409,12 +410,14 @@ public class ApprovalRequestMailSender {
         ApprovalReminderMailDto mailData = ApprovalReminderMailDto.builder()
                 .approverName(approverName)
                 .measureIdListText(measureIdListText)
+                .myApprovalsLink(buildMyApprovalsLink(null))
                 .build();
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL_REMINDER, mailData);
     }
 
     private void sendInternal(Long approverUserId,
                               Long requesterIdLong,
+                              Long nodeBusinessId,
                               String measureTitle,
                               ComApprovalTypeCode requestType,
                               Map<Long, User> userMap) {
@@ -436,8 +439,41 @@ public class ApprovalRequestMailSender {
                 .requestType(requestType)
                 .measureTitle(measureTitle)
                 .requestDate(requestDate)
+                .myApprovalsLink(buildMyApprovalsLink(nodeBusinessId))
                 .build();
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL, mailData);
+    }
+
+    private String buildMyApprovalsLink(Long nodeBusinessId) {
+        if (nodeBusinessId != null) {
+            return buildMailRedirectLink("/business/" + nodeBusinessId + "/approvals/my-approvals");
+        }
+        return buildMailRedirectLink(MY_APPROVALS_TARGET_URL);
+    }
+
+    private String buildMailRedirectLink(String targetUrl) {
+        if (targetUrl == null || targetUrl.isBlank()) {
+            return null;
+        }
+
+        if (appEmailUrl != null && !appEmailUrl.isBlank()) {
+            return UriComponentsBuilder.fromUriString(appEmailUrl.trim())
+                    .queryParam("targetUrl", targetUrl)
+                    .build()
+                    .toUriString();
+        }
+
+        if (appBaseUrl == null || appBaseUrl.isBlank()) {
+            return null;
+        }
+        String base = appBaseUrl.trim();
+        if (base.endsWith("/") && targetUrl.startsWith("/")) {
+            return base.substring(0, base.length() - 1) + targetUrl;
+        }
+        if (!base.endsWith("/") && !targetUrl.startsWith("/")) {
+            return base + "/" + targetUrl;
+        }
+        return base + targetUrl;
     }
 }
 

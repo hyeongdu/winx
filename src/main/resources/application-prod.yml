@@ -37,6 +37,8 @@ jwt:
 
 app:
   base-url: http://localhost:9001
+  index-url: https://winx.lge.com/
+  email-url: https://winx.lge.com/api/be/v2/mail/email-redirect
   file:
     storage-root: '/data001'
 
@@ -62,5 +64,5 @@ scheduler:
 sso:
   bypass: false
   redirect-url: https://winx.lge.com/
-  redirect-url-for-token-expired: http://sso.lge.com/agentless/seoul/winxAgentless.jsp
+  url: http://sso.lge.com/agentless/seoul/winxAgentless.jsp
   cookie-secure: true # HTTP 환경에서는 false, HTTPS 전환 시 true로 변경

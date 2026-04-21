@@ -48,7 +48,8 @@ public class JwtCookieAuthenticationFilter extends OncePerRequestFilter {
                 path.startsWith("/v1/users/refresh") ||
                 path.startsWith("/v1/health") ||
                 path.startsWith("/v2/users/login") ||
-                path.startsWith("/v2/users/token/refresh")) {
+                path.startsWith("/v2/users/token/refresh") ||
+                path.startsWith("/v2/mail/email-redirect")) {
             filterChain.doFilter(request, response);
             return;
         }

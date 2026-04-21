@@ -37,4 +37,6 @@ public class ApprovalMailDto {
     private String measureTitle;
     /** 결재 요청 일시 (표시용 문자열, 예: "2026-02-26 10:42") */
     private String requestDate;
+    /** 결재 페이지 이동 링크 URL (email-redirect 경유) */
+    private String myApprovalsLink;
 }
