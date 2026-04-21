@@ -150,9 +150,6 @@ class BusinessUpdateServiceTest {
     void update_withSameBusinessName_doesNotUpdateBusinessAuthorities() {
         // Given
         when(businessUpdatePort.findActiveBusinessById(BUSINESS_ID)).thenReturn(Optional.of(business));
-        when(businessUpdatePort.existsActiveBusinessByNameAndIdNot("Old Business", BUSINESS_ID)).thenReturn(false);
-        when(attachmentQueryUseCase.findActive(AttachmentTypeCode.BUSINESS_CARD_IMAGE.getCode(), BUSINESS_ID))
-                .thenReturn(Optional.empty());
 
         // When
         businessUpdateService.update(
