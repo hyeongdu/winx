@@ -83,7 +83,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
     }
 
     private JPAQuery<UserAuthorityListItemDto> baseQuery(UserAuthorityListQuery query) {
-        return queryFactory
+        return baseJoinedQuery(query)
                 .select(Projections.constructor(
                         UserAuthorityListItemDto.class,
                         user.id,
@@ -97,21 +97,15 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         authority.roleCode,
                         role.name,
                         systemUserAuthority.remarks,
-                        systemUserAuthority.creationDate))
-                .from(systemUserAuthority)
-                .join(user).on(user.userCode.eq(systemUserAuthority.userCode).and(user.isActive.isTrue()))
-                .join(nodeBusiness).on(nodeBusiness.code.eq(systemUserAuthority.responsibilityOptionCode))
-                .join(authority).on(authority.responsibilityCode.eq(systemUserAuthority.responsibilityCode)
-                        .and(authority.useFlag.eq("Y"))
-                        .and(authority.roleCode.in(USER_INFORMATION_ROLE_CODES)))
-                .join(role).on(role.code.eq(authority.roleCode).and(role.isActive.isTrue()))
-                .leftJoin(legalEntity).on(legalEntity.code.eq(user.legalEntityCode).and(legalEntity.isActive.isTrue()))
-                .leftJoin(department).on(department.code.eq(user.departmentCode).and(department.isActive.isTrue()))
-                .leftJoin(position).on(position.code.eq(user.positionCode).and(position.isActive.isTrue()))
-                .where(where(query));
+                        systemUserAuthority.creationDate));
     }
 
-    private JPAQuery<?> baseCountQuery(UserAuthorityListQuery query) {
+    private JPAQuery<Long> baseCountQuery(UserAuthorityListQuery query) {
+        return baseJoinedQuery(query)
+                .select(systemUserAuthority.ifUserResponsibilityId.countDistinct());
+    }
+
+    private JPAQuery<?> baseJoinedQuery(UserAuthorityListQuery query) {
         return queryFactory
                 .from(systemUserAuthority)
                 .join(user).on(user.userCode.eq(systemUserAuthority.userCode).and(user.isActive.isTrue()))
