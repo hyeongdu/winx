@@ -46,10 +46,18 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
         validateCommand(command, normalizedBusinessName, image);
 
         NodeBusiness business = getBusiness(command.businessId());
-        validateDuplicateBusinessName(normalizedBusinessName, command.businessId());
-        boolean businessNameChanged = !Objects.equals(business.getName(), normalizedBusinessName);
         List<SysLogBusinessCardDetailCode> changedDetails =
                 resolveChangedDetails(command, image, business, normalizedBusinessName);
+        if (changedDetails.isEmpty()) {
+            return toResponse(business);
+        }
+        log.info("===> [BusinessUpdateService] detected business update changes. businessId={}, changedDetails={}",
+                business.getId(), changedDetails);
+
+        boolean nameChanged = changedDetails.contains(SysLogBusinessCardDetailCode.NAME);
+        if (nameChanged) {
+            validateDuplicateBusinessName(normalizedBusinessName, command.businessId());
+        }
 
         String actorId = getActorId();
         business.updateBusinessCard(
@@ -59,10 +67,8 @@ public class BusinessUpdateService implements BusinessUpdateUseCase {
                 AppClock.nowDateTime());
 
         // 사업명이 변경된 경우 AUTHORITY의 사업명 표시 컬럼도 함께 동기화한다.
-        if (businessNameChanged) {
+        if (nameChanged) {
             authorityCommandUseCase.updateBusinessAuthorities(business.getCode(), normalizedBusinessName, actorId);
-            log.info("===> [BusinessUpdateService] synced authority business name. businessId={}, businessCode={}, businessName={}",
-                    business.getId(), business.getCode(), normalizedBusinessName);
         }
 
         // 이미지 제거, 교체, 유지 3가지 경우를 여기서만 분기한다.
