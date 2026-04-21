@@ -101,6 +101,20 @@ public class AttachmentService implements AttachmentCommandUseCase, AttachmentQu
     }
 
     @Override
+    @Transactional
+    public void removeActiveExcluding(String attachTypeCode, Long refId, String updId, List<Long> excludeIds) {
+        LocalDateTime now = AppClock.nowDateTime();
+        attachmentRepository.findByAttachTypeCodeAndRefIdAndIsDeletedFalseOrderByRegDtmDescIdDesc(attachTypeCode, refId)
+                .stream()
+                .filter(attachment -> !excludeIds.contains(attachment.getId()))
+                .forEach(attachment -> {
+                    attachment.setIsDeleted(true);
+                    attachment.setUpdId(updId);
+                    attachment.setUpdDtm(now);
+                });
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<AttachmentMetadataDto> findActive(String attachTypeCode, Long refId) {
         return attachmentRepository
