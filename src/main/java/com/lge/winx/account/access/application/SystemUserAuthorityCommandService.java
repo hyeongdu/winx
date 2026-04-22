@@ -10,9 +10,9 @@ import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
-import com.lge.winx.account.user.application.dto.SystemUserSaveCommand;
+import com.lge.winx.account.user.application.dto.ProvisionSystemUserFromIamCommand;
 import com.lge.winx.account.user.enums.Role;
-import com.lge.winx.account.user.application.port.UserCommandUseCase;
+import com.lge.winx.account.user.application.port.SystemUserProvisioningUseCase;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
@@ -21,19 +21,10 @@ import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseC
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
-import com.lge.winx.iam.application.dto.LGUserSaveCommand;
-import com.lge.winx.iam.persistence.entity.IamOrganization;
-import com.lge.winx.iam.persistence.entity.IamUser;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.entity.Position;
-import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
-import com.lge.winx.iam.application.port.IamOrganizationQueryUseCase;
-import com.lge.winx.iam.application.port.IamUserQueryUseCase;
-import com.lge.winx.iam.application.port.LGUserCommandUseCase;
-import com.lge.winx.common.persistence.port.LegalEntityCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityQueryPort;
-import com.lge.winx.common.persistence.port.PositionCommandPort;
 import com.lge.winx.common.persistence.port.PositionQueryPort;
 import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -60,29 +51,17 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
 
     private static final String FLAG_Y = "Y";
     private static final String FLAG_N = "N";
-    private static final String DEPARTMENT_CODE_PREFIX = "D";
-    private static final int DEPARTMENT_CODE_DIGITS = 6;
-    private static final String LEGAL_ENTITY_CODE_PREFIX = "LE";
-    private static final int LEGAL_ENTITY_CODE_DIGITS = 4;
-    private static final String POSITION_CODE_PREFIX = "P";
-    private static final int POSITION_CODE_DIGITS = 6;
 
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserQueryUseCase userQueryUseCase;
-    private final UserCommandUseCase userCommandUseCase;
+    private final SystemUserProvisioningUseCase systemUserProvisioningUseCase;
     private final SystemUserAuthorityQueryPort userAuthorityQueryPort;
     private final SystemUserAuthorityCommandPort userAuthorityCommandPort;
     private final UserAuthorityExcelParser userAuthorityExcelParser;
-    private final IamUserQueryUseCase iamUserQueryUseCase;
-    private final IamOrganizationQueryUseCase iamOrganizationQueryUseCase;
-    private final LGUserCommandUseCase lgUserCommandUseCase;
     private final com.lge.winx.iam.application.port.UserAuthorityCommandUseCase iamUserAuthorityCommandUseCase;
     private final DepartmentQueryPort departmentQueryPort;
-    private final DepartmentCommandPort departmentCommandPort;
     private final LegalEntityQueryPort legalEntityQueryPort;
-    private final LegalEntityCommandPort legalEntityCommandPort;
     private final PositionQueryPort positionQueryPort;
-    private final PositionCommandPort positionCommandPort;
     private final UserInformationCrudSystemLogUseCase userInformationCrudSystemLogUseCase;
     private final UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
 
@@ -159,17 +138,25 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
         Role role = validateRoleCode(normalized.roleCode());
 
         if (log.isInfoEnabled()) {
-            log.info("===> [UserAuthorityCommandService] create request. businessId={}, userCode={}, roleCode={}",
+            log.info("===> [SystemUserAuthorityCommandService] create request. businessId={}, userCode={}, roleCode={}",
                     businessId, normalized.userCode(), normalized.roleCode());
         }
 
         // 기존 system_user가 없으면 IAM 기준으로 LGUser와 system_user를 함께 생성한다.
+        String actorId = resolveActorId();
         SystemUserAuthority existingAuthority = resolveAuthorityForCreate(normalized.userCode(), business.getCode());
         User user = userQueryUseCase.findByUserCode(normalized.userCode())
-                .orElseGet(() -> createSystemUserFromIam(normalized.userCode(), normalized.email()));
+                .orElseGet(() -> systemUserProvisioningUseCase.provisionFromIam(
+                        new ProvisionSystemUserFromIamCommand(
+                                normalized.userCode(),
+                                normalized.email(),
+                                actorId
+                        )
+                ));
 
         // USER_AUTHORITY는 생성/재활성화/수정을 하나의 upsert 흐름으로 처리한다.
-        SystemUserAuthority authority = saveAuthorityForCreate(user, business, role, normalized.remarks(), existingAuthority);
+        SystemUserAuthority authority = saveAuthorityForCreate(
+                user, business, role, normalized.remarks(), existingAuthority, actorId);
         saveIamUserAuthority(user, authority);
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
 
@@ -183,7 +170,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
         );
 
         if (log.isInfoEnabled()) {
-            log.info("===> [UserAuthorityCommandService] create done. businessId={}, userId={}, userCode={}, roleCode={}",
+            log.info("===> [SystemUserAuthorityCommandService] create done. businessId={}, userId={}, userCode={}, roleCode={}",
                     businessId, result.getUserId(), normalized.userCode(), role.getCode());
         }
         return result;
@@ -222,7 +209,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 result.getPositionNameEn()
         );
 
-        log.info("===> [UserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}, positionNameEn={}",
+        log.info("===> [SystemUserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}, positionNameEn={}",
                 businessId, userId, role.getCode(), result.getPositionNameEn());
 
         return result;
@@ -255,7 +242,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 result.getPositionNameEn()
         );
 
-        log.info("===> [UserAuthorityCommandService] delete done. businessId={}, userId={}",
+        log.info("===> [SystemUserAuthorityCommandService] delete done. businessId={}, userId={}",
                 businessId, userId);
     }
 
@@ -334,7 +321,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
             ));
             return false;
         } catch (Exception e) {
-            log.error("===> [UserAuthorityCommandService] excel upload row failed. rowNo={}, businessName={}, email={}",
+            log.error("===> [SystemUserAuthorityCommandService] excel upload row failed. rowNo={}, businessName={}, email={}",
                     row.rowNo(), row.businessName(), row.email(), e);
             excludedRows.add(excludedRow(row, "UNEXPECTED_ERROR", "등록 처리 중 오류가 발생했습니다."));
             return false;
@@ -372,23 +359,23 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
         String remarks = trimToNull(command.remarks());
 
         if (email == null) {
-            log.warn("===> [UserAuthorityCommandService] email is blank.");
+            log.warn("===> [SystemUserAuthorityCommandService] email is blank.");
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "email must not be blank.");
         }
         if (roleCode == null) {
-            log.warn("===> [UserAuthorityCommandService] roleCode is blank.");
+            log.warn("===> [SystemUserAuthorityCommandService] roleCode is blank.");
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "roleCode must not be blank.");
         }
 
         int atIndex = email.indexOf('@');
         if (atIndex <= 0) {
-            log.warn("===> [UserAuthorityCommandService] invalid email format. email={}", email);
+            log.warn("===> [SystemUserAuthorityCommandService] invalid email format. email={}", email);
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_INVALID_EMAIL_FORMAT);
         }
 
         String userCode = email.substring(0, atIndex).trim();
         if (userCode.isEmpty()) {
-            log.warn("===> [UserAuthorityCommandService] invalid email format. missing userCode. email={}", email);
+            log.warn("===> [SystemUserAuthorityCommandService] invalid email format. missing userCode. email={}", email);
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_INVALID_EMAIL_FORMAT);
         }
 
@@ -405,73 +392,10 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
     private Role validateRoleCode(String roleCode) {
         Role role = Role.fromCode(roleCode);
         if (role == null || role == Role.ADMIN) {
-            log.warn("===> [UserAuthorityCommandService] invalid roleCode. roleCode={}", roleCode);
+            log.warn("===> [SystemUserAuthorityCommandService] invalid roleCode. roleCode={}", roleCode);
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_ROLE_CODE_INVALID);
         }
         return role;
-    }
-
-    private User createSystemUserFromIam(String userCode, String email) {
-        // 최신 IAM 사용자/조직 정보를 기준으로 LGUser와 system_user를 생성한다.
-        IamUser iamUser = iamUserQueryUseCase.findLatestBySsoId(userCode)
-                .orElseThrow(() -> {
-                    log.warn("===> [UserAuthorityCommandService] IAM user not found. userCode={}", userCode);
-                    return new CustomApiException(BaseErrorCode.USER_INFORMATION_IAM_USER_NOT_FOUND);
-                });
-
-        String organizationId = trimToNull(iamUser.getOrganizationId());
-        IamOrganization organization = iamOrganizationQueryUseCase.findLatestByOrganizationId(organizationId)
-                .orElseThrow(() -> {
-                    log.warn("===> [UserAuthorityCommandService] IAM organization not found. userCode={}, organizationId={}",
-                            userCode, organizationId);
-                    return new CustomApiException(BaseErrorCode.USER_INFORMATION_IAM_ORGANIZATION_NOT_FOUND);
-                });
-
-        LocalDateTime now = AppClock.nowDateTime();
-        String actorId = resolveActorId();
-        Department department = findOrSyncDepartment(
-                organization.getOrganizationName(),
-                organization.getOrganizationNameEng(),
-                now,
-                actorId
-        );
-        LegalEntity legalEntity = findOrSyncLegalEntity(
-                organization.getSubsidiary(),
-                now,
-                actorId
-        );
-        Position position = findOrSyncPosition(
-                iamUser.getDisplayTitleKr(),
-                iamUser.getDisplayTitleEn(),
-                now,
-                actorId
-        );
-
-        lgUserCommandUseCase.save(new LGUserSaveCommand(
-                userCode,
-                userCode,
-                iamUser.getEmployeeNumber(),
-                FLAG_Y
-        ));
-
-        User user = userCommandUseCase.save(new SystemUserSaveCommand(
-                userCode,
-                iamUser.getName(),
-                email,
-                iamUser.getEmployeeNumber(),
-                department.getCode(),
-                legalEntity.getCode(),
-                position.getCode(),
-                true,
-                actorId,
-                now,
-                actorId,
-                now
-        ));
-
-        log.info("===> [UserAuthorityCommandService] system user created from IAM. userCode={}, organizationId={}",
-                userCode, organizationId);
-        return user;
     }
 
     private SystemUserAuthority getSingleAuthorityOrThrow(String userCode, String businessCode) {
@@ -482,7 +406,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
         }
         if (authorities.size() > 1) {
-            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
+            log.error("===> [SystemUserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
                     userCode, businessCode, authorities.size());
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         }
@@ -494,7 +418,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 userCode, businessCode);
 
         if (authorities.size() > 1) {
-            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
+            log.error("===> [SystemUserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
                     userCode, businessCode, authorities.size());
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         }
@@ -505,7 +429,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
 
         SystemUserAuthority authority = authorities.get(0);
         if (FLAG_Y.equals(authority.getUseFlag())) {
-            log.warn("===> [UserAuthorityCommandService] authority already active. userCode={}, businessCode={}",
+            log.warn("===> [SystemUserAuthorityCommandService] authority already active. userCode={}, businessCode={}",
                     userCode, businessCode);
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS);
         }
@@ -522,7 +446,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 authority.getUseFlag(),
                 authority.getRemarks()
         ));
-        log.info("===> [UserAuthorityCommandService] saved IAM user authority history. userCode={}, businessCode={}, useFlag={}",
+        log.info("===> [SystemUserAuthorityCommandService] saved IAM user authority history. userCode={}, businessCode={}, useFlag={}",
                 authority.getUserCode(), authority.getResponsibilityOptionCode(), authority.getUseFlag());
     }
 
@@ -531,10 +455,10 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
             NodeBusiness business,
             Role role,
             String remarks,
-            SystemUserAuthority existingAuthority
+            SystemUserAuthority existingAuthority,
+            String actorId
     ) {
         LocalDateTime now = AppClock.nowDateTime();
-        String actorId = resolveActorId();
         String responsibilityCode = business.getCode() + role.getCode();
         SystemUserAuthority authority = existingAuthority;
 
@@ -545,10 +469,10 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
             authority.setCreationDate(now);
             authority.setCreatedByCode(actorId);
 
-            log.info("===> [UserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
+            log.info("===> [SystemUserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         } else {
-            log.info("===> [UserAuthorityCommandService] reactivate authority row. userCode={}, businessCode={}",
+            log.info("===> [SystemUserAuthorityCommandService] reactivate authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         }
 
@@ -580,162 +504,6 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 authority.getRemarks(),
                 authority.getCreationDate(),
                 authority.getLastUpdateDate());
-    }
-
-    private Department findOrSyncDepartment(
-            String departmentName,
-            String departmentNameEn,
-            LocalDateTime now,
-            String actorId
-    ) {
-        // department는 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
-        String normalizedName = trimToNull(departmentName);
-        if (normalizedName == null) {
-            log.warn("===> [UserAuthorityCommandService] department name is blank.");
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DEPARTMENT_MAPPING_NOT_FOUND);
-        }
-        Department department = departmentQueryPort.findByName(normalizedName).orElseGet(Department::new);
-        boolean isNew = department.getCode() == null;
-
-        if (isNew) {
-            int next = nextDepartmentSequence();
-            department.setCode(formatCode(DEPARTMENT_CODE_PREFIX, DEPARTMENT_CODE_DIGITS, next));
-            department.setSortOrder(next);
-            department.setRegId(actorId);
-            department.setRegDtm(now);
-            department.setUpdId(null);
-            department.setUpdDtm(null);
-            log.info("===> [UserAuthorityCommandService] create department. code={}, name={}",
-                    department.getCode(), normalizedName);
-        } else {
-            if (department.getSortOrder() == null) {
-                department.setSortOrder(parseNumericSuffix(department.getCode(), DEPARTMENT_CODE_PREFIX));
-            }
-            department.setUpdId(actorId);
-            department.setUpdDtm(now);
-            log.info("===> [UserAuthorityCommandService] sync department. code={}, name={}",
-                    department.getCode(), normalizedName);
-        }
-
-        department.setName(normalizedName);
-        department.setNameEn(trimToNull(departmentNameEn));
-        department.setIsActive(true);
-        return departmentCommandPort.save(department);
-    }
-
-    private LegalEntity findOrSyncLegalEntity(
-            String legalEntityName,
-            LocalDateTime now,
-            String actorId
-    ) {
-        // legal entity는 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
-        String normalizedName = trimToNull(legalEntityName);
-        if (normalizedName == null) {
-            log.warn("===> [UserAuthorityCommandService] legal entity name is blank.");
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_LEGAL_ENTITY_MAPPING_NOT_FOUND);
-        }
-        LegalEntity legalEntity = legalEntityQueryPort.findByName(normalizedName).orElseGet(LegalEntity::new);
-        boolean isNew = legalEntity.getCode() == null;
-
-        if (isNew) {
-            int next = nextLegalEntitySequence();
-            legalEntity.setCode(formatCode(LEGAL_ENTITY_CODE_PREFIX, LEGAL_ENTITY_CODE_DIGITS, next));
-            legalEntity.setSortOrder(next);
-            legalEntity.setRegId(actorId);
-            legalEntity.setRegDtm(now);
-            legalEntity.setUpdId(null);
-            legalEntity.setUpdDtm(null);
-            log.info("===> [UserAuthorityCommandService] create legal entity. code={}, name={}",
-                    legalEntity.getCode(), normalizedName);
-        } else {
-            if (legalEntity.getSortOrder() == null) {
-                legalEntity.setSortOrder(parseNumericSuffix(legalEntity.getCode(), LEGAL_ENTITY_CODE_PREFIX));
-            }
-            legalEntity.setUpdId(actorId);
-            legalEntity.setUpdDtm(now);
-            log.info("===> [UserAuthorityCommandService] sync legal entity. code={}, name={}",
-                    legalEntity.getCode(), normalizedName);
-        }
-
-        legalEntity.setName(normalizedName);
-        legalEntity.setNameEn(normalizedName);
-        legalEntity.setIsActive(true);
-        return legalEntityCommandPort.save(legalEntity);
-    }
-
-    private Position findOrSyncPosition(
-            String positionName,
-            String positionNameEn,
-            LocalDateTime now,
-            String actorId
-    ) {
-        // position은 name 기준으로 찾고, 있으면 최신 IAM 값으로 동기화하고 없으면 새로 생성한다.
-        String normalizedName = trimToNull(positionName);
-        if (normalizedName == null) {
-            log.warn("===> [UserAuthorityCommandService] position name is blank.");
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_POSITION_MAPPING_NOT_FOUND);
-        }
-        Position position = positionQueryPort.findByName(normalizedName).orElseGet(Position::new);
-        boolean isNew = position.getCode() == null;
-
-        if (isNew) {
-            int next = nextPositionSequence();
-            position.setCode(formatCode(POSITION_CODE_PREFIX, POSITION_CODE_DIGITS, next));
-            position.setSortOrder(next);
-            position.setRegId(actorId);
-            position.setRegDtm(now);
-            position.setUpdId(null);
-            position.setUpdDtm(null);
-            log.info("===> [UserAuthorityCommandService] create position. code={}, name={}",
-                    position.getCode(), normalizedName);
-        } else {
-            if (position.getSortOrder() == null) {
-                position.setSortOrder(parseNumericSuffix(position.getCode(), POSITION_CODE_PREFIX));
-            }
-            position.setUpdId(actorId);
-            position.setUpdDtm(now);
-            log.info("===> [UserAuthorityCommandService] sync position. code={}, name={}",
-                    position.getCode(), normalizedName);
-        }
-
-        position.setName(normalizedName);
-        position.setNameEn(trimToNull(positionNameEn));
-        position.setIsActive(true);
-        return positionCommandPort.save(position);
-    }
-
-
-    private int nextDepartmentSequence() {
-        return departmentQueryPort.findTopByCodePrefix(DEPARTMENT_CODE_PREFIX)
-                .map(department -> parseNumericSuffix(department.getCode(), DEPARTMENT_CODE_PREFIX) + 1)
-                .orElse(1);
-    }
-
-    private int nextLegalEntitySequence() {
-        return legalEntityQueryPort.findTopByCodePrefix(LEGAL_ENTITY_CODE_PREFIX)
-                .map(legalEntity -> parseNumericSuffix(legalEntity.getCode(), LEGAL_ENTITY_CODE_PREFIX) + 1)
-                .orElse(1);
-    }
-
-    private int nextPositionSequence() {
-        return positionQueryPort.findTopByCodePrefix(POSITION_CODE_PREFIX)
-                .map(position -> parseNumericSuffix(position.getCode(), POSITION_CODE_PREFIX) + 1)
-                .orElse(1);
-    }
-
-    private String formatCode(String prefix, int digits, int sequence) {
-        return prefix + String.format("%0" + digits + "d", sequence);
-    }
-
-    private int parseNumericSuffix(String code, String prefix) {
-        if (code == null || !code.startsWith(prefix)) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(code.substring(prefix.length()));
-        } catch (NumberFormatException e) {
-            return 0;
-        }
     }
 
     private String resolveActorId() {

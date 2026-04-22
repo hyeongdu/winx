@@ -3,13 +3,13 @@ package com.lge.winx.account.access.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
+import com.lge.winx.account.user.application.dto.ProvisionSystemUserFromIamCommand;
 import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
@@ -17,7 +17,7 @@ import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
-import com.lge.winx.account.user.application.dto.SystemUserSaveCommand;
+import com.lge.winx.account.user.application.port.SystemUserProvisioningUseCase;
 import com.lge.winx.account.user.application.port.UserCommandUseCase;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.enums.Role;
@@ -28,7 +28,6 @@ import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseC
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
-import com.lge.winx.iam.application.dto.LGUserSaveCommand;
 import com.lge.winx.iam.application.port.IamOrganizationQueryUseCase;
 import com.lge.winx.iam.application.port.IamUserQueryUseCase;
 import com.lge.winx.iam.application.port.LGUserCommandUseCase;
@@ -44,7 +43,6 @@ import com.lge.winx.common.persistence.port.PositionCommandPort;
 import com.lge.winx.common.persistence.port.PositionQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -67,6 +65,8 @@ class SystemUserAuthorityCommandServiceTest {
     private BusinessCardQueryPort businessCardQueryPort;
     @Mock
     private UserQueryUseCase userQueryUseCase;
+    @Mock
+    private SystemUserProvisioningUseCase systemUserProvisioningUseCase;
     @Mock
     private UserCommandUseCase userCommandUseCase;
     @Mock
@@ -240,49 +240,15 @@ class SystemUserAuthorityCommandServiceTest {
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("newuser@lge.com", "03", "new remark");
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
-        IamUser iamUser = createIamUser("newuser", "New User", "EMP001", "123", "Manager", "Manager EN");
-        IamOrganization organization = createIamOrganization("123", "Dept A", "Dept A ENG", "Legal A");
         Department department = createDepartment("D000001", "Dept A-old");
-        department.setSortOrder(7);
         LegalEntity legalEntity = createLegalEntity("LE0001", "Legal A-old");
-        legalEntity.setSortOrder(4);
         Position position = createPosition("P000001", "Manager-old", "Manager-old-en");
-        position.setSortOrder(9);
+        User provisionedUser = createUser(202L, "newuser", "New User", "newuser@lge.com", "D000001", "LE0001", "P000001");
 
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryUseCase.findByUserCode("newuser")).thenReturn(Optional.empty());
-        when(iamUserQueryUseCase.findLatestBySsoId("newuser")).thenReturn(Optional.of(iamUser));
-        when(iamOrganizationQueryUseCase.findLatestByOrganizationId("123")).thenReturn(Optional.of(organization));
-        when(departmentQueryPort.findByName("Dept A")).thenReturn(Optional.of(department));
-        when(legalEntityQueryPort.findByName("Legal A")).thenReturn(Optional.of(legalEntity));
-        when(positionQueryPort.findByName("Manager")).thenReturn(Optional.of(position));
-        when(departmentCommandPort.save(any(Department.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(legalEntityCommandPort.save(any(LegalEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(lgUserCommandUseCase.save(any(LGUserSaveCommand.class))).thenAnswer(invocation -> {
-            LGUserSaveCommand commandArg = invocation.getArgument(0);
-            return null;
-        });
-        when(userCommandUseCase.save(any(SystemUserSaveCommand.class))).thenAnswer(invocation -> {
-            SystemUserSaveCommand commandArg = invocation.getArgument(0);
-            User saved = new User();
-            saved.setUserCode(commandArg.userCode());
-            saved.setName(commandArg.name());
-            saved.setEmail(commandArg.email());
-            saved.setEmployeeNumber(commandArg.employeeNumber());
-            saved.setDepartmentCode(commandArg.departmentCode());
-            saved.setLegalEntityCode(commandArg.legalEntityCode());
-            saved.setPositionCode(commandArg.positionCode());
-            saved.setIsActive(commandArg.isActive());
-            saved.setRegId(commandArg.regId());
-            saved.setRegDtm(commandArg.regDtm());
-            saved.setUpdId(commandArg.updId());
-            saved.setUpdDtm(commandArg.updDtm());
-            Field idField = User.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(saved, 202L);
-            return saved;
-        });
+        when(systemUserProvisioningUseCase.provisionFromIam(any(ProvisionSystemUserFromIamCommand.class)))
+                .thenReturn(provisionedUser);
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("newuser", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(department));
@@ -293,35 +259,17 @@ class SystemUserAuthorityCommandServiceTest {
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
         // then
-        ArgumentCaptor<Department> departmentCaptor = ArgumentCaptor.forClass(Department.class);
-        ArgumentCaptor<LegalEntity> legalEntityCaptor = ArgumentCaptor.forClass(LegalEntity.class);
-        ArgumentCaptor<Position> positionCaptor = ArgumentCaptor.forClass(Position.class);
-
-        verify(departmentCommandPort).save(departmentCaptor.capture());
-        verify(legalEntityCommandPort).save(legalEntityCaptor.capture());
-        verify(positionCommandPort).save(positionCaptor.capture());
-
-        assertThat(departmentCaptor.getValue().getCode()).isEqualTo("D000001");
-        assertThat(departmentCaptor.getValue().getName()).isEqualTo("Dept A");
-        assertThat(departmentCaptor.getValue().getNameEn()).isEqualTo("Dept A ENG");
-        assertThat(departmentCaptor.getValue().getIsActive()).isTrue();
-        assertThat(departmentCaptor.getValue().getUpdId()).isEqualTo("999");
-
-        assertThat(legalEntityCaptor.getValue().getCode()).isEqualTo("LE0001");
-        assertThat(legalEntityCaptor.getValue().getName()).isEqualTo("Legal A");
-        assertThat(legalEntityCaptor.getValue().getNameEn()).isEqualTo("Legal A");
-        assertThat(legalEntityCaptor.getValue().getIsActive()).isTrue();
-        assertThat(legalEntityCaptor.getValue().getUpdId()).isEqualTo("999");
-
-        assertThat(positionCaptor.getValue().getCode()).isEqualTo("P000001");
-        assertThat(positionCaptor.getValue().getName()).isEqualTo("Manager");
-        assertThat(positionCaptor.getValue().getNameEn()).isEqualTo("Manager EN");
-        assertThat(positionCaptor.getValue().getIsActive()).isTrue();
-        assertThat(positionCaptor.getValue().getUpdId()).isEqualTo("999");
+        ArgumentCaptor<ProvisionSystemUserFromIamCommand> provisionCaptor =
+                ArgumentCaptor.forClass(ProvisionSystemUserFromIamCommand.class);
+        verify(systemUserProvisioningUseCase).provisionFromIam(provisionCaptor.capture());
+        assertThat(provisionCaptor.getValue().userCode()).isEqualTo("newuser");
+        assertThat(provisionCaptor.getValue().email()).isEqualTo("newuser@lge.com");
+        assertThat(provisionCaptor.getValue().actorId()).isEqualTo("999");
 
         assertThat(result.getUserId()).isEqualTo(202L);
         assertThat(result.getUserName()).isEqualTo("New User");
         assertThat(result.getRoleCode()).isEqualTo(Role.MODULE_CONTROLLER.getCode());
+
     }
 
     @Test
@@ -332,43 +280,12 @@ class SystemUserAuthorityCommandServiceTest {
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("fresh@lge.com", "03", "new remark");
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
-        IamUser iamUser = createIamUser("fresh", "Fresh User", "EMP009", "456", "Senior Manager", "Senior Manager EN");
-        IamOrganization organization = createIamOrganization("456", "Dept B", "Dept B ENG", "Legal B");
+        User provisionedUser = createUser(303L, "fresh", "Fresh User", "fresh@lge.com", "D000001", "LE0001", "P000001");
 
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryUseCase.findByUserCode("fresh")).thenReturn(Optional.empty());
-        when(iamUserQueryUseCase.findLatestBySsoId("fresh")).thenReturn(Optional.of(iamUser));
-        when(iamOrganizationQueryUseCase.findLatestByOrganizationId("456")).thenReturn(Optional.of(organization));
-        when(departmentQueryPort.findByName("Dept B")).thenReturn(Optional.empty());
-        when(legalEntityQueryPort.findByName("Legal B")).thenReturn(Optional.empty());
-        when(positionQueryPort.findByName("Senior Manager")).thenReturn(Optional.empty());
-        when(departmentQueryPort.findTopByCodePrefix("D")).thenReturn(Optional.empty());
-        when(legalEntityQueryPort.findTopByCodePrefix("LE")).thenReturn(Optional.empty());
-        when(positionQueryPort.findTopByCodePrefix("P")).thenReturn(Optional.empty());
-        when(departmentCommandPort.save(any(Department.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(legalEntityCommandPort.save(any(LegalEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(lgUserCommandUseCase.save(any(LGUserSaveCommand.class))).thenAnswer(invocation -> null);
-        when(userCommandUseCase.save(any(SystemUserSaveCommand.class))).thenAnswer(invocation -> {
-            SystemUserSaveCommand commandArg = invocation.getArgument(0);
-            User saved = new User();
-            saved.setUserCode(commandArg.userCode());
-            saved.setName(commandArg.name());
-            saved.setEmail(commandArg.email());
-            saved.setEmployeeNumber(commandArg.employeeNumber());
-            saved.setDepartmentCode(commandArg.departmentCode());
-            saved.setLegalEntityCode(commandArg.legalEntityCode());
-            saved.setPositionCode(commandArg.positionCode());
-            saved.setIsActive(commandArg.isActive());
-            saved.setRegId(commandArg.regId());
-            saved.setRegDtm(commandArg.regDtm());
-            saved.setUpdId(commandArg.updId());
-            saved.setUpdDtm(commandArg.updDtm());
-            Field idField = User.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(saved, 303L);
-            return saved;
-        });
+        when(systemUserProvisioningUseCase.provisionFromIam(any(ProvisionSystemUserFromIamCommand.class)))
+                .thenReturn(provisionedUser);
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("fresh", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(createDepartment("D000001", "Dept B")));
@@ -379,35 +296,17 @@ class SystemUserAuthorityCommandServiceTest {
         UserAuthorityDetailDto result = userAuthorityCommandService.createUserAuthority(businessId, command);
 
         // then
-        ArgumentCaptor<Department> departmentCaptor = ArgumentCaptor.forClass(Department.class);
-        ArgumentCaptor<LegalEntity> legalEntityCaptor = ArgumentCaptor.forClass(LegalEntity.class);
-        ArgumentCaptor<Position> positionCaptor = ArgumentCaptor.forClass(Position.class);
-        ArgumentCaptor<LGUserSaveCommand> lgUserCaptor = ArgumentCaptor.forClass(LGUserSaveCommand.class);
-
-        verify(departmentCommandPort).save(departmentCaptor.capture());
-        verify(legalEntityCommandPort).save(legalEntityCaptor.capture());
-        verify(positionCommandPort).save(positionCaptor.capture());
-        verify(lgUserCommandUseCase).save(lgUserCaptor.capture());
-
-        assertThat(departmentCaptor.getValue().getCode()).isEqualTo("D000001");
-        assertThat(departmentCaptor.getValue().getRegId()).isEqualTo("999");
-        assertThat(departmentCaptor.getValue().getUpdId()).isNull();
-
-        assertThat(legalEntityCaptor.getValue().getCode()).isEqualTo("LE0001");
-        assertThat(legalEntityCaptor.getValue().getRegId()).isEqualTo("999");
-        assertThat(legalEntityCaptor.getValue().getUpdId()).isNull();
-
-        assertThat(positionCaptor.getValue().getCode()).isEqualTo("P000001");
-        assertThat(positionCaptor.getValue().getNameEn()).isEqualTo("Senior Manager EN");
-        assertThat(positionCaptor.getValue().getUpdId()).isNull();
-
-        assertThat(lgUserCaptor.getValue().userCode()).isEqualTo("fresh");
-        assertThat(lgUserCaptor.getValue().ssoUserId()).isEqualTo("fresh");
-        assertThat(lgUserCaptor.getValue().employeeNo()).isEqualTo("EMP009");
+        ArgumentCaptor<ProvisionSystemUserFromIamCommand> provisionCaptor =
+                ArgumentCaptor.forClass(ProvisionSystemUserFromIamCommand.class);
+        verify(systemUserProvisioningUseCase).provisionFromIam(provisionCaptor.capture());
+        assertThat(provisionCaptor.getValue().userCode()).isEqualTo("fresh");
+        assertThat(provisionCaptor.getValue().email()).isEqualTo("fresh@lge.com");
+        assertThat(provisionCaptor.getValue().actorId()).isEqualTo("999");
 
         assertThat(result.getUserId()).isEqualTo(303L);
         assertThat(result.getUserName()).isEqualTo("Fresh User");
         assertThat(result.getRoleCode()).isEqualTo(Role.MODULE_CONTROLLER.getCode());
+
     }
 
     @Test
@@ -482,43 +381,14 @@ class SystemUserAuthorityCommandServiceTest {
         Long businessId = 1L;
         CreateUserAuthorityCommand command = new CreateUserAuthorityCommand("newuser@lge.com", "03", "remark");
         NodeBusiness business = createBusiness(1L, "B001", "Business A");
-        IamUser iamUser = createIamUser("newuser", "New User", "EMP001", "NOT_NUMBER", "Manager", "Manager EN");
-        IamOrganization organization = createIamOrganization("NOT_NUMBER", "Dept A", "Dept A ENG", "Legal A");
         Department department = createDepartment("D000001", "Dept A");
         LegalEntity legalEntity = createLegalEntity("LE0001", "Legal A");
         Position position = createPosition("P000001", "Manager", "Manager EN");
 
         when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
         when(userQueryUseCase.findByUserCode("newuser")).thenReturn(Optional.empty());
-        when(iamUserQueryUseCase.findLatestBySsoId("newuser")).thenReturn(Optional.of(iamUser));
-        when(iamOrganizationQueryUseCase.findLatestByOrganizationId("NOT_NUMBER")).thenReturn(Optional.of(organization));
-        when(departmentQueryPort.findByName("Dept A")).thenReturn(Optional.of(department));
-        when(legalEntityQueryPort.findByName("Legal A")).thenReturn(Optional.of(legalEntity));
-        when(positionQueryPort.findByName("Manager")).thenReturn(Optional.of(position));
-        when(departmentCommandPort.save(any(Department.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(legalEntityCommandPort.save(any(LegalEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(positionCommandPort.save(any(Position.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(lgUserCommandUseCase.save(any(LGUserSaveCommand.class))).thenAnswer(invocation -> null);
-        when(userCommandUseCase.save(any(SystemUserSaveCommand.class))).thenAnswer(invocation -> {
-            SystemUserSaveCommand commandArg = invocation.getArgument(0);
-            User saved = new User();
-            saved.setUserCode(commandArg.userCode());
-            saved.setName(commandArg.name());
-            saved.setEmail(commandArg.email());
-            saved.setEmployeeNumber(commandArg.employeeNumber());
-            saved.setDepartmentCode(commandArg.departmentCode());
-            saved.setLegalEntityCode(commandArg.legalEntityCode());
-            saved.setPositionCode(commandArg.positionCode());
-            saved.setIsActive(commandArg.isActive());
-            saved.setRegId(commandArg.regId());
-            saved.setRegDtm(commandArg.regDtm());
-            saved.setUpdId(commandArg.updId());
-            saved.setUpdDtm(commandArg.updDtm());
-            Field idField = User.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(saved, 404L);
-            return saved;
-        });
+        when(systemUserProvisioningUseCase.provisionFromIam(any(ProvisionSystemUserFromIamCommand.class)))
+                .thenReturn(createUser(404L, "newuser", "New User", "newuser@lge.com", "D000001", "LE0001", "P000001"));
         when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("newuser", "B001")).thenReturn(List.of());
         when(userAuthorityCommandPort.save(any(SystemUserAuthority.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(departmentQueryPort.findByCode("D000001")).thenReturn(Optional.of(department));
@@ -531,8 +401,8 @@ class SystemUserAuthorityCommandServiceTest {
         // then
         assertThat(result.getUserId()).isEqualTo(404L);
         assertThat(result.getUserName()).isEqualTo("New User");
-        verify(lgUserCommandUseCase).save(any(LGUserSaveCommand.class));
-        verify(userCommandUseCase).save(any(SystemUserSaveCommand.class));
+        verify(systemUserProvisioningUseCase).provisionFromIam(any(ProvisionSystemUserFromIamCommand.class));
+
     }
 
     @Test
