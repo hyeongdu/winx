@@ -6,7 +6,7 @@ import com.lge.winx.account.access.api.dto.UserAuthorityListItemResponse;
 import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
-import com.lge.winx.account.access.application.port.UserAuthorityQueryUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class BusinessUserAuthorityQueryController {
 
-    private final UserAuthorityQueryUseCase userAuthorityQueryUseCase;
+    private final SystemUserAuthorityQueryUseCase userAuthorityQueryUseCase;
 
     @Operation(
             summary = "사업별 User Information 목록 조회",

@@ -4,7 +4,7 @@ import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.BusinessUserSimpleQueryRow;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
-import com.lge.winx.account.access.application.port.UserAuthorityQueryUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityQueryUseCase;
 import com.lge.winx.account.access.persistence.port.UserAuthorityListQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
@@ -29,7 +29,7 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 @Slf4j
-public class UserAuthorityQueryService implements UserAuthorityQueryUseCase {
+public class SystemUserAuthorityQueryService implements SystemUserAuthorityQueryUseCase {
 
     private final UserAuthorityListQueryPort userAuthorityListQueryPort;
     private final UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;

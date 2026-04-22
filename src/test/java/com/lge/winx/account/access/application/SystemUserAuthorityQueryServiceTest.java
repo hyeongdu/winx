@@ -41,7 +41,7 @@ class SystemUserAuthorityQueryServiceTest {
     private PositionQueryPort positionQueryPort;
 
     @InjectMocks
-    private UserAuthorityQueryService userAuthorityQueryService;
+    private SystemUserAuthorityQueryService userAuthorityQueryService;
 
     @Test
     @DisplayName("Admin User Information 목록 조회 시 페이지 결과를 응답한다")

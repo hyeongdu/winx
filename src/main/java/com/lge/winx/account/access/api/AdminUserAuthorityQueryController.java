@@ -4,7 +4,7 @@ import com.lge.winx.account.access.api.dto.AdminUserAuthorityListQueryRequest;
 import com.lge.winx.account.access.api.dto.UserAuthorityListItemResponse;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
-import com.lge.winx.account.access.application.port.UserAuthorityQueryUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityQueryUseCase;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class AdminUserAuthorityQueryController {
 
-    private final UserAuthorityQueryUseCase userAuthorityQueryUseCase;
+    private final SystemUserAuthorityQueryUseCase userAuthorityQueryUseCase;
 
     @Operation(
             summary = "Admin User Information 목록 조회",
