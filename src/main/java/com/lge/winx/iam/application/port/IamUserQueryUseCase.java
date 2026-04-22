@@ -1,6 +1,7 @@
 package com.lge.winx.iam.application.port;
 
 import com.lge.winx.iam.persistence.entity.IamUser;
+import java.util.List;
 import java.util.Optional;
 
 public interface IamUserQueryUseCase {
@@ -13,4 +14,8 @@ public interface IamUserQueryUseCase {
      * @return 최신 IAM 사용자 정보. 없으면 empty
      */
     Optional<IamUser> findLatestBySsoId(String ssoId);
+
+    List<IamUser> findByProcFlag(String procFlag);
+
+    int updateProcFlagBySfUserIds(List<String> sfUserIds, String procFlag);
 }

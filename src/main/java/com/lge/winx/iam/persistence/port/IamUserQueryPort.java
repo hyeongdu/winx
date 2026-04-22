@@ -10,4 +10,8 @@ public interface IamUserQueryPort {
     Optional<IamUser> findLatestBySsoId(String ssoId);
 
     List<NamePairDto> findLatestJobTitleNamePairs();
+
+    List<IamUser> findByProcFlag(String procFlag);
+
+    int updateProcFlagBySfUserIds(List<String> sfUserIds, String procFlag);
 }

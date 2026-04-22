@@ -5,7 +5,9 @@ import com.lge.winx.common.persistence.repository.projection.NamePairProjection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface IamUserJpaRepository extends JpaRepository<IamUser, String> {
 
@@ -27,4 +29,10 @@ public interface IamUserJpaRepository extends JpaRepository<IamUser, String> {
             group by iu.JOB_TITLE
             """, nativeQuery = true)
     List<NamePairProjection> findLatestJobTitleNamePairs();
+
+    List<IamUser> findByProcFlag(String procFlag);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update IamUser iu set iu.procFlag = :procFlag where iu.sfUserId in :sfUserIds")
+    int updateProcFlagBySfUserIds(@Param("sfUserIds") List<String> sfUserIds, @Param("procFlag") String procFlag);
 }

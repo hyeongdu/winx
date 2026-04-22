@@ -59,6 +59,9 @@ scheduler:
       iamCommonCodeSync:
         enabled: false
         cron: "0 0 3 * * *"
+      iamUserSync:
+        enabled: false
+        cron: "0 10 3 * * *"
 
 
 sso:

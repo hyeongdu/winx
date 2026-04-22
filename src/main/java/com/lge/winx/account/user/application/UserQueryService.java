@@ -3,6 +3,8 @@ package com.lge.winx.account.user.application;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,5 +25,10 @@ public class UserQueryService implements UserQueryUseCase {
     @Override
     public Optional<User> findByUserCode(String userCode) {
         return userQueryPort.findByUserCode(userCode);
+    }
+
+    @Override
+    public List<User> findByEmployeeNumberIn(Collection<String> employeeNumbers) {
+        return userQueryPort.findByEmployeeNumberIn(employeeNumbers);
     }
 }

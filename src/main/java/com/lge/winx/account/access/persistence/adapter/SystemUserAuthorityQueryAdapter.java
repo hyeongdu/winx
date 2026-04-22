@@ -17,4 +17,9 @@ public class SystemUserAuthorityQueryAdapter implements SystemUserAuthorityQuery
     public List<SystemUserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode) {
         return userAuthorityAccessRepository.findByUserCodeAndResponsibilityOptionCode(userCode, responsibilityOptionCode);
     }
+
+    @Override
+    public List<SystemUserAuthority> findByUserCode(String userCode) {
+        return userAuthorityAccessRepository.findByUserCode(userCode);
+    }
 }

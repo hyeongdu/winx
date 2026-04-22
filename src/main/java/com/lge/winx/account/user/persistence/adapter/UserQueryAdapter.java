@@ -3,6 +3,7 @@ package com.lge.winx.account.user.persistence.adapter;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.account.user.persistence.repository.UserJpaRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -62,5 +63,13 @@ public class UserQueryAdapter implements UserQueryPort {
             return Optional.empty();
         }
         return userJpaRepository.findByUserCode(userCode.trim());
+    }
+
+    @Override
+    public List<User> findByEmployeeNumberIn(Collection<String> employeeNumbers) {
+        if (employeeNumbers == null || employeeNumbers.isEmpty()) {
+            return List.of();
+        }
+        return userJpaRepository.findByEmployeeNumberIn(employeeNumbers);
     }
 }

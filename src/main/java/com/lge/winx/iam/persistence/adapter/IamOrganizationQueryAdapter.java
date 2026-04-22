@@ -4,6 +4,7 @@ import com.lge.winx.iam.persistence.entity.IamOrganization;
 import com.lge.winx.common.persistence.dto.NamePairDto;
 import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
 import com.lge.winx.iam.persistence.repository.IamOrganizationJpaRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -36,5 +37,13 @@ public class IamOrganizationQueryAdapter implements IamOrganizationQueryPort {
         return iamOrganizationJpaRepository.findLatestSubsidiaryNamePairs().stream()
                 .map(item -> new NamePairDto(item.getName(), item.getNameEn()))
                 .toList();
+    }
+
+    @Override
+    public List<IamOrganization> findByOrganizationIdIn(Collection<String> organizationIds) {
+        if (organizationIds == null || organizationIds.isEmpty()) {
+            return List.of();
+        }
+        return iamOrganizationJpaRepository.findByOrganizationIdIn(organizationIds);
     }
 }
