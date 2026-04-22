@@ -27,6 +27,7 @@ public enum FileTypeCode {
     XLS("xls", "application/vnd.ms-excel", FileTypeGroup.DOCUMENT),
     XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileTypeGroup.DOCUMENT),
     JSON("json", "application/json", FileTypeGroup.DATA),
+    ZIP("zip", "application/zip", FileTypeGroup.DOCUMENT),
     ;
 
     /** 파일 확장자 */
