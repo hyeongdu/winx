@@ -10,26 +10,27 @@ import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
+import com.lge.winx.account.user.application.dto.SystemUserSaveCommand;
 import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.user.application.port.UserCommandUseCase;
+import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
-import com.lge.winx.account.user.persistence.port.UserCommandPort;
-import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
 import com.lge.winx.biz.syslog.application.port.UserInformationExcelSystemLogUseCase;
 import com.lge.winx.common.enums.SystemLogActionTypeCode;
 import com.lge.winx.common.persistence.entity.Department;
+import com.lge.winx.iam.application.dto.LGUserSaveCommand;
 import com.lge.winx.iam.persistence.entity.IamOrganization;
 import com.lge.winx.iam.persistence.entity.IamUser;
-import com.lge.winx.iam.persistence.entity.LGUser;
 import com.lge.winx.common.persistence.entity.LegalEntity;
 import com.lge.winx.common.persistence.entity.Position;
 import com.lge.winx.common.persistence.port.DepartmentCommandPort;
 import com.lge.winx.common.persistence.port.DepartmentQueryPort;
-import com.lge.winx.iam.persistence.port.IamOrganizationQueryPort;
-import com.lge.winx.iam.persistence.port.IamUserQueryPort;
-import com.lge.winx.iam.persistence.port.LGUserCommandPort;
+import com.lge.winx.iam.application.port.IamOrganizationQueryUseCase;
+import com.lge.winx.iam.application.port.IamUserQueryUseCase;
+import com.lge.winx.iam.application.port.LGUserCommandUseCase;
 import com.lge.winx.common.persistence.port.LegalEntityCommandPort;
 import com.lge.winx.common.persistence.port.LegalEntityQueryPort;
 import com.lge.winx.common.persistence.port.PositionCommandPort;
@@ -39,9 +40,7 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.io.IOException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,10 +58,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 public class UserAuthorityCommandService implements UserAuthorityCommandUseCase {
 
-    private static final String SYSTEM_CODE = "WINX";
     private static final String FLAG_Y = "Y";
     private static final String FLAG_N = "N";
-    private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.BASIC_ISO_DATE;
     private static final String DEPARTMENT_CODE_PREFIX = "D";
     private static final int DEPARTMENT_CODE_DIGITS = 6;
     private static final String LEGAL_ENTITY_CODE_PREFIX = "LE";
@@ -71,14 +68,15 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private static final int POSITION_CODE_DIGITS = 6;
 
     private final BusinessCardQueryPort businessCardQueryPort;
-    private final UserQueryPort userQueryPort;
-    private final UserCommandPort userCommandPort;
+    private final UserQueryUseCase userQueryUseCase;
+    private final UserCommandUseCase userCommandUseCase;
     private final UserAuthorityQueryPort userAuthorityQueryPort;
     private final UserAuthorityCommandPort userAuthorityCommandPort;
     private final UserAuthorityExcelParser userAuthorityExcelParser;
-    private final IamUserQueryPort iamUserQueryPort;
-    private final IamOrganizationQueryPort iamOrganizationQueryPort;
-    private final LGUserCommandPort lgUserCommandPort;
+    private final IamUserQueryUseCase iamUserQueryUseCase;
+    private final IamOrganizationQueryUseCase iamOrganizationQueryUseCase;
+    private final LGUserCommandUseCase lgUserCommandUseCase;
+    private final com.lge.winx.iam.application.port.UserAuthorityCommandUseCase iamUserAuthorityCommandUseCase;
     private final DepartmentQueryPort departmentQueryPort;
     private final DepartmentCommandPort departmentCommandPort;
     private final LegalEntityQueryPort legalEntityQueryPort;
@@ -166,21 +164,19 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         }
 
         // 기존 system_user가 없으면 IAM 기준으로 LGUser와 system_user를 함께 생성한다.
-        User user = userQueryPort.findByUserCode(normalized.userCode())
+        SystemUserAuthority existingAuthority = resolveAuthorityForCreate(normalized.userCode(), business.getCode());
+        User user = userQueryUseCase.findByUserCode(normalized.userCode())
                 .orElseGet(() -> createSystemUserFromIam(normalized.userCode(), normalized.email()));
 
         // USER_AUTHORITY는 생성/재활성화/수정을 하나의 upsert 흐름으로 처리한다.
-        CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthorityResult = createOrReactivateUserAuthority(user, business, role, normalized.remarks());
-        SystemUserAuthority authority = createOrReactivateUserAuthorityResult.authority();
+        SystemUserAuthority authority = saveAuthorityForCreate(user, business, role, normalized.remarks(), existingAuthority);
+        saveIamUserAuthority(user, authority);
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
-        SystemLogActionTypeCode actionType = createOrReactivateUserAuthorityResult.changeType() == UserAuthorityChangeType.CREATE
-                ? SystemLogActionTypeCode.CREATE
-                : SystemLogActionTypeCode.UPDATE;
 
         // 등록 성공 후 시스템 로그 저장
         userInformationCrudSystemLogUseCase.save(
                 businessId,
-                actionType,
+                SystemLogActionTypeCode.CREATE,
                 result.getUserName(),
                 result.getPositionName(),
                 result.getPositionNameEn()
@@ -197,25 +193,14 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_EDIT')")
     public UserAuthorityDetailDto updateUserAuthority(Long businessId, Long userId, UpdateUserAuthorityCommand command) {
         NodeBusiness business = findBusinessOrThrow(businessId);
-        User user = userQueryPort.findById(userId)
+        User user = userQueryUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 정보를 찾을 수 없습니다."));
+
+        // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
+        SystemUserAuthority authority = getSingleAuthorityOrThrow(user.getUserCode(), business.getCode());
 
         Role role = validateRoleCode(command.roleCode());
         String remarks = trimToNull(command.remarks());
-
-        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
-                user.getUserCode(), business.getCode());
-
-        if (authorities.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
-        }
-        if (authorities.size() > 1) {
-            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
-                    user.getUserCode(), business.getCode(), authorities.size());
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
-        }
-
-        SystemUserAuthority authority = authorities.get(0);
         String responsibilityCode = business.getCode() + role.getCode();
 
         authority.setResponsibilityCode(responsibilityCode);
@@ -225,6 +210,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setLastUpdatedByCode(resolveActorId());
 
         userAuthorityCommandPort.save(authority);
+        saveIamUserAuthority(user, authority);
 
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
 
@@ -246,28 +232,18 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     @PreAuthorize("@authzService.canAccessBusinessFunction(#businessId, 'USER_INFORMATION_EDIT')")
     public void deleteUserAuthority(Long businessId, Long userId) {
         NodeBusiness business = findBusinessOrThrow(businessId);
-        User user = userQueryPort.findById(userId)
+        User user = userQueryUseCase.findById(userId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 정보를 찾을 수 없습니다."));
 
-        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
-                user.getUserCode(), business.getCode());
-
-        if (authorities.isEmpty()) {
-            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
-        }
-        if (authorities.size() > 1) {
-            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
-                    user.getUserCode(), business.getCode(), authorities.size());
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
-        }
-
-        SystemUserAuthority authority = authorities.get(0);
+        // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
+        SystemUserAuthority authority = getSingleAuthorityOrThrow(user.getUserCode(), business.getCode());
 
         authority.setUseFlag(FLAG_N);
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
         userAuthorityCommandPort.save(authority);
+        saveIamUserAuthority(user, authority);
 
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, null);
 
@@ -437,21 +413,20 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
     private User createSystemUserFromIam(String userCode, String email) {
         // 최신 IAM 사용자/조직 정보를 기준으로 LGUser와 system_user를 생성한다.
-        IamUser iamUser = iamUserQueryPort.findLatestBySsoId(userCode)
+        IamUser iamUser = iamUserQueryUseCase.findLatestBySsoId(userCode)
                 .orElseThrow(() -> {
                     log.warn("===> [UserAuthorityCommandService] IAM user not found. userCode={}", userCode);
                     return new CustomApiException(BaseErrorCode.USER_INFORMATION_IAM_USER_NOT_FOUND);
                 });
 
         String organizationId = trimToNull(iamUser.getOrganizationId());
-        IamOrganization organization = iamOrganizationQueryPort.findLatestByOrganizationId(organizationId)
+        IamOrganization organization = iamOrganizationQueryUseCase.findLatestByOrganizationId(organizationId)
                 .orElseThrow(() -> {
                     log.warn("===> [UserAuthorityCommandService] IAM organization not found. userCode={}, organizationId={}",
                             userCode, organizationId);
                     return new CustomApiException(BaseErrorCode.USER_INFORMATION_IAM_ORGANIZATION_NOT_FOUND);
                 });
 
-        LocalDate today = AppClock.today();
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = resolveActorId();
         Department department = findOrSyncDepartment(
@@ -472,69 +447,99 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
                 actorId
         );
 
-        LGUser lgUser = new LGUser();
-        lgUser.setSystemCode(SYSTEM_CODE);
-        lgUser.setUserCode(userCode);
-        lgUser.setSsoUserId(userCode);
-        lgUser.setUserName(iamUser.getName());
-        lgUser.setMailAddr(email);
-        lgUser.setEmployeeNo(iamUser.getEmployeeNumber());
-        lgUser.setOrganizationId(parseOrganizationId(organizationId));
-        lgUser.setDepartmentCode(department.getCode());
-        lgUser.setLegalEntityCode(legalEntity.getCode());
-        lgUser.setPositionCode(position.getCode());
-        lgUser.setEffectiveStartYyyymmdd(today.format(YYYYMMDD));
-        lgUser.setUseFlag(FLAG_Y);
-        lgUser.setCreationDate(now);
-        lgUser.setLastUpdateDate(now);
-        lgUser.setCreatedByCode(actorId);
-        lgUser.setLastUpdatedByCode(actorId);
-        lgUser.setTransferFlag(FLAG_N);
-        lgUser.setApigwTransferFlag(FLAG_N);
-        lgUserCommandPort.save(lgUser);
+        lgUserCommandUseCase.save(new LGUserSaveCommand(
+                userCode,
+                userCode,
+                iamUser.getEmployeeNumber(),
+                FLAG_Y
+        ));
 
-        User user = new User();
-        user.setUserCode(userCode);
-        user.setName(iamUser.getName());
-        user.setEmail(email);
-        user.setDepartmentCode(department.getCode());
-        user.setLegalEntityCode(legalEntity.getCode());
-        user.setPositionCode(position.getCode());
-        user.setIsActive(true);
-        user.setRegId(actorId);
-        user.setRegDtm(now);
-        user.setUpdId(actorId);
-        user.setUpdDtm(now);
-        userCommandPort.save(user);
+        User user = userCommandUseCase.save(new SystemUserSaveCommand(
+                userCode,
+                iamUser.getName(),
+                email,
+                iamUser.getEmployeeNumber(),
+                department.getCode(),
+                legalEntity.getCode(),
+                position.getCode(),
+                true,
+                actorId,
+                now,
+                actorId,
+                now
+        ));
 
         log.info("===> [UserAuthorityCommandService] system user created from IAM. userCode={}, organizationId={}",
                 userCode, organizationId);
         return user;
     }
 
-    private CreateOrReactivateUserAuthorityResult createOrReactivateUserAuthority(User user, NodeBusiness business, Role role, String remarks) {
-        // userCode + businessCode 기준으로 USER_AUTHORITY를 생성 또는 갱신한다.
+    private SystemUserAuthority getSingleAuthorityOrThrow(String userCode, String businessCode) {
         List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
-                user.getUserCode(), business.getCode());
+                userCode, businessCode);
+
+        if (authorities.isEmpty()) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "사용자 권한 정보를 찾을 수 없습니다.");
+        }
+        if (authorities.size() > 1) {
+            log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
+                    userCode, businessCode, authorities.size());
+            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
+        }
+        return authorities.get(0);
+    }
+
+    private SystemUserAuthority resolveAuthorityForCreate(String userCode, String businessCode) {
+        List<SystemUserAuthority> authorities = userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode(
+                userCode, businessCode);
 
         if (authorities.size() > 1) {
             log.error("===> [UserAuthorityCommandService] duplicated user authority rows. userCode={}, businessCode={}, size={}",
-                    user.getUserCode(), business.getCode(), authorities.size());
+                    userCode, businessCode, authorities.size());
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_DUPLICATE_AUTHORITY_MAPPING);
         }
 
-        LocalDate today = AppClock.today();
+        if (authorities.isEmpty()) {
+            return null;
+        }
+
+        SystemUserAuthority authority = authorities.get(0);
+        if (FLAG_Y.equals(authority.getUseFlag())) {
+            log.warn("===> [UserAuthorityCommandService] authority already active. userCode={}, businessCode={}",
+                    userCode, businessCode);
+            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS);
+        }
+        return authority;
+    }
+
+    private void saveIamUserAuthority(User user, SystemUserAuthority authority) {
+        // 권한 변경 이력은 IAM USER_AUTHORITY 테이블에 신규 적재한다.
+        iamUserAuthorityCommandUseCase.save(new com.lge.winx.iam.application.dto.UserAuthoritySaveCommand(
+                authority.getUserCode(),
+                user.getEmployeeNumber(),
+                authority.getResponsibilityCode(),
+                authority.getResponsibilityOptionCode(),
+                authority.getUseFlag(),
+                authority.getRemarks()
+        ));
+        log.info("===> [UserAuthorityCommandService] saved IAM user authority history. userCode={}, businessCode={}, useFlag={}",
+                authority.getUserCode(), authority.getResponsibilityOptionCode(), authority.getUseFlag());
+    }
+
+    private SystemUserAuthority saveAuthorityForCreate(
+            User user,
+            NodeBusiness business,
+            Role role,
+            String remarks,
+            SystemUserAuthority existingAuthority
+    ) {
         LocalDateTime now = AppClock.nowDateTime();
         String actorId = resolveActorId();
         String responsibilityCode = business.getCode() + role.getCode();
+        SystemUserAuthority authority = existingAuthority;
 
-        SystemUserAuthority authority;
-        UserAuthorityChangeType changeType;
-
-        if (authorities.isEmpty()) {
+        if (authority == null) {
             authority = new SystemUserAuthority();
-            changeType = UserAuthorityChangeType.CREATE;
-
             authority.setUserCode(user.getUserCode());
             authority.setResponsibilityOptionCode(business.getCode());
             authority.setCreationDate(now);
@@ -543,16 +548,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
             log.info("===> [UserAuthorityCommandService] create authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         } else {
-            authority = authorities.get(0);
-
-            if (FLAG_Y.equals(authority.getUseFlag())) {
-                log.warn("===> [UserAuthorityCommandService] authority already active. userCode={}, businessCode={}",
-                        user.getUserCode(), business.getCode());
-                throw new CustomApiException(BaseErrorCode.USER_INFORMATION_ALREADY_EXISTS);
-            }
-
-            changeType = UserAuthorityChangeType.REACTIVATE;
-
             log.info("===> [UserAuthorityCommandService] reactivate authority row. userCode={}, businessCode={}",
                     user.getUserCode(), business.getCode());
         }
@@ -562,7 +557,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         authority.setUseFlag(FLAG_Y);
         authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(actorId);
-        return new CreateOrReactivateUserAuthorityResult(userAuthorityCommandPort.save(authority), changeType);
+        return userAuthorityCommandPort.save(authority);
     }
 
     private UserAuthorityDetailDto toDetailDto(User user, SystemUserAuthority authority, NodeBusiness business, Role role) {
@@ -743,15 +738,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         }
     }
 
-    private Long parseOrganizationId(String organizationId) {
-        try {
-            return organizationId == null ? null : Long.parseLong(organizationId.trim());
-        } catch (NumberFormatException e) {
-            log.warn("===> [UserAuthorityCommandService] invalid organizationId format. organizationId={}", organizationId);
-            throw new CustomApiException(BaseErrorCode.USER_INFORMATION_IAM_ORGANIZATION_ID_INVALID);
-        }
-    }
-
     private String resolveActorId() {
         Long userId = ContextInfoUtil.getContextMemberNoToLong();
         if (userId == null) {
@@ -776,14 +762,6 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private enum UserAuthorityChangeType {
-        CREATE,
-        REACTIVATE
-    }
-
-    private record CreateOrReactivateUserAuthorityResult(SystemUserAuthority authority, UserAuthorityChangeType changeType) {
     }
 
     private record NormalizedRequest(String email, String userCode, String roleCode, String remarks) {
