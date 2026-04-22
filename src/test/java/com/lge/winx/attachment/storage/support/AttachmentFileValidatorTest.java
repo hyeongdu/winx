@@ -119,6 +119,18 @@ class AttachmentFileValidatorTest {
         assertEquals(BaseErrorCode.ATTACHMENT_SIGNATURE_MISMATCH, exception.getErrorCode());
     }
 
+    @Test
+    @DisplayName("valid zip file passes validation for notice")
+    void validate_validZip() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "notice.zip",
+                "application/zip",
+                validZipBytes(32));
+
+        assertDoesNotThrow(() -> validator.validate(file, "zip", AttachmentTypeCode.NOTICE));
+    }
+
     private byte[] validPngBytes(int size) {
         byte[] bytes = new byte[Math.max(size, 8)];
         bytes[0] = (byte) 0x89;
@@ -137,6 +149,15 @@ class AttachmentFileValidatorTest {
         bytes[0] = (byte) 0xFF;
         bytes[1] = (byte) 0xD8;
         bytes[2] = (byte) 0xFF;
+        return bytes;
+    }
+
+    private byte[] validZipBytes(int size) {
+        byte[] bytes = new byte[Math.max(size, 4)];
+        bytes[0] = 0x50; // P
+        bytes[1] = 0x4B; // K
+        bytes[2] = 0x03;
+        bytes[3] = 0x04;
         return bytes;
     }
 }
