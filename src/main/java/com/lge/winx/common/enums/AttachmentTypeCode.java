@@ -25,18 +25,18 @@ public enum AttachmentTypeCode {
     ASSUMPTION_OF_MEASURE("02", "Assumption of Measure", "Assumption of Measure",
             20L * 1024 * 1024,
             Set.of(FileTypeCode.PDF, FileTypeCode.PPT, FileTypeCode.PPTX, FileTypeCode.DOC, FileTypeCode.DOCX,
-                    FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG)),
+                    FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG, FileTypeCode.ZIP)),
 
     /** 아카이빙 문서 */
     ARCHIVING("03", "Archiving", "Archiving",
             20L * 1024 * 1024,
             Set.of(FileTypeCode.JSON)),
 
-    /** Measure 가정 문서 */
+    /** 공지사항 */
     NOTICE("04", "Notice", "Notice",
                           20L * 1024 * 1024,
                           Set.of(FileTypeCode.PDF, FileTypeCode.PPT, FileTypeCode.PPTX, FileTypeCode.DOC, FileTypeCode.DOCX,
-                                 FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG)),
+                                 FileTypeCode.XLS, FileTypeCode.XLSX, FileTypeCode.PNG, FileTypeCode.ZIP)),
     ;
 
     /** com_code.code 에 저장되는 실제 코드 값 */
