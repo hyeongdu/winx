@@ -2,6 +2,7 @@ package com.lge.winx.iam.persistence.repository;
 
 import com.lge.winx.iam.persistence.entity.IamOrganization;
 import com.lge.winx.common.persistence.repository.projection.NamePairProjection;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -38,4 +39,6 @@ public interface IamOrganizationJpaRepository extends JpaRepository<IamOrganizat
             group by io.SUBSIDIARY
             """, nativeQuery = true)
     List<NamePairProjection> findLatestSubsidiaryNamePairs();
+
+    List<IamOrganization> findByOrganizationIdIn(Collection<String> organizationIds);
 }

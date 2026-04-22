@@ -29,4 +29,20 @@ public class IamUserQueryAdapter implements IamUserQueryPort {
                 .map(item -> new NamePairDto(item.getName(), item.getNameEn()))
                 .toList();
     }
+
+    @Override
+    public List<IamUser> findByProcFlag(String procFlag) {
+        if (procFlag == null || procFlag.isBlank()) {
+            return List.of();
+        }
+        return iamUserJpaRepository.findByProcFlag(procFlag.trim());
+    }
+
+    @Override
+    public int updateProcFlagBySfUserIds(List<String> sfUserIds, String procFlag) {
+        if (sfUserIds == null || sfUserIds.isEmpty() || procFlag == null || procFlag.isBlank()) {
+            return 0;
+        }
+        return iamUserJpaRepository.updateProcFlagBySfUserIds(sfUserIds, procFlag.trim());
+    }
 }

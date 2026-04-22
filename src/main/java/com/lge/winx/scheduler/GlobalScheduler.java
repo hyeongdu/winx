@@ -6,6 +6,7 @@ import com.lge.winx.biz.syslog.application.port.SystemLogCleanupUseCase;
 import com.lge.winx.common.application.port.DepartmentDailySyncUseCase;
 import com.lge.winx.common.application.port.LegalEntityDailySyncUseCase;
 import com.lge.winx.common.application.port.PositionDailySyncUseCase;
+import com.lge.winx.iam.application.port.IamUserSyncOrchestratorUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,12 +30,16 @@ public class GlobalScheduler {
     @Value("${scheduler.global.jobs.iamCommonCodeSync.enabled:false}")
     private boolean iamCommonCodeSyncEnabled;
 
+    @Value("${scheduler.global.jobs.iamUserSync.enabled:false}")
+    private boolean iamUserSyncEnabled;
+
     private final SystemLogCleanupUseCase systemLogCleanupUseCase;
     private final ApprovalDailyMailUseCase approvalDailyMailUseCase;
     private final SubmissionDeadlineReminderMailUseCase submissionDeadlineReminderMailUseCase;
     private final DepartmentDailySyncUseCase departmentDailySyncUseCase;
     private final LegalEntityDailySyncUseCase legalEntityDailySyncUseCase;
     private final PositionDailySyncUseCase positionDailySyncUseCase;
+    private final IamUserSyncOrchestratorUseCase iamUserSyncOrchestratorUseCase;
 
     @Scheduled(cron = "${scheduler.global.jobs.systemLogCleanup.cron}", zone = "${scheduler.global.zone}")
     public void systemLogCleanup() {
@@ -68,10 +73,21 @@ public class GlobalScheduler {
         if (!iamCommonCodeSyncEnabled) {
             return;
         }
+        // iamUserSync에서도 공통코드(부서/법인/직급) 동기화를 수행하므로, 필요 시에만 활성화한다.
         log.info("[Scheduler] triggerName=iamCommonCodeSync");
         departmentDailySyncUseCase.execute();
         legalEntityDailySyncUseCase.execute();
         positionDailySyncUseCase.execute();
+    }
+
+    @Scheduled(cron = "${scheduler.global.jobs.iamUserSync.cron}", zone = "${scheduler.global.zone}")
+    public void iamUserSync() {
+        if (!iamUserSyncEnabled) {
+            return;
+        }
+        // 현재는 iamUserSync 단일 스케줄로도 처리 가능하며, 추후 운영 정책에 따라 iamCommonCodeSync와 선택적으로 사용한다.
+        log.info("[Scheduler] triggerName=iamUserSync");
+        iamUserSyncOrchestratorUseCase.execute();
     }
 }
 

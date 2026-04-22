@@ -6,4 +6,6 @@ import java.util.List;
 public interface SystemUserAuthorityQueryPort {
 
     List<SystemUserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode);
+
+    List<SystemUserAuthority> findByUserCode(String userCode);
 }

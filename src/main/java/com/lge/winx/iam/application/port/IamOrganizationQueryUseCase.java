@@ -1,6 +1,8 @@
 package com.lge.winx.iam.application.port;
 
 import com.lge.winx.iam.persistence.entity.IamOrganization;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface IamOrganizationQueryUseCase {
@@ -13,4 +15,6 @@ public interface IamOrganizationQueryUseCase {
      * @return 최신 IAM 조직 정보. 없으면 empty
      */
     Optional<IamOrganization> findLatestByOrganizationId(String organizationId);
+
+    List<IamOrganization> findByOrganizationIdIn(Collection<String> organizationIds);
 }
