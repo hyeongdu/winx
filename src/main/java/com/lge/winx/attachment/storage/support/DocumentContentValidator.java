@@ -32,6 +32,9 @@ public class DocumentContentValidator implements AttachmentContentValidator {
             if (lowerName.endsWith(".pptx")) {
                 return Optional.of(FileTypeCode.PPTX);
             }
+            if (lowerName.endsWith(".zip")) {
+                return Optional.of(FileTypeCode.ZIP);
+            }
         }
 
         if (matches(header, new int[]{0xD0, 0xCF, 0x11, 0xE0})) {
