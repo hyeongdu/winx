@@ -1,7 +1,7 @@
 package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
-import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityCommandUseCase;
 import com.lge.winx.config.multipart.FileUpload;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class AdminUserAuthorityCommandController {
 
-    private final UserAuthorityCommandUseCase userAuthorityCommandUseCase;
+    private final SystemUserAuthorityCommandUseCase userAuthorityCommandUseCase;
 
     @Operation(
             summary = "Admin User Information 엑셀 업로드",

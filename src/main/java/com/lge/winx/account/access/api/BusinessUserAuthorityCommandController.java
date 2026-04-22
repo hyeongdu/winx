@@ -5,7 +5,7 @@ import com.lge.winx.account.access.api.dto.UserAuthorityDetailResponse;
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import com.lge.winx.account.access.application.dto.CreateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
-import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityCommandUseCase;
 import com.lge.winx.config.multipart.FileUpload;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +34,7 @@ import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 @Validated
 public class BusinessUserAuthorityCommandController {
 
-    private final UserAuthorityCommandUseCase userAuthorityCommandUseCase;
+    private final SystemUserAuthorityCommandUseCase userAuthorityCommandUseCase;
 
     @Operation(
             summary = "User Information 등록",

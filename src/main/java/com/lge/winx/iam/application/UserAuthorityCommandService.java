@@ -42,7 +42,7 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
 
         userAuthorityCommandPort.save(entity);
 
-        log.info("===> [IamUserAuthorityCommandService] user authority history saved. userCode={}, responsibilityOptionCode={}, useFlag={}",
+        log.info("===> [UserAuthorityCommandService] user authority saved. userCode={}, responsibilityOptionCode={}, useFlag={}",
                 command.userCode(), command.responsibilityOptionCode(), command.useFlag());
     }
 }

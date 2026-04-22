@@ -6,7 +6,7 @@ import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.api.dto.UserAuthorityExcelUploadResponse;
 import org.springframework.web.multipart.MultipartFile;
 
-public interface UserAuthorityCommandUseCase {
+public interface SystemUserAuthorityCommandUseCase {
 
     /**
      * 특정 사업에 사용자 권한을 등록한다.

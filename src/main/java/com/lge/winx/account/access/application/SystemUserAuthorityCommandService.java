@@ -6,7 +6,7 @@ import com.lge.winx.account.access.application.dto.UpdateUserAuthorityCommand;
 import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
-import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
+import com.lge.winx.account.access.application.port.SystemUserAuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityCommandPort;
 import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
@@ -47,7 +47,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 @Transactional
 @Slf4j
-public class SystemUserAuthorityCommandService implements UserAuthorityCommandUseCase {
+public class SystemUserAuthorityCommandService implements SystemUserAuthorityCommandUseCase {
 
     private static final String FLAG_Y = "Y";
     private static final String FLAG_N = "N";
@@ -58,7 +58,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
     private final SystemUserAuthorityQueryPort userAuthorityQueryPort;
     private final SystemUserAuthorityCommandPort userAuthorityCommandPort;
     private final UserAuthorityExcelParser userAuthorityExcelParser;
-    private final com.lge.winx.iam.application.port.UserAuthorityCommandUseCase iamUserAuthorityCommandUseCase;
+    private final com.lge.winx.iam.application.port.UserAuthorityCommandUseCase userAuthorityCommandUseCase;
     private final DepartmentQueryPort departmentQueryPort;
     private final LegalEntityQueryPort legalEntityQueryPort;
     private final PositionQueryPort positionQueryPort;
@@ -438,7 +438,7 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
 
     private void saveIamUserAuthority(User user, SystemUserAuthority authority) {
         // 권한 변경 이력은 IAM USER_AUTHORITY 테이블에 신규 적재한다.
-        iamUserAuthorityCommandUseCase.save(new com.lge.winx.iam.application.dto.UserAuthoritySaveCommand(
+        userAuthorityCommandUseCase.save(new com.lge.winx.iam.application.dto.UserAuthoritySaveCommand(
                 authority.getUserCode(),
                 user.getEmployeeNumber(),
                 authority.getResponsibilityCode(),
@@ -446,8 +446,6 @@ public class SystemUserAuthorityCommandService implements UserAuthorityCommandUs
                 authority.getUseFlag(),
                 authority.getRemarks()
         ));
-        log.info("===> [SystemUserAuthorityCommandService] saved IAM user authority history. userCode={}, businessCode={}, useFlag={}",
-                authority.getUserCode(), authority.getResponsibilityOptionCode(), authority.getUseFlag());
     }
 
     private SystemUserAuthority saveAuthorityForCreate(
