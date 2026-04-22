@@ -1,19 +1,20 @@
 package com.lge.winx.account.access.persistence.adapter;
 
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
-import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
+import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
 import com.lge.winx.account.access.persistence.repository.UserAuthorityAccessRepository;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class UserAuthorityCommandAdapter implements UserAuthorityCommandPort {
+public class SystemUserAuthorityQueryAdapter implements SystemUserAuthorityQueryPort {
 
     private final UserAuthorityAccessRepository userAuthorityAccessRepository;
 
     @Override
-    public SystemUserAuthority save(SystemUserAuthority entity) {
-        return userAuthorityAccessRepository.save(entity);
+    public List<SystemUserAuthority> findByUserCodeAndResponsibilityOptionCode(String userCode, String responsibilityOptionCode) {
+        return userAuthorityAccessRepository.findByUserCodeAndResponsibilityOptionCode(userCode, responsibilityOptionCode);
     }
 }

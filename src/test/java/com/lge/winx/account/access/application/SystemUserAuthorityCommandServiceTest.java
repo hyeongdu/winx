@@ -15,8 +15,8 @@ import com.lge.winx.account.access.application.dto.UserAuthorityDetailDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
-import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
-import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
+import com.lge.winx.account.access.persistence.port.SystemUserAuthorityCommandPort;
+import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
 import com.lge.winx.account.user.application.dto.SystemUserSaveCommand;
 import com.lge.winx.account.user.application.port.UserCommandUseCase;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
@@ -70,9 +70,9 @@ class SystemUserAuthorityCommandServiceTest {
     @Mock
     private UserCommandUseCase userCommandUseCase;
     @Mock
-    private UserAuthorityQueryPort userAuthorityQueryPort;
+    private SystemUserAuthorityQueryPort userAuthorityQueryPort;
     @Mock
-    private UserAuthorityCommandPort userAuthorityCommandPort;
+    private SystemUserAuthorityCommandPort userAuthorityCommandPort;
     @Mock
     private UserAuthorityExcelParser userAuthorityExcelParser;
     @Mock
@@ -101,7 +101,7 @@ class SystemUserAuthorityCommandServiceTest {
     private UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
 
     @InjectMocks
-    private UserAuthorityCommandService userAuthorityCommandService;
+    private SystemUserAuthorityCommandService userAuthorityCommandService;
 
     @AfterEach
     void clearSecurityContext() {

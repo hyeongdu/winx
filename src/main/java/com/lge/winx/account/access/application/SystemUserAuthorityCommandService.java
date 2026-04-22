@@ -8,8 +8,8 @@ import com.lge.winx.account.access.application.dto.UserAuthorityExcelUploadRow;
 import com.lge.winx.account.access.application.parse.UserAuthorityExcelParser;
 import com.lge.winx.account.access.application.port.UserAuthorityCommandUseCase;
 import com.lge.winx.account.access.persistence.entity.SystemUserAuthority;
-import com.lge.winx.account.access.persistence.port.UserAuthorityCommandPort;
-import com.lge.winx.account.access.persistence.port.UserAuthorityQueryPort;
+import com.lge.winx.account.access.persistence.port.SystemUserAuthorityCommandPort;
+import com.lge.winx.account.access.persistence.port.SystemUserAuthorityQueryPort;
 import com.lge.winx.account.user.application.dto.SystemUserSaveCommand;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.application.port.UserCommandUseCase;
@@ -56,7 +56,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 @Transactional
 @Slf4j
-public class UserAuthorityCommandService implements UserAuthorityCommandUseCase {
+public class SystemUserAuthorityCommandService implements UserAuthorityCommandUseCase {
 
     private static final String FLAG_Y = "Y";
     private static final String FLAG_N = "N";
@@ -70,8 +70,8 @@ public class UserAuthorityCommandService implements UserAuthorityCommandUseCase 
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserQueryUseCase userQueryUseCase;
     private final UserCommandUseCase userCommandUseCase;
-    private final UserAuthorityQueryPort userAuthorityQueryPort;
-    private final UserAuthorityCommandPort userAuthorityCommandPort;
+    private final SystemUserAuthorityQueryPort userAuthorityQueryPort;
+    private final SystemUserAuthorityCommandPort userAuthorityCommandPort;
     private final UserAuthorityExcelParser userAuthorityExcelParser;
     private final IamUserQueryUseCase iamUserQueryUseCase;
     private final IamOrganizationQueryUseCase iamOrganizationQueryUseCase;
