@@ -6,7 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -132,13 +132,13 @@ public class Authority {
     private String attribute15;
 
     @Column(name = "CREATION_DATE", nullable = false)
-    private LocalDate creationDate;
+    private LocalDateTime creationDate;
 
     @Column(name = "CREATED_BY_CODE", length = 30)
     private String createdByCode;
 
     @Column(name = "LAST_UPDATE_DATE", nullable = false)
-    private LocalDate lastUpdateDate;
+    private LocalDateTime lastUpdateDate;
 
     @Column(name = "LAST_UPDATED_BY_CODE", length = 30)
     private String lastUpdatedByCode;
@@ -153,7 +153,7 @@ public class Authority {
     private String transferFlag;
 
     @Column(name = "TRANSFER_DATE")
-    private LocalDate transferDate;
+    private LocalDateTime transferDate;
 
     @Column(name = "GLOBAL_UNIQUE_ID", length = 100)
     private String globalUniqueId;
@@ -168,5 +168,5 @@ public class Authority {
     private String apigwTransferFlag;
 
     @Column(name = "APIGW_TRANSFER_DATE")
-    private LocalDate apigwTransferDate;
+    private LocalDateTime apigwTransferDate;
 }
