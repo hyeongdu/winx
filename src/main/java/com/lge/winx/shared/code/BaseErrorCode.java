@@ -52,6 +52,7 @@ public enum BaseErrorCode {
     MEASURE_ACCOUNT_CODE_REQUIRED(113, "Measure Account Code가 등록되지 않았습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
     MEASURE_DELETED(114, "삭제된 메저입니다.", HttpStatus.NOT_FOUND),
     MEASURE_EDIT_ACCESS_DENIED(116, "메저 수정 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    TASK_PLAN_TRACKING_ID_ORDER_INVALID(117, "신규 Task No.는 기존 최대 No.보다 작을 수 없습니다.", HttpStatus.BAD_REQUEST),
 
     // 200 승현
     APPROVAL_MEASURE_NOT_FOUND(201, "승인 대상 measure 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

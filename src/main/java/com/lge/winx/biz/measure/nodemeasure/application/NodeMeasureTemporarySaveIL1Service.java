@@ -123,6 +123,8 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
         List<MeasureTaskPlan> existingPlansBeforeSave = measureTaskPlanCommandPort.hasAnyByNodeMeasureId(measure.getId())
                 ? measureTaskPlanQueryPort.findByNodeMeasureId(measure.getId())
                 : Collections.emptyList();
+        // IL2+ 수정 시 신규 task plan의 trackingId는 기존 최대 trackingId보다 작아질 수 없다.
+        validateNewTaskPlanTrackingIdNotLowerThanExistingMax(request.getTaskPlanList(), existingPlansBeforeSave);
         // applyCommonTemporarySave 가 같은 영속 컨텍스트의 MeasureTaskPlan 을 갱신하면, 저장 후에는
         // existingPlansBeforeSave 의 엔티티 참조도 이미 새 값으로 바뀌어 수정 건이 "변경 없음"으로 판정된다.
         // 반드시 저장 직전에 DTO로 필드값만 복사해 둔다.
@@ -600,6 +602,42 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
                 item -> item.getTrackingId() == null ? null : String.valueOf(item.getTrackingId()));
         if (!dups.isEmpty()) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    /**
+     * IL2+ 수정 시 신규 task plan의 trackingId는 기존 plan의 최대 trackingId보다 작을 수 없다.
+     * 신규 기준: taskPlanId가 null이거나 기존 plan id 집합에 없는 요청 항목.
+     */
+    private void validateNewTaskPlanTrackingIdNotLowerThanExistingMax(
+            List<TaskPlanItemRequest> taskPlanList, List<MeasureTaskPlan> existingPlansBeforeSave) {
+        if (taskPlanList == null || taskPlanList.isEmpty() || existingPlansBeforeSave == null || existingPlansBeforeSave.isEmpty()) {
+            return;
+        }
+
+        Integer existingMaxTrackingId = existingPlansBeforeSave.stream()
+                .map(MeasureTaskPlan::getTrackingId)
+                .filter(Objects::nonNull)
+                .max(Integer::compareTo)
+                .orElse(null);
+        if (existingMaxTrackingId == null) {
+            return;
+        }
+
+        Set<Long> existingPlanIds = existingPlansBeforeSave.stream()
+                .map(MeasureTaskPlan::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        for (TaskPlanItemRequest item : taskPlanList) {
+            if (item == null || item.getTrackingId() == null) {
+                continue;
+            }
+            boolean isNewPlan = item.getTaskPlanId() == null || !existingPlanIds.contains(item.getTaskPlanId());
+            if (isNewPlan && item.getTrackingId() < existingMaxTrackingId) {
+                log.warn("Invalid task plan trackingId order. newTrackingId={}, existingMaxTrackingId={}, taskPlanId={}",
+                        item.getTrackingId(), existingMaxTrackingId, item.getTaskPlanId());
+                throw new CustomApiException(BaseErrorCode.TASK_PLAN_TRACKING_ID_ORDER_INVALID);
+            }
         }
     }
 
