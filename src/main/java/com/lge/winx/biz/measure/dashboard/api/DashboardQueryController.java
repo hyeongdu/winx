@@ -123,6 +123,8 @@ public class DashboardQueryController {
             @RequestParam Long businessId,
             @Parameter(description = "조회 연도(옵션). 미입력 시 서버 현재연도 사용. 현재 버전은 currentYear만 허용하며, 다르면 400(INVALID_REQUEST)", example = "2026")
             @RequestParam(required = false) Integer year,
+            @Parameter(description = "Currency code", example = "KRW")
+            @RequestParam(required = false, defaultValue = "KRW") CurrencyCode currency,
             @Parameter(description = "집계 주기(MONTH|QUARTER, 대소문자 허용)", example = "MONTH")
             @NotNull
             @RequestParam String periodType,
@@ -135,7 +137,7 @@ public class DashboardQueryController {
             @Parameter(description = "슬라이스 크기", example = "20")
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         return dashboardTargetViewQueryUseCase.getTargetViewMeasures(
-                businessId, year, periodType, periodNo, moduleId, cursor, size);
+                businessId, year, currency, periodType, periodNo, moduleId, cursor, size);
     }
 
 

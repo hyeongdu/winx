@@ -155,6 +155,18 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
             int toMonth,
             String cursor,
             int size) {
+        NumberExpression<BigDecimal> sumJan = measurePotentialDetail.amountJan.sum();
+        NumberExpression<BigDecimal> sumFeb = measurePotentialDetail.amountFeb.sum();
+        NumberExpression<BigDecimal> sumMar = measurePotentialDetail.amountMar.sum();
+        NumberExpression<BigDecimal> sumApr = measurePotentialDetail.amountApr.sum();
+        NumberExpression<BigDecimal> sumMay = measurePotentialDetail.amountMay.sum();
+        NumberExpression<BigDecimal> sumJun = measurePotentialDetail.amountJun.sum();
+        NumberExpression<BigDecimal> sumJul = measurePotentialDetail.amountJul.sum();
+        NumberExpression<BigDecimal> sumAug = measurePotentialDetail.amountAug.sum();
+        NumberExpression<BigDecimal> sumSep = measurePotentialDetail.amountSep.sum();
+        NumberExpression<BigDecimal> sumOct = measurePotentialDetail.amountOct.sum();
+        NumberExpression<BigDecimal> sumNov = measurePotentialDetail.amountNov.sum();
+        NumberExpression<BigDecimal> sumDec = measurePotentialDetail.amountDec.sum();
         NumberExpression<BigDecimal> periodPotential = periodPotentialExpression(fromMonth, toMonth);
 
         List<Tuple> contentRows = baseMeasureToModuleQuery()
@@ -169,7 +181,9 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
                         nodeMeasure.measureStatusCode,
-                        periodPotential)
+                        nodeMeasure.currencyCode,
+                        sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
+                        sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
                 .where(
                         snapshotScope(businessId, year),
                         moduleId != null ? nodeModule.id.eq(moduleId) : null,
@@ -180,8 +194,9 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         nodeMeasure.trackingId,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
-                        nodeMeasure.measureStatusCode)
-                .having(periodPotential.gt(BigDecimal.ZERO))
+                        nodeMeasure.measureStatusCode,
+                        nodeMeasure.currencyCode)
+                .having(periodPotential.ne(BigDecimal.ZERO))
                 .orderBy(nodeMeasure.trackingId.asc())
                 .limit(size + 1L)
                 .fetch();
@@ -195,7 +210,19 @@ public class DashboardTargetViewQueryAdapter implements DashboardTargetViewQuery
                         row.get(nodeMeasure.name),
                         row.get(nodeMeasure.measureOwnerId),
                         row.get(nodeMeasure.measureStatusCode),
-                        nz(row.get(periodPotential))))
+                        row.get(nodeMeasure.currencyCode),
+                        nz(row.get(sumJan)),
+                        nz(row.get(sumFeb)),
+                        nz(row.get(sumMar)),
+                        nz(row.get(sumApr)),
+                        nz(row.get(sumMay)),
+                        nz(row.get(sumJun)),
+                        nz(row.get(sumJul)),
+                        nz(row.get(sumAug)),
+                        nz(row.get(sumSep)),
+                        nz(row.get(sumOct)),
+                        nz(row.get(sumNov)),
+                        nz(row.get(sumDec))))
                 .toList();
 
         String nextCursor = hasNext && !rows.isEmpty() ? rows.get(rows.size() - 1).getTrackingId() : null;
