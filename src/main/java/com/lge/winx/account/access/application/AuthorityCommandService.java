@@ -5,7 +5,7 @@ import com.lge.winx.account.access.persistence.entity.Authority;
 import com.lge.winx.account.access.persistence.repository.AuthorityRepository;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.shared.AppClock;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
@@ -31,18 +31,18 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
 
     @Override
     public void createBusinessAuthorities(String businessCode, String businessName, String regId) {
-        LocalDate today = AppClock.today();
-        String effectiveDate = today.format(YYYYMMDD);
+        LocalDateTime now = AppClock.nowDateTime();
+        String effectiveDate = now.toLocalDate().format(YYYYMMDD);
 
         authorityRepository.saveAll(Arrays.stream(Role.values())
                 .filter(role -> role != Role.ADMIN)
-                .map(role -> toAuthority(businessCode, businessName, regId, today, effectiveDate, role))
+                .map(role -> toAuthority(businessCode, businessName, regId, now, effectiveDate, role))
                 .toList());
     }
 
     @Override
     public void updateBusinessAuthorities(String businessCode, String businessName, String updId) {
-        LocalDate today = AppClock.today();
+        LocalDateTime now = AppClock.nowDateTime();
         List<Authority> authorities = authorityRepository.findByResponsibilityOptionCode(businessCode);
 
         if (authorities.isEmpty()) {
@@ -59,7 +59,7 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
             authority.setAttribute8(businessName);
             authority.setTransferFlag(TRANSFER_FLAG_N);
             authority.setApigwTransferFlag(TRANSFER_FLAG_N);
-            authority.setLastUpdateDate(today);
+            authority.setLastUpdateDate(now);
             authority.setLastUpdatedByCode(updId);
         }
 
@@ -70,7 +70,7 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
     }
 
     private Authority toAuthority(String businessCode, String businessName, String regId,
-            LocalDate today, String effectiveDate, Role role) {
+            LocalDateTime now, String effectiveDate, Role role) {
         Authority authority = new Authority();
         authority.setSystemCode(SYSTEM_CODE);
         authority.setResponsibilityCode(businessCode + role.getCode());
@@ -84,9 +84,9 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
         authority.setEffectiveStartYyyymmdd(effectiveDate);
         authority.setTransferFlag(TRANSFER_FLAG_N);
         authority.setApigwTransferFlag(TRANSFER_FLAG_N);
-        authority.setCreationDate(today);
+        authority.setCreationDate(now);
         authority.setCreatedByCode(regId);
-        authority.setLastUpdateDate(today);
+        authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(regId);
         authority.setAttribute6(ATTRIBUTE6_BUSINESS);
         authority.setAttribute7(businessCode);
