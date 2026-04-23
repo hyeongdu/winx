@@ -15,6 +15,7 @@ public interface DashboardTargetViewQueryUseCase {
     TargetViewMeasureListResponse getTargetViewMeasures(
             Long businessId,
             Integer year,
+            CurrencyCode currency,
             String periodType,
             Integer periodNo,
             Long moduleId,

@@ -151,6 +151,7 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
     public TargetViewMeasureListResponse getTargetViewMeasures(
             Long businessId,
             Integer year,
+            CurrencyCode currency,
             String periodType,
             Integer periodNo,
             Long moduleId,
@@ -162,8 +163,11 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
 
         ZonedDateTime now = AppClock.nowDateTime().atZone(AppClock.getDefaultZoneId());
         int resolvedYear = resolveAndValidateYear(year, now.getYear());
+        CurrencyCode requestedCurrency = currency == null ? CurrencyCode.KRW : currency;
         TargetViewPeriodType resolvedPeriodType = TargetViewPeriodType.from(periodType);
         validatePeriodNo(resolvedPeriodType, periodNo);
+        DashboardCurrencyConverter.RequestContext fx =
+                dashboardCurrencyConverter.newContext(businessId, resolvedYear, requestedCurrency);
 
         int pageSize = size == null ? DEFAULT_SIZE : size;
         if (pageSize < 1) {
@@ -204,13 +208,14 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
                     : ownerNameMap.getOrDefault(row.getMeasureOwnerId(), "-"));
             item.setMeasureStatusCode(row.getMeasureStatusCode());
             item.setMeasureStatusName(ComMeasureStatusCode.fromCode(row.getMeasureStatusCode()).getName());
-            item.setPeriodPotential(row.getPeriodPotential());
+            item.setPeriodPotential(convertPeriodPotential(fx, row, fromMonth, toMonth));
             items.add(item);
         }
 
         TargetViewMeasureListResponse.Scope scope = new TargetViewMeasureListResponse.Scope();
         scope.setBusinessId(businessId);
         scope.setYear(resolvedYear);
+        scope.setCurrency(requestedCurrency.getCode());
         scope.setPeriodType(resolvedPeriodType.name());
         scope.setPeriodNo(periodNo);
         scope.setModuleId(moduleId);
@@ -226,6 +231,18 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
         response.setSlice(sliceInfo);
         response.setItems(items);
         return response;
+    }
+
+    private BigDecimal convertPeriodPotential(
+            DashboardCurrencyConverter.RequestContext fx,
+            DashboardTargetViewQueryPort.MeasureListItemRow row,
+            int fromMonth,
+            int toMonth) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (int month = fromMonth; month <= toMonth; month++) {
+            total = total.add(fx.convertAmountAtMonth(row.getCurrencyCode(), row.getAmountAt(month), month));
+        }
+        return total;
     }
 
     private Map<Long, DashboardTargetViewQueryPort.ModuleMonthlyTargetRow> buildTargetByModule(

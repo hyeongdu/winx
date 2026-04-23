@@ -33,6 +33,8 @@ public class TargetViewMeasureListResponse {
         private Long businessId;
         @Schema(description = "조회 연도")
         private Integer year;
+        @Schema(description = "통화 코드")
+        private String currency;
         @Schema(description = "집계 주기(MONTH|QUARTER)")
         private String periodType;
         @Schema(description = "조회 주기 번호(MONTH:1~12, QUARTER:1~4)")

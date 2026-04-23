@@ -157,7 +157,19 @@ public interface DashboardTargetViewQueryPort {
         private final String name;
         private final Long measureOwnerId;
         private final String measureStatusCode;
-        private final BigDecimal periodPotential;
+        private final String currencyCode;
+        private final BigDecimal amountJan;
+        private final BigDecimal amountFeb;
+        private final BigDecimal amountMar;
+        private final BigDecimal amountApr;
+        private final BigDecimal amountMay;
+        private final BigDecimal amountJun;
+        private final BigDecimal amountJul;
+        private final BigDecimal amountAug;
+        private final BigDecimal amountSep;
+        private final BigDecimal amountOct;
+        private final BigDecimal amountNov;
+        private final BigDecimal amountDec;
 
         public MeasureListItemRow(
                 Long nodeMeasureId,
@@ -165,13 +177,37 @@ public interface DashboardTargetViewQueryPort {
                 String name,
                 Long measureOwnerId,
                 String measureStatusCode,
-                BigDecimal periodPotential) {
+                String currencyCode,
+                BigDecimal amountJan,
+                BigDecimal amountFeb,
+                BigDecimal amountMar,
+                BigDecimal amountApr,
+                BigDecimal amountMay,
+                BigDecimal amountJun,
+                BigDecimal amountJul,
+                BigDecimal amountAug,
+                BigDecimal amountSep,
+                BigDecimal amountOct,
+                BigDecimal amountNov,
+                BigDecimal amountDec) {
             this.nodeMeasureId = nodeMeasureId;
             this.trackingId = trackingId;
             this.name = name;
             this.measureOwnerId = measureOwnerId;
             this.measureStatusCode = measureStatusCode;
-            this.periodPotential = periodPotential;
+            this.currencyCode = currencyCode;
+            this.amountJan = amountJan;
+            this.amountFeb = amountFeb;
+            this.amountMar = amountMar;
+            this.amountApr = amountApr;
+            this.amountMay = amountMay;
+            this.amountJun = amountJun;
+            this.amountJul = amountJul;
+            this.amountAug = amountAug;
+            this.amountSep = amountSep;
+            this.amountOct = amountOct;
+            this.amountNov = amountNov;
+            this.amountDec = amountDec;
         }
 
         public Long getNodeMeasureId() { return nodeMeasureId; }
@@ -179,7 +215,36 @@ public interface DashboardTargetViewQueryPort {
         public String getName() { return name; }
         public Long getMeasureOwnerId() { return measureOwnerId; }
         public String getMeasureStatusCode() { return measureStatusCode; }
-        public BigDecimal getPeriodPotential() { return periodPotential; }
+        public String getCurrencyCode() { return currencyCode; }
+        public BigDecimal getAmountJan() { return amountJan; }
+        public BigDecimal getAmountFeb() { return amountFeb; }
+        public BigDecimal getAmountMar() { return amountMar; }
+        public BigDecimal getAmountApr() { return amountApr; }
+        public BigDecimal getAmountMay() { return amountMay; }
+        public BigDecimal getAmountJun() { return amountJun; }
+        public BigDecimal getAmountJul() { return amountJul; }
+        public BigDecimal getAmountAug() { return amountAug; }
+        public BigDecimal getAmountSep() { return amountSep; }
+        public BigDecimal getAmountOct() { return amountOct; }
+        public BigDecimal getAmountNov() { return amountNov; }
+        public BigDecimal getAmountDec() { return amountDec; }
+        public BigDecimal getAmountAt(int month1Based) {
+            return switch (month1Based) {
+                case 1 -> amountJan;
+                case 2 -> amountFeb;
+                case 3 -> amountMar;
+                case 4 -> amountApr;
+                case 5 -> amountMay;
+                case 6 -> amountJun;
+                case 7 -> amountJul;
+                case 8 -> amountAug;
+                case 9 -> amountSep;
+                case 10 -> amountOct;
+                case 11 -> amountNov;
+                case 12 -> amountDec;
+                default -> throw new IllegalArgumentException("Invalid month: " + month1Based);
+            };
+        }
     }
 
     final class MeasureListSlice {

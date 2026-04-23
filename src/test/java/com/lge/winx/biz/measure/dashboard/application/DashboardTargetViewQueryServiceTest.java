@@ -49,6 +49,7 @@ class DashboardTargetViewQueryServiceTest {
     void setUp() {
         lenient().when(dashboardCurrencyConverter.newContext(anyLong(), anyInt(), any())).thenReturn(requestContext);
         lenient().when(requestContext.convertMonthly(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
+        lenient().when(requestContext.convertAmountAtMonth(any(), any(), anyInt())).thenAnswer(invocation -> invocation.getArgument(1));
         lenient().when(userExistenceUseCase.findAllById(anyList())).thenReturn(List.of());
     }
 
@@ -136,7 +137,10 @@ class DashboardTargetViewQueryServiceTest {
                         false,
                         null,
                         List.of(new DashboardTargetViewQueryPort.MeasureListItemRow(
-                                1L, "M-0001", "A", 7L, "00", new BigDecimal("10")))));
+                                1L, "M-0001", "A", 7L, "00", "KRW",
+                                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10")))));
         User user = new User();
         user.setId(7L);
         user.setName("Alice");
@@ -144,7 +148,7 @@ class DashboardTargetViewQueryServiceTest {
 
         // When
         TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
-                10L, currentYear, "MONTH", 12, 101L, null, 20);
+                10L, currentYear, CurrencyCode.KRW, "MONTH", 12, 101L, null, 20);
 
         // Then
         assertThat(response.getItems()).hasSize(1);
@@ -164,7 +168,7 @@ class DashboardTargetViewQueryServiceTest {
 
         // When
         TargetViewMeasureListResponse response = dashboardTargetViewQueryService.getTargetViewMeasures(
-                10L, currentYear, "MONTH", null, null, null, 20);
+                10L, currentYear, CurrencyCode.KRW, "MONTH", null, null, null, 20);
 
         // Then
         assertThat(response.getItems()).isEmpty();
