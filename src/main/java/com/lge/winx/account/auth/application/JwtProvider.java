@@ -8,6 +8,7 @@ import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import javax.crypto.SecretKey;
@@ -55,17 +56,27 @@ public class JwtProvider {
     }
 
     public String generateToken(String userId, String sessionId) {
-        return buildToken(userId, sessionId, expiration);
+        return buildToken(userId, sessionId, expiration, Map.of());
+    }
+
+    public String generateToken(String userId, String sessionId, Map<String, Object> extraClaims) {
+        return buildToken(userId, sessionId, expiration, extraClaims);
     }
 
     public String generateRefreshToken(String userId, String sessionId) {
-        return buildToken(userId, sessionId, refreshExpiration);
+        return buildToken(userId, sessionId, refreshExpiration, Map.of());
     }
 
-    private String buildToken(String userId, String sessionId, long expirationMs) {
+    public String generateRefreshToken(String userId, String sessionId, Map<String, Object> extraClaims) {
+        return buildToken(userId, sessionId, refreshExpiration, extraClaims);
+    }
+
+    private String buildToken(String userId, String sessionId, long expirationMs, Map<String, Object> extraClaims) {
         Instant now = Instant.now();
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+        claims.put("sessionId", sessionId);
         return Jwts.builder()
-                .claims(Map.of("sessionId", sessionId))
+                .claims(claims)
                 .subject(userId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))

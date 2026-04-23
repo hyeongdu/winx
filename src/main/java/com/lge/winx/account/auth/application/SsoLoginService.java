@@ -8,6 +8,7 @@ import com.lge.winx.common.enums.GuestUser;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.Map;
 import java.util.TimeZone;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -41,8 +42,9 @@ public class SsoLoginService implements SsoLoginUseCase {
             String subject = userQueryPort.findByUserCode(decrypted.ssoId())
                     .map(user -> String.valueOf(user.getId()))
                     .orElse(GuestUser.GUEST.getSubject());
-            String accessToken = jwtProvider.generateToken(subject, sessionId);
-            String refreshToken = jwtProvider.generateRefreshToken(subject, sessionId);
+            Map<String, Object> extraClaims = Map.of("ssoId", decrypted.ssoId());
+            String accessToken = jwtProvider.generateToken(subject, sessionId, extraClaims);
+            String refreshToken = jwtProvider.generateRefreshToken(subject, sessionId, extraClaims);
 
             return new LoginResult(accessToken, refreshToken, ssoRedirectUrl);
         } else {
