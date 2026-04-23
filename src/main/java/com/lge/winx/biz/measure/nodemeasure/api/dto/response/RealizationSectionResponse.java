@@ -24,6 +24,9 @@ public class RealizationSectionResponse {
     @Schema(description = "Currency", example = "KRW")
     private String currency;
 
+    @Schema(description = "Realization Comment")
+    private String realizationComment;
+
     @Schema(description = "Plan vs realization rows")
     private List<RealizationAggregateRowResponse> rows;
 
