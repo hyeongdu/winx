@@ -65,6 +65,7 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         response.setCumulativeMonths(sumCumulativeMonths(activeTasks));
         response.setCumulativeProfitEffect(formatMoney(sumAllRealization(realizationDetails)));
         response.setCurrency(nodeMeasure.getCurrencyCode());
+        response.setRealizationComment(nodeMeasure.getRealizationComment());
         response.setRows(List.of(
                 toRow(PotentialRowType.PLAN, planValues),
                 toRow(PotentialRowType.REALIZATION, realizationValues),
