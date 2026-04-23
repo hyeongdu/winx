@@ -49,7 +49,7 @@ public class TaskPlanDateUpdateService implements TaskPlanDateUpdateUseCase {
                                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND,
                                                 "id: " + measureId));
 
-                if (!MeasureLevelCode.IL2.getCode().equals(measure.getMeasureLevelCode())) {
+                if (measure.getMeasureLevelCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
                 }
 

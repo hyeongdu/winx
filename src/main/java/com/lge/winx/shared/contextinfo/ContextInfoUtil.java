@@ -35,6 +35,19 @@ public class ContextInfoUtil {
     }
 
 
+    // SSO ID (JWT claim에서 추출, 필터에서 request attribute로 저장됨)
+    public static String getContextSsoId() {
+        try {
+            Object attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs == null) return null;
+            HttpServletRequest request = ((ServletRequestAttributes) attrs).getRequest();
+            Object ssoId = request.getAttribute("ssoId");
+            return ssoId != null ? ssoId.toString() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // 컨텍스트 헤더 정보
     public static HttpHeaders getContextHeader() {
         HttpServletRequest servletRequest =

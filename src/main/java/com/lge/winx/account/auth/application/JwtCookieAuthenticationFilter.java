@@ -75,13 +75,19 @@ public class JwtCookieAuthenticationFilter extends OncePerRequestFilter {
 
             String userId = jwtProvider.extractUserId(token);
             String sessionId = jwtProvider.extractSessionId(token);
+            String ssoId = jwtProvider.extractClaim(token, claims -> claims.get("ssoId", String.class));
+
+            log.info("[VISITOR] 인증 사용자 - userId: {}, ssoId: {}", userId, ssoId);
 
             request.setAttribute("userId", userId);
             request.setAttribute("sessionId", sessionId);
+            request.setAttribute("ssoId", ssoId);
+
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
             SecurityContextHolder.getContext().setAuthentication(authentication);
+
 
         } catch (ExpiredJwtException e) {
             log.info("[JwtCookieAuthenticationFilter] Token expired: {}", e.getMessage());
