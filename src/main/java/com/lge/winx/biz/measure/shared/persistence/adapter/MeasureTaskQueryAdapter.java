@@ -4,6 +4,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureTaskRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -19,9 +20,13 @@ public class MeasureTaskQueryAdapter implements MeasureTaskQueryPort {
     }
 
     @Override
-    public java.util.Optional<MeasureTask> findActiveByNodeMeasureIdAndTrackingId(Long nodeMeasureId,
-            Integer trackingId) {
-        return java.util.Optional.ofNullable(
+    public Optional<MeasureTask> findActiveByNodeMeasureIdAndTrackingId(Long nodeMeasureId, Integer trackingId) {
+        return Optional.ofNullable(
                 measureTaskRepository.findByNodeMeasureIdAndTrackingIdAndIsActiveTrue(nodeMeasureId, trackingId));
+    }
+
+    @Override
+    public Optional<Integer> findMaxTrackingIdByNodeMeasureId(Long nodeMeasureId) {
+        return measureTaskRepository.findMaxTrackingIdByNodeMeasureId(nodeMeasureId);
     }
 }

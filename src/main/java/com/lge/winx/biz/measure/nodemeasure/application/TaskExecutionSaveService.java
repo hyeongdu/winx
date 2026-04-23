@@ -114,11 +114,20 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             }
         }
 
+        int maxExistingTrackingId = measureTaskQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId)
+                .orElse(0);
+        int expectedNextTrackingId = maxExistingTrackingId + 1;
+
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
             ComTaskStatusCode.fromCode(item.getTaskStatusCode());
-            MeasureTask task = item.getId() == null
-                    ? createNewTask(nodeMeasureId, item, userId, now)
-                    : getValidTask(taskMap, item.getId());
+            MeasureTask task;
+            if (item.getId() == null) {
+                validateNewTaskTrackingId(item.getTrackingId(), expectedNextTrackingId);
+                expectedNextTrackingId++;
+                task = createNewTask(nodeMeasureId, item, userId, now);
+            } else {
+                task = getValidTask(taskMap, item.getId());
+            }
             processTaskExecution(task, measure, item, userId, now);
         }
 
@@ -173,6 +182,14 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         Integer diffEndDay = calcDiffEndDay(task.getPlanEndDate(), item.getActFcEndDate());
         applyTaskUpdate(task, item, diffEndDay, userId, now);
         measureTaskCommandPort.save(task);
+    }
+
+    /** 신규 Task의 trackingId가 기존 최대값 + 1 인지 검증. */
+    private void validateNewTaskTrackingId(Integer requestTrackingId, int expectedTrackingId) {
+        if (!Integer.valueOf(expectedTrackingId).equals(requestTrackingId)) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST,
+                    "trackingId must be " + expectedTrackingId + " but was " + requestTrackingId);
+        }
     }
 
     /** 요청 ID에 해당하는 활성 Task 반환. 없으면 예외. */
