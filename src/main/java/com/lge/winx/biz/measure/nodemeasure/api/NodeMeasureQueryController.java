@@ -34,6 +34,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHist
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureOptionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureAssumptionAttachmentResponse;
@@ -184,7 +185,7 @@ public class NodeMeasureQueryController {
 
     @GetMapping("/{id}/execution/tasks")
     @Operation(summary = "실행 Task 목록 조회 (id)", description = "실행 Task 현황 조회 - PLAN 날짜 및 Act/FC 날짜 포함")
-    public BaseResDto<List<TaskExecutionItemResponse>> getExecutionTasks(@PathVariable Long id) {
+    public BaseResDto<TaskExecutionSectionResponse> getExecutionTasks(@PathVariable Long id) {
         return BaseResDto.success(taskExecutionQueryUseCase.getTasks(id));
     }
 

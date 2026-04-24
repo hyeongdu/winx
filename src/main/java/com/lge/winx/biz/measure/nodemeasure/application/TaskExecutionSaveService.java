@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureTaskSna
 import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTaskHistoryRecorder;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.TaskUpdateSnapshotResult;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionSaveUseCase;
+import com.lge.winx.biz.measure.nodemeasure.domain.MeasureTaskTrackingPolicy;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
@@ -114,9 +115,8 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             }
         }
 
-        int maxExistingTrackingId = measureTaskQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId)
-                .orElse(0);
-        int expectedNextTrackingId = maxExistingTrackingId + 1;
+        int expectedNextTrackingId = MeasureTaskTrackingPolicy.nextTrackingId(
+                measureTaskQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId));
 
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
             ComTaskStatusCode.fromCode(item.getTaskStatusCode());
