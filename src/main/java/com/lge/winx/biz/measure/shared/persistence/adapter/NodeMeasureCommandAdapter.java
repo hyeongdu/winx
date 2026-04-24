@@ -119,7 +119,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
     }
 
     @Override
-    public void updateRealizationComment(Long measureId, String realizationComment, String updId) {
-        nodeMeasureRepository.updateRealizationComment(measureId, realizationComment, updId, AppClock.nowDateTime());
+    public void updateRealizationComment(Long measureId, String realizationComment, Long updId) {
+        nodeMeasureRepository.updateRealizationComment(measureId, realizationComment, String.valueOf(updId), AppClock.nowDateTime());
     }
 }
