@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveRealizationRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationSaveUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -47,11 +48,17 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
-        //TODO: 고객사 문의 필요 202604024 우선 다른 로직과 동일하게 PMO, ADMIN, MeasureOwner허용
-        if (userId != null && measure.getMeasureOwnerId() != null && userId.equals(measure.getMeasureOwnerId())) {
-            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
-            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
-        }
+//        Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
+//                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
+//
+//        if (role == Role.BOARD_COACH) {
+//            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+//        }
+//
+//        if (userId != null && measure.getMeasureOwnerId() != null && !userId.equals(measure.getMeasureOwnerId())) {
+//            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
+//            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+//        }
 
 
 
