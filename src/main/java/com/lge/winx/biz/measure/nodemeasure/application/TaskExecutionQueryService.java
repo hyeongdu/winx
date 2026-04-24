@@ -1,7 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.domain.MeasureTaskTrackingPolicy;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
@@ -19,11 +21,17 @@ public class TaskExecutionQueryService implements TaskExecutionQueryUseCase {
     private final MeasureTaskQueryPort measureTaskQueryPort;
 
     @Override
-    public List<TaskExecutionItemResponse> getTasks(Long nodeMeasureId) {
-        return measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)
+    public TaskExecutionSectionResponse getTasks(Long nodeMeasureId) {
+        List<TaskExecutionItemResponse> tasks = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
+        int nextTrackingId = MeasureTaskTrackingPolicy.nextTrackingId(
+                measureTaskQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId));
+        return TaskExecutionSectionResponse.builder()
+                .tasks(tasks)
+                .nextTrackingId(nextTrackingId)
+                .build();
     }
 
     private TaskExecutionItemResponse toResponse(MeasureTask task) {

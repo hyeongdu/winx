@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.submission.application;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -42,7 +43,7 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
                 .orElse(null);
 
         // Task 목록 조회
-        List<TaskExecutionItemResponse> tasks = taskExecutionQueryUseCase.getTasks(measureId);
+        TaskExecutionSectionResponse tasks = taskExecutionQueryUseCase.getTasks(measureId);
 
         // Potential 현황 조회 (Plan, Act/FC, Previous Month, vs Plan, vs PM)
         List<PotentialStatusItemResponse> potentials = potentialStatusQueryUseCase.getPotentialStatus(measureId);
@@ -51,7 +52,7 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
                 .fetchedAt(AppClock.nowDateTime())
                 .comment(comment)
                 .currency(currency)
-                .tasks(tasks)
+                .tasks(tasks.getTasks())
                 .potentials(potentials)
                 .build();
     }

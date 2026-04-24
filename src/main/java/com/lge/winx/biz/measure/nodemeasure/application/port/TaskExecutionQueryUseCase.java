@@ -1,8 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application.port;
 
-import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
-import java.util.List;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionSectionResponse;
 
 public interface TaskExecutionQueryUseCase {
-    List<TaskExecutionItemResponse> getTasks(Long nodeMeasureId);
+    TaskExecutionSectionResponse getTasks(Long nodeMeasureId);
 }
