@@ -26,7 +26,7 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
 
     @Override
     public void saveRealization(SaveRealizationRequest request) {
-        String userId = ContextInfoUtil.getContextMemberNoToString();
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
 
         log.info("[NodeMeasureRealizationSaveService] saveRealization - requester: {}, request: {}", userId, request);
 
@@ -38,13 +38,22 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
             throw new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + request.getNodeMeasureId());
         }
 
-        if (!MeasureLevelCode.IL4.getCode().equals(measure.getMeasureLevelCode())) {
+        if (!MeasureLevelCode.IL4.getCode().equals(measure.getMeasureLevelCode()) &&
+                !MeasureLevelCode.IL3.getCode().equals(measure.getMeasureLevelCode())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_LEVEL_INVALID);
         }
 
         if (!ComMeasureStatusCode.START.getCode().equals(measure.getMeasureStatusCode())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
+
+        //TODO: 고객사 문의 필요 202604024 우선 다른 로직과 동일하게 PMO, ADMIN, MeasureOwner허용
+        if (userId != null && measure.getMeasureOwnerId() != null && userId.equals(measure.getMeasureOwnerId())) {
+            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
+            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+        }
+
+
 
         nodeMeasureCommandPort.updateRealizationComment(request.getNodeMeasureId(), request.getRealizationComment(), userId);
     }
