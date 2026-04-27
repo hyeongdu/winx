@@ -1,14 +1,13 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingChangeDecision;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
+import com.lge.winx.biz.biznodes.application.dto.RequestedStaffing;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.application.port.NodeStaffingUpdateUseCase;
-import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeInitiative;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeProject;
@@ -20,9 +19,6 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -35,7 +31,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
     private final NodeStaffingUpdatePort nodeStaffingUpdatePort;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final CandidateQueryUseCase candidateQueryUseCase;
+    private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
     private final MeasureStaffingUseCase measureStaffingUseCase;
     private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
@@ -66,13 +62,25 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateTmpNotAllowed(module.getIsTmp());
         Long businessId = requireBusinessId(module.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validateStaffingRoles(command, businessId);
 
-        boolean[] changed = changedFlags(module.getPmoId(), module.getModuleLeaderId(),
-                module.getModuleControllerId(), module.getBoardCoachId(), command);
+        RequestedStaffing requested = RequestedStaffing.from(command);
+        NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
+                module.getPmoId(),
+                module.getModuleLeaderId(),
+                module.getModuleControllerId(),
+                module.getBoardCoachId(),
+                null,
+                requested,
+                businessId
+        );
+        if (decision.isNoOp()) {
+            return;
+        }
+
+        // module은 detached 개념이 없어서 staffing 변경 여부만 검증하고 저장한다.
         module.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
                 command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
-        runStaffingSubtreeSync(command, changed, updId, updDtm);
+        runStaffingSubtreeSync(command, decision, updId, updDtm);
     }
 
     private void updateWorkstream(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -81,15 +89,28 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateTmpNotAllowed(workstream.getIsTmp());
         Long businessId = requireBusinessId(workstream.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validateStaffingRoles(command, businessId);
 
-        boolean[] changed = changedFlags(workstream.getPmoId(), workstream.getModuleLeaderId(),
-                workstream.getModuleControllerId(), workstream.getBoardCoachId(), command);
+        RequestedStaffing requested = RequestedStaffing.from(command);
+        NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
+                workstream.getPmoId(),
+                workstream.getModuleLeaderId(),
+                workstream.getModuleControllerId(),
+                workstream.getBoardCoachId(),
+                workstream.getIsAuthInheritanceDetached(),
+                requested,
+                businessId
+        );
+        if (decision.isNoOp()) {
+            return;
+        }
+
         // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         workstream.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
                 command.getModuleControllerId(), command.getBoardCoachId(),
                 command.getIsAuthInheritanceDetached(), updId, updDtm);
-        runStaffingSubtreeSync(command, changed, updId, updDtm);
+        if (decision.staffingChanged()) {
+            runStaffingSubtreeSync(command, decision, updId, updDtm);
+        }
     }
 
     private void updateProject(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -98,15 +119,28 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateTmpNotAllowed(project.getIsTmp());
         Long businessId = requireBusinessId(project.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validateStaffingRoles(command, businessId);
 
-        boolean[] changed = changedFlags(project.getPmoId(), project.getModuleLeaderId(),
-                project.getModuleControllerId(), project.getBoardCoachId(), command);
+        RequestedStaffing requested = RequestedStaffing.from(command);
+        NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
+                project.getPmoId(),
+                project.getModuleLeaderId(),
+                project.getModuleControllerId(),
+                project.getBoardCoachId(),
+                project.getIsAuthInheritanceDetached(),
+                requested,
+                businessId
+        );
+        if (decision.isNoOp()) {
+            return;
+        }
+
         // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         project.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
                 command.getModuleControllerId(), command.getBoardCoachId(),
                 command.getIsAuthInheritanceDetached(), updId, updDtm);
-        runStaffingSubtreeSync(command, changed, updId, updDtm);
+        if (decision.staffingChanged()) {
+            runStaffingSubtreeSync(command, decision, updId, updDtm);
+        }
     }
 
     private void updateInitiative(NodeStaffingUpdateCommand command, String updId, LocalDateTime updDtm) {
@@ -115,20 +149,32 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateTmpNotAllowed(initiative.getIsTmp());
         Long businessId = requireBusinessId(initiative.getNodeBusinessId());
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validateStaffingRoles(command, businessId);
 
-        boolean[] changed = changedFlags(initiative.getPmoId(), initiative.getModuleLeaderId(),
-                initiative.getModuleControllerId(), initiative.getBoardCoachId(), command);
+        RequestedStaffing requested = RequestedStaffing.from(command);
+        NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
+                initiative.getPmoId(),
+                initiative.getModuleLeaderId(),
+                initiative.getModuleControllerId(),
+                initiative.getBoardCoachId(),
+                initiative.getIsAuthInheritanceDetached(),
+                requested,
+                businessId
+        );
+        if (decision.isNoOp()) {
+            return;
+        }
+
         // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         initiative.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
                 command.getModuleControllerId(), command.getBoardCoachId(),
                 command.getIsAuthInheritanceDetached(), updId, updDtm);
-        runStaffingSubtreeSync(command, changed, updId, updDtm);
+        if (decision.staffingChanged()) {
+            runStaffingSubtreeSync(command, decision, updId, updDtm);
+        }
     }
 
     private void updateMeasure(NodeStaffingUpdateCommand command) {
-        validateStaffingRoles(command, command.getBusinessId());
-
+        // measure는 별도 서비스 경로를 통해 같은 staffing 정책을 적용한다.
         measureStaffingUseCase.updateStaffing(
                 command.getNodeId(),
                 command.getBusinessId(),
@@ -144,15 +190,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
                 || command.getModuleLeaderId() == null
                 || command.getModuleControllerId() == null
                 || command.getBoardCoachId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
-        }
-        Set<Long> unique = new HashSet<>();
-        unique.add(command.getPmoId());
-        unique.add(command.getModuleLeaderId());
-        unique.add(command.getModuleControllerId());
-        unique.add(command.getBoardCoachId());
-        if (unique.size() != 4) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
     }
 
@@ -175,19 +213,6 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         }
     }
 
-    private void validateStaffingRoles(NodeStaffingUpdateCommand command, Long businessId) {
-        validateEligibleStaffingUser(command.getPmoId(), businessId, CandidateType.PMO);
-        validateEligibleStaffingUser(command.getModuleLeaderId(), businessId, CandidateType.MODULE_LEADER);
-        validateEligibleStaffingUser(command.getModuleControllerId(), businessId, CandidateType.MODULE_CONTROLLER);
-        validateEligibleStaffingUser(command.getBoardCoachId(), businessId, CandidateType.BOARD_COACH);
-    }
-
-    private void validateEligibleStaffingUser(Long userId, Long businessId, CandidateType candidateType) {
-        if (!candidateQueryUseCase.isEligibleForStaffing(userId, businessId, candidateType)) {
-            throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
-        }
-    }
-
     private void validateTmpNotAllowed(Boolean isTmp) {
         if (Boolean.TRUE.equals(isTmp)) {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
@@ -201,27 +226,17 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         return businessId;
     }
 
-    /** [pmo, leader, controller, coach] 순서로 변경 여부 반환 */
-    private boolean[] changedFlags(Long oldPmo, Long oldLeader, Long oldController, Long oldCoach,
-            NodeStaffingUpdateCommand command) {
-        return new boolean[]{
-                !Objects.equals(oldPmo, command.getPmoId()),
-                !Objects.equals(oldLeader, command.getModuleLeaderId()),
-                !Objects.equals(oldController, command.getModuleControllerId()),
-                !Objects.equals(oldCoach, command.getBoardCoachId())
-        };
-    }
-
-    private void runStaffingSubtreeSync(NodeStaffingUpdateCommand command, boolean[] changed,
+    private void runStaffingSubtreeSync(NodeStaffingUpdateCommand command, NodeStaffingChangeDecision decision,
             String updId, LocalDateTime updDtm) {
+        // 실제로 변경된 역할만 하위 노드에 전파하도록 변경 결과를 subtree context에 담는다.
         NodeStaffingSubtreeContext ctx = new NodeStaffingSubtreeContext(
                 command.getType(),
                 command.getNodeId(),
                 command.getBusinessId(),
-                changed[0],
-                changed[1],
-                changed[2],
-                changed[3],
+                decision.pmoChanged(),
+                decision.moduleLeaderChanged(),
+                decision.moduleControllerChanged(),
+                decision.boardCoachChanged(),
                 command.getPmoId(),
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),

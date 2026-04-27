@@ -117,7 +117,7 @@ public class NodeCreateService implements NodeCreateUseCase {
                 || command.getModuleLeaderId() == null
                 || command.getModuleControllerId() == null
                 || command.getBoardCoachId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
         Set<Long> unique = new HashSet<>();
         unique.add(command.getPmoId());
@@ -125,7 +125,7 @@ public class NodeCreateService implements NodeCreateUseCase {
         unique.add(command.getModuleControllerId());
         unique.add(command.getBoardCoachId());
         if (unique.size() != 4) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_STAFFING);
         }
     }
 
@@ -141,7 +141,7 @@ public class NodeCreateService implements NodeCreateUseCase {
 
     private void validateEligibleStaffingUser(Long assigneeUserId, Long businessId, CandidateType candidateType) {
         if (assigneeUserId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
         if (!candidateQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, candidateType)) {
             throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
@@ -247,7 +247,7 @@ public class NodeCreateService implements NodeCreateUseCase {
 
     private Long createMeasure(NodeCreateCommand command) {
         if (command.getMeasureOwnerId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
         Long initiativeId = command.getParentId();
         var context = initiativeContextQueryUseCase.getContext(initiativeId);
