@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.submission.api.dto.request.MySubmissionMeasureListRequest;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
 import com.lge.winx.biz.measure.submission.domain.DeadlineDateResolver;
@@ -21,6 +22,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,20 +46,25 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         private final UserBusinessRoleResolver userBusinessRoleResolver;
 
         @Override
-        public List<MySubmissionMeasureItemResponse> getMySubmissionMeasures(Long businessId, String search) {
+        public Page<MySubmissionMeasureItemResponse> getMySubmissionMeasures(MySubmissionMeasureListRequest request) {
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
+                Long businessId = request.getBusinessId();
 
                 Role role = userBusinessRoleResolver.findRole(userId, businessId).orElse(null);
                 if (role == null) {
-                        return List.of();
+                        return Page.empty();
                 }
 
-                List<NodeMeasure> measures = fetchMeasures(role, userId, businessId, search);
-                if (measures.isEmpty()) {
-                        return List.of();
+                var pageable = PageRequest.of(request.getPage(), request.getSize(),
+                                Sort.by(Sort.Direction.ASC, "trackingId"));
+
+                Page<NodeMeasure> measurePage = fetchMeasures(role, userId, businessId, request.getSearch(), pageable);
+
+                if (measurePage.getContent().isEmpty()) {
+                        return measurePage.map(m -> mapToResponse(m, null, null));
                 }
 
-                List<Long> measureIds = measures.stream().map(NodeMeasure::getId).toList();
+                List<Long> measureIds = measurePage.getContent().stream().map(NodeMeasure::getId).toList();
 
                 LocalDate today = AppClock.today();
                 Map<Long, MeasureSubmission> submissionMap = measureSubmissionQueryPort
@@ -66,20 +75,18 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .findActiveByBusinessId(businessId)
                                 .orElse(null);
 
-                return measures.stream()
-                                .map(measure -> mapToResponse(measure, submissionMap.get(measure.getId()),
-                                                deadlineSetting))
-                                .toList();
+                return measurePage.map(measure -> mapToResponse(measure, submissionMap.get(measure.getId()),
+                                deadlineSetting));
         }
 
-        private List<NodeMeasure> fetchMeasures(Role role, Long userId, Long businessId, String search) {
+        private Page<NodeMeasure> fetchMeasures(Role role, Long userId, Long businessId, String search,
+                        org.springframework.data.domain.Pageable pageable) {
                 if (role == Role.PMO || role == Role.ADMIN) {
-                        return nodeMeasureQueryPort.findByBusinessIdAndStatusAndLevel(
-                                        businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
+                        return nodeMeasureQueryPort.findPageByBusinessIdAndStatusAndLevel(
+                                        businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, pageable);
                 }
-
-                return nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                        userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search);
+                return nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                                userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, pageable);
         }
 
         private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission,
@@ -104,5 +111,4 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .canSubmit(canSubmit)
                                 .build();
         }
-
 }

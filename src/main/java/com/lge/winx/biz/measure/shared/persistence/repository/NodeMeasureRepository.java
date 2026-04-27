@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,28 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
         List<NodeMeasure> findByNodeBusinessIdAndIsActiveTrue(Long nodeBusinessId);
 
         List<NodeMeasure> findByMeasureOwnerIdAndNodeBusinessId(Long measureOwnerId, Long nodeBusinessId);
+
+        @Query(value = "select n from NodeMeasure n " +
+                        "where n.measureOwnerId = :measureOwnerId " +
+                        "and n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%')))",
+               countQuery = "select count(n) from NodeMeasure n " +
+                        "where n.measureOwnerId = :measureOwnerId " +
+                        "and n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%')))")
+        Page<NodeMeasure> findPageByMeasureOwnerIdAndNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCodeIn(
+                        @Param("measureOwnerId") Long measureOwnerId,
+                        @Param("businessId") Long nodeBusinessId,
+                        @Param("measureStatusCode") String measureStatusCode,
+                        @Param("measureLevelCodes") Collection<String> measureLevelCodes,
+                        @Param("search") String search,
+                        Pageable pageable);
 
         @Query("select n from NodeMeasure n " +
                         "where n.measureOwnerId = :measureOwnerId " +
@@ -34,6 +58,25 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("measureStatusCode") String measureStatusCode,
                         @Param("measureLevelCodes") Collection<String> measureLevelCodes,
                         @Param("search") String search);
+
+        @Query(value = "select n from NodeMeasure n " +
+                        "where n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%')))",
+               countQuery = "select count(n) from NodeMeasure n " +
+                        "where n.nodeBusinessId = :businessId " +
+                        "and n.measureStatusCode = :measureStatusCode " +
+                        "and n.measureLevelCode in :measureLevelCodes " +
+                        "and n.isActive = true " +
+                        "and (:search is null or :search = '' or lower(n.name) like lower(concat('%', :search, '%')) or lower(n.trackingId) like lower(concat('%', :search, '%')))")
+        Page<NodeMeasure> findPageByNodeBusinessIdAndMeasureStatusCodeAndMeasureLevelCodeIn(
+                        @Param("businessId") Long nodeBusinessId,
+                        @Param("measureStatusCode") String measureStatusCode,
+                        @Param("measureLevelCodes") Collection<String> measureLevelCodes,
+                        @Param("search") String search,
+                        Pageable pageable);
 
         @Query("select n from NodeMeasure n " +
                         "where n.nodeBusinessId = :businessId " +
