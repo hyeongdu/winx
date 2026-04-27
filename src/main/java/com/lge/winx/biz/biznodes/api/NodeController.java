@@ -176,6 +176,7 @@ public class NodeController {
                 id,
                 NodeType.from(type),
                 request.getBusinessId(),
+                request.getIsAuthInheritanceDetached(),
                 request.getPmoId(),
                 request.getModuleLeaderId(),
                 request.getModuleControllerId(),

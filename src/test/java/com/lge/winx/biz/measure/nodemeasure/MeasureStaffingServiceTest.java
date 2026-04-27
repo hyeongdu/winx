@@ -58,6 +58,7 @@ class MeasureStaffingServiceTest {
         measureStaffingService.updateStaffing(
                 10L,
                 100L,
+                true,
                 1L,
                 2L,
                 3L,
@@ -66,6 +67,7 @@ class MeasureStaffingServiceTest {
 
         verify(nodeMeasureCommandPort).updateStaffing(
                 10L,
+                true,
                 1L,
                 2L,
                 3L,
@@ -79,6 +81,7 @@ class MeasureStaffingServiceTest {
         assertThatThrownBy(() -> measureStaffingService.updateStaffing(
                 10L,
                 100L,
+                true,
                 1L,
                 1L,
                 3L,
@@ -86,7 +89,7 @@ class MeasureStaffingServiceTest {
         )).isInstanceOf(CustomApiException.class);
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
+                anyLong(), org.mockito.ArgumentMatchers.any(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
     }
 
     @Test
@@ -100,6 +103,7 @@ class MeasureStaffingServiceTest {
         assertThatThrownBy(() -> measureStaffingService.updateStaffing(
                 10L,
                 100L,
+                true,
                 1L,
                 2L,
                 3L,
@@ -107,7 +111,7 @@ class MeasureStaffingServiceTest {
         )).isInstanceOf(CustomApiException.class);
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(),  eq("tester"));
+                anyLong(), org.mockito.ArgumentMatchers.any(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
     }
 
     @Test
@@ -125,6 +129,7 @@ class MeasureStaffingServiceTest {
         assertThatThrownBy(() -> measureStaffingService.updateStaffing(
                 10L,
                 100L,
+                true,
                 1L,
                 2L,
                 3L,
@@ -132,6 +137,6 @@ class MeasureStaffingServiceTest {
         )).isInstanceOf(CustomApiException.class);
 
         verify(nodeMeasureCommandPort, never()).updateStaffing(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
+                anyLong(), org.mockito.ArgumentMatchers.any(), anyLong(), anyLong(), anyLong(), anyLong(), eq("tester"));
     }
 }

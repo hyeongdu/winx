@@ -91,6 +91,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
 
     @Override
     public void updateStaffing(Long measureId,
+                               Boolean isAuthInheritanceDetached,
                                Long pmoId,
                                Long moduleLeaderId,
                                Long moduleControllerId,
@@ -98,6 +99,7 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                                String updId) {
         nodeMeasureRepository.updateStaffing(
                 measureId,
+                isAuthInheritanceDetached,
                 pmoId,
                 moduleLeaderId,
                 moduleControllerId,

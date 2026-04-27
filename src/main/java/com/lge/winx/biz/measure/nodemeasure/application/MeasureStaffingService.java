@@ -24,16 +24,16 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
 
     @Override
-    public void updateStaffing(Long measureId, Long businessId, Long pmoId, Long moduleLeaderId,
+    public void updateStaffing(Long measureId, Long businessId, Boolean isAuthInheritanceDetached, Long pmoId, Long moduleLeaderId,
                                Long moduleControllerId, Long boardCoachId) {
         validateRequired(measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
-        log.info("updateStaffing requesterId={}, measureId={}, businessId={}, pmoId={}, moduleLeaderId={}, " +
+        log.info("updateStaffing requesterId={}, measureId={}, businessId={}, isAuthInheritanceDetached={}, pmoId={}, moduleLeaderId={}, " +
                         "moduleControllerId={}, boardCoachId={}",
                  creatorId,
-                measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
+                measureId, businessId, isAuthInheritanceDetached, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
         validateStaffingDuplicates(pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
@@ -48,6 +48,7 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
 
         nodeMeasureCommandPort.updateStaffing(
                 measureId,
+                isAuthInheritanceDetached,
                 pmoId,
                 moduleLeaderId,
                 moduleControllerId,

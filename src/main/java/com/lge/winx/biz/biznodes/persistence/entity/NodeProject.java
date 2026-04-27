@@ -147,11 +147,12 @@ public class NodeProject {
     }
 
     public void changeStaffing(Long pmoId, Long moduleLeaderId, Long moduleControllerId, Long boardCoachId,
-            String updId, LocalDateTime updDtm) {
+            Boolean isAuthInheritanceDetached, String updId, LocalDateTime updDtm) {
         this.pmoId = pmoId;
         this.moduleLeaderId = moduleLeaderId;
         this.moduleControllerId = moduleControllerId;
         this.boardCoachId = boardCoachId;
+        this.isAuthInheritanceDetached = isAuthInheritanceDetached;
         this.updId = updId;
         this.updDtm = updDtm;
     }

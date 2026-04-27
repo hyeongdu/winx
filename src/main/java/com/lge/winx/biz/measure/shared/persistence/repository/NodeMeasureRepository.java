@@ -102,7 +102,8 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updDtm") LocalDateTime updDtm);
 
         @Modifying
-        @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
+        @Query("update NodeMeasure n set n.isAuthInheritanceDetached = :isAuthInheritanceDetached, " +
+                        "n.pmoId = :pmoId, " +
                         "n.moduleLeaderId = :moduleLeaderId, " +
                         "n.moduleControllerId = :moduleControllerId, " +
                         "n.boardCoachId = :boardCoachId, " +
@@ -110,6 +111,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "n.updDtm = :updDtm " +
                         "where n.id = :id")
         int updateStaffing(@Param("id") Long id,
+                        @Param("isAuthInheritanceDetached") Boolean isAuthInheritanceDetached,
                         @Param("pmoId") Long pmoId,
                         @Param("moduleLeaderId") Long moduleLeaderId,
                         @Param("moduleControllerId") Long moduleControllerId,

@@ -85,8 +85,10 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         boolean[] changed = changedFlags(workstream.getPmoId(), workstream.getModuleLeaderId(),
                 workstream.getModuleControllerId(), workstream.getBoardCoachId(), command);
+        // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         workstream.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
-                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+                command.getModuleControllerId(), command.getBoardCoachId(),
+                command.getIsAuthInheritanceDetached(), updId, updDtm);
         runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
@@ -100,8 +102,10 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         boolean[] changed = changedFlags(project.getPmoId(), project.getModuleLeaderId(),
                 project.getModuleControllerId(), project.getBoardCoachId(), command);
+        // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         project.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
-                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+                command.getModuleControllerId(), command.getBoardCoachId(),
+                command.getIsAuthInheritanceDetached(), updId, updDtm);
         runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
@@ -115,8 +119,10 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         boolean[] changed = changedFlags(initiative.getPmoId(), initiative.getModuleLeaderId(),
                 initiative.getModuleControllerId(), initiative.getBoardCoachId(), command);
+        // 요청값 기준으로 권한 상속 해제 여부와 staffing을 함께 저장한다.
         initiative.changeStaffing(command.getPmoId(), command.getModuleLeaderId(),
-                command.getModuleControllerId(), command.getBoardCoachId(), updId, updDtm);
+                command.getModuleControllerId(), command.getBoardCoachId(),
+                command.getIsAuthInheritanceDetached(), updId, updDtm);
         runStaffingSubtreeSync(command, changed, updId, updDtm);
     }
 
@@ -126,6 +132,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         measureStaffingUseCase.updateStaffing(
                 command.getNodeId(),
                 command.getBusinessId(),
+                command.getIsAuthInheritanceDetached(),
                 command.getPmoId(),
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
