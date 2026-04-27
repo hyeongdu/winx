@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeDeleteTableCode;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeDeleteHistory;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeDeleteHistoryDetail;
@@ -61,6 +62,8 @@ class NodeRestoreServiceTest {
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
     private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
+    @Mock
+    private NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
     @BeforeEach
     void setUp() {
