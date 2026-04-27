@@ -28,7 +28,8 @@ public final class NodeStaffingContextMapper {
                 context.getNodeName(),
                 toResponse(context.getPath()),
                 toResponse(context.getStaffing()),
-                toResponse(context.getCandidates()));
+                toResponse(context.getCandidates()),
+                context.getIsAuthInheritanceDetached());
     }
 
     private static NodePathResponse toResponse(NodePathDto path) {

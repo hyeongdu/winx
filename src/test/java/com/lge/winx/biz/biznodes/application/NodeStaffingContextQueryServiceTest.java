@@ -64,6 +64,7 @@ class NodeStaffingContextQueryServiceTest {
         when(context.getInitiativeName()).thenReturn("Initiative A");
         when(context.getMeasureId()).thenReturn(nodeId);
         when(context.getMeasureName()).thenReturn("Measure A");
+        when(context.getIsAuthInheritanceDetached()).thenReturn(Boolean.TRUE);
 
         when(context.getPmoId()).thenReturn(11L);
         when(context.getModuleLeaderId()).thenReturn(12L);
@@ -153,6 +154,7 @@ class NodeStaffingContextQueryServiceTest {
         assertThat(result.getNodeType()).isEqualTo("measure");
         assertThat(result.getNodeId()).isEqualTo(nodeId);
         assertThat(result.getNodeName()).isEqualTo("Measure A");
+        assertThat(result.getIsAuthInheritanceDetached()).isTrue();
 
         NodeStaffingDto staffing = result.getStaffing();
         assertThat(staffing).isNotNull();
@@ -226,6 +228,7 @@ class NodeStaffingContextQueryServiceTest {
         when(context.getBusinessName()).thenReturn("Biz B");
         when(context.getMeasureId()).thenReturn(nodeId);
         when(context.getMeasureName()).thenReturn("Measure B");
+        when(context.getIsAuthInheritanceDetached()).thenReturn(Boolean.FALSE);
         when(context.getFolderId()).thenReturn(null);
         when(context.getModuleId()).thenReturn(null);
         when(context.getWorkstreamId()).thenReturn(null);
@@ -267,6 +270,7 @@ class NodeStaffingContextQueryServiceTest {
 
         // then
         assertThat(result).isNotNull();
+        assertThat(result.getIsAuthInheritanceDetached()).isFalse();
         assertThat(result.getStaffing()).isNotNull();
         assertThat(result.getStaffing().getBoardCoach()).isNotNull();
         assertThat(result.getStaffing().getBoardCoach().getId()).isEqualTo(30L);

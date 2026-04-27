@@ -22,14 +22,18 @@ public class NodeStaffingContextResponse {
     private NodeStaffingResponse staffing;
     @Schema(description = "담당자 후보")
     private NodeStaffingCandidatesResponse candidates;
+    @Schema(description = "권한 상속 분리 여부")
+    private Boolean isAuthInheritanceDetached;
 
     public NodeStaffingContextResponse(String nodeType, Long nodeId, String nodeName,
-            NodePathResponse path, NodeStaffingResponse staffing, NodeStaffingCandidatesResponse candidates) {
+            NodePathResponse path, NodeStaffingResponse staffing, NodeStaffingCandidatesResponse candidates,
+            Boolean isAuthInheritanceDetached) {
         this.nodeType = nodeType;
         this.nodeId = nodeId;
         this.nodeName = nodeName;
         this.path = path;
         this.staffing = staffing;
         this.candidates = candidates;
+        this.isAuthInheritanceDetached = isAuthInheritanceDetached;
     }
 }
