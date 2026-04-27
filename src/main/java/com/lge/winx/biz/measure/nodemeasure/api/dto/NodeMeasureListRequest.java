@@ -54,6 +54,9 @@ public class NodeMeasureListRequest {
     @Schema(description = "Measure 상태 코드 (00: Started, 01: Completed, 02: Dropped, 04: Not Started)", example = "00")
     private String status;
 
+    @Schema(description = "Measure 레벨 코드 (00: IL0, 01: IL1, 02: IL2, 03: IL3, 04: IL4)", example = "02")
+    private String level;
+
     @Schema(description = "검색어 (MeasureID, MeasureName, Owner 이름 또는 Department 이름에 포함된 경우)", example = "WINX")
     private String keyword;
 }

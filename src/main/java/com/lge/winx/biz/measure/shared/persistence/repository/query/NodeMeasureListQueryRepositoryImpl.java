@@ -68,6 +68,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:initiativeId is null or ni.id = :initiativeId)" +
                                 " and (:ownerId is null or n.measureOwnerId = :ownerId)" +
                                 " and (:status is null or n.measureStatusCode = :status)" +
+                                " and (:level is null or n.measureLevelCode = :level)" +
                                 " and (:keyword is null or lower(n.trackingId) like lower(:keywordLike) or lower(n.name) like lower(:keywordLike)" +
                                 (hasOwnerKeywordIds ? " or n.measureOwnerId in :ownerKeywordIds" : "") +
                                 (hasDeptKeywordCodes ? " or n.departmentCode in :departmentKeywordCodes" : "") +
@@ -87,6 +88,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("status", request.getStatus())
+                                .setParameter("level", request.getLevel())
                                 .setParameter("keyword", keyword)
                                 .setParameter("keywordLike", keywordLike);
                 if (hasOwnerKeywordIds) {
@@ -119,6 +121,7 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("initiativeId", request.getInitiativeId())
                                 .setParameter("ownerId", request.getOwnerId())
                                 .setParameter("status", request.getStatus())
+                                .setParameter("level", request.getLevel())
                                 .setParameter("keyword", keyword)
                                 .setParameter("keywordLike", keywordLike);
                 if (hasOwnerKeywordIds) {
