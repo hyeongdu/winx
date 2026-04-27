@@ -6,6 +6,11 @@ import com.lge.winx.biz.biznodes.persistence.repository.NodeInitiativeRepository
 import com.lge.winx.biz.biznodes.persistence.repository.NodeProjectRepository;
 import com.lge.winx.biz.biznodes.persistence.repository.NodeWorkstreamRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,100 +45,187 @@ public class CascadingNodeStaffingSubtreeService implements NodeStaffingSubtreeU
 
     private void syncSubtreeFromModule(NodeStaffingSubtreeContext ctx) {
         Long moduleId = ctx.anchorNodeId();
-        int workstreams = nodeWorkstreamRepository.bulkUpdateSubtreeStaffingUnderModule(
-                moduleId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int projects = nodeProjectRepository.bulkUpdateSubtreeStaffingUnderModule(
-                moduleId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int initiatives = nodeInitiativeRepository.bulkUpdateSubtreeStaffingUnderModule(
-                moduleId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int measures = nodeMeasureRepository.bulkUpdateSubtreeStaffingUnderModule(
-                moduleId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        log.info(
-                "Subtree staffing sync from MODULE anchorNodeId={} businessId={}: workstreamRows={}, projectRows={}, "
-                        + "initiativeRows={}, measureRows={}",
-                moduleId, ctx.businessId(), workstreams, projects, initiatives, measures);
+        Set<Long> workstreamIds = toSet(nodeWorkstreamRepository.findInheritedWorkstreamIdsByModuleId(moduleId, ctx.businessId()));
+        int workstreams = bulkUpdateWorkstreams(workstreamIds, ctx);
+
+        Set<Long> projectIds = toSet(nodeProjectRepository.findInheritedProjectIdsByWorkstreamIds(workstreamIds, ctx.businessId()));
+        int projects = bulkUpdateProjects(projectIds, ctx);
+
+        Set<Long> initiativeIds = union(
+                nodeInitiativeRepository.findInheritedInitiativeIdsByWorkstreamIds(workstreamIds, ctx.businessId()),
+                nodeInitiativeRepository.findInheritedInitiativeIdsByProjectIds(projectIds, ctx.businessId())
+        );
+        int initiatives = bulkUpdateInitiatives(initiativeIds, ctx);
+
+        Set<Long> measureIds = toSet(nodeMeasureRepository.findInheritedMeasureIdsByInitiativeIds(initiativeIds, ctx.businessId()));
+        int measures = bulkUpdateMeasures(measureIds, ctx);
+        logSubtreeSync("MODULE", moduleId, ctx, new SubtreeSyncResult(
+                workstreamIds, workstreams,
+                projectIds, projects,
+                initiativeIds, initiatives,
+                measureIds, measures));
     }
 
     private void syncSubtreeFromWorkstream(NodeStaffingSubtreeContext ctx) {
         Long workstreamId = ctx.anchorNodeId();
-        int projects = nodeProjectRepository.bulkUpdateSubtreeStaffingUnderWorkstream(
-                workstreamId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int initiatives = nodeInitiativeRepository.bulkUpdateSubtreeStaffingUnderWorkstream(
-                workstreamId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int measures = nodeMeasureRepository.bulkUpdateSubtreeStaffingUnderWorkstream(
-                workstreamId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        log.info(
-                "Subtree staffing sync from WORKSTREAM anchorNodeId={} businessId={}: projectRows={}, "
-                        + "initiativeRows={}, measureRows={}",
-                workstreamId, ctx.businessId(), projects, initiatives, measures);
+        Set<Long> workstreamIds = Set.of(workstreamId);
+        Set<Long> projectIds = toSet(nodeProjectRepository.findInheritedProjectIdsByWorkstreamIds(workstreamIds, ctx.businessId()));
+        int projects = bulkUpdateProjects(projectIds, ctx);
+
+        Set<Long> initiativeIds = union(
+                nodeInitiativeRepository.findInheritedInitiativeIdsByWorkstreamIds(workstreamIds, ctx.businessId()),
+                nodeInitiativeRepository.findInheritedInitiativeIdsByProjectIds(projectIds, ctx.businessId())
+        );
+        int initiatives = bulkUpdateInitiatives(initiativeIds, ctx);
+
+        Set<Long> measureIds = toSet(nodeMeasureRepository.findInheritedMeasureIdsByInitiativeIds(initiativeIds, ctx.businessId()));
+        int measures = bulkUpdateMeasures(measureIds, ctx);
+        logSubtreeSync("WORKSTREAM", workstreamId, ctx, new SubtreeSyncResult(
+                Set.of(), 0,
+                projectIds, projects,
+                initiativeIds, initiatives,
+                measureIds, measures));
     }
 
     private void syncSubtreeFromProject(NodeStaffingSubtreeContext ctx) {
         Long projectId = ctx.anchorNodeId();
-        int initiatives = nodeInitiativeRepository.bulkUpdateSubtreeStaffingUnderProject(
-                projectId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        int measures = nodeMeasureRepository.bulkUpdateSubtreeStaffingUnderProject(
-                projectId, ctx.businessId(),
-                ctx.updatePmo(), ctx.pmoId(),
-                ctx.updateLeader(), ctx.moduleLeaderId(),
-                ctx.updateController(), ctx.moduleControllerId(),
-                ctx.updateCoach(), ctx.boardCoachId(),
-                ctx.updId(), ctx.updDtm());
-        log.info(
-                "Subtree staffing sync from PROJECT anchorNodeId={} businessId={}: initiativeRows={}, measureRows={}",
-                projectId, ctx.businessId(), initiatives, measures);
+        Set<Long> initiativeIds = toSet(nodeInitiativeRepository.findInheritedInitiativeIdsByProjectIds(
+                Set.of(projectId), ctx.businessId()));
+        int initiatives = bulkUpdateInitiatives(initiativeIds, ctx);
+        Set<Long> measureIds = toSet(nodeMeasureRepository.findInheritedMeasureIdsByInitiativeIds(initiativeIds, ctx.businessId()));
+        int measures = bulkUpdateMeasures(measureIds, ctx);
+        logSubtreeSync("PROJECT", projectId, ctx, new SubtreeSyncResult(
+                Set.of(), 0,
+                Set.of(), 0,
+                initiativeIds, initiatives,
+                measureIds, measures));
     }
 
     private void syncSubtreeFromInitiative(NodeStaffingSubtreeContext ctx) {
-        int measures = nodeMeasureRepository.bulkUpdateSubtreeStaffingUnderInitiative(
-                ctx.anchorNodeId(), ctx.businessId(),
+        Set<Long> measureIds = toSet(nodeMeasureRepository.findInheritedMeasureIdsByInitiativeIds(
+                Set.of(ctx.anchorNodeId()), ctx.businessId()));
+        int measures = bulkUpdateMeasures(measureIds, ctx);
+        logSubtreeSync("INITIATIVE", ctx.anchorNodeId(), ctx, new SubtreeSyncResult(
+                Set.of(), 0,
+                Set.of(), 0,
+                Set.of(), 0,
+                measureIds, measures));
+    }
+
+    private int bulkUpdateWorkstreams(Set<Long> ids, NodeStaffingSubtreeContext ctx) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return nodeWorkstreamRepository.bulkUpdateWorkstreamsByIds(
+                ids,
                 ctx.updatePmo(), ctx.pmoId(),
                 ctx.updateLeader(), ctx.moduleLeaderId(),
                 ctx.updateController(), ctx.moduleControllerId(),
                 ctx.updateCoach(), ctx.boardCoachId(),
                 ctx.updId(), ctx.updDtm());
+    }
+
+    private int bulkUpdateProjects(Set<Long> ids, NodeStaffingSubtreeContext ctx) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return nodeProjectRepository.bulkUpdateProjectsByIds(
+                ids,
+                ctx.updatePmo(), ctx.pmoId(),
+                ctx.updateLeader(), ctx.moduleLeaderId(),
+                ctx.updateController(), ctx.moduleControllerId(),
+                ctx.updateCoach(), ctx.boardCoachId(),
+                ctx.updId(), ctx.updDtm());
+    }
+
+    private int bulkUpdateInitiatives(Set<Long> ids, NodeStaffingSubtreeContext ctx) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return nodeInitiativeRepository.bulkUpdateInitiativesByIds(
+                ids,
+                ctx.updatePmo(), ctx.pmoId(),
+                ctx.updateLeader(), ctx.moduleLeaderId(),
+                ctx.updateController(), ctx.moduleControllerId(),
+                ctx.updateCoach(), ctx.boardCoachId(),
+                ctx.updId(), ctx.updDtm());
+    }
+
+    private int bulkUpdateMeasures(Set<Long> ids, NodeStaffingSubtreeContext ctx) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return nodeMeasureRepository.bulkUpdateMeasuresByIds(
+                ids,
+                ctx.updatePmo(), ctx.pmoId(),
+                ctx.updateLeader(), ctx.moduleLeaderId(),
+                ctx.updateController(), ctx.moduleControllerId(),
+                ctx.updateCoach(), ctx.boardCoachId(),
+                ctx.updId(), ctx.updDtm());
+    }
+
+    private Set<Long> union(Collection<Long> left, Collection<Long> right) {
+        LinkedHashSet<Long> ids = new LinkedHashSet<>();
+        if (left != null) {
+            ids.addAll(left);
+        }
+        if (right != null) {
+            ids.addAll(right);
+        }
+        return ids;
+    }
+
+    private Set<Long> toSet(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(ids);
+    }
+
+    private void logSubtreeSync(
+            String anchorType,
+            Long anchorNodeId,
+            NodeStaffingSubtreeContext ctx,
+            SubtreeSyncResult result
+    ) {
         log.info(
-                "Subtree staffing sync from INITIATIVE anchorNodeId={} businessId={}: measureRows={}",
-                ctx.anchorNodeId(), ctx.businessId(), measures);
+                "Subtree staffing sync from {} anchorNodeId={} businessId={} updatedFields={}: "
+                        + "workstreamRows={}, projectRows={}, initiativeRows={}, measureRows={}",
+                anchorType, anchorNodeId, ctx.businessId(), resolveUpdatedFields(ctx),
+                result.workstreams(), result.projects(), result.initiatives(), result.measures());
+
+        log.debug(
+                "Subtree staffing sync from {} anchorNodeId={}: workstreamIds={}, projectIds={}, initiativeIds={}, measureIds={}",
+                anchorType, anchorNodeId,
+                result.workstreamIds(), result.projectIds(), result.initiativeIds(), result.measureIds());
+    }
+
+    private List<String> resolveUpdatedFields(NodeStaffingSubtreeContext ctx) {
+        List<String> fields = new ArrayList<>();
+        if (ctx.updatePmo()) {
+            fields.add("PMO");
+        }
+        if (ctx.updateLeader()) {
+            fields.add("MODULE_LEADER");
+        }
+        if (ctx.updateController()) {
+            fields.add("MODULE_CONTROLLER");
+        }
+        if (ctx.updateCoach()) {
+            fields.add("BOARD_COACH");
+        }
+        return fields;
+    }
+
+    private record SubtreeSyncResult(
+            Set<Long> workstreamIds,
+            int workstreams,
+            Set<Long> projectIds,
+            int projects,
+            Set<Long> initiativeIds,
+            int initiatives,
+            Set<Long> measureIds,
+            int measures
+    ) {
     }
 }
