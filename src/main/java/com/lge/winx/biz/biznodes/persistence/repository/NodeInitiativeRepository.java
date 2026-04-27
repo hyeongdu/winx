@@ -167,6 +167,12 @@ public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, 
                 i.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE i.boardCoachId END,
                 i.updId = :updId, i.updDtm = :updDtm
             where i.id in :ids
+              and (
+                i.pmoId <> :pmoId
+                or i.moduleLeaderId <> :moduleLeaderId
+                or i.moduleControllerId <> :moduleControllerId
+                or i.boardCoachId <> :boardCoachId
+              )
             """)
     int bulkUpdateInitiativesByIds(
             @Param("ids") Collection<Long> ids,

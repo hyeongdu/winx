@@ -102,6 +102,12 @@ public interface NodeProjectRepository extends JpaRepository<NodeProject, Long> 
                 p.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE p.boardCoachId END,
                 p.updId = :updId, p.updDtm = :updDtm
             where p.id in :ids
+              and (
+                p.pmoId <> :pmoId
+                or p.moduleLeaderId <> :moduleLeaderId
+                or p.moduleControllerId <> :moduleControllerId
+                or p.boardCoachId <> :boardCoachId
+              )
             """)
     int bulkUpdateProjectsByIds(
             @Param("ids") Collection<Long> ids,

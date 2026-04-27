@@ -74,6 +74,12 @@ public interface NodeWorkstreamRepository extends JpaRepository<NodeWorkstream, 
                 w.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE w.boardCoachId END,
                 w.updId = :updId, w.updDtm = :updDtm
             where w.id in :ids
+              and (
+                w.pmoId <> :pmoId
+                or w.moduleLeaderId <> :moduleLeaderId
+                or w.moduleControllerId <> :moduleControllerId
+                or w.boardCoachId <> :boardCoachId
+              )
             """)
     int bulkUpdateWorkstreamsByIds(
             @Param("ids") Collection<Long> ids,

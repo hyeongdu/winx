@@ -412,6 +412,12 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                             n.updId = :updId,
                             n.updDtm = :updDtm
                         where n.id in :ids
+                          and (
+                            n.pmoId <> :pmoId
+                            or n.moduleLeaderId <> :moduleLeaderId
+                            or n.moduleControllerId <> :moduleControllerId
+                            or n.boardCoachId <> :boardCoachId
+                          )
                         """)
         int bulkUpdateMeasuresByIds(
                         @Param("ids") Collection<Long> ids,

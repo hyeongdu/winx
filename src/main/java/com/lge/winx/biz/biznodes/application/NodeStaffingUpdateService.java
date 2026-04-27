@@ -21,6 +21,7 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final UserExistenceUseCase userExistenceUseCase;
     private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
     private final MeasureStaffingUseCase measureStaffingUseCase;
+    @Qualifier("cascadingNodeStaffingSubtreeService")
     private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
     @Override
