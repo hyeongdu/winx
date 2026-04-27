@@ -18,6 +18,26 @@ public class NodeStaffingPolicyValidator {
 
     private final CandidateQueryUseCase candidateQueryUseCase;
 
+    public void validateRequired(RequestedStaffing requested) {
+        if (requested.pmoId() == null
+                || requested.moduleLeaderId() == null
+                || requested.moduleControllerId() == null
+                || requested.boardCoachId() == null) {
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
+        }
+    }
+
+    public void validateForCreate(RequestedStaffing requested, Long businessId) {
+        // 생성 시에는 최종 staffing 값을 그대로 저장하므로 중복과 후보 적격성만 공통 정책으로 검증한다.
+        validateNoDuplicates(
+                requested.pmoId(),
+                requested.moduleLeaderId(),
+                requested.moduleControllerId(),
+                requested.boardCoachId()
+        );
+        validateStaffingRoles(requested, businessId);
+    }
+
     public NodeStaffingChangeDecision prepareForUpdate(
             Long oldPmo,
             Long oldLeader,

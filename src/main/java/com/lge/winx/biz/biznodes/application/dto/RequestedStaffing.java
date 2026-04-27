@@ -17,4 +17,14 @@ public record RequestedStaffing(
                 command.getIsAuthInheritanceDetached()
         );
     }
+
+    public static RequestedStaffing from(NodeCreateCommand command) {
+        return new RequestedStaffing(
+                command.getPmoId(),
+                command.getModuleLeaderId(),
+                command.getModuleControllerId(),
+                command.getBoardCoachId(),
+                command.getIsAuthInheritanceDetached()
+        );
+    }
 }

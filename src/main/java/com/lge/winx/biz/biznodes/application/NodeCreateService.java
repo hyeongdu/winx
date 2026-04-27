@@ -7,6 +7,7 @@ import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateModuleCommand;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateResult;
+import com.lge.winx.biz.biznodes.application.dto.RequestedStaffing;
 import com.lge.winx.biz.biznodes.application.port.NodeCreateUseCase;
 import com.lge.winx.biz.biznodes.application.port.shared.InitiativeContextQueryUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
@@ -26,10 +27,8 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -46,6 +45,7 @@ public class NodeCreateService implements NodeCreateUseCase {
     private final ModuleMeasureTypeRepository moduleMeasureTypeRepository;
     private final UserExistenceUseCase userExistenceUseCase;
     private final CandidateQueryUseCase candidateQueryUseCase;
+    private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
     private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
@@ -75,6 +75,7 @@ public class NodeCreateService implements NodeCreateUseCase {
                 .moduleLeaderId(moduleCommand.getModuleLeaderId())
                 .moduleControllerId(moduleCommand.getModuleControllerId())
                 .boardCoachId(moduleCommand.getBoardCoachId())
+                .isAuthInheritanceDetached(null)
                 .measureOwnerId(null)
                 .build();
         CreatePrep prep = validateAndPrepareContext(command);
@@ -85,12 +86,15 @@ public class NodeCreateService implements NodeCreateUseCase {
     }
 
     private CreatePrep validateAndPrepareContext(NodeCreateCommand command) {
-        validateStaffing(command);
+        RequestedStaffing requested = RequestedStaffing.from(command);
+        nodeStaffingPolicyValidator.validateRequired(requested);
+        validateDetachedFlag(command);
         Long userId = resolveUserId();
         resolveUser(userId);
         Long businessId = resolveBusinessIdForCreate(command);
         validateBusinessMatch(command.getBusinessId(), businessId);
-        validateStaffingRoles(command, businessId);
+        nodeStaffingPolicyValidator.validateForCreate(requested, businessId);
+        validateMeasureOwner(command, businessId);
         String regId = String.valueOf(userId);
         LocalDateTime regDtm = AppClock.nowDateTime();
         return new CreatePrep(businessId, regId, regDtm);
@@ -112,39 +116,23 @@ public class NodeCreateService implements NodeCreateUseCase {
         }
     }
 
-    private void validateStaffing(NodeCreateCommand command) {
-        if (command.getPmoId() == null
-                || command.getModuleLeaderId() == null
-                || command.getModuleControllerId() == null
-                || command.getBoardCoachId() == null) {
+    private void validateMeasureOwner(NodeCreateCommand command, Long businessId) {
+        if (command.getType() != NodeType.MEASURE) {
+            return;
+        }
+        if (command.getMeasureOwnerId() == null) {
             throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
-        Set<Long> unique = new HashSet<>();
-        unique.add(command.getPmoId());
-        unique.add(command.getModuleLeaderId());
-        unique.add(command.getModuleControllerId());
-        unique.add(command.getBoardCoachId());
-        if (unique.size() != 4) {
-            throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_STAFFING);
-        }
-    }
-
-    private void validateStaffingRoles(NodeCreateCommand command, Long businessId) {
-        validateEligibleStaffingUser(command.getPmoId(), businessId, CandidateType.PMO);
-        validateEligibleStaffingUser(command.getModuleLeaderId(), businessId, CandidateType.MODULE_LEADER);
-        validateEligibleStaffingUser(command.getModuleControllerId(), businessId, CandidateType.MODULE_CONTROLLER);
-        validateEligibleStaffingUser(command.getBoardCoachId(), businessId, CandidateType.BOARD_COACH);
-        if (command.getType() == NodeType.MEASURE) {
-            validateEligibleStaffingUser(command.getMeasureOwnerId(), businessId, CandidateType.MEASURE_OWNER);
-        }
-    }
-
-    private void validateEligibleStaffingUser(Long assigneeUserId, Long businessId, CandidateType candidateType) {
-        if (assigneeUserId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
-        }
-        if (!candidateQueryUseCase.isEligibleForStaffing(assigneeUserId, businessId, candidateType)) {
+        if (!candidateQueryUseCase.isEligibleForStaffing(command.getMeasureOwnerId(), businessId,
+                CandidateType.MEASURE_OWNER)) {
             throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
+        }
+    }
+
+    private void validateDetachedFlag(NodeCreateCommand command) {
+        // module은 detached 대상이 아니고, 그 외 노드는 체크박스 최종 상태를 요청으로 받아 그대로 저장한다.
+        if (command.getType() != NodeType.MODULE && command.getIsAuthInheritanceDetached() == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
     }
 
@@ -197,7 +185,8 @@ public class NodeCreateService implements NodeCreateUseCase {
                 command.getModuleControllerId(),
                 command.getBoardCoachId(),
                 regId,
-                regDtm);
+                regDtm,
+                Boolean.TRUE.equals(command.getIsAuthInheritanceDetached()));
         return nodeCreatePort.saveWorkstream(workstream);
     }
 
@@ -215,7 +204,8 @@ public class NodeCreateService implements NodeCreateUseCase {
                 command.getModuleControllerId(),
                 command.getBoardCoachId(),
                 regId,
-                regDtm);
+                regDtm,
+                Boolean.TRUE.equals(command.getIsAuthInheritanceDetached()));
         return nodeCreatePort.saveProject(project);
     }
 
@@ -241,7 +231,8 @@ public class NodeCreateService implements NodeCreateUseCase {
                 command.getModuleControllerId(),
                 command.getBoardCoachId(),
                 regId,
-                regDtm);
+                regDtm,
+                Boolean.TRUE.equals(command.getIsAuthInheritanceDetached()));
         return nodeCreatePort.saveInitiative(initiative);
     }
 
@@ -263,6 +254,7 @@ public class NodeCreateService implements NodeCreateUseCase {
         request.setModuleLeaderId(command.getModuleLeaderId());
         request.setModuleControllerId(command.getModuleControllerId());
         request.setBoardCoachId(command.getBoardCoachId());
+        request.setIsAuthInheritanceDetached(command.getIsAuthInheritanceDetached());
         return nodeMeasureCommandUseCase.create(request);
     }
 

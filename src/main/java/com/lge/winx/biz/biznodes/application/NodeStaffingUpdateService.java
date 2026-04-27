@@ -38,8 +38,6 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_EDIT_STAFFING')")
     public void updateStaffing(NodeStaffingUpdateCommand command) {
-        validateStaffing(command);
-
         Long userId = resolveUserId();
         resolveUser(userId);
 
@@ -64,6 +62,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
 
         RequestedStaffing requested = RequestedStaffing.from(command);
+        nodeStaffingPolicyValidator.validateRequired(requested);
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 module.getPmoId(),
                 module.getModuleLeaderId(),
@@ -91,6 +90,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
 
         RequestedStaffing requested = RequestedStaffing.from(command);
+        nodeStaffingPolicyValidator.validateRequired(requested);
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 workstream.getPmoId(),
                 workstream.getModuleLeaderId(),
@@ -121,6 +121,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
 
         RequestedStaffing requested = RequestedStaffing.from(command);
+        nodeStaffingPolicyValidator.validateRequired(requested);
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 project.getPmoId(),
                 project.getModuleLeaderId(),
@@ -151,6 +152,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
         validateBusinessMatch(command.getBusinessId(), businessId);
 
         RequestedStaffing requested = RequestedStaffing.from(command);
+        nodeStaffingPolicyValidator.validateRequired(requested);
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 initiative.getPmoId(),
                 initiative.getModuleLeaderId(),
@@ -183,15 +185,6 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
                 command.getBoardCoachId());
-    }
-
-    private void validateStaffing(NodeStaffingUpdateCommand command) {
-        if (command.getPmoId() == null
-                || command.getModuleLeaderId() == null
-                || command.getModuleControllerId() == null
-                || command.getBoardCoachId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
-        }
     }
 
     private Long resolveUserId() {

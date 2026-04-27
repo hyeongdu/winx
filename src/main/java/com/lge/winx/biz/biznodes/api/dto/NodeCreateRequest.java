@@ -1,7 +1,6 @@
 package com.lge.winx.biz.biznodes.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -48,7 +47,9 @@ public class NodeCreateRequest {
     @Schema(description = "Board Coach 사용자 ID", example = "40")
     private Long boardCoachId;
 
+    @Schema(description = "노드 권한 상속 해제 여부(workstream/project/initiative/measure만 사용)", example = "false")
+    private Boolean isAuthInheritanceDetached;
+
     @Schema(description = "Measure Owner 사용자 ID (measure 생성 시 필수)", example = "50")
     private Long measureOwnerId;
-
 }
