@@ -5,6 +5,7 @@ public record RequestedStaffing(
         Long moduleLeaderId,
         Long moduleControllerId,
         Long boardCoachId,
+        Long measureOwnerId,
         Boolean isAuthInheritanceDetached
 ) {
 
@@ -14,6 +15,7 @@ public record RequestedStaffing(
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
                 command.getBoardCoachId(),
+                null,
                 command.getIsAuthInheritanceDetached()
         );
     }
@@ -24,6 +26,7 @@ public record RequestedStaffing(
                 command.getModuleLeaderId(),
                 command.getModuleControllerId(),
                 command.getBoardCoachId(),
+                command.getMeasureOwnerId(),
                 command.getIsAuthInheritanceDetached()
         );
     }

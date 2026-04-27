@@ -134,6 +134,9 @@ public class NodeStaffingPolicyValidator {
         validateEligible(requested.moduleLeaderId(), businessId, CandidateType.MODULE_LEADER);
         validateEligible(requested.moduleControllerId(), businessId, CandidateType.MODULE_CONTROLLER);
         validateEligible(requested.boardCoachId(), businessId, CandidateType.BOARD_COACH);
+        if (requested.measureOwnerId() != null) {
+            validateEligible(requested.measureOwnerId(), businessId, CandidateType.MEASURE_OWNER);
+        }
     }
 
     private void validateEligible(Long userId, Long businessId, CandidateType candidateType) {

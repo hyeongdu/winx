@@ -1,7 +1,5 @@
 package com.lge.winx.biz.biznodes.application;
 
-import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeCreateCommand;
@@ -44,7 +42,6 @@ public class NodeCreateService implements NodeCreateUseCase {
     private final NodeCreatePort nodeCreatePort;
     private final ModuleMeasureTypeRepository moduleMeasureTypeRepository;
     private final UserExistenceUseCase userExistenceUseCase;
-    private final CandidateQueryUseCase candidateQueryUseCase;
     private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
     private final NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     private final InitiativeContextQueryUseCase initiativeContextQueryUseCase;
@@ -94,7 +91,6 @@ public class NodeCreateService implements NodeCreateUseCase {
         Long businessId = resolveBusinessIdForCreate(command);
         validateBusinessMatch(command.getBusinessId(), businessId);
         nodeStaffingPolicyValidator.validateForCreate(requested, businessId);
-        validateMeasureOwner(command, businessId);
         String regId = String.valueOf(userId);
         LocalDateTime regDtm = AppClock.nowDateTime();
         return new CreatePrep(businessId, regId, regDtm);
@@ -113,19 +109,6 @@ public class NodeCreateService implements NodeCreateUseCase {
                 .toList();
         for (String code : distinctCodes) {
             moduleMeasureTypeRepository.save(ModuleMeasureType.create(moduleId, code, regId, regDtm));
-        }
-    }
-
-    private void validateMeasureOwner(NodeCreateCommand command, Long businessId) {
-        if (command.getType() != NodeType.MEASURE) {
-            return;
-        }
-        if (command.getMeasureOwnerId() == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
-        }
-        if (!candidateQueryUseCase.isEligibleForStaffing(command.getMeasureOwnerId(), businessId,
-                CandidateType.MEASURE_OWNER)) {
-            throw new CustomApiException(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
         }
     }
 
