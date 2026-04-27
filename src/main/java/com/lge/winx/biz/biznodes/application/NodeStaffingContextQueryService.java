@@ -143,7 +143,8 @@ public class NodeStaffingContextQueryService implements NodeStaffingContextQuery
                 resolveNodeName(type, context),
                 buildPathResponse(context),
                 staffing,
-                candidateWrapper);
+                candidateWrapper,
+                context.getIsAuthInheritanceDetached());
     }
 
     private NodeContextDto loadNodeContext(NodeType nodeType, Long nodeId) {

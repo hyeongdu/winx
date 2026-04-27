@@ -29,6 +29,7 @@ public class NodeContextDto {
     private Long moduleControllerId;
     private Long boardCoachId;
     private Long measureOwnerId;
+    private Boolean isAuthInheritanceDetached;
 
     public List<Long> getStaffingUserIds() {
         List<Long> ids = new ArrayList<>();
