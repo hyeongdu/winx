@@ -39,7 +39,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
             UserExistenceUseCase userExistenceUseCase,
             NodeStaffingPolicyValidator nodeStaffingPolicyValidator,
             MeasureStaffingUseCase measureStaffingUseCase,
-            @Qualifier("cascadingNodeStaffingSubtreeService")
+            @Qualifier("inheritedNodeStaffingSubtreeUseCase")
             NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
     ) {
         this.nodeStaffingUpdatePort = nodeStaffingUpdatePort;
