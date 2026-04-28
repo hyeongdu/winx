@@ -44,6 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
  * IL0 Measure 임시저장 UseCase 구현.
  * <p>레벨별 분기: IL0/IL1 = period 요청값 반영, IL2 이상 = startYear 고정 + endYear 확장만 허용(축소 불가) + PMO/Admin만.
  * 메저 히스토리(node_measure_history)는 initiative 변경 시 적재. measure_log는 적재하지 않음.</p>
+ * <p>{@code isAuthInheritanceDetached}는 API 요청으로 넘기거나 바꾸지 않는다. initiative 변경 시
+ * initiative FK와 staffing 4명 반영 여부는 {@linkplain com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure}
+ * 를 조회한 시점의 DB 값만 사용한다({@code updateTemporaryForIL0} 쿼리도 해당 컬럼을 갱신하지 않음).</p>
  */
 @Slf4j
 @Service
@@ -374,18 +377,40 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
                 command.setMeasureOwnerId(measure.getMeasureOwnerId());
             }
         } else {
-            // initiative 변경 시: 권한 상속 — 기존 measure에 해당 담당자가 없을 때만 initiative context 값으로 set
             NodeContextDto initiativeContext = nodeContextQueryPort.findInitiativeContext(initiativeId)
                     .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
-            command.setPmoId(measure.getPmoId() != null ? measure.getPmoId() : initiativeContext.getPmoId());
-            command.setModuleLeaderId(measure.getModuleLeaderId() != null ? measure.getModuleLeaderId() : initiativeContext.getModuleLeaderId());
-            command.setModuleControllerId(measure.getModuleControllerId() != null ? measure.getModuleControllerId() : initiativeContext.getModuleControllerId());
-            command.setBoardCoachId(measure.getBoardCoachId() != null ? measure.getBoardCoachId() : initiativeContext.getBoardCoachId());
+            applyStaffingForInitiativeChange(measure, initiativeContext, command);
             if (il0 && command.getMeasureOwnerId() == null) {
                 command.setMeasureOwnerId(measure.getMeasureOwnerId());
             }
         }
         return command;
+    }
+
+    /**
+     * initiative 변경 시 {@code NodeMoveService#moveMeasure} 와 동일한 staffing 정책.
+     * <p>{@code measure}는 요청 직전 DB에서 로드한 엔티티이며, 여기의 {@code isAuthInheritanceDetached}만 본다
+     * (임시저장 요청으로는 변경 불가).</p>
+     * <ul>
+     *   <li>{@code true}: initiative FK만 바꾸는 것과 동일 — command에 기존 measure staffing 4명 유지</li>
+     *   <li>{@code false} 또는 null: 대상 initiative context의 PMO/리더/컨트롤러/코치를 command에 반영</li>
+     * </ul>
+     */
+    private void applyStaffingForInitiativeChange(
+            NodeMeasure measure,
+            NodeContextDto targetInitiativeContext,
+            NodeMeasureTemporarySaveCommand command) {
+        if (Boolean.TRUE.equals(measure.getIsAuthInheritanceDetached())) {
+            command.setPmoId(measure.getPmoId());
+            command.setModuleLeaderId(measure.getModuleLeaderId());
+            command.setModuleControllerId(measure.getModuleControllerId());
+            command.setBoardCoachId(measure.getBoardCoachId());
+            return;
+        }
+        command.setPmoId(targetInitiativeContext.getPmoId());
+        command.setModuleLeaderId(targetInitiativeContext.getModuleLeaderId());
+        command.setModuleControllerId(targetInitiativeContext.getModuleControllerId());
+        command.setBoardCoachId(targetInitiativeContext.getBoardCoachId());
     }
 
     /**
