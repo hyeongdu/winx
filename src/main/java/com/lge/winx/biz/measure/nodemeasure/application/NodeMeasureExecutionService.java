@@ -1,5 +1,7 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmountResponse;
@@ -25,6 +27,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+    private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @Override
     public ExecutionSectionResponse getExecution(Long id, String lang) {
@@ -65,7 +69,7 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
 
         ExecutionSectionResponse response = new ExecutionSectionResponse();
         response.setTasks(toTaskResponses(id));
-        response.setFinancialEffects(toFinancialEffects(potentials, potentialDetails));
+        response.setFinancialEffects(toFinancialEffects(potentials, potentialDetails, lang));
         response.setApprovalHistories(measureApprovalHistoryQueryUseCase
                 // IL2 의 승인 히스토리만 추출한다.
                 .getApprovalHistoryByMeasureAndLevel(id, MeasureLevelCode.IL2.getCode(), lang)
@@ -107,18 +111,35 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
     }
 
     private List<RealizationRowResponse> toFinancialEffects(
-            List<MeasurePotential> potentials, List<MeasurePotentialDetail> potentialDetails) {
+            List<MeasurePotential> potentials, List<MeasurePotentialDetail> potentialDetails, String lang) {
         if (potentials == null || potentials.isEmpty()) {
             return Collections.emptyList();
         }
+
+        Set<String> accountCodes = potentials.stream()
+                .map(MeasurePotential::getMeasureAccountCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodes);
+
+        Set<String> parentCodes = accountMap.values().stream()
+                .map(MeasureAccount::getParentCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> parentAccountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(parentCodes);
+
         Map<Long, List<MeasurePotentialDetail>> detailsByPotentialId = potentialDetails.stream()
                 .collect(Collectors.groupingBy(MeasurePotentialDetail::getMeasurePotentialId));
         List<RealizationRowResponse> results = new ArrayList<>();
         for (MeasurePotential potential : potentials) {
             List<MeasurePotentialDetail> details =
                     detailsByPotentialId.getOrDefault(potential.getId(), Collections.emptyList());
+            MeasureAccount account = accountMap.get(potential.getMeasureAccountCode());
+            MeasureAccount parentAccount = (account != null && account.getParentCode() != null)
+                    ? parentAccountMap.get(account.getParentCode())
+                    : null;
             for (MeasurePotentialDetail detail : details) {
-                results.add(toFinancialEffect(potential, detail));
+                results.add(toFinancialEffect(potential, detail, account, parentAccount, lang));
             }
         }
         return results;
@@ -221,7 +242,13 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         return v != null ? v : BigDecimal.ZERO;
     }
 
-    private RealizationRowResponse toFinancialEffect(MeasurePotential potential, MeasurePotentialDetail detail) {
+    private RealizationRowResponse toFinancialEffect(
+            MeasurePotential potential,
+            MeasurePotentialDetail detail,
+            MeasureAccount account,
+            MeasureAccount parentAccount,
+            String lang
+    ) {
         RealizationRowResponse response = new RealizationRowResponse();
         response.setId(potential.getId());
         response.setDetailId(detail.getId());
@@ -229,6 +256,13 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setTrackingId(String.valueOf(potential.getTrackingId()));
         response.setAccountCode(potential.getMeasureAccountCode());
         response.setAccountName(potential.getMeasureAccountName());
+        if (account != null) {
+            response.setAccountCodeName(resolveName(account.getName(), account.getNameEn(), lang));
+        }
+        if (parentAccount != null) {
+            response.setParentAccountCode(parentAccount.getCode());
+            response.setParentAccountCodeName(resolveName(parentAccount.getName(), parentAccount.getNameEn(), lang));
+        }
         response.setYear(detail.getYear());
         response.setJan(detail.getAmountJan());
         response.setFeb(detail.getAmountFeb());
@@ -243,5 +277,12 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
         response.setNov(detail.getAmountNov());
         response.setDec(detail.getAmountDec());
         return response;
+    }
+
+    private String resolveName(String name, String nameEn, String lang) {
+        if ("en".equalsIgnoreCase(lang) && nameEn != null && !nameEn.isBlank()) {
+            return nameEn;
+        }
+        return name;
     }
 }

@@ -13,8 +13,17 @@ public class PotentialExecutionItemResponse {
     @Schema(description = "Measure Potential ID")
     private Long id;
 
+    @Schema(description = "부모 계정 코드")
+    private String parentAccountCode;
+
+    @Schema(description = "부모 계정명")
+    private String parentAccountCodeName;
+
     @Schema(description = "계정 코드")
     private String measureAccountCode;
+
+    @Schema(description = "계정명")
+    private String measureAccountCodeName;
 
     @Schema(description = "계정 명")
     private String measureAccountName;
