@@ -67,6 +67,16 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
         if (decision.isNoOp()) {
             return;
         }
+        if (decision.staffingChanged()) {
+            log.info(
+                    "===> [MeasureStaffingService] Measure staffing changed by UPDATE. requesterId={}, measureId={}, businessId={}, detached={}, before=[pmo={}, leader={}, controller={}, coach={}], after=[pmo={}, leader={}, controller={}, coach={}]",
+                    creatorId,
+                    measureId,
+                    businessId,
+                    isAuthInheritanceDetached,
+                    measure.getPmoId(), measure.getModuleLeaderId(), measure.getModuleControllerId(), measure.getBoardCoachId(),
+                    pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
+        }
 
         nodeMeasureCommandPort.updateStaffing(
                 measureId,
