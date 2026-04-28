@@ -69,7 +69,7 @@ class MySubmissionImplementationStatusServiceTest {
         when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
-        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(mockTasks);
+        when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(mockTasks);
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(mockPotentials);
 
         // when
@@ -105,7 +105,7 @@ class MySubmissionImplementationStatusServiceTest {
         when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.of(submission));
-        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
         // when
@@ -124,7 +124,7 @@ class MySubmissionImplementationStatusServiceTest {
         when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
-        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
         // when
@@ -143,7 +143,7 @@ class MySubmissionImplementationStatusServiceTest {
         when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
-        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
         // when
@@ -163,7 +163,7 @@ class MySubmissionImplementationStatusServiceTest {
         when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
-        when(taskExecutionQueryUseCase.getTasks(measureId)).thenReturn(List.of());
+        when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
         when(potentialStatusQueryUseCase.getPotentialStatus(measureId)).thenReturn(List.of());
 
         // when

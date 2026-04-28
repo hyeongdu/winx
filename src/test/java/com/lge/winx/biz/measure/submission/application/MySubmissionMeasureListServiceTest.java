@@ -1,6 +1,7 @@
 package com.lge.winx.biz.measure.submission.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,12 +10,15 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.biz.measure.submission.api.dto.request.MySubmissionMeasureListRequest;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -35,6 +39,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class MySubmissionMeasureListServiceTest {
@@ -47,6 +54,9 @@ class MySubmissionMeasureListServiceTest {
 
     @Mock
     private DeadlineSettingQueryPort deadlineSettingQueryPort;
+
+    @Mock
+    private UserBusinessRoleResolver userBusinessRoleResolver;
 
     @InjectMocks
     private MySubmissionMeasureListService service;
@@ -81,6 +91,13 @@ class MySubmissionMeasureListServiceTest {
     }
 
     // ── Fixture helpers ───────────────────────────────────────────────────────
+
+    private MySubmissionMeasureListRequest requestOf(Long businessId, String search) {
+        MySubmissionMeasureListRequest request = new MySubmissionMeasureListRequest();
+        request.setBusinessId(businessId);
+        request.setSearch(search);
+        return request;
+    }
 
     private NodeMeasure measureOf(Long id, String trackingId, String name,
             ComMeasureStatusCode status, MeasureLevelCode level) {
@@ -117,26 +134,27 @@ class MySubmissionMeasureListServiceTest {
         NodeMeasure measure1 = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
         NodeMeasure measure2 = measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.COMPLETED, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure1, measure2));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure1, measure2)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, "2월 실적 반영 완료")));
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        assertThat(result).hasSize(2);
+        assertThat(result.getContent()).hasSize(2);
 
-        MySubmissionMeasureItemResponse res1 = result.get(0);
+        MySubmissionMeasureItemResponse res1 = result.getContent().get(0);
         assertThat(res1.getMeasureId()).isEqualTo(10L);
         assertThat(res1.getMeasureStatus()).isEqualTo("Started");
         assertThat(res1.getIsSubmitted()).isTrue();
         assertThat(res1.getComment()).isEqualTo("2월 실적 반영 완료");
 
-        MySubmissionMeasureItemResponse res2 = result.get(1);
+        MySubmissionMeasureItemResponse res2 = result.getContent().get(1);
         assertThat(res2.getMeasureId()).isEqualTo(20L);
         assertThat(res2.getMeasureStatus()).isEqualTo("Completed");
         assertThat(res2.getIsSubmitted()).isFalse();
@@ -149,52 +167,91 @@ class MySubmissionMeasureListServiceTest {
         // given
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of(10L, submissionOf(10L, null)));
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        assertThat(result.get(0).getIsSubmitted()).isTrue();
-        assertThat(result.get(0).getComment()).isNull();
+        assertThat(result.getContent().get(0).getIsSubmitted()).isTrue();
+        assertThat(result.getContent().get(0).getComment()).isNull();
     }
 
     @Test
-    @DisplayName("Measure 목록이 비어있으면 Submission 조회 없이 빈 리스트를 반환한다")
-    void getMySubmissionMeasures_emptyMeasures_returnsEmptyList() {
+    @DisplayName("Measure 목록이 비어있으면 Submission 조회 없이 빈 페이지를 반환한다")
+    void getMySubmissionMeasures_emptyMeasures_returnsEmptyPage() {
         // given
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of());
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        assertThat(result).isEmpty();
+        assertThat(result.getContent()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("사업에 역할이 없으면 포트 조회 없이 빈 페이지를 반환한다")
+    void getMySubmissionMeasures_noRole_returnsEmptyPage() {
+        // given
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+
+        // when
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
+
+        // then
+        assertThat(result).isEqualTo(Page.empty());
+    }
+
+    @Test
+    @DisplayName("PMO 역할이면 전체 Measure 페이지 조회 포트를 사용한다")
+    void getMySubmissionMeasures_pmoRole_usesBusinessLevelQuery() {
+        // given
+        NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
+
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.PMO));
+        when(nodeMeasureQueryPort.findPageByBusinessIdAndStatusAndLevel(
+                eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
+        when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
+                .thenReturn(Map.of());
+        when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
+
+        // when
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
+
+        // then
+        assertThat(result.getContent()).hasSize(1);
+        verify(nodeMeasureQueryPort).findPageByBusinessIdAndStatusAndLevel(
+                eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class));
     }
 
     @Test
     @DisplayName("Measure 수와 관계없이 findCurrentMonthGroupedByNodeMeasureIds가 정확히 1번 호출된다 (N+1 없음)")
     void getMySubmissionMeasures_callsGroupedQueryOnce() {
         // given
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
                         measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2),
                         measureOf(20L, "M-0002", "Task B", ComMeasureStatusCode.START, MeasureLevelCode.IL2),
-                        measureOf(30L, "M-0003", "Task C", ComMeasureStatusCode.START, MeasureLevelCode.IL2)));
+                        measureOf(30L, "M-0003", "Task C", ComMeasureStatusCode.START, MeasureLevelCode.IL2))));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when
-        service.getMySubmissionMeasures(BUSINESS_ID, null);
+        service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then - Measure가 3개여도 submission 쿼리는 1번
         verify(measureSubmissionQueryPort).findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt());
@@ -211,16 +268,17 @@ class MySubmissionMeasureListServiceTest {
         measure.setMeasureStatusCode("unknown_code");
         measure.setMeasureLevelCode(MeasureLevelCode.IL2.getCode());
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when & then
         org.junit.jupiter.api.Assertions.assertThrows(com.lge.winx.shared.exception.CustomApiException.class, () -> {
-            service.getMySubmissionMeasures(BUSINESS_ID, null);
+            service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
         });
     }
 
@@ -232,19 +290,19 @@ class MySubmissionMeasureListServiceTest {
         // given - FAKE_TODAY = 2026-03-12, 3월 마지막 날 = 31일
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
-        // deadlineSetting 없음
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        MySubmissionMeasureItemResponse response = result.get(0);
+        MySubmissionMeasureItemResponse response = result.getContent().get(0);
         assertThat(response.getDeadline()).isEqualTo(LocalDate.of(2026, 3, 31));
         // setting이 null이면 MeasureSubmitPolicy.canSubmit은 항상 false
         assertThat(response.getCanSubmit()).isFalse();
@@ -257,22 +315,22 @@ class MySubmissionMeasureListServiceTest {
         // 마감 설정: 매월 25일 18:00
         // FAKE_TODAY = 2026-03-12, FAKE_NOW = 2026-03-12 10:00 → 마감(2026-03-25 18:00) 전
         DeadlineSetting setting = settingOf(25, LocalTime.of(18, 0), true);
-
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.of(setting));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        MySubmissionMeasureItemResponse response = result.get(0);
-        assertThat(response.getDeadline()).isEqualTo(LocalDate.of(2026, 3, 25));
+        MySubmissionMeasureItemResponse response = result.getContent().get(0);
+        assertThat(response.getDeadline()).isEqualTo(LocalDateTime.of(2026, 3, 25, 18, 0));
         assertThat(response.getCanSubmit()).isTrue();
     }
 
@@ -283,22 +341,22 @@ class MySubmissionMeasureListServiceTest {
         // 마감 설정: 매월 10일 18:00
         // FAKE_TODAY = 2026-03-12, FAKE_NOW = 2026-03-12 10:00 → 마감(2026-03-10 18:00) 이후
         DeadlineSetting setting = settingOf(10, LocalTime.of(18, 0), true);
-
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.of(setting));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        MySubmissionMeasureItemResponse response = result.get(0);
-        assertThat(response.getDeadline()).isEqualTo(LocalDate.of(2026, 3, 10));
+        MySubmissionMeasureItemResponse response = result.getContent().get(0);
+        assertThat(response.getDeadline()).isEqualTo(LocalDateTime.of(2026, 3, 10, 18, 0));
         assertThat(response.getCanSubmit()).isFalse();
     }
 
@@ -309,31 +367,29 @@ class MySubmissionMeasureListServiceTest {
         String search = "Task";
         NodeMeasure measure = measureOf(10L, "M-0001", "Task A", ComMeasureStatusCode.START, MeasureLevelCode.IL2);
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search)))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.empty());
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, search);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, search));
 
         // then
-        assertThat(result).hasSize(1);
-        verify(nodeMeasureQueryPort).findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search));
+        assertThat(result.getContent()).hasSize(1);
+        verify(nodeMeasureQueryPort).findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), eq(search), any(Pageable.class));
     }
 
     @Test
     @DisplayName("IL1 레벨 Measure는 deadlineSetting이 있어도 canSubmit=false이다")
     void getMySubmissionMeasures_il1Level_canSubmitFalse() {
         // given - IL1은 IL2 미만이므로 MeasureSubmitPolicy에서 false 반환
-        // 서비스는 START + IL2 이상만 조회하지만, 직접 IL1 measure 생성해 mapToResponse 경로 테스트
-        // (실제로는 nodeMeasureQueryPort가 IL2 이상만 반환하지만 policy 자체를 검증하는 케이스)
         DeadlineSetting setting = settingOf(25, LocalTime.of(18, 0), true);
 
-        // NodeMeasure를 직접 IL1 코드로 설정 (쿼리 포트 bypass)
         NodeMeasure measure = new NodeMeasure();
         measure.setId(10L);
         measure.setTrackingId("M-0001");
@@ -341,17 +397,18 @@ class MySubmissionMeasureListServiceTest {
         measure.setMeasureStatusCode(ComMeasureStatusCode.START.getCode());
         measure.setMeasureLevelCode(MeasureLevelCode.IL1.getCode());
 
-        when(nodeMeasureQueryPort.findByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull()))
-                .thenReturn(List.of(measure));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
+        when(nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
+                eq(MOCK_USER_ID), eq(BUSINESS_ID), eq(STATUS_CODE), eq(LEVEL_CODES), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(measure)));
         when(measureSubmissionQueryPort.findCurrentMonthGroupedByNodeMeasureIds(anyList(), anyInt(), anyInt()))
                 .thenReturn(Map.of());
         when(deadlineSettingQueryPort.findActiveByBusinessId(BUSINESS_ID)).thenReturn(Optional.of(setting));
 
         // when
-        List<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(BUSINESS_ID, null);
+        Page<MySubmissionMeasureItemResponse> result = service.getMySubmissionMeasures(requestOf(BUSINESS_ID, null));
 
         // then
-        assertThat(result.get(0).getCanSubmit()).isFalse();
+        assertThat(result.getContent().get(0).getCanSubmit()).isFalse();
     }
 }

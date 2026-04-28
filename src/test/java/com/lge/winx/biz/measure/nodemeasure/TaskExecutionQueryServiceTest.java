@@ -60,7 +60,7 @@ class TaskExecutionQueryServiceTest {
                                         .willReturn(List.of(task1, task2));
 
                         // when
-                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId);
+                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId).getTasks();
 
                         // then
                         assertThat(result).hasSize(2);
@@ -93,7 +93,7 @@ class TaskExecutionQueryServiceTest {
                                         .willReturn(List.of(task));
 
                         // when
-                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId);
+                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId).getTasks();
 
                         // then
                         assertThat(result).hasSize(1);
@@ -111,7 +111,7 @@ class TaskExecutionQueryServiceTest {
                                         .willReturn(List.of());
 
                         // when
-                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId);
+                        List<TaskExecutionItemResponse> result = taskExecutionQueryService.getTasks(nodeMeasureId).getTasks();
 
                         // then
                         assertThat(result).isEmpty();
