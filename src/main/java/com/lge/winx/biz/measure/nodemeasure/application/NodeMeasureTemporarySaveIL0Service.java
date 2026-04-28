@@ -278,11 +278,15 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
 
     /**
      * initiative ID 결정.
-     * 요청이 null이면 measure 기존값 사용. 값이 있으면 동일 사업 소속인지 검증 후 반환.
+     * <p><b>정책</b></p>
+     * <p>임시저장(tmp save) 요청에서 initiative({@code initiativeId})는 지정될 수도 있고, 지정되지 않을 수도 있다.</p>
+     * <p>지정되지 않은 경우에는 신규값이 아니라 DB에 이미 저장되어 있는 initiative
+     * ({@code measure.nodeInitiativeId})를 기준으로 이후 저장 로직이 동작한다.</p>
+     * <p>지정된 경우에는 initiative 존재 여부와 measure와 동일 사업 소속 여부를 검증한 뒤 해당 ID를 반환한다.</p>
      */
     private Long resolveInitiativeId(SaveNodeMeasureTemporaryRequest request, NodeMeasure measure) {
         Long initiativeId = request.getInitiativeId();
-        // 요청에 initiative 없으면 measure 기존 initiative 사용
+        // 정책: 미지정 시 DB에 저장된 initiative 유지
         if (initiativeId == null) {
             log.info(
                     "resolveInitiativeId: request null, using measure.nodeInitiativeId={} measureId={}",
