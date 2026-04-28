@@ -19,14 +19,12 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
@@ -34,8 +32,22 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
     private final UserExistenceUseCase userExistenceUseCase;
     private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
     private final MeasureStaffingUseCase measureStaffingUseCase;
-    @Qualifier("cascadingNodeStaffingSubtreeService")
     private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
+
+    public NodeStaffingUpdateService(
+            NodeStaffingUpdatePort nodeStaffingUpdatePort,
+            UserExistenceUseCase userExistenceUseCase,
+            NodeStaffingPolicyValidator nodeStaffingPolicyValidator,
+            MeasureStaffingUseCase measureStaffingUseCase,
+            @Qualifier("cascadingNodeStaffingSubtreeService")
+            NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
+    ) {
+        this.nodeStaffingUpdatePort = nodeStaffingUpdatePort;
+        this.userExistenceUseCase = userExistenceUseCase;
+        this.nodeStaffingPolicyValidator = nodeStaffingPolicyValidator;
+        this.measureStaffingUseCase = measureStaffingUseCase;
+        this.nodeStaffingSubtreeUseCase = nodeStaffingSubtreeUseCase;
+    }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_EDIT_STAFFING')")
@@ -93,6 +105,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         RequestedStaffing requested = RequestedStaffing.from(command);
         nodeStaffingPolicyValidator.validateRequired(requested);
+        nodeStaffingPolicyValidator.validateDetachedRequired(command.getIsAuthInheritanceDetached());
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 workstream.getPmoId(),
                 workstream.getModuleLeaderId(),
@@ -124,6 +137,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         RequestedStaffing requested = RequestedStaffing.from(command);
         nodeStaffingPolicyValidator.validateRequired(requested);
+        nodeStaffingPolicyValidator.validateDetachedRequired(command.getIsAuthInheritanceDetached());
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 project.getPmoId(),
                 project.getModuleLeaderId(),
@@ -155,6 +169,7 @@ public class NodeStaffingUpdateService implements NodeStaffingUpdateUseCase {
 
         RequestedStaffing requested = RequestedStaffing.from(command);
         nodeStaffingPolicyValidator.validateRequired(requested);
+        nodeStaffingPolicyValidator.validateDetachedRequired(command.getIsAuthInheritanceDetached());
         NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
                 initiative.getPmoId(),
                 initiative.getModuleLeaderId(),

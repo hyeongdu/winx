@@ -27,6 +27,12 @@ public class NodeStaffingPolicyValidator {
         }
     }
 
+    public void validateDetachedRequired(Boolean isAuthInheritanceDetached) {
+        if (isAuthInheritanceDetached == null) {
+            throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
+        }
+    }
+
     public void validateForCreate(RequestedStaffing requested, Long businessId) {
         // 생성 시에는 최종 staffing 값을 그대로 저장하므로 중복과 후보 적격성만 공통 정책으로 검증한다.
         validateNoDuplicates(

@@ -29,15 +29,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 @Slf4j
 public class NodeMoveService implements NodeMoveUseCase {
@@ -47,8 +45,24 @@ public class NodeMoveService implements NodeMoveUseCase {
     private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
     private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
-    @Qualifier("inheritedNodeStaffingSubtreeUseCase")
     private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
+
+    public NodeMoveService(
+            NodeMoveNodeQueryPort nodeMoveNodeQueryPort,
+            NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort,
+            MeasureImpactQueryUseCase measureImpactQueryUseCase,
+            MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase,
+            UserExistenceUseCase userExistenceUseCase,
+            @Qualifier("inheritedNodeStaffingSubtreeUseCase")
+            NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
+    ) {
+        this.nodeMoveNodeQueryPort = nodeMoveNodeQueryPort;
+        this.nodeNameDuplicateCheckPort = nodeNameDuplicateCheckPort;
+        this.measureImpactQueryUseCase = measureImpactQueryUseCase;
+        this.measureMoveHistorySaveUseCase = measureMoveHistorySaveUseCase;
+        this.userExistenceUseCase = userExistenceUseCase;
+        this.nodeStaffingSubtreeUseCase = nodeStaffingSubtreeUseCase;
+    }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_CREATE')")

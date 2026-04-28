@@ -33,7 +33,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,7 +40,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 @Slf4j
 public class NodeRestoreService implements NodeRestoreUseCase {
@@ -52,8 +50,26 @@ public class NodeRestoreService implements NodeRestoreUseCase {
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     private final UserExistenceUseCase userExistenceUseCase;
-    @Qualifier("inheritedNodeStaffingSubtreeUseCase")
     private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
+
+    public NodeRestoreService(
+            NodeDeleteQueryPort nodeDeleteQueryPort,
+            NodeDeleteHistoryPort nodeDeleteHistoryPort,
+            MeasureRestoreUseCase measureRestoreUseCase,
+            NodeMeasureQueryPort nodeMeasureQueryPort,
+            NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort,
+            UserExistenceUseCase userExistenceUseCase,
+            @Qualifier("inheritedNodeStaffingSubtreeUseCase")
+            NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
+    ) {
+        this.nodeDeleteQueryPort = nodeDeleteQueryPort;
+        this.nodeDeleteHistoryPort = nodeDeleteHistoryPort;
+        this.measureRestoreUseCase = measureRestoreUseCase;
+        this.nodeMeasureQueryPort = nodeMeasureQueryPort;
+        this.nodeNameDuplicateCheckPort = nodeNameDuplicateCheckPort;
+        this.userExistenceUseCase = userExistenceUseCase;
+        this.nodeStaffingSubtreeUseCase = nodeStaffingSubtreeUseCase;
+    }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_DELETE_RESTORE')")

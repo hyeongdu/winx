@@ -29,6 +29,7 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
     public void updateStaffing(Long measureId, Long businessId, Boolean isAuthInheritanceDetached, Long pmoId, Long moduleLeaderId,
                                Long moduleControllerId, Long boardCoachId) {
         validateRequired(measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
+        nodeStaffingPolicyValidator.validateDetachedRequired(isAuthInheritanceDetached);
 
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 

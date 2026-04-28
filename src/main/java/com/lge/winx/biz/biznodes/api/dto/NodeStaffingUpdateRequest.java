@@ -16,7 +16,6 @@ public class NodeStaffingUpdateRequest {
     @Schema(description = "사업 ID", example = "1")
     private Long businessId;
 
-    @NotNull
     @Schema(description = "권한 상속 분리 여부", example = "false")
     private Boolean isAuthInheritanceDetached;
 
