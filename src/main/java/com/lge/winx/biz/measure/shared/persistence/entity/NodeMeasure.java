@@ -144,6 +144,9 @@ public class NodeMeasure {
     @Column(name = "upd_dtm")
     private LocalDateTime updDtm;
 
-
-
+    public void activate(String updId, LocalDateTime updDtm) {
+        this.isActive = true;
+        this.updId = updId;
+        this.updDtm = updDtm;
+    }
 }

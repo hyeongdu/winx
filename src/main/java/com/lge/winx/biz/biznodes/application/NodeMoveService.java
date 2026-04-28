@@ -326,6 +326,17 @@ public class NodeMoveService implements NodeMoveUseCase {
         }
         measure.setUpdId(updId);
         measure.setUpdDtm(updDtm);
+        if (hasAnyStaffingChanged(
+                beforePmoId, beforeModuleLeaderId, beforeModuleControllerId, beforeBoardCoachId,
+                measure.getPmoId(), measure.getModuleLeaderId(), measure.getModuleControllerId(), measure.getBoardCoachId())) {
+            log.info(
+                    "===> [NodeMove] Measure staffing changed by MOVE. measureId={}, businessId={}, detached={}, before=[pmo={}, leader={}, controller={}, coach={}], after=[pmo={}, leader={}, controller={}, coach={}]",
+                    measure.getId(),
+                    measure.getNodeBusinessId(),
+                    measure.getIsAuthInheritanceDetached(),
+                    beforePmoId, beforeModuleLeaderId, beforeModuleControllerId, beforeBoardCoachId,
+                    measure.getPmoId(), measure.getModuleLeaderId(), measure.getModuleControllerId(), measure.getBoardCoachId());
+        }
         saveMoveHistories(
                 List.of(measure),
                 fromModuleId,

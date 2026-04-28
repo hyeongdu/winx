@@ -229,13 +229,13 @@ public class InheritedNodeStaffingSubtreeSyncService implements NodeStaffingSubt
         // info에는 단계별 반영 건수를 요약해서 남기고,
         // debug에는 실제 반영 대상 id 집합을 남긴다.
         log.info(
-                "Inherited subtree staffing sync from {} anchorNodeId={} businessId={}: "
+                "===> [InheritedNodeStaffingSubtreeSyncService] Inherited subtree staffing sync from {} anchorNodeId={} businessId={}: "
                         + "workstreamRows={}, projectRows={}, initiativeRows={}, measureRows={}",
                 anchorType, anchorNodeId, ctx.businessId(),
                 result.workstreams(), result.projects(), result.initiatives(), result.measures());
 
         log.debug(
-                "Inherited subtree staffing sync from {} anchorNodeId={}: workstreamIds={}, projectIds={}, initiativeIds={}, measureIds={}",
+                "===> [InheritedNodeStaffingSubtreeSyncService] Inherited subtree staffing sync from {} anchorNodeId={}: workstreamIds={}, projectIds={}, initiativeIds={}, measureIds={}",
                 anchorType, anchorNodeId,
                 result.workstreamIds(), result.projectIds(), result.initiativeIds(), result.measureIds());
     }

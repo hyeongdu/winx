@@ -1,9 +1,9 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureRestoreUseCase;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.shared.AppClock;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -16,12 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class MeasureRestoreService implements MeasureRestoreUseCase {
 
-    private final NodeMeasureCommandPort nodeMeasureCommandPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
 
     @Override
     public void restore(Long businessId, Long measureId) {
-        String creatorId = ContextInfoUtil.getContextMemberNoToString();
+        String updId = ContextInfoUtil.getContextMemberNoToString();
         if (businessId == null || measureId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
@@ -33,6 +32,6 @@ public class MeasureRestoreService implements MeasureRestoreUseCase {
         if (Boolean.TRUE.equals(measure.getIsActive())) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
-        nodeMeasureCommandPort.updateIsActive(businessId, measureId, true, creatorId);
+        measure.activate(updId, AppClock.nowDateTime());
     }
 }

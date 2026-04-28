@@ -110,6 +110,12 @@ public class NodeRestoreService implements NodeRestoreUseCase {
             validateRestorable(detail, command.getBusinessId(), requestedNodeKeys, ctx);
         }
 
+        for (NodeDeleteHistory history : histories) {
+            if (!Boolean.TRUE.equals(history.getIsRollback())) {
+                history.markRollback(updId, now);
+            }
+        }
+
         for (NodeDeleteHistoryDetail detail : uniqueDetails.values()) {
             NodeType type = NodeDeleteTableCode.fromCode(detail.getNodeDeleteTableCode()).type();
             Long nodeId = detail.getNodeRefId();
@@ -125,12 +131,6 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         }
 
         // 선택 복구는 history 단위로 처리되므로, 선택된 history만 롤백 처리로 변경
-        for (NodeDeleteHistory history : histories) {
-            if (!Boolean.TRUE.equals(history.getIsRollback())) {
-                history.markRollback(updId, now);
-            }
-        }
-
         if (log.isInfoEnabled()) {
             log.info("===> [NodeRestore] businessId={}, historyIds={}, targets={}",
                     command.getBusinessId(), historyIds, uniqueDetails.keySet());
@@ -336,6 +336,14 @@ public class NodeRestoreService implements NodeRestoreUseCase {
                 measure.getModuleControllerId(), measure.getBoardCoachId(),
                 parentInitiative.getPmoId(), parentInitiative.getModuleLeaderId(),
                 parentInitiative.getModuleControllerId(), parentInitiative.getBoardCoachId())) {
+            log.info(
+                    "Measure staffing changed by RESTORE. measureId={}, businessId={}, detached={}, before=[pmo={}, leader={}, controller={}, coach={}], after=[pmo={}, leader={}, controller={}, coach={}]",
+                    measure.getId(),
+                    measure.getNodeBusinessId(),
+                    measure.getIsAuthInheritanceDetached(),
+                    measure.getPmoId(), measure.getModuleLeaderId(), measure.getModuleControllerId(), measure.getBoardCoachId(),
+                    parentInitiative.getPmoId(), parentInitiative.getModuleLeaderId(),
+                    parentInitiative.getModuleControllerId(), parentInitiative.getBoardCoachId());
             measure.setPmoId(parentInitiative.getPmoId());
             measure.setModuleLeaderId(parentInitiative.getModuleLeaderId());
             measure.setModuleControllerId(parentInitiative.getModuleControllerId());
