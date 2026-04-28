@@ -4,6 +4,7 @@ import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
 import com.lge.winx.biz.biznodes.domain.NodeType;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeModule;
@@ -55,6 +56,8 @@ class NodeMoveServiceTest {
     private UserExistenceUseCase userExistenceUseCase;
     @Mock
     private NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
+    @Mock
+    private NodeStaffingSubtreeUseCase inheritedNodeStaffingSubtreeUseCase;
 
     @BeforeEach
     void setUp() {

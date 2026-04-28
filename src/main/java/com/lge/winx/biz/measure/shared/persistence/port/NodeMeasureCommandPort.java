@@ -24,6 +24,7 @@ public interface NodeMeasureCommandPort {
     void updateMeasureOwnerId(Long nodeMeasureId, Long measureOwnerId, String updId);
 
     void updateStaffing(Long measureId,
+                        Boolean isAuthInheritanceDetached,
                         Long pmoId,
                         Long moduleLeaderId,
                         Long moduleControllerId,

@@ -54,4 +54,7 @@ public class CreateNodeMeasureRequest {
 
     @Schema(description = "Board Coach ID")
     private Long boardCoachId;
+
+    @Schema(description = "노드 권한 상속 해제 여부")
+    private Boolean isAuthInheritanceDetached;
 }

@@ -11,6 +11,6 @@ public interface MeasureStaffingUseCase {
         4. upd_id, upd_dtm 갱신 (upd_id는 로그인 사용자 ID)
         5. 권한: Admin/PMO만 허용`
 */
-    void updateStaffing(Long measureId, Long businessId, Long pmoId, Long moduleLeaderId,
+    void updateStaffing(Long measureId, Long businessId, Boolean isAuthInheritanceDetached, Long pmoId, Long moduleLeaderId,
                                Long moduleControllerId, Long boardCoachId);
 }

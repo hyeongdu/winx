@@ -1,6 +1,7 @@
 package com.lge.winx.biz.biznodes.persistence.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -119,6 +120,62 @@ public interface NodeInitiativeRepository extends JpaRepository<NodeInitiative, 
     int bulkUpdateSubtreeStaffingUnderProject(
             @Param("projectId") Long projectId,
             @Param("businessId") Long businessId,
+            @Param("updatePmo") boolean updatePmo,
+            @Param("pmoId") Long pmoId,
+            @Param("updateLeader") boolean updateLeader,
+            @Param("moduleLeaderId") Long moduleLeaderId,
+            @Param("updateController") boolean updateController,
+            @Param("moduleControllerId") Long moduleControllerId,
+            @Param("updateCoach") boolean updateCoach,
+            @Param("boardCoachId") Long boardCoachId,
+            @Param("updId") String updId,
+            @Param("updDtm") LocalDateTime updDtm);
+
+    @Query("""
+            select i.id
+            from NodeInitiative i
+            where i.nodeWorkstreamId in :workstreamIds
+              and i.nodeProjectId is null
+              and i.nodeBusinessId = :businessId
+              and i.isActive = true
+              and i.isTmp = false
+              and i.isAuthInheritanceDetached = false
+            """)
+    List<Long> findInheritedInitiativeIdsByWorkstreamIds(
+            @Param("workstreamIds") Collection<Long> workstreamIds,
+            @Param("businessId") Long businessId);
+
+    @Query("""
+            select i.id
+            from NodeInitiative i
+            where i.nodeProjectId in :projectIds
+              and i.nodeBusinessId = :businessId
+              and i.isActive = true
+              and i.isTmp = false
+              and i.isAuthInheritanceDetached = false
+            """)
+    List<Long> findInheritedInitiativeIdsByProjectIds(
+            @Param("projectIds") Collection<Long> projectIds,
+            @Param("businessId") Long businessId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update NodeInitiative i
+            set i.pmoId = CASE WHEN :updatePmo = true THEN :pmoId ELSE i.pmoId END,
+                i.moduleLeaderId = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE i.moduleLeaderId END,
+                i.moduleControllerId = CASE WHEN :updateController = true THEN :moduleControllerId ELSE i.moduleControllerId END,
+                i.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE i.boardCoachId END,
+                i.updId = :updId, i.updDtm = :updDtm
+            where i.id in :ids
+              and (
+                i.pmoId <> :pmoId
+                or i.moduleLeaderId <> :moduleLeaderId
+                or i.moduleControllerId <> :moduleControllerId
+                or i.boardCoachId <> :boardCoachId
+              )
+            """)
+    int bulkUpdateInitiativesByIds(
+            @Param("ids") Collection<Long> ids,
             @Param("updatePmo") boolean updatePmo,
             @Param("pmoId") Long pmoId,
             @Param("updateLeader") boolean updateLeader,

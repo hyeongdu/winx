@@ -29,8 +29,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -53,6 +51,8 @@ class NodeCreateServiceTest {
     @Mock
     private CandidateQueryUseCase candidateQueryUseCase;
     @Mock
+    private NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
+    @Mock
     private NodeMeasureCommandUseCase nodeMeasureCommandUseCase;
     @Mock
     private InitiativeContextQueryUseCase initiativeContextQueryUseCase;
@@ -64,8 +64,6 @@ class NodeCreateServiceTest {
     @BeforeEach
     void setUp() {
         given(userExistenceUseCase.findById(USER_ID)).willReturn(Optional.of(new User()));
-        given(candidateQueryUseCase.isEligibleForStaffing(anyLong(), eq(BUSINESS_ID), any(CandidateType.class)))
-                .willReturn(true);
     }
 
     @Test
@@ -138,6 +136,7 @@ class NodeCreateServiceTest {
                 .moduleLeaderId(2L)
                 .moduleControllerId(3L)
                 .boardCoachId(4L)
+                .isAuthInheritanceDetached(null)
                 .build();
     }
 

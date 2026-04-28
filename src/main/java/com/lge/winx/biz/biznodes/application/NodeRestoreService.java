@@ -3,7 +3,9 @@ package com.lge.winx.biz.biznodes.application;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeRestoreCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.port.NodeRestoreUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeDeleteTableCode;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeDeleteHistory;
@@ -31,14 +33,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 @Slf4j
 public class NodeRestoreService implements NodeRestoreUseCase {
@@ -49,6 +50,26 @@ public class NodeRestoreService implements NodeRestoreUseCase {
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
+
+    public NodeRestoreService(
+            NodeDeleteQueryPort nodeDeleteQueryPort,
+            NodeDeleteHistoryPort nodeDeleteHistoryPort,
+            MeasureRestoreUseCase measureRestoreUseCase,
+            NodeMeasureQueryPort nodeMeasureQueryPort,
+            NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort,
+            UserExistenceUseCase userExistenceUseCase,
+            @Qualifier("inheritedNodeStaffingSubtreeUseCase")
+            NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
+    ) {
+        this.nodeDeleteQueryPort = nodeDeleteQueryPort;
+        this.nodeDeleteHistoryPort = nodeDeleteHistoryPort;
+        this.measureRestoreUseCase = measureRestoreUseCase;
+        this.nodeMeasureQueryPort = nodeMeasureQueryPort;
+        this.nodeNameDuplicateCheckPort = nodeNameDuplicateCheckPort;
+        this.userExistenceUseCase = userExistenceUseCase;
+        this.nodeStaffingSubtreeUseCase = nodeStaffingSubtreeUseCase;
+    }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_DELETE_RESTORE')")
@@ -98,7 +119,7 @@ public class NodeRestoreService implements NodeRestoreUseCase {
                 case WORKSTREAM -> restoreWorkstream(command.getBusinessId(), nodeId, ctx);
                 case PROJECT -> restoreProject(command.getBusinessId(), nodeId, ctx);
                 case INITIATIVE -> restoreInitiative(command.getBusinessId(), nodeId, ctx);
-                case MEASURE -> restoreMeasure(command.getBusinessId(), nodeId);
+                case MEASURE -> restoreMeasure(command.getBusinessId(), nodeId, ctx);
                 default -> throw new CustomApiException(BaseErrorCode.NODE_RESTORE_UNSUPPORTED_TYPE);
             }
         }
@@ -148,6 +169,7 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         }
 
         ctx.activate(workstream);
+        syncRestoredWorkstreamStaffing(workstream, ctx);
     }
 
     private void restoreProject(Long businessId, Long nodeId, RestoreContext ctx) {
@@ -160,6 +182,7 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         }
 
         ctx.activate(project);
+        syncRestoredProjectStaffing(project, ctx);
     }
 
     private void restoreInitiative(Long businessId, Long nodeId, RestoreContext ctx) {
@@ -181,13 +204,189 @@ public class NodeRestoreService implements NodeRestoreUseCase {
         }
 
         ctx.activate(initiative);
+        syncRestoredInitiativeStaffing(initiative, ctx);
     }
 
-    private void restoreMeasure(Long businessId, Long nodeId) {
+    private void restoreMeasure(Long businessId, Long nodeId, RestoreContext ctx) {
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_RESTORE_NOT_FOUND));
         validateBusinessMatch(businessId, measure.getNodeBusinessId());
         measureRestoreUseCase.restore(businessId, nodeId);
+        syncRestoredMeasureStaffing(measure, ctx);
+    }
+
+    private void syncRestoredWorkstreamStaffing(NodeWorkstream workstream, RestoreContext ctx) {
+        NodeModule parentModule = ctx.getModule(workstream.getNodeModuleId());
+        Long nextPmoId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getPmoId() : parentModule.getPmoId();
+        Long nextLeaderId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getModuleLeaderId() : parentModule.getModuleLeaderId();
+        Long nextControllerId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getModuleControllerId() : parentModule.getModuleControllerId();
+        Long nextCoachId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getBoardCoachId() : parentModule.getBoardCoachId();
+
+        if (hasAnyStaffingChanged(
+                workstream.getPmoId(), workstream.getModuleLeaderId(),
+                workstream.getModuleControllerId(), workstream.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId)) {
+            workstream.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    workstream.getIsAuthInheritanceDetached(), ctx.updId, ctx.updDtm);
+        }
+
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.WORKSTREAM,
+                        workstream.getId(),
+                        workstream.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        ctx.updId,
+                        ctx.updDtm));
+    }
+
+    private void syncRestoredProjectStaffing(NodeProject project, RestoreContext ctx) {
+        NodeWorkstream parentWorkstream = ctx.getWorkstream(project.getNodeWorkstreamId());
+        Long nextPmoId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getPmoId() : parentWorkstream.getPmoId();
+        Long nextLeaderId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getModuleLeaderId() : parentWorkstream.getModuleLeaderId();
+        Long nextControllerId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getModuleControllerId() : parentWorkstream.getModuleControllerId();
+        Long nextCoachId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getBoardCoachId() : parentWorkstream.getBoardCoachId();
+
+        if (hasAnyStaffingChanged(
+                project.getPmoId(), project.getModuleLeaderId(),
+                project.getModuleControllerId(), project.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId)) {
+            project.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    project.getIsAuthInheritanceDetached(), ctx.updId, ctx.updDtm);
+        }
+
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.PROJECT,
+                        project.getId(),
+                        project.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        ctx.updId,
+                        ctx.updDtm));
+    }
+
+    private void syncRestoredInitiativeStaffing(NodeInitiative initiative, RestoreContext ctx) {
+        Long nextPmoId;
+        Long nextLeaderId;
+        Long nextControllerId;
+        Long nextCoachId;
+
+        if (Boolean.TRUE.equals(initiative.getIsAuthInheritanceDetached())) {
+            nextPmoId = initiative.getPmoId();
+            nextLeaderId = initiative.getModuleLeaderId();
+            nextControllerId = initiative.getModuleControllerId();
+            nextCoachId = initiative.getBoardCoachId();
+        } else if (initiative.getNodeProjectId() != null) {
+            NodeProject parentProject = ctx.getProject(initiative.getNodeProjectId());
+            nextPmoId = parentProject.getPmoId();
+            nextLeaderId = parentProject.getModuleLeaderId();
+            nextControllerId = parentProject.getModuleControllerId();
+            nextCoachId = parentProject.getBoardCoachId();
+        } else {
+            NodeWorkstream parentWorkstream = ctx.getWorkstream(initiative.getNodeWorkstreamId());
+            nextPmoId = parentWorkstream.getPmoId();
+            nextLeaderId = parentWorkstream.getModuleLeaderId();
+            nextControllerId = parentWorkstream.getModuleControllerId();
+            nextCoachId = parentWorkstream.getBoardCoachId();
+        }
+
+        if (hasAnyStaffingChanged(
+                initiative.getPmoId(), initiative.getModuleLeaderId(),
+                initiative.getModuleControllerId(), initiative.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId)) {
+            initiative.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    initiative.getIsAuthInheritanceDetached(), ctx.updId, ctx.updDtm);
+        }
+
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.INITIATIVE,
+                        initiative.getId(),
+                        initiative.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        ctx.updId,
+                        ctx.updDtm));
+    }
+
+    private void syncRestoredMeasureStaffing(NodeMeasure measure, RestoreContext ctx) {
+        if (Boolean.TRUE.equals(measure.getIsAuthInheritanceDetached())) {
+            return;
+        }
+
+        NodeInitiative parentInitiative = ctx.getInitiative(measure.getNodeInitiativeId());
+        if (hasAnyStaffingChanged(
+                measure.getPmoId(), measure.getModuleLeaderId(),
+                measure.getModuleControllerId(), measure.getBoardCoachId(),
+                parentInitiative.getPmoId(), parentInitiative.getModuleLeaderId(),
+                parentInitiative.getModuleControllerId(), parentInitiative.getBoardCoachId())) {
+            measure.setPmoId(parentInitiative.getPmoId());
+            measure.setModuleLeaderId(parentInitiative.getModuleLeaderId());
+            measure.setModuleControllerId(parentInitiative.getModuleControllerId());
+            measure.setBoardCoachId(parentInitiative.getBoardCoachId());
+            measure.setUpdId(ctx.updId);
+            measure.setUpdDtm(ctx.updDtm);
+        }
+    }
+
+    private NodeStaffingSubtreeContext buildInheritedSubtreeContext(
+            NodeType anchorType,
+            Long anchorId,
+            Long businessId,
+            Long pmoId,
+            Long leaderId,
+            Long controllerId,
+            Long coachId,
+            String updId,
+            LocalDateTime updDtm
+    ) {
+        return new NodeStaffingSubtreeContext(
+                anchorType,
+                anchorId,
+                businessId,
+                true,
+                true,
+                true,
+                true,
+                pmoId,
+                leaderId,
+                controllerId,
+                coachId,
+                updId,
+                updDtm
+        );
+    }
+
+    private boolean hasAnyStaffingChanged(
+            Long beforePmoId,
+            Long beforeLeaderId,
+            Long beforeControllerId,
+            Long beforeCoachId,
+            Long afterPmoId,
+            Long afterLeaderId,
+            Long afterControllerId,
+            Long afterCoachId
+    ) {
+        return !java.util.Objects.equals(beforePmoId, afterPmoId)
+                || !java.util.Objects.equals(beforeLeaderId, afterLeaderId)
+                || !java.util.Objects.equals(beforeControllerId, afterControllerId)
+                || !java.util.Objects.equals(beforeCoachId, afterCoachId);
     }
 
     private void validateRestorable(NodeDeleteHistoryDetail detail, Long businessId, Set<String> requestedNodeKeys,

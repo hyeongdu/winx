@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
  * 정책 변경 시 {@link NodeStaffingSubtreeUseCase}의 다른 구현으로 교체하면 된다.
  */
 @Slf4j
-@Service
+@Service("cascadingNodeStaffingSubtreeService")
 @RequiredArgsConstructor
 public class CascadingNodeStaffingSubtreeService implements NodeStaffingSubtreeUseCase {
 

@@ -176,6 +176,7 @@ public class NodeController {
                 id,
                 NodeType.from(type),
                 request.getBusinessId(),
+                request.getIsAuthInheritanceDetached(),
                 request.getPmoId(),
                 request.getModuleLeaderId(),
                 request.getModuleControllerId(),
@@ -203,6 +204,7 @@ public class NodeController {
                 request.getModuleLeaderId(),
                 request.getModuleControllerId(),
                 request.getBoardCoachId(),
+                request.getIsAuthInheritanceDetached(),
                 request.getMeasureOwnerId());
         NodeCreateResult result = nodeCreateUseCase.create(command);
         return BaseResDto.success(new NodeCreateResponse(

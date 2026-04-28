@@ -3,7 +3,9 @@ package com.lge.winx.biz.biznodes.application;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeMoveCommand;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.port.NodeMoveUseCase;
+import com.lge.winx.biz.biznodes.application.port.NodeStaffingSubtreeUseCase;
 import com.lge.winx.biz.biznodes.domain.NodeType;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeFolder;
@@ -26,14 +28,14 @@ import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 @Slf4j
 public class NodeMoveService implements NodeMoveUseCase {
@@ -43,6 +45,24 @@ public class NodeMoveService implements NodeMoveUseCase {
     private final MeasureImpactQueryUseCase measureImpactQueryUseCase;
     private final MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase;
     private final UserExistenceUseCase userExistenceUseCase;
+    private final NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
+
+    public NodeMoveService(
+            NodeMoveNodeQueryPort nodeMoveNodeQueryPort,
+            NodeNameDuplicateCheckPort nodeNameDuplicateCheckPort,
+            MeasureImpactQueryUseCase measureImpactQueryUseCase,
+            MeasureMoveHistorySaveUseCase measureMoveHistorySaveUseCase,
+            UserExistenceUseCase userExistenceUseCase,
+            @Qualifier("inheritedNodeStaffingSubtreeUseCase")
+            NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase
+    ) {
+        this.nodeMoveNodeQueryPort = nodeMoveNodeQueryPort;
+        this.nodeNameDuplicateCheckPort = nodeNameDuplicateCheckPort;
+        this.measureImpactQueryUseCase = measureImpactQueryUseCase;
+        this.measureMoveHistorySaveUseCase = measureMoveHistorySaveUseCase;
+        this.userExistenceUseCase = userExistenceUseCase;
+        this.nodeStaffingSubtreeUseCase = nodeStaffingSubtreeUseCase;
+    }
 
     @Override
     @PreAuthorize("@authzService.canAccessBusinessFunction(#command.businessId, 'NODE_TREE_CREATE')")
@@ -155,6 +175,8 @@ public class NodeMoveService implements NodeMoveUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         workstream.moveToModule(command.getToParentId(), updId, updDtm);
+        // 워크스트림 이동 시 하위 노드들의 staffing을 부모 기준으로 동기화
+        syncMovedWorkstreamStaffing(workstream, targetModule, updId, updDtm);
         // moveWorkstream target parent is module, so parentId itself is the toModuleId.
         Long toModuleId = command.getToParentId();
         if (!fromModuleId.equals(toModuleId)) {
@@ -190,6 +212,8 @@ public class NodeMoveService implements NodeMoveUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
         }
         project.moveToWorkstream(command.getToParentId(), updId, updDtm);
+        // 프로젝트 이동 시 하위 노드들의 staffing을 부모 기준으로 동기화
+        syncMovedProjectStaffing(project, targetWorkstream, updId, updDtm);
 
         if (!fromModuleId.equals(toModuleId)) {
             List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByProjectId(project.getId());
@@ -221,6 +245,9 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             initiative.moveToProject(command.getToParentId(), updId, updDtm);
+            // 이니셔티브 이동 시 하위 노드들의 staffing을 부모 기준으로 동기화
+            syncMovedInitiativeStaffing(initiative, targetProject.getPmoId(), targetProject.getModuleLeaderId(),
+                    targetProject.getModuleControllerId(), targetProject.getBoardCoachId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
                 List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByInitiativeId(initiative.getId());
                 saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
@@ -244,6 +271,9 @@ public class NodeMoveService implements NodeMoveUseCase {
                 throw new CustomApiException(BaseErrorCode.NODE_DUPLICATE_NAME);
             }
             initiative.moveToWorkstream(command.getToParentId(), updId, updDtm);
+            // 이니셔티브 이동 시 하위 노드들의 staffing을 부모 기준으로 동기화
+            syncMovedInitiativeStaffing(initiative, targetWorkstream.getPmoId(), targetWorkstream.getModuleLeaderId(),
+                    targetWorkstream.getModuleControllerId(), targetWorkstream.getBoardCoachId(), updId, updDtm);
             if (!fromModuleId.equals(toModuleId)) {
                 List<NodeMeasure> impactedMeasures = measureImpactQueryUseCase.findActiveMeasuresByInitiativeId(initiative.getId());
                 saveMoveHistories(impactedMeasures, fromModuleId, toModuleId, false, updId);
@@ -285,17 +315,13 @@ public class NodeMoveService implements NodeMoveUseCase {
         Long beforeBoardCoachId = measure.getBoardCoachId();
 
         measure.setNodeInitiativeId(command.getToParentId());
-        // Move to initiative: fill only missing staffing fields from target initiative.
-        if (measure.getPmoId() == null) {
+        // measure는 leaf라 subtree sync 대상은 아니다.
+        // detached=false이면 새 initiative staffing으로 즉시 맞추고,
+        // detached=true이면 자기 staffing을 그대로 유지한다.
+        if (!Boolean.TRUE.equals(measure.getIsAuthInheritanceDetached())) {
             measure.setPmoId(targetInitiative.getPmoId());
-        }
-        if (measure.getModuleLeaderId() == null) {
             measure.setModuleLeaderId(targetInitiative.getModuleLeaderId());
-        }
-        if (measure.getModuleControllerId() == null) {
             measure.setModuleControllerId(targetInitiative.getModuleControllerId());
-        }
-        if (measure.getBoardCoachId() == null) {
             measure.setBoardCoachId(targetInitiative.getBoardCoachId());
         }
         measure.setUpdId(updId);
@@ -311,6 +337,167 @@ public class NodeMoveService implements NodeMoveUseCase {
                 !java.util.Objects.equals(beforeBoardCoachId, measure.getBoardCoachId()),
                 updId);
         return true;
+    }
+
+    private void syncMovedWorkstreamStaffing(NodeWorkstream workstream, NodeModule targetModule, String updId,
+            LocalDateTime updDtm) {
+        // detached=false면 새 부모(module) staffing을 따르고,
+        // detached=true면 자기 staffing을 유지한 채 하위 subtree의 기준점 역할만 한다.
+        Long nextPmoId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getPmoId() : targetModule.getPmoId();
+        Long nextLeaderId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getModuleLeaderId() : targetModule.getModuleLeaderId();
+        Long nextControllerId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getModuleControllerId() : targetModule.getModuleControllerId();
+        Long nextCoachId = Boolean.TRUE.equals(workstream.getIsAuthInheritanceDetached())
+                ? workstream.getBoardCoachId() : targetModule.getBoardCoachId();
+
+        boolean staffingChanged = hasAnyStaffingChanged(
+                workstream.getPmoId(), workstream.getModuleLeaderId(),
+                workstream.getModuleControllerId(), workstream.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId);
+
+        // 자기 자신의 staffing은 실제 차이가 있을 때만 update 한다.
+        // 반면 subtree sync는 항상 호출한다.
+        // 이유는 자기 값이 그대로여도 하위 detached=false 노드가 아직 부모와 4명 전체가
+        // 맞지 않을 수 있어서, 이동 시점에 하위를 다시 정규화해야 하기 때문이다.
+        if (staffingChanged) {
+            workstream.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    workstream.getIsAuthInheritanceDetached(), updId, updDtm);
+        }
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.WORKSTREAM,
+                        workstream.getId(),
+                        workstream.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        updId,
+                        updDtm));
+    }
+
+    private void syncMovedProjectStaffing(NodeProject project, NodeWorkstream targetWorkstream, String updId,
+            LocalDateTime updDtm) {
+        // project도 동일하게 detached=false면 새 workstream staffing을 따르고,
+        // detached=true면 자기 staffing을 유지한다.
+        Long nextPmoId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getPmoId() : targetWorkstream.getPmoId();
+        Long nextLeaderId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getModuleLeaderId() : targetWorkstream.getModuleLeaderId();
+        Long nextControllerId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getModuleControllerId() : targetWorkstream.getModuleControllerId();
+        Long nextCoachId = Boolean.TRUE.equals(project.getIsAuthInheritanceDetached())
+                ? project.getBoardCoachId() : targetWorkstream.getBoardCoachId();
+
+        boolean staffingChanged = hasAnyStaffingChanged(
+                project.getPmoId(), project.getModuleLeaderId(),
+                project.getModuleControllerId(), project.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId);
+
+        // self update는 변경이 있을 때만 수행하지만,
+        // subtree는 하위 inherited 노드 정규화를 위해 항상 다시 sync 한다.
+        if (staffingChanged) {
+            project.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    project.getIsAuthInheritanceDetached(), updId, updDtm);
+        }
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.PROJECT,
+                        project.getId(),
+                        project.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        updId,
+                        updDtm));
+    }
+
+    private void syncMovedInitiativeStaffing(NodeInitiative initiative, Long parentPmoId, Long parentLeaderId,
+            Long parentControllerId, Long parentCoachId, String updId, LocalDateTime updDtm) {
+        // initiative는 부모가 workstream 또는 project일 수 있지만,
+        // 이동 후에는 전달받은 새 부모 staffing을 기준으로 동일한 정책을 적용한다.
+        Long nextPmoId = Boolean.TRUE.equals(initiative.getIsAuthInheritanceDetached())
+                ? initiative.getPmoId() : parentPmoId;
+        Long nextLeaderId = Boolean.TRUE.equals(initiative.getIsAuthInheritanceDetached())
+                ? initiative.getModuleLeaderId() : parentLeaderId;
+        Long nextControllerId = Boolean.TRUE.equals(initiative.getIsAuthInheritanceDetached())
+                ? initiative.getModuleControllerId() : parentControllerId;
+        Long nextCoachId = Boolean.TRUE.equals(initiative.getIsAuthInheritanceDetached())
+                ? initiative.getBoardCoachId() : parentCoachId;
+
+        boolean staffingChanged = hasAnyStaffingChanged(
+                initiative.getPmoId(), initiative.getModuleLeaderId(),
+                initiative.getModuleControllerId(), initiative.getBoardCoachId(),
+                nextPmoId, nextLeaderId, nextControllerId, nextCoachId);
+
+        // 자기 자신 변경과 하위 subtree 정규화는 분리해서 본다.
+        if (staffingChanged) {
+            initiative.changeStaffing(nextPmoId, nextLeaderId, nextControllerId, nextCoachId,
+                    initiative.getIsAuthInheritanceDetached(), updId, updDtm);
+        }
+        nodeStaffingSubtreeUseCase.syncStaffingToSubtree(
+                buildInheritedSubtreeContext(
+                        NodeType.INITIATIVE,
+                        initiative.getId(),
+                        initiative.getNodeBusinessId(),
+                        nextPmoId,
+                        nextLeaderId,
+                        nextControllerId,
+                        nextCoachId,
+                        updId,
+                        updDtm));
+    }
+
+    private NodeStaffingSubtreeContext buildInheritedSubtreeContext(
+            NodeType anchorType,
+            Long anchorId,
+            Long businessId,
+            Long pmoId,
+            Long leaderId,
+            Long controllerId,
+            Long coachId,
+            String updId,
+            LocalDateTime updDtm
+    ) {
+        // 이동 시 subtree sync는 "변경된 필드만" 전파하는 게 아니라
+        // 상속 노드 staffing 4명 전체를 부모 기준으로 다시 맞추는 정책을 사용한다.
+        // 그래서 update 플래그도 4개 모두 true로 채워서 넘긴다.
+        return new NodeStaffingSubtreeContext(
+                anchorType,
+                anchorId,
+                businessId,
+                true,
+                true,
+                true,
+                true,
+                pmoId,
+                leaderId,
+                controllerId,
+                coachId,
+                updId,
+                updDtm
+        );
+    }
+
+    private boolean hasAnyStaffingChanged(
+            Long beforePmoId,
+            Long beforeLeaderId,
+            Long beforeControllerId,
+            Long beforeCoachId,
+            Long afterPmoId,
+            Long afterLeaderId,
+            Long afterControllerId,
+            Long afterCoachId
+    ) {
+        // 자기 자신의 staffing이 실제로 달라졌는지 판단하는 용도이다.
+        // subtree sync 여부와는 별개로, 불필요한 self update를 막기 위해 사용한다.
+        return !Objects.equals(beforePmoId, afterPmoId)
+                || !Objects.equals(beforeLeaderId, afterLeaderId)
+                || !Objects.equals(beforeControllerId, afterControllerId)
+                || !Objects.equals(beforeCoachId, afterCoachId);
     }
 
     private void saveMoveHistories(List<NodeMeasure> measures, Long fromModuleId, Long toModuleId,

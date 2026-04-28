@@ -86,8 +86,8 @@ public enum BaseErrorCode {
     NODE_INITIATIVE_NOT_FOUND(302, "INITIATIVE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     NODE_PARENT_NOT_FOUND(303, "상위 노드 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_UNAUTHORIZED(304, "노드 생성 권한이 없습니다.", HttpStatus.FORBIDDEN),
-    NODE_CREATE_INVALID_STAFFING(305, "담당자 정보가 누락되었습니다.", HttpStatus.BAD_REQUEST),
-    NODE_CREATE_DUPLICATE_STAFFING(306, "담당자는 중복될 수 없습니다.", HttpStatus.BAD_REQUEST),
+    NODE_INVALID_STAFFING(305, "담당자 정보가 누락되었습니다.", HttpStatus.BAD_REQUEST),
+    NODE_DUPLICATE_STAFFING(306, "담당자는 중복될 수 없습니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_INVALID_PARENT(307, "상위 노드 타입이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_UNSUPPORTED_TYPE(308, "지원하지 않는 노드 타입입니다.", HttpStatus.BAD_REQUEST),
     NODE_CREATE_USER_NOT_FOUND(309, "사용자 정보를 찾을 수 없습니다.", HttpStatus.BAD_REQUEST),
@@ -146,6 +146,7 @@ public enum BaseErrorCode {
     NODE_PERMANENT_DELETE_BUSINESS_MISMATCH(361, "영구삭제 대상의 사업 정보가 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
     NODE_PERMANENT_DELETE_HAS_UNRESOLVED_CHILD_HISTORY(362, "하위 노드에 미복구 삭제 이력이 있어 영구삭제할 수 없습니다. 하위 노드를 먼저 영구삭제하세요.", HttpStatus.BAD_REQUEST),
     NODE_PERMANENT_DELETE_ALREADY_RESTORED(363, "이미 복구된 노드 이력입니다.", HttpStatus.BAD_REQUEST),
+    NODE_STAFFING_UPDATE_NOT_ALLOWED_WHEN_INHERITED(364, "권한 상속 중인 노드는 담당자를 직접 수정할 수 없습니다.", HttpStatus.BAD_REQUEST),
 
     // 400 원준
     NODE_MEASURE_NOT_FOUND(401, "MEASURE 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

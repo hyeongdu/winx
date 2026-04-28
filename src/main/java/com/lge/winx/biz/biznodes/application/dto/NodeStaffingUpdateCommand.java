@@ -11,6 +11,7 @@ public class NodeStaffingUpdateCommand {
     private final Long nodeId;
     private final NodeType type;
     private final Long businessId;
+    private final Boolean isAuthInheritanceDetached;
     private final Long pmoId;
     private final Long moduleLeaderId;
     private final Long moduleControllerId;

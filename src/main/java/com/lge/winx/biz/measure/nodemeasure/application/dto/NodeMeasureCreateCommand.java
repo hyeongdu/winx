@@ -23,6 +23,7 @@ public class NodeMeasureCreateCommand {
     private Long moduleLeaderId;
     private Long moduleControllerId;
     private Long boardCoachId;
+    private Boolean isAuthInheritanceDetached;
     private String departmentCode;
     private String legalEntityCode;
 
@@ -44,6 +45,7 @@ public class NodeMeasureCreateCommand {
         command.setModuleLeaderId(request.getModuleLeaderId());
         command.setModuleControllerId(request.getModuleControllerId());
         command.setBoardCoachId(request.getBoardCoachId());
+        command.setIsAuthInheritanceDetached(request.getIsAuthInheritanceDetached());
         return command;
     }
 

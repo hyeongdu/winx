@@ -102,7 +102,8 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updDtm") LocalDateTime updDtm);
 
         @Modifying
-        @Query("update NodeMeasure n set n.pmoId = :pmoId, " +
+        @Query("update NodeMeasure n set n.isAuthInheritanceDetached = :isAuthInheritanceDetached, " +
+                        "n.pmoId = :pmoId, " +
                         "n.moduleLeaderId = :moduleLeaderId, " +
                         "n.moduleControllerId = :moduleControllerId, " +
                         "n.boardCoachId = :boardCoachId, " +
@@ -110,6 +111,7 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         "n.updDtm = :updDtm " +
                         "where n.id = :id")
         int updateStaffing(@Param("id") Long id,
+                        @Param("isAuthInheritanceDetached") Boolean isAuthInheritanceDetached,
                         @Param("pmoId") Long pmoId,
                         @Param("moduleLeaderId") Long moduleLeaderId,
                         @Param("moduleControllerId") Long moduleControllerId,
@@ -387,5 +389,47 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         where n.id = :measureId
                         """)
         Optional<NodeMeasureStaffingProjection> findStaffingByMeasureId(@Param("measureId") Long measureId);
+
+        @Query("""
+                        select n.id
+                        from NodeMeasure n
+                        where n.nodeInitiativeId in :initiativeIds
+                          and n.nodeBusinessId = :businessId
+                          and n.isActive = true
+                          and n.isAuthInheritanceDetached = false
+                        """)
+        List<Long> findInheritedMeasureIdsByInitiativeIds(
+                        @Param("initiativeIds") Collection<Long> initiativeIds,
+                        @Param("businessId") Long businessId);
+
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query("""
+                        update NodeMeasure n
+                        set n.pmoId = CASE WHEN :updatePmo = true THEN :pmoId ELSE n.pmoId END,
+                            n.moduleLeaderId = CASE WHEN :updateLeader = true THEN :moduleLeaderId ELSE n.moduleLeaderId END,
+                            n.moduleControllerId = CASE WHEN :updateController = true THEN :moduleControllerId ELSE n.moduleControllerId END,
+                            n.boardCoachId = CASE WHEN :updateCoach = true THEN :boardCoachId ELSE n.boardCoachId END,
+                            n.updId = :updId,
+                            n.updDtm = :updDtm
+                        where n.id in :ids
+                          and (
+                            n.pmoId <> :pmoId
+                            or n.moduleLeaderId <> :moduleLeaderId
+                            or n.moduleControllerId <> :moduleControllerId
+                            or n.boardCoachId <> :boardCoachId
+                          )
+                        """)
+        int bulkUpdateMeasuresByIds(
+                        @Param("ids") Collection<Long> ids,
+                        @Param("updatePmo") boolean updatePmo,
+                        @Param("pmoId") Long pmoId,
+                        @Param("updateLeader") boolean updateLeader,
+                        @Param("moduleLeaderId") Long moduleLeaderId,
+                        @Param("updateController") boolean updateController,
+                        @Param("moduleControllerId") Long moduleControllerId,
+                        @Param("updateCoach") boolean updateCoach,
+                        @Param("boardCoachId") Long boardCoachId,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
 
 }

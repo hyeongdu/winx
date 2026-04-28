@@ -363,6 +363,7 @@ public class MassUploadApplyService {
                     module.getModuleLeaderId(),
                     module.getModuleControllerId(),
                     module.getBoardCoachId(),
+                    false,
                     null);
             workstream = massUploadGroupApplyTransactionExecutor.createWorkstream(cmd, module.getId());
             ctx.getWorkstreamByKey().put(wsKey, workstream);
@@ -386,6 +387,7 @@ public class MassUploadApplyService {
                         workstream.getModuleLeaderId(),
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
+                        false,
                         null);
                 project = massUploadGroupApplyTransactionExecutor.createProject(cmd, workstreamId);
                 ctx.getProjectByKey().put(prjKey, project);
@@ -409,6 +411,7 @@ public class MassUploadApplyService {
                         project.getModuleLeaderId(),
                         project.getModuleControllerId(),
                         project.getBoardCoachId(),
+                        false,
                         null);
                 initiative = massUploadGroupApplyTransactionExecutor.createInitiative(cmd, nodeBusinessId);
                 ctx.getInitiativeByProjectKey().put(iniKey, initiative);
@@ -427,6 +430,7 @@ public class MassUploadApplyService {
                         workstream.getModuleLeaderId(),
                         workstream.getModuleControllerId(),
                         workstream.getBoardCoachId(),
+                        false,
                         null);
                 initiative = massUploadGroupApplyTransactionExecutor.createInitiative(cmd, nodeBusinessId);
                 ctx.getInitiativeByWorkstreamKey().put(iniKey, initiative);

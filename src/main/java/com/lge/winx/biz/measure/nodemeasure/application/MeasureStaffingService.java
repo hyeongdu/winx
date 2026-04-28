@@ -1,14 +1,15 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.biz.biznodes.application.NodeStaffingPolicyValidator;
+import com.lge.winx.biz.biznodes.application.dto.NodeStaffingChangeDecision;
+import com.lge.winx.biz.biznodes.application.dto.RequestedStaffing;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureStaffingUseCase;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import com.lge.winx.shared.exception.CustomApiException;
-import java.util.HashSet;
 import java.util.Objects;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,20 +23,20 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
+    private final NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
 
     @Override
-    public void updateStaffing(Long measureId, Long businessId, Long pmoId, Long moduleLeaderId,
+    public void updateStaffing(Long measureId, Long businessId, Boolean isAuthInheritanceDetached, Long pmoId, Long moduleLeaderId,
                                Long moduleControllerId, Long boardCoachId) {
         validateRequired(measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
+        nodeStaffingPolicyValidator.validateDetachedRequired(isAuthInheritanceDetached);
 
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
-        log.info("updateStaffing requesterId={}, measureId={}, businessId={}, pmoId={}, moduleLeaderId={}, " +
-                        "moduleControllerId={}, boardCoachId={}",
-                 creatorId,
-                measureId, businessId, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
-
-        validateStaffingDuplicates(pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
+        log.info("updateStaffing requesterId={}, measureId={}, businessId={}, isAuthInheritanceDetached={}, pmoId={}, moduleLeaderId={}, " +
+                        "moduleControllerId={}, boardCoachId= {}",
+                creatorId,
+                measureId, businessId, isAuthInheritanceDetached, pmoId, moduleLeaderId, moduleControllerId, boardCoachId);
 
         var measure = nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.NODE_MEASURE_NOT_FOUND));
@@ -46,8 +47,30 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
             throw new CustomApiException(BaseErrorCode.NODE_MOVE_TMP_NOT_ALLOWED);
         }
 
+        RequestedStaffing requested = new RequestedStaffing(
+                pmoId,
+                moduleLeaderId,
+                moduleControllerId,
+                boardCoachId,
+                null,
+                isAuthInheritanceDetached
+        );
+        NodeStaffingChangeDecision decision = nodeStaffingPolicyValidator.prepareForUpdate(
+                measure.getPmoId(),
+                measure.getModuleLeaderId(),
+                measure.getModuleControllerId(),
+                measure.getBoardCoachId(),
+                measure.getIsAuthInheritanceDetached(),
+                requested,
+                businessId
+        );
+        if (decision.isNoOp()) {
+            return;
+        }
+
         nodeMeasureCommandPort.updateStaffing(
                 measureId,
+                isAuthInheritanceDetached,
                 pmoId,
                 moduleLeaderId,
                 moduleControllerId,
@@ -62,19 +85,7 @@ public class MeasureStaffingService implements MeasureStaffingUseCase {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
         if (pmoId == null || moduleLeaderId == null || moduleControllerId == null || boardCoachId == null) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
-        }
-    }
-
-    private void validateStaffingDuplicates(Long pmoId, Long moduleLeaderId,
-                                            Long moduleControllerId, Long boardCoachId) {
-        Set<Long> unique = new HashSet<>();
-        unique.add(pmoId);
-        unique.add(moduleLeaderId);
-        unique.add(moduleControllerId);
-        unique.add(boardCoachId);
-        if (unique.size() != 4) {
-            throw new CustomApiException(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
+            throw new CustomApiException(BaseErrorCode.NODE_INVALID_STAFFING);
         }
     }
 }

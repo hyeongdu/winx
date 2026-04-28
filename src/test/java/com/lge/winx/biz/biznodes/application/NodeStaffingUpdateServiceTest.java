@@ -12,10 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.access.application.port.CandidateQueryUseCase;
-import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.access.enums.CandidateType;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
-import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingSubtreeContext;
 import com.lge.winx.biz.biznodes.application.dto.NodeStaffingUpdateCommand;
@@ -31,11 +29,11 @@ import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
 import java.util.Objects;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,10 +49,9 @@ class NodeStaffingUpdateServiceTest {
     private UserExistenceUseCase userExistenceUseCase;
 
     @Mock
-    private UserBusinessRoleQueryUseCase userBusinessRoleQueryUseCase;
-
-    @Mock
     private CandidateQueryUseCase candidateQueryUseCase;
+
+    private NodeStaffingPolicyValidator nodeStaffingPolicyValidator;
 
     @Mock
     private MeasureStaffingUseCase measureStaffingUseCase;
@@ -62,8 +59,19 @@ class NodeStaffingUpdateServiceTest {
     @Mock
     private NodeStaffingSubtreeUseCase nodeStaffingSubtreeUseCase;
 
-    @InjectMocks
     private NodeStaffingUpdateService nodeStaffingUpdateService;
+
+    @BeforeEach
+    void setUp() {
+        nodeStaffingPolicyValidator = org.mockito.Mockito.spy(new NodeStaffingPolicyValidator(candidateQueryUseCase));
+        nodeStaffingUpdateService = new NodeStaffingUpdateService(
+                nodeStaffingUpdatePort,
+                userExistenceUseCase,
+                nodeStaffingPolicyValidator,
+                measureStaffingUseCase,
+                nodeStaffingSubtreeUseCase
+        );
+    }
 
     @AfterEach
     void clearSecurityContext() {
@@ -81,6 +89,7 @@ class NodeStaffingUpdateServiceTest {
                 10L,
                 NodeType.MODULE,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -93,9 +102,6 @@ class NodeStaffingUpdateServiceTest {
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findModuleById(10L)).thenReturn(Optional.of(module));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -108,9 +114,47 @@ class NodeStaffingUpdateServiceTest {
         verify(module).changeStaffing(
                 eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
         );
-        verify(measureStaffingUseCase, never()).updateStaffing(any(), any(), any(), any(), any(), any());
+        verify(measureStaffingUseCase, never()).updateStaffing(any(), any(), any(), any(), any(), any(), any());
         verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
                 t, NodeType.MODULE, 10L, 1L, 11L, 12L, 13L, 14L, "999")));
+    }
+
+
+    @Test
+    @DisplayName("MODULE staffing 변경이 없을 때")
+    void updateStaffing_skipsWhenModuleStaffingUnchanged() {
+        // given
+        mockCurrentUser(999L);
+        User loginUser = createUser(999L);
+
+        NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
+                10L,
+                NodeType.MODULE,
+                1L,
+                true,
+                11L,
+                12L,
+                13L,
+                14L
+        );
+
+        NodeModule module = mock(NodeModule.class);
+        when(module.getIsTmp()).thenReturn(false);
+        when(module.getNodeBusinessId()).thenReturn(1L);
+        when(module.getPmoId()).thenReturn(11L);
+        when(module.getModuleLeaderId()).thenReturn(12L);
+        when(module.getModuleControllerId()).thenReturn(13L);
+        when(module.getBoardCoachId()).thenReturn(14L);
+
+        when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
+        when(nodeStaffingUpdatePort.findModuleById(10L)).thenReturn(Optional.of(module));
+
+        // when & then
+        assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
+
+        verify(candidateQueryUseCase, never()).isEligibleForStaffing(any(), any(), any());
+        verify(module, never()).changeStaffing(any(), any(), any(), any(), any(), any());
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
@@ -124,6 +168,7 @@ class NodeStaffingUpdateServiceTest {
                 40L,
                 NodeType.WORKSTREAM,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -133,12 +178,10 @@ class NodeStaffingUpdateServiceTest {
         NodeWorkstream workstream = mock(NodeWorkstream.class);
         when(workstream.getIsTmp()).thenReturn(false);
         when(workstream.getNodeBusinessId()).thenReturn(1L);
+        when(workstream.getIsAuthInheritanceDetached()).thenReturn(true);
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findWorkstreamById(40L)).thenReturn(Optional.of(workstream));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -149,7 +192,7 @@ class NodeStaffingUpdateServiceTest {
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
         verify(workstream).changeStaffing(
-                eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
+                eq(11L), eq(12L), eq(13L), eq(14L), eq(true), eq("999"), any()
         );
         verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
                 t, NodeType.WORKSTREAM, 40L, 1L, 11L, 12L, 13L, 14L, "999")));
@@ -166,6 +209,7 @@ class NodeStaffingUpdateServiceTest {
                 30L,
                 NodeType.PROJECT,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -175,12 +219,10 @@ class NodeStaffingUpdateServiceTest {
         NodeProject project = mock(NodeProject.class);
         when(project.getIsTmp()).thenReturn(false);
         when(project.getNodeBusinessId()).thenReturn(1L);
+        when(project.getIsAuthInheritanceDetached()).thenReturn(true);
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findProjectById(30L)).thenReturn(Optional.of(project));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -191,7 +233,7 @@ class NodeStaffingUpdateServiceTest {
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
         verify(project).changeStaffing(
-                eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
+                eq(11L), eq(12L), eq(13L), eq(14L), eq(true), eq("999"), any()
         );
         verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
                 t, NodeType.PROJECT, 30L, 1L, 11L, 12L, 13L, 14L, "999")));
@@ -208,6 +250,7 @@ class NodeStaffingUpdateServiceTest {
                 50L,
                 NodeType.INITIATIVE,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -217,12 +260,10 @@ class NodeStaffingUpdateServiceTest {
         NodeInitiative initiative = mock(NodeInitiative.class);
         when(initiative.getIsTmp()).thenReturn(false);
         when(initiative.getNodeBusinessId()).thenReturn(1L);
+        when(initiative.getIsAuthInheritanceDetached()).thenReturn(true);
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findInitiativeById(50L)).thenReturn(Optional.of(initiative));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -233,7 +274,7 @@ class NodeStaffingUpdateServiceTest {
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
         verify(initiative).changeStaffing(
-                eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
+                eq(11L), eq(12L), eq(13L), eq(14L), eq(true), eq("999"), any()
         );
         verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
                 t, NodeType.INITIATIVE, 50L, 1L, 11L, 12L, 13L, 14L, "999")));
@@ -250,6 +291,7 @@ class NodeStaffingUpdateServiceTest {
                 20L,
                 NodeType.MEASURE,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -257,19 +299,11 @@ class NodeStaffingUpdateServiceTest {
         );
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
-
-        mockEligible(11L, 1L, CandidateType.PMO, true);
-        mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
-        mockEligible(13L, 1L, CandidateType.MODULE_CONTROLLER, true);
-        mockEligible(14L, 1L, CandidateType.BOARD_COACH, true);
 
         // when & then
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
-        verify(measureStaffingUseCase).updateStaffing(20L, 1L, 11L, 12L, 13L, 14L);
+        verify(measureStaffingUseCase).updateStaffing(20L, 1L, true, 11L, 12L, 13L, 14L);
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
@@ -277,15 +311,30 @@ class NodeStaffingUpdateServiceTest {
     @DisplayName("staffing 담당자가 중복되면 예외를 던진다")
     void updateStaffing_throwsExceptionWhenStaffingDuplicated() {
         // given
+        mockCurrentUser(999L);
+        User loginUser = createUser(999L);
+
         NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
                 10L,
                 NodeType.MODULE,
                 1L,
+                true,
                 11L,
                 11L,
                 13L,
                 14L
         );
+
+        NodeModule module = mock(NodeModule.class);
+        when(module.getIsTmp()).thenReturn(false);
+        when(module.getNodeBusinessId()).thenReturn(1L);
+        when(module.getPmoId()).thenReturn(21L);
+        when(module.getModuleLeaderId()).thenReturn(22L);
+        when(module.getModuleControllerId()).thenReturn(13L);
+        when(module.getBoardCoachId()).thenReturn(14L);
+
+        when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
+        when(nodeStaffingUpdatePort.findModuleById(10L)).thenReturn(Optional.of(module));
 
         // when
         CustomApiException ex = assertThrows(
@@ -294,7 +343,7 @@ class NodeStaffingUpdateServiceTest {
         );
 
         // then
-        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_CREATE_DUPLICATE_STAFFING);
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_DUPLICATE_STAFFING);
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
@@ -306,6 +355,7 @@ class NodeStaffingUpdateServiceTest {
                 10L,
                 NodeType.MODULE,
                 1L,
+                true,
                 null,
                 12L,
                 13L,
@@ -319,13 +369,13 @@ class NodeStaffingUpdateServiceTest {
         );
 
         // then
-        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_CREATE_INVALID_STAFFING);
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_INVALID_STAFFING);
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
     @Test
-    @DisplayName("요청자가 PMO 이상 권한이 아니면 수정할 수 없다")
-    void updateStaffing_throwsExceptionWhenRequesterNotAuthorized() {
+    @DisplayName("PMO staffing 대상자가 적합하지 않으면 예외를 던진다")
+    void updateStaffing_throwsExceptionWhenPmoCandidateNotEligible() {
         // given
         mockCurrentUser(999L);
         User loginUser = createUser(999L);
@@ -334,6 +384,7 @@ class NodeStaffingUpdateServiceTest {
                 10L,
                 NodeType.MODULE,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -346,9 +397,6 @@ class NodeStaffingUpdateServiceTest {
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findModuleById(10L)).thenReturn(Optional.of(module));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.MODULE_LEADER.getCode()));
 
         // when
         CustomApiException ex = assertThrows(
@@ -357,8 +405,8 @@ class NodeStaffingUpdateServiceTest {
         );
 
         // then
-        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_UNAUTHORIZED);
-        verify(candidateQueryUseCase, never()).isEligibleForStaffing(any(), any(), any());
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
+        verify(candidateQueryUseCase).isEligibleForStaffing(11L, 1L, CandidateType.PMO);
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
@@ -373,6 +421,7 @@ class NodeStaffingUpdateServiceTest {
                 30L,
                 NodeType.PROJECT,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -385,7 +434,6 @@ class NodeStaffingUpdateServiceTest {
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findProjectById(30L)).thenReturn(Optional.of(project));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(true);
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -395,9 +443,8 @@ class NodeStaffingUpdateServiceTest {
         // when & then
         assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
 
-        verify(userBusinessRoleQueryUseCase, never()).findRoleCode(any(), any());
         verify(project).changeStaffing(
-                eq(11L), eq(12L), eq(13L), eq(14L), eq("999"), any()
+                eq(11L), eq(12L), eq(13L), eq(14L), eq(true), eq("999"), any()
         );
         verify(nodeStaffingSubtreeUseCase).syncStaffingToSubtree(argThat(t -> subtreeContextMatches(
                 t, NodeType.PROJECT, 30L, 1L, 11L, 12L, 13L, 14L, "999")));
@@ -414,6 +461,7 @@ class NodeStaffingUpdateServiceTest {
                 40L,
                 NodeType.WORKSTREAM,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -423,12 +471,10 @@ class NodeStaffingUpdateServiceTest {
         NodeWorkstream workstream = mock(NodeWorkstream.class);
         when(workstream.getIsTmp()).thenReturn(false);
         when(workstream.getNodeBusinessId()).thenReturn(1L);
+        when(workstream.getIsAuthInheritanceDetached()).thenReturn(true);
 
         when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
         when(nodeStaffingUpdatePort.findWorkstreamById(40L)).thenReturn(Optional.of(workstream));
-        when(userBusinessRoleQueryUseCase.isSystemAdmin(999L)).thenReturn(false);
-        when(userBusinessRoleQueryUseCase.findRoleCode(999L, 1L))
-                .thenReturn(Optional.of(Role.PMO.getCode()));
 
         mockEligible(11L, 1L, CandidateType.PMO, true);
         mockEligible(12L, 1L, CandidateType.MODULE_LEADER, true);
@@ -441,7 +487,7 @@ class NodeStaffingUpdateServiceTest {
         );
 
         // then
-        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.ACCESS_DENIED);
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_STAFFING_CANDIDATE_NOT_ELIGIBLE);
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
@@ -456,6 +502,7 @@ class NodeStaffingUpdateServiceTest {
                 50L,
                 NodeType.INITIATIVE,
                 999L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -491,6 +538,7 @@ class NodeStaffingUpdateServiceTest {
                 10L,
                 NodeType.MODULE,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -525,6 +573,7 @@ class NodeStaffingUpdateServiceTest {
                 30L,
                 NodeType.PROJECT,
                 1L,
+                true,
                 11L,
                 12L,
                 13L,
@@ -542,6 +591,91 @@ class NodeStaffingUpdateServiceTest {
 
         // then
         assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_UPDATE_NOT_FOUND);
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
+    }
+
+
+    @Test
+    @DisplayName("상속된 권한을 해제하고 staffing을 변경할 때")
+    void updateStaffing_throwsExceptionWhenInheritedAndStaffingChanged() {
+        // given
+        mockCurrentUser(999L);
+        User loginUser = createUser(999L);
+
+        NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
+                40L,
+                NodeType.WORKSTREAM,
+                1L,
+                false,
+                21L,
+                22L,
+                23L,
+                24L
+        );
+
+        NodeWorkstream workstream = mock(NodeWorkstream.class);
+        when(workstream.getIsTmp()).thenReturn(false);
+        when(workstream.getNodeBusinessId()).thenReturn(1L);
+        when(workstream.getIsAuthInheritanceDetached()).thenReturn(true);
+        when(workstream.getPmoId()).thenReturn(11L);
+        when(workstream.getModuleLeaderId()).thenReturn(12L);
+        when(workstream.getModuleControllerId()).thenReturn(13L);
+        when(workstream.getBoardCoachId()).thenReturn(14L);
+
+        when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
+        when(nodeStaffingUpdatePort.findWorkstreamById(40L)).thenReturn(Optional.of(workstream));
+
+        // when
+        CustomApiException ex = assertThrows(
+                CustomApiException.class,
+                () -> nodeStaffingUpdateService.updateStaffing(command)
+        );
+
+        // then
+        assertThat(ex.getErrorCode()).isEqualTo(BaseErrorCode.NODE_STAFFING_UPDATE_NOT_ALLOWED_WHEN_INHERITED);
+        verify(candidateQueryUseCase, never()).isEligibleForStaffing(any(), any(), any());
+        verify(workstream, never()).changeStaffing(any(), any(), any(), any(), any(), any(), any());
+        verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
+    }
+
+    @Test
+    @DisplayName("detached 권한만 변경할 때")
+    void updateStaffing_allowsDetachedOnlyChange() {
+        // given
+        mockCurrentUser(999L);
+        User loginUser = createUser(999L);
+
+        NodeStaffingUpdateCommand command = new NodeStaffingUpdateCommand(
+                40L,
+                NodeType.WORKSTREAM,
+                1L,
+                false,
+                11L,
+                12L,
+                13L,
+                14L
+        );
+
+        NodeWorkstream workstream = mock(NodeWorkstream.class);
+        when(workstream.getIsTmp()).thenReturn(false);
+        when(workstream.getNodeBusinessId()).thenReturn(1L);
+        when(workstream.getPmoId()).thenReturn(11L);
+        when(workstream.getModuleLeaderId()).thenReturn(12L);
+        when(workstream.getModuleControllerId()).thenReturn(13L);
+        when(workstream.getBoardCoachId()).thenReturn(14L);
+
+        when(userExistenceUseCase.findById(999L)).thenReturn(Optional.of(loginUser));
+        when(nodeStaffingUpdatePort.findWorkstreamById(40L)).thenReturn(Optional.of(workstream));
+        when(workstream.getIsAuthInheritanceDetached()).thenReturn(true);
+
+
+        // when & then
+        assertDoesNotThrow(() -> nodeStaffingUpdateService.updateStaffing(command));
+
+        verify(candidateQueryUseCase, never()).isEligibleForStaffing(any(), any(), any());
+        verify(workstream).changeStaffing(
+                eq(11L), eq(12L), eq(13L), eq(14L), eq(false), eq("999"), any()
+        );
         verify(nodeStaffingSubtreeUseCase, never()).syncStaffingToSubtree(any());
     }
 
