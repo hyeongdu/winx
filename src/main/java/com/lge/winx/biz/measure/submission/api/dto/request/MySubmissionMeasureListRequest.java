@@ -24,4 +24,14 @@ public class MySubmissionMeasureListRequest {
 
     @Schema(description = "Page size", example = "20")
     private Integer size = 20;
+
+    @Schema(description = "정렬 조건 (허용 필드: isSubmitted, trackingId, measureName). 기본값: regDtm,desc (제출일시 최근순)",
+            example = "regDtm,desc")
+    private String sort = "regDtm,desc";
+
+    @Schema(description = "이동할 Measure ID. 지정 시 해당 measure가 포함된 페이지를 기본 정렬(regDtm,desc) 기준으로 응답", example = "10")
+    private Long measureId;
+
+    @Schema(description = "이동할 Tracking ID. measureId와 함께 지정 시 measureId 우선", example = "M-0001")
+    private String targetTrackingId;
 }

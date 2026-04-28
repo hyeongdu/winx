@@ -4,15 +4,13 @@ import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.freezing.persistence.entity.DeadlineSetting;
 import com.lge.winx.biz.freezing.persistence.port.DeadlineSettingQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
-import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
-import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
-import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.request.MySubmissionMeasureListRequest;
 import com.lge.winx.biz.measure.submission.api.dto.response.MySubmissionMeasureItemResponse;
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionMeasureListUseCase;
 import com.lge.winx.biz.measure.submission.domain.DeadlineDateResolver;
 import com.lge.winx.biz.measure.submission.domain.MeasureSubmitPolicy;
+import com.lge.winx.biz.measure.submission.persistence.dto.MySubmissionMeasureDto;
+import com.lge.winx.biz.measure.submission.persistence.port.MySubmissionMeasureQueryPort;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
 import com.lge.winx.shared.AppClock;
@@ -20,7 +18,6 @@ import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -40,8 +37,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
 
         private static final String SUBMISSION_STATUS_CODE = ComMeasureStatusCode.START.getCode();
 
-        private final NodeMeasureQueryPort nodeMeasureQueryPort;
-        private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
+        private final MySubmissionMeasureQueryPort mySubmissionMeasureQueryPort;
         private final DeadlineSettingQueryPort deadlineSettingQueryPort;
         private final UserBusinessRoleResolver userBusinessRoleResolver;
 
@@ -55,58 +51,62 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                         return Page.empty();
                 }
 
-                var pageable = PageRequest.of(request.getPage(), request.getSize(),
-                                Sort.by(Sort.Direction.ASC, "trackingId"));
-
-                Page<NodeMeasure> measurePage = fetchMeasures(role, userId, businessId, request.getSearch(), pageable);
-
-                if (measurePage.getContent().isEmpty()) {
-                        return measurePage.map(m -> mapToResponse(m, null, null));
-                }
-
-                List<Long> measureIds = measurePage.getContent().stream().map(NodeMeasure::getId).toList();
-
                 LocalDate today = AppClock.today();
-                Map<Long, MeasureSubmission> submissionMap = measureSubmissionQueryPort
-                                .findCurrentMonthGroupedByNodeMeasureIds(
-                                                measureIds, today.getYear(), today.getMonthValue());
+                int year = today.getYear();
+                int month = today.getMonthValue();
 
-                DeadlineSetting deadlineSetting = deadlineSettingQueryPort
-                                .findActiveByBusinessId(businessId)
-                                .orElse(null);
+                boolean hasTarget = request.getMeasureId() != null || request.getTargetTrackingId() != null;
+                int page = hasTarget
+                                ? resolveTargetPage(request, role, userId, businessId, year, month)
+                                : request.getPage();
+                String sort = hasTarget ? "regDtm,desc" : request.getSort();
 
-                return measurePage.map(measure -> mapToResponse(measure, submissionMap.get(measure.getId()),
-                                deadlineSetting));
+                var pageable = PageRequest.of(page, request.getSize());
+
+                Page<MySubmissionMeasureDto> measurePage = fetchMeasures(
+                                role, userId, businessId, request.getSearch(), year, month,
+                                sort, pageable);
+
+                DeadlineSetting deadlineSetting = measurePage.isEmpty() ? null
+                                : deadlineSettingQueryPort.findActiveByBusinessId(businessId).orElse(null);
+
+                return measurePage.map(dto -> mapToResponse(dto, deadlineSetting));
         }
 
-        private Page<NodeMeasure> fetchMeasures(Role role, Long userId, Long businessId, String search,
-                        org.springframework.data.domain.Pageable pageable) {
+        private int resolveTargetPage(MySubmissionMeasureListRequest request, Role role, Long userId,
+                        Long businessId, int year, int month) {
+                Long ownerId = (role == Role.PMO || role == Role.ADMIN) ? null : userId;
+                return mySubmissionMeasureQueryPort.findDefaultSortPageOf(
+                                request.getMeasureId(), request.getTargetTrackingId(),
+                                ownerId, businessId,
+                                SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES,
+                                request.getSearch(), year, month, request.getSize());
+        }
+
+        private Page<MySubmissionMeasureDto> fetchMeasures(Role role, Long userId, Long businessId, String search,
+                        int year, int month, String sort, org.springframework.data.domain.Pageable pageable) {
                 if (role == Role.PMO || role == Role.ADMIN) {
-                        return nodeMeasureQueryPort.findPageByBusinessIdAndStatusAndLevel(
-                                        businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, pageable);
+                        return mySubmissionMeasureQueryPort.findPageByBusinessOrderBySubmission(
+                                        businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, year, month,
+                                        sort, pageable);
                 }
-                return nodeMeasureQueryPort.findPageByMeasureOwnerIdAndBusinessIdAndStatusAndLevel(
-                                userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, pageable);
+                return mySubmissionMeasureQueryPort.findPageByOwnerAndBusinessOrderBySubmission(
+                                userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, year, month,
+                                sort, pageable);
         }
 
-        private MySubmissionMeasureItemResponse mapToResponse(NodeMeasure measure, MeasureSubmission submission,
-                        DeadlineSetting setting) {
-                boolean isSubmitted = submission != null;
-                Long submissionId = isSubmitted ? submission.getId() : null;
-                String comment = isSubmitted ? submission.getComment() : null;
-
+        private MySubmissionMeasureItemResponse mapToResponse(MySubmissionMeasureDto dto, DeadlineSetting setting) {
                 LocalDateTime deadline = DeadlineDateResolver.resolve(setting);
-                boolean canSubmit = MeasureSubmitPolicy.canSubmit(measure, setting);
+                boolean canSubmit = MeasureSubmitPolicy.canSubmit(dto.getMeasureStatusCode(), dto.getMeasureLevelCode(), setting);
 
                 return MySubmissionMeasureItemResponse.builder()
-                                .measureId(measure.getId())
-                                .trackingId(measure.getTrackingId())
-                                .measureName(measure.getName())
-                                .measureStatus(
-                                                ComMeasureStatusCode.fromCode(measure.getMeasureStatusCode()).getName())
-                                .isSubmitted(isSubmitted)
-                                .submissionId(submissionId)
-                                .comment(comment)
+                                .measureId(dto.getMeasureId())
+                                .trackingId(dto.getTrackingId())
+                                .measureName(dto.getMeasureName())
+                                .measureStatus(ComMeasureStatusCode.fromCode(dto.getMeasureStatusCode()).getName())
+                                .isSubmitted(dto.getIsSubmitted())
+                                .submissionId(dto.getSubmissionId())
+                                .comment(dto.getComment())
                                 .deadline(deadline)
                                 .canSubmit(canSubmit)
                                 .build();
