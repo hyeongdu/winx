@@ -1,11 +1,23 @@
 package com.lge.winx.biz.measure.submission.persistence.repository;
 
 import com.lge.winx.biz.measure.shared.persistence.entity.QMeasureSubmission;
+import com.lge.winx.biz.measure.shared.persistence.entity.QNodeMeasure;
+import com.lge.winx.biz.measure.submission.persistence.dto.MySubmissionMeasureDto;
+import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.Projections;
+import com.querydsl.core.Tuple;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.ComparableExpressionBase;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -22,15 +34,189 @@ public class MySubmissionMeasureQuerydslRepository {
                         return new HashSet<>();
                 }
 
-                QMeasureSubmission measureSubmission = QMeasureSubmission.measureSubmission;
+                QMeasureSubmission ms = QMeasureSubmission.measureSubmission;
 
                 List<Long> submittedIds = queryFactory
-                                .select(measureSubmission.nodeMeasureId)
-                                .from(measureSubmission)
-                                .where(measureSubmission.nodeMeasureId.in(measureIds))
-                                .groupBy(measureSubmission.nodeMeasureId) // 중복 제거를 위해 group by
+                                .select(ms.nodeMeasureId)
+                                .from(ms)
+                                .where(ms.nodeMeasureId.in(measureIds))
+                                .groupBy(ms.nodeMeasureId)
                                 .fetch();
 
                 return new HashSet<>(submittedIds);
+        }
+
+        /**
+         * 특정 Owner의 Measure 목록을 LEFT JOIN MeasureSubmission(year/month)으로 조회.
+         * sortBy 미지정 시 기본 정렬: isSubmitted ASC, id DESC.
+         */
+        public Page<MySubmissionMeasureDto> findPageByOwnerAndBusinessOrderBySubmission(
+                        Long ownerId, Long businessId, String statusCode, List<String> levelCodes,
+                        String search, int year, int month, String sort, Pageable pageable) {
+
+                QNodeMeasure nm = QNodeMeasure.nodeMeasure;
+                QMeasureSubmission ms = new QMeasureSubmission("ms");
+                BooleanExpression searchCond = toSearchCondition(search, nm);
+
+                List<MySubmissionMeasureDto> content = queryFactory
+                                .select(toDto(nm, ms))
+                                .from(nm)
+                                .leftJoin(ms).on(ms.nodeMeasureId.eq(nm.id), ms.year.eq(year), ms.month.eq(month))
+                                .where(
+                                        nm.measureOwnerId.eq(ownerId),
+                                        nm.nodeBusinessId.eq(businessId),
+                                        nm.measureStatusCode.eq(statusCode),
+                                        nm.measureLevelCode.in(levelCodes),
+                                        nm.isActive.isTrue(),
+                                        searchCond)
+                                .orderBy(buildOrder(sort, nm, ms))
+                                .offset(pageable.getOffset())
+                                .limit(pageable.getPageSize())
+                                .fetch();
+
+                long total = countByOwner(ownerId, businessId, statusCode, levelCodes, searchCond, nm);
+                return new PageImpl<>(content, pageable, total);
+        }
+
+        /**
+         * PMO/ADMIN — Business 전체 Measure 목록을 LEFT JOIN MeasureSubmission(year/month)으로 조회.
+         * sortBy 미지정 시 기본 정렬: isSubmitted ASC, id DESC.
+         */
+        public Page<MySubmissionMeasureDto> findPageByBusinessOrderBySubmission(
+                        Long businessId, String statusCode, List<String> levelCodes,
+                        String search, int year, int month, String sort, Pageable pageable) {
+
+                QNodeMeasure nm = QNodeMeasure.nodeMeasure;
+                QMeasureSubmission ms = new QMeasureSubmission("ms");
+                BooleanExpression searchCond = toSearchCondition(search, nm);
+
+                List<MySubmissionMeasureDto> content = queryFactory
+                                .select(toDto(nm, ms))
+                                .from(nm)
+                                .leftJoin(ms).on(ms.nodeMeasureId.eq(nm.id), ms.year.eq(year), ms.month.eq(month))
+                                .where(
+                                        nm.nodeBusinessId.eq(businessId),
+                                        nm.measureStatusCode.eq(statusCode),
+                                        nm.measureLevelCode.in(levelCodes),
+                                        nm.isActive.isTrue(),
+                                        searchCond)
+                                .orderBy(buildOrder(sort, nm, ms))
+                                .offset(pageable.getOffset())
+                                .limit(pageable.getPageSize())
+                                .fetch();
+
+                long total = countByBusiness(businessId, statusCode, levelCodes, searchCond, nm);
+                return new PageImpl<>(content, pageable, total);
+        }
+
+        public int findDefaultSortPageOf(Long measureId, String trackingId, Long ownerId, Long businessId,
+                        String statusCode, List<String> levelCodes, String search, int year, int month, int pageSize) {
+
+                QNodeMeasure nm = QNodeMeasure.nodeMeasure;
+                QMeasureSubmission ms = new QMeasureSubmission("ms");
+
+                BooleanExpression idCond = measureId != null
+                                ? nm.id.eq(measureId)
+                                : nm.trackingId.eq(trackingId);
+                BooleanExpression ownerCond = ownerId != null ? nm.measureOwnerId.eq(ownerId) : null;
+                BooleanExpression searchCond = toSearchCondition(search, nm);
+
+                // Step 1: 대상 measure가 결과셋에 존재하는지 확인 & regDtm 조회
+                Tuple target = queryFactory
+                                .select(nm.id, ms.regDtm)
+                                .from(nm)
+                                .leftJoin(ms).on(ms.nodeMeasureId.eq(nm.id), ms.year.eq(year), ms.month.eq(month))
+                                .where(idCond, nm.nodeBusinessId.eq(businessId),
+                                                nm.measureStatusCode.eq(statusCode),
+                                                nm.measureLevelCode.in(levelCodes),
+                                                nm.isActive.isTrue(), ownerCond, searchCond)
+                                .fetchOne();
+
+                if (target == null) return 0;
+
+                LocalDateTime targetRegDtm = target.get(ms.regDtm);
+
+                // Step 2: regDtm DESC 정렬에서 대상보다 앞에 오는 행 수 계산
+                // 제출완료(regDtm 있음): 더 큰(최신) regDtm을 가진 행이 앞
+                // 미제출(regDtm null): regDtm 있는 행이 모두 앞 (NULL은 DESC에서 마지막)
+                BooleanExpression precedesTarget = targetRegDtm != null
+                                ? ms.regDtm.gt(targetRegDtm)
+                                : ms.regDtm.isNotNull();
+
+                long rank = Optional.ofNullable(
+                                queryFactory.select(nm.count())
+                                                .from(nm)
+                                                .leftJoin(ms).on(ms.nodeMeasureId.eq(nm.id), ms.year.eq(year),
+                                                                ms.month.eq(month))
+                                                .where(nm.nodeBusinessId.eq(businessId),
+                                                                nm.measureStatusCode.eq(statusCode),
+                                                                nm.measureLevelCode.in(levelCodes),
+                                                                nm.isActive.isTrue(), ownerCond, searchCond,
+                                                                precedesTarget)
+                                                .fetchOne())
+                                .orElse(0L);
+
+                return (int) (rank / pageSize);
+        }
+
+        private OrderSpecifier<?>[] buildOrder(String sort, QNodeMeasure nm, QMeasureSubmission ms) {
+                String[] parts = (sort != null ? sort : "").split(",");
+                String field = parts.length > 0 ? parts[0].trim() : "isSubmitted";
+                boolean desc = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc");
+
+                ComparableExpressionBase<?> primary = switch (field) {
+                        case "trackingId" -> nm.trackingId;
+                        case "measureName" -> nm.name;
+                        default -> ms.regDtm;
+                };
+
+                return new OrderSpecifier[]{desc ? primary.desc() : primary.asc()};
+        }
+
+        private com.querydsl.core.types.ConstructorExpression<MySubmissionMeasureDto> toDto(
+                        QNodeMeasure nm, QMeasureSubmission ms) {
+                return Projections.constructor(MySubmissionMeasureDto.class,
+                                nm.id,
+                                nm.trackingId,
+                                nm.name,
+                                nm.measureStatusCode,
+                                nm.measureLevelCode,
+                                ms.id.isNotNull(),
+                                ms.id,
+                                ms.comment);
+        }
+
+        private BooleanExpression toSearchCondition(String search, QNodeMeasure nm) {
+                if (search == null || search.isBlank()) return null;
+                return nm.name.containsIgnoreCase(search).or(nm.trackingId.containsIgnoreCase(search));
+        }
+
+        private long countByOwner(Long ownerId, Long businessId, String statusCode,
+                        List<String> levelCodes, BooleanExpression searchCond, QNodeMeasure nm) {
+                return Optional.ofNullable(
+                                queryFactory.select(nm.count()).from(nm)
+                                                .where(
+                                                        nm.measureOwnerId.eq(ownerId),
+                                                        nm.nodeBusinessId.eq(businessId),
+                                                        nm.measureStatusCode.eq(statusCode),
+                                                        nm.measureLevelCode.in(levelCodes),
+                                                        nm.isActive.isTrue(),
+                                                        searchCond)
+                                                .fetchOne())
+                                .orElse(0L);
+        }
+
+        private long countByBusiness(Long businessId, String statusCode,
+                        List<String> levelCodes, BooleanExpression searchCond, QNodeMeasure nm) {
+                return Optional.ofNullable(
+                                queryFactory.select(nm.count()).from(nm)
+                                                .where(
+                                                        nm.nodeBusinessId.eq(businessId),
+                                                        nm.measureStatusCode.eq(statusCode),
+                                                        nm.measureLevelCode.in(levelCodes),
+                                                        nm.isActive.isTrue(),
+                                                        searchCond)
+                                                .fetchOne())
+                                .orElse(0L);
         }
 }

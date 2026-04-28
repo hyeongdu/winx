@@ -23,23 +23,17 @@ public class MeasureSubmitPolicy {
     private MeasureSubmitPolicy() {}
 
     public static boolean canSubmit(NodeMeasure measure, DeadlineSetting setting) {
+        return canSubmit(measure.getMeasureStatusCode(), measure.getMeasureLevelCode(), setting);
+    }
 
-        if (!isStarted(measure)) {
+    public static boolean canSubmit(String measureStatusCode, String measureLevelCode, DeadlineSetting setting) {
+        if (!ComMeasureStatusCode.START.getCode().equals(measureStatusCode)) {
             return false;
         }
-        if (!isIl2OrAbove(measure)) {
+        if (MeasureLevelCode.fromCode(measureLevelCode).ordinal() < MeasureLevelCode.IL2.ordinal()) {
             return false;
         }
         LocalDateTime deadlineDateTime = DeadlineDateResolver.resolve(setting);
         return AppClock.nowDateTime().isBefore(deadlineDateTime);
-    }
-
-    private static boolean isStarted(NodeMeasure measure) {
-        return ComMeasureStatusCode.START.getCode().equals(measure.getMeasureStatusCode());
-    }
-
-    private static boolean isIl2OrAbove(NodeMeasure measure) {
-        return MeasureLevelCode.fromCode(measure.getMeasureLevelCode()).ordinal()
-                >= MeasureLevelCode.IL2.ordinal();
     }
 }

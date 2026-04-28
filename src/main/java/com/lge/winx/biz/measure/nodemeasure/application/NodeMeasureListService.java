@@ -70,9 +70,6 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         String userId = ContextInfoUtil.getContextUser().id();
         log.info("USER: {}, REQ:{}", userId, request);
 
-        // TODO: validate filters when ready
-//         validateFilters(request);
-
         if (request.getStatus() != null) {
             ComMeasureStatusCode.fromCode(request.getStatus());
         }
