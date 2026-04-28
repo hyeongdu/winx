@@ -3,6 +3,8 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.biz.freezing.persistence.entity.FreezingPotential;
 import com.lge.winx.biz.freezing.persistence.port.FreezingPotentialQueryPort;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
+import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
+import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmountResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionDetailItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionItemResponse;
@@ -26,6 +28,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,9 +47,10 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final FreezingPotentialQueryPort freezingPotentialQueryPort;
+    private final LookUpCodeQueryPort lookUpCodeQueryPort;
 
     @Override
-    public PotentialExecutionSectionResponse getPotentials(Long nodeMeasureId) {
+    public PotentialExecutionSectionResponse getPotentials(Long nodeMeasureId, String lang) {
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                         "NodeMeasure not found: " + nodeMeasureId));
@@ -52,16 +59,27 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
                 .findActiveByBusinessId(nodeMeasure.getNodeBusinessId())
                 .orElse(null);
 
-        List<PotentialExecutionItemResponse> planList = measurePotentialPlanQueryPort
-                .findActiveByNodeMeasureId(nodeMeasureId)
-                .stream()
-                .map(this::toResponseFromPlan)
+        List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+        List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
+
+        Set<String> accountCodes = Stream.concat(
+                plans.stream().map(MeasurePotentialPlan::getMeasureAccountCode),
+                potentials.stream().map(MeasurePotential::getMeasureAccountCode)
+        ).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodes);
+
+        Set<String> parentCodes = accountMap.values().stream()
+                .map(MeasureAccount::getParentCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> parentAccountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(parentCodes);
+
+        List<PotentialExecutionItemResponse> planList = plans.stream()
+                .map(plan -> toResponseFromPlan(plan, accountMap, parentAccountMap, lang))
                 .toList();
 
-        List<PotentialExecutionItemResponse> executionList = measurePotentialQueryPort
-                .findActiveByNodeMeasureId(nodeMeasureId)
-                .stream()
-                .map(potential -> toResponse(potential, freezing))
+        List<PotentialExecutionItemResponse> executionList = potentials.stream()
+                .map(potential -> toResponse(potential, freezing, accountMap, parentAccountMap, lang))
                 .toList();
 
         return PotentialExecutionSectionResponse.builder()
@@ -122,7 +140,17 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
         return (a == null ? BigDecimal.ZERO : a).add(b == null ? BigDecimal.ZERO : b);
     }
 
-    private PotentialExecutionItemResponse toResponseFromPlan(MeasurePotentialPlan plan) {
+    private PotentialExecutionItemResponse toResponseFromPlan(
+            MeasurePotentialPlan plan,
+            Map<String, MeasureAccount> accountMap,
+            Map<String, MeasureAccount> parentAccountMap,
+            String lang
+    ) {
+        MeasureAccount account = accountMap.get(plan.getMeasureAccountCode());
+        MeasureAccount parentAccount = (account != null && account.getParentCode() != null)
+                ? parentAccountMap.get(account.getParentCode())
+                : null;
+
         List<MeasurePotentialPlanDetail> detailList = measurePotentialPlanDetailQueryPort
                 .findByMeasurePotentialPlanId(plan.getId());
 
@@ -163,12 +191,26 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
                 .id(plan.getId())
                 .measureAccountCode(plan.getMeasureAccountCode())
                 .measureAccountName(plan.getMeasureAccountName())
+                .measureAccountCodeName(account != null ? resolveName(account.getName(), account.getNameEn(), lang) : null)
+                .parentAccountCode(parentAccount != null ? parentAccount.getCode() : null)
+                .parentAccountCodeName(parentAccount != null ? resolveName(parentAccount.getName(), parentAccount.getNameEn(), lang) : null)
                 .trackingId(plan.getTrackingId())
                 .details(detailResponses)
                 .build();
     }
 
-    private PotentialExecutionItemResponse toResponse(MeasurePotential potential, FreezingPotential freezing) {
+    private PotentialExecutionItemResponse toResponse(
+            MeasurePotential potential,
+            FreezingPotential freezing,
+            Map<String, MeasureAccount> accountMap,
+            Map<String, MeasureAccount> parentAccountMap,
+            String lang
+    ) {
+        MeasureAccount account = accountMap.get(potential.getMeasureAccountCode());
+        MeasureAccount parentAccount = (account != null && account.getParentCode() != null)
+                ? parentAccountMap.get(account.getParentCode())
+                : null;
+
         List<MeasurePotentialDetail> detailList = measurePotentialDetailQueryPort
                 .findByMeasurePotentialId(potential.getId());
 
@@ -209,8 +251,18 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
                 .id(potential.getId())
                 .measureAccountCode(potential.getMeasureAccountCode())
                 .measureAccountName(potential.getMeasureAccountName())
+                .measureAccountCodeName(account != null ? resolveName(account.getName(), account.getNameEn(), lang) : null)
+                .parentAccountCode(parentAccount != null ? parentAccount.getCode() : null)
+                .parentAccountCodeName(parentAccount != null ? resolveName(parentAccount.getName(), parentAccount.getNameEn(), lang) : null)
                 .trackingId(potential.getTrackingId())
                 .details(detailResponses)
                 .build();
+    }
+
+    private String resolveName(String name, String nameEn, String lang) {
+        if ("en".equalsIgnoreCase(lang) && nameEn != null && !nameEn.isBlank()) {
+            return nameEn;
+        }
+        return name;
     }
 }

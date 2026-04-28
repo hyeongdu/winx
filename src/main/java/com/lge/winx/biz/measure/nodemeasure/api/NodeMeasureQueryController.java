@@ -199,8 +199,9 @@ public class NodeMeasureQueryController {
 
     @GetMapping("/{id}/execution/potentials")
     @Operation(summary = "실행 Potential 섹션 조회 (id)", description = "실행 Potential 현황 조회 - Plan 및 Act/FC 목록 포함")
-    public BaseResDto<PotentialExecutionSectionResponse> getExecutionPotentials(@PathVariable Long id) {
-        return BaseResDto.success(potentialExecutionQueryUseCase.getPotentials(id));
+    public BaseResDto<PotentialExecutionSectionResponse> getExecutionPotentials(@PathVariable Long id,
+            @RequestParam(name = "lang", defaultValue = "ko") String lang) {
+        return BaseResDto.success(potentialExecutionQueryUseCase.getPotentials(id, lang));
     }
 
     @GetMapping("/{id}/execution/potentials/history")

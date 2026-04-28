@@ -129,7 +129,7 @@ class PotentialExecutionQueryServiceTest {
 
                 // when
                 PotentialExecutionSectionResponse response = potentialExecutionQueryService
-                                .getPotentials(NODE_MEASURE_ID);
+                                .getPotentials(NODE_MEASURE_ID, "ko");
 
                 // then
                 var detail = response.getPlanList().get(0).getDetails().get(0);
@@ -287,7 +287,7 @@ class PotentialExecutionQueryServiceTest {
                 when(nodeMeasureQueryPort.findById(NODE_MEASURE_ID)).thenReturn(Optional.empty());
 
                 // when & then
-                assertThatThrownBy(() -> potentialExecutionQueryService.getPotentials(NODE_MEASURE_ID))
+                assertThatThrownBy(() -> potentialExecutionQueryService.getPotentials(NODE_MEASURE_ID,"ko"))
                                 .isInstanceOf(CustomApiException.class);
         }
 
@@ -304,7 +304,7 @@ class PotentialExecutionQueryServiceTest {
 
         private PotentialExecutionDetailItemResponse getPotentialDetail() {
                 PotentialExecutionSectionResponse response = potentialExecutionQueryService
-                                .getPotentials(NODE_MEASURE_ID);
+                                .getPotentials(NODE_MEASURE_ID, "ko");
                 return response.getExecutionList().get(0).getDetails().get(0);
         }
 }

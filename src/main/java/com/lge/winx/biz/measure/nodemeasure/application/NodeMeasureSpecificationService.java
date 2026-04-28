@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +68,7 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setMeasureAccount(measureResponse.getMeasureAccount());
         response.setAssumptionOfMeasure(measureResponse.getAssumptionOfMeasure());
         response.setTasks(toTaskResponses(measure.getId()));
-        response.setFinancialEffects(toFinancialEffects(measure.getId()));
+        response.setFinancialEffects(toFinancialEffects(measure.getId(), lang));
         response.setCurrency(measure.getCurrencyCode());
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
@@ -128,11 +129,24 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         return response;
     }
 
-    private List<SpecificationFinancialEffectResponse> toFinancialEffects(Long nodeMeasureId) {
+    private List<SpecificationFinancialEffectResponse> toFinancialEffects(Long nodeMeasureId, String lang) {
         List<MeasurePotentialPlan> plans = measurePotentialPlanQueryPort.findByNodeMeasureId(nodeMeasureId);
         if (plans == null || plans.isEmpty()) {
             return Collections.emptyList();
         }
+
+        Set<String> accountCodes = plans.stream()
+                .map(MeasurePotentialPlan::getMeasureAccountCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> accountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(accountCodes);
+
+        Set<String> parentCodes = accountMap.values().stream()
+                .map(MeasureAccount::getParentCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, MeasureAccount> parentAccountMap = lookUpCodeQueryPort.findMeasureAccountsByCodes(parentCodes);
+
         List<SpecificationFinancialEffectResponse> results = new ArrayList<>();
         for (MeasurePotentialPlan plan : plans) {
             List<MeasurePotentialPlanDetail> details = measurePotentialPlanDetailQueryPort
@@ -140,14 +154,24 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
             if (details == null || details.isEmpty()) {
                 continue;
             }
+            MeasureAccount account = accountMap.get(plan.getMeasureAccountCode());
+            MeasureAccount parentAccount = (account != null && account.getParentCode() != null)
+                    ? parentAccountMap.get(account.getParentCode())
+                    : null;
             for (MeasurePotentialPlanDetail detail : details) {
-                results.add(toFinancialEffect(plan, detail));
+                results.add(toFinancialEffect(plan, detail, account, parentAccount, lang));
             }
         }
         return results;
     }
 
-    private SpecificationFinancialEffectResponse toFinancialEffect(MeasurePotentialPlan potential, MeasurePotentialPlanDetail detail) {
+    private SpecificationFinancialEffectResponse toFinancialEffect(
+            MeasurePotentialPlan potential,
+            MeasurePotentialPlanDetail detail,
+            MeasureAccount account,
+            MeasureAccount parentAccount,
+            String lang
+    ) {
         SpecificationFinancialEffectResponse response = new SpecificationFinancialEffectResponse();
         response.setId(potential.getId());
         response.setDetailId(detail.getId());
@@ -155,6 +179,13 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
         response.setTrackingId(String.valueOf(potential.getTrackingId()));
         response.setAccountCode(potential.getMeasureAccountCode());
         response.setAccountName(potential.getMeasureAccountName());
+        if (account != null) {
+            response.setAccountCodeName(resolveName(account.getName(), account.getNameEn(), lang));
+        }
+        if (parentAccount != null) {
+            response.setParentAccountCode(parentAccount.getCode());
+            response.setParentAccountCodeName(resolveName(parentAccount.getName(), parentAccount.getNameEn(), lang));
+        }
         response.setYear(detail.getYear());
         response.setJan(detail.getAmountJan());
         response.setFeb(detail.getAmountFeb());
