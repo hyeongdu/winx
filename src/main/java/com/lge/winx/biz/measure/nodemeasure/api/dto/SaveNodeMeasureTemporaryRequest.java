@@ -7,6 +7,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * IL0 Measure 임시저장 요청.
+ * <p>{@code isAuthInheritanceDetached}는 요청에 포함하지 않으며 이 API로 변경되지 않는다.
+ * initiative 변경 시 staffing 반영 여부는 DB에 저장된 measure의 해당 값만으로 판단한다
+ * ({@code true}: initiative FK만 반영·기존 staffing 유지, {@code false}: 대상 initiative staffing 4명 반영).</p>
+ */
 @Getter
 @Setter
 @NoArgsConstructor
