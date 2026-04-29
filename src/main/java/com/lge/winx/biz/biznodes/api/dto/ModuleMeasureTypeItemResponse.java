@@ -14,4 +14,7 @@ public class ModuleMeasureTypeItemResponse {
 
     @Schema(description = "표시명 (lang에 따라 국문 name 또는 영문 name_en, 없으면 국문 폴백)")
     private final String name;
+
+    @Schema(description = "활성 여부 (사업 룩업 우선, 없으면 마스터 기준)")
+    private final Boolean isActive;
 }
