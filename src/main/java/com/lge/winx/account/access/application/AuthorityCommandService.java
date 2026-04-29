@@ -26,6 +26,7 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
     private static final String ATTRIBUTE6_BUSINESS = "BUSINESS";
     private static final String RESP_AFFILIATE_MNG_FLAG_Y = "Y";
     private static final DateTimeFormatter YYYYMMDD = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final String ATTRIBUTE4_DEFAULT = "241346";
 
     private final AuthorityRepository authorityRepository;
 
@@ -88,6 +89,7 @@ public class AuthorityCommandService implements AuthorityCommandUseCase {
         authority.setCreatedByCode(regId);
         authority.setLastUpdateDate(now);
         authority.setLastUpdatedByCode(regId);
+        authority.setAttribute4(ATTRIBUTE4_DEFAULT);
         authority.setAttribute6(ATTRIBUTE6_BUSINESS);
         authority.setAttribute7(businessCode);
         authority.setAttribute8(businessName);
