@@ -9,6 +9,7 @@ import lombok.Getter;
 public class NoticeSearchCondition {
     private final String title;
     private final Boolean isActive;
+    private final boolean filterByDate;  // true: startDate <= 오늘 <= endDate 적용
 
     // getNoticesLegacy 검색 조건
     private final Long businessId;

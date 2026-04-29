@@ -146,7 +146,7 @@ class NoticePageServiceTest {
     @Test
     void getTop3Notices_success() {
         when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
-        when(noticeQueryPort.findTop3ByBusinessId(1L, "00"))
+        when(noticeQueryPort.findTop3ByBusinessId(1L, "00", false))
                 .thenReturn(List.of(createNotice(1L), createNotice(2L), createNotice(3L)));
 
         List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
@@ -157,7 +157,7 @@ class NoticePageServiceTest {
     @Test
     void getTop3Notices_emptyResult() {
         when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
-        when(noticeQueryPort.findTop3ByBusinessId(1L, "00")).thenReturn(Collections.emptyList());
+        when(noticeQueryPort.findTop3ByBusinessId(1L, "00", false)).thenReturn(Collections.emptyList());
 
         List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
 

@@ -5,6 +5,7 @@ import static com.lge.winx.content.notice.persistence.entity.QNoticeRolePermissi
 
 import com.lge.winx.content.notice.application.dto.NoticeSearchCondition;
 import com.lge.winx.content.notice.persistence.entity.Notice;
+import com.lge.winx.shared.AppClock;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
@@ -48,6 +49,11 @@ public class NoticeQuerydslRepository {
                 }
                 where.and(keywordOr);
             }
+            if (condition.isFilterByDate()) {
+                var today = AppClock.today();
+                where.and(notice.startDate.loe(today));
+                where.and(notice.endDate.goe(today));
+            }
         }
 
         List<Notice> content = queryFactory
@@ -68,7 +74,7 @@ public class NoticeQuerydslRepository {
         return new PageImpl<>(content, pageable, totalCount);
     }
 
-    public List<Notice> findTop3ByBusinessId(Long businessId, String userRoleCode) {
+    public List<Notice> findTop3ByBusinessId(Long businessId, String userRoleCode, boolean filterByDate) {
         BooleanBuilder where = new BooleanBuilder();
         where.and(notice.isActive.eq(true));
         where.and(notice.nodeBusinessId.eq(businessId));
@@ -90,6 +96,12 @@ public class NoticeQuerydslRepository {
         } else {
             // 권한이 없는 경우 isAllRole=true 공지만 조회
             where.and(notice.isAllRole.eq(true));
+        }
+
+        if (filterByDate) {
+            var today = AppClock.today();
+            where.and(notice.startDate.loe(today));
+            where.and(notice.endDate.goe(today));
         }
 
         return queryFactory
