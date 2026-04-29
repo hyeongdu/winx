@@ -136,12 +136,13 @@ public class MySubmissionMeasureQuerydslRepository {
 
                 LocalDateTime targetRegDtm = target.get(ms.regDtm);
 
-                // Step 2: regDtm DESC 정렬에서 대상보다 앞에 오는 행 수 계산
-                // 제출완료(regDtm 있음): 더 큰(최신) regDtm을 가진 행이 앞
-                // 미제출(regDtm null): regDtm 있는 행이 모두 앞 (NULL은 DESC에서 마지막)
+                Long targetId = target.get(nm.id);
+
+                // Step 2: 기본 정렬(regDtm DESC, id DESC)에서 대상보다 앞에 오는 행 수 계산
                 BooleanExpression precedesTarget = targetRegDtm != null
                                 ? ms.regDtm.gt(targetRegDtm)
-                                : ms.regDtm.isNotNull();
+                                : ms.regDtm.isNotNull()
+                                                .or(ms.regDtm.isNull().and(nm.id.gt(targetId)));
 
                 long rank = Optional.ofNullable(
                                 queryFactory.select(nm.count())
@@ -170,6 +171,12 @@ public class MySubmissionMeasureQuerydslRepository {
                         default -> ms.regDtm;
                 };
 
+                if (!"trackingId".equals(field) && !"measureName".equals(field)) {
+                        return new OrderSpecifier[]{
+                                desc ? primary.desc() : primary.asc(),
+                                nm.id.desc()
+                        };
+                }
                 return new OrderSpecifier[]{desc ? primary.desc() : primary.asc()};
         }
 
