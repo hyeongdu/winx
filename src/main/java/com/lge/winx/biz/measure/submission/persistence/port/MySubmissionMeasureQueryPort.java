@@ -19,7 +19,7 @@ public interface MySubmissionMeasureQueryPort {
      */
     Page<MySubmissionMeasureDto> findPageByOwnerAndBusinessOrderBySubmission(
             Long ownerId, Long businessId, String statusCode, List<String> levelCodes,
-            String search, int year, int month, String sort, Pageable pageable);
+            String search, int year, int month, Integer yearFilter, String sort, Pageable pageable);
 
     /**
      * PMO/ADMIN — Business 전체 Measure 목록 — LEFT JOIN MeasureSubmission(year/month).
@@ -27,7 +27,7 @@ public interface MySubmissionMeasureQueryPort {
      */
     Page<MySubmissionMeasureDto> findPageByBusinessOrderBySubmission(
             Long businessId, String statusCode, List<String> levelCodes,
-            String search, int year, int month, String sort, Pageable pageable);
+            String search, int year, int month, Integer yearFilter, String sort, Pageable pageable);
 
     /**
      * 기본 정렬(regDtm DESC) 기준으로 특정 Measure가 위치한 페이지 번호(0-based) 반환.
@@ -36,5 +36,5 @@ public interface MySubmissionMeasureQueryPort {
      * 해당 Measure가 결과셋에 없으면 0 반환.
      */
     int findDefaultSortPageOf(Long measureId, String trackingId, Long ownerId, Long businessId,
-            String statusCode, List<String> levelCodes, String search, int year, int month, int pageSize);
+            String statusCode, List<String> levelCodes, String search, int year, int month, Integer yearFilter, int pageSize);
 }

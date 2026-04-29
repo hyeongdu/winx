@@ -72,7 +72,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 " and (:keyword is null or lower(n.trackingId) like lower(:keywordLike) or lower(n.name) like lower(:keywordLike)" +
                                 (hasOwnerKeywordIds ? " or n.measureOwnerId in :ownerKeywordIds" : "") +
                                 (hasDeptKeywordCodes ? " or n.departmentCode in :departmentKeywordCodes" : "") +
-                                ")";
+                                ")" +
+                                " and (:year is null or n.startYear is null or n.endYear is null or (n.startYear <= :year and n.endYear >= :year))";
                 String orderBy = buildMeasureListOrderBy(pageable);
 
                 String keyword = (request.getKeyword() != null && !request.getKeyword().isBlank())
@@ -90,7 +91,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("status", request.getStatus())
                                 .setParameter("level", request.getLevel())
                                 .setParameter("keyword", keyword)
-                                .setParameter("keywordLike", keywordLike);
+                                .setParameter("keywordLike", keywordLike)
+                                .setParameter("year", request.getYear());
                 if (hasOwnerKeywordIds) {
                         measuresQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
                 }
@@ -123,7 +125,8 @@ public class NodeMeasureListQueryRepositoryImpl implements NodeMeasureListQueryR
                                 .setParameter("status", request.getStatus())
                                 .setParameter("level", request.getLevel())
                                 .setParameter("keyword", keyword)
-                                .setParameter("keywordLike", keywordLike);
+                                .setParameter("keywordLike", keywordLike)
+                                .setParameter("year", request.getYear());
                 if (hasOwnerKeywordIds) {
                         countQuery.setParameter("ownerKeywordIds", ownerKeywordIds);
                 }

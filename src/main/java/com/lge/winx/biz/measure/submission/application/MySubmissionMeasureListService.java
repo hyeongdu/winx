@@ -55,16 +55,18 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                 int year = today.getYear();
                 int month = today.getMonthValue();
 
+                Integer yearFilter = request.getYear();
+
                 boolean hasTarget = request.getMeasureId() != null || request.getTargetTrackingId() != null;
                 int page = hasTarget
-                                ? resolveTargetPage(request, role, userId, businessId, year, month)
+                                ? resolveTargetPage(request, role, userId, businessId, year, month, yearFilter)
                                 : request.getPage();
                 String sort = hasTarget ? "regDtm,desc" : request.getSort();
 
                 var pageable = PageRequest.of(page, request.getSize());
 
                 Page<MySubmissionMeasureDto> measurePage = fetchMeasures(
-                                role, userId, businessId, request.getSearch(), year, month,
+                                role, userId, businessId, request.getSearch(), year, month, yearFilter,
                                 sort, pageable);
 
                 DeadlineSetting deadlineSetting = measurePage.isEmpty() ? null
@@ -74,25 +76,25 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
         }
 
         private int resolveTargetPage(MySubmissionMeasureListRequest request, Role role, Long userId,
-                        Long businessId, int year, int month) {
+                        Long businessId, int year, int month, Integer yearFilter) {
                 Long ownerId = (role == Role.PMO || role == Role.ADMIN) ? null : userId;
                 return mySubmissionMeasureQueryPort.findDefaultSortPageOf(
                                 request.getMeasureId(), request.getTargetTrackingId(),
                                 ownerId, businessId,
                                 SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES,
-                                request.getSearch(), year, month, request.getSize());
+                                request.getSearch(), year, month, yearFilter, request.getSize());
         }
 
         private Page<MySubmissionMeasureDto> fetchMeasures(Role role, Long userId, Long businessId, String search,
-                        int year, int month, String sort, org.springframework.data.domain.Pageable pageable) {
+                        int year, int month, Integer yearFilter, String sort, org.springframework.data.domain.Pageable pageable) {
                 if (role == Role.PMO || role == Role.ADMIN) {
                         return mySubmissionMeasureQueryPort.findPageByBusinessOrderBySubmission(
                                         businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, year, month,
-                                        sort, pageable);
+                                        yearFilter, sort, pageable);
                 }
                 return mySubmissionMeasureQueryPort.findPageByOwnerAndBusinessOrderBySubmission(
                                 userId, businessId, SUBMISSION_STATUS_CODE, SUBMISSION_LEVEL_CODES, search, year, month,
-                                sort, pageable);
+                                yearFilter, sort, pageable);
         }
 
         private MySubmissionMeasureItemResponse mapToResponse(MySubmissionMeasureDto dto, DeadlineSetting setting) {

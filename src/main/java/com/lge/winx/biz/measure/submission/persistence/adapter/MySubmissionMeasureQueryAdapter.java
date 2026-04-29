@@ -24,23 +24,23 @@ public class MySubmissionMeasureQueryAdapter implements MySubmissionMeasureQuery
     @Override
     public Page<MySubmissionMeasureDto> findPageByOwnerAndBusinessOrderBySubmission(
             Long ownerId, Long businessId, String statusCode, List<String> levelCodes,
-            String search, int year, int month, String sort, Pageable pageable) {
+            String search, int year, int month, Integer yearFilter, String sort, Pageable pageable) {
         return repository.findPageByOwnerAndBusinessOrderBySubmission(
-                ownerId, businessId, statusCode, levelCodes, search, year, month, sort, pageable);
+                ownerId, businessId, statusCode, levelCodes, search, year, month, yearFilter, sort, pageable);
     }
 
     @Override
     public Page<MySubmissionMeasureDto> findPageByBusinessOrderBySubmission(
             Long businessId, String statusCode, List<String> levelCodes,
-            String search, int year, int month, String sort, Pageable pageable) {
+            String search, int year, int month, Integer yearFilter, String sort, Pageable pageable) {
         return repository.findPageByBusinessOrderBySubmission(
-                businessId, statusCode, levelCodes, search, year, month, sort, pageable);
+                businessId, statusCode, levelCodes, search, year, month, yearFilter, sort, pageable);
     }
 
     @Override
     public int findDefaultSortPageOf(Long measureId, String trackingId, Long ownerId, Long businessId,
-            String statusCode, List<String> levelCodes, String search, int year, int month, int pageSize) {
+            String statusCode, List<String> levelCodes, String search, int year, int month, Integer yearFilter, int pageSize) {
         return repository.findDefaultSortPageOf(
-                measureId, trackingId, ownerId, businessId, statusCode, levelCodes, search, year, month, pageSize);
+                measureId, trackingId, ownerId, businessId, statusCode, levelCodes, search, year, month, yearFilter, pageSize);
     }
 }

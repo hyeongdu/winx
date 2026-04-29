@@ -52,7 +52,7 @@ public class MySubmissionMeasureQuerydslRepository {
          */
         public Page<MySubmissionMeasureDto> findPageByOwnerAndBusinessOrderBySubmission(
                         Long ownerId, Long businessId, String statusCode, List<String> levelCodes,
-                        String search, int year, int month, String sort, Pageable pageable) {
+                        String search, int year, int month, Integer yearFilter, String sort, Pageable pageable) {
 
                 QNodeMeasure nm = QNodeMeasure.nodeMeasure;
                 QMeasureSubmission ms = new QMeasureSubmission("ms");
@@ -68,13 +68,14 @@ public class MySubmissionMeasureQuerydslRepository {
                                         nm.measureStatusCode.eq(statusCode),
                                         nm.measureLevelCode.in(levelCodes),
                                         nm.isActive.isTrue(),
-                                        searchCond)
+                                        searchCond,
+                                        toYearFilterCondition(yearFilter, nm))
                                 .orderBy(buildOrder(sort, nm, ms))
                                 .offset(pageable.getOffset())
                                 .limit(pageable.getPageSize())
                                 .fetch();
 
-                long total = countByOwner(ownerId, businessId, statusCode, levelCodes, searchCond, nm);
+                long total = countByOwner(ownerId, businessId, statusCode, levelCodes, searchCond, yearFilter, nm);
                 return new PageImpl<>(content, pageable, total);
         }
 
@@ -84,7 +85,7 @@ public class MySubmissionMeasureQuerydslRepository {
          */
         public Page<MySubmissionMeasureDto> findPageByBusinessOrderBySubmission(
                         Long businessId, String statusCode, List<String> levelCodes,
-                        String search, int year, int month, String sort, Pageable pageable) {
+                        String search, int year, int month, Integer yearFilter, String sort, Pageable pageable) {
 
                 QNodeMeasure nm = QNodeMeasure.nodeMeasure;
                 QMeasureSubmission ms = new QMeasureSubmission("ms");
@@ -99,18 +100,19 @@ public class MySubmissionMeasureQuerydslRepository {
                                         nm.measureStatusCode.eq(statusCode),
                                         nm.measureLevelCode.in(levelCodes),
                                         nm.isActive.isTrue(),
-                                        searchCond)
+                                        searchCond,
+                                        toYearFilterCondition(yearFilter, nm))
                                 .orderBy(buildOrder(sort, nm, ms))
                                 .offset(pageable.getOffset())
                                 .limit(pageable.getPageSize())
                                 .fetch();
 
-                long total = countByBusiness(businessId, statusCode, levelCodes, searchCond, nm);
+                long total = countByBusiness(businessId, statusCode, levelCodes, searchCond, yearFilter, nm);
                 return new PageImpl<>(content, pageable, total);
         }
 
         public int findDefaultSortPageOf(Long measureId, String trackingId, Long ownerId, Long businessId,
-                        String statusCode, List<String> levelCodes, String search, int year, int month, int pageSize) {
+                        String statusCode, List<String> levelCodes, String search, int year, int month, Integer yearFilter, int pageSize) {
 
                 QNodeMeasure nm = QNodeMeasure.nodeMeasure;
                 QMeasureSubmission ms = new QMeasureSubmission("ms");
@@ -120,6 +122,7 @@ public class MySubmissionMeasureQuerydslRepository {
                                 : nm.trackingId.eq(trackingId);
                 BooleanExpression ownerCond = ownerId != null ? nm.measureOwnerId.eq(ownerId) : null;
                 BooleanExpression searchCond = toSearchCondition(search, nm);
+                BooleanExpression yearFilterCond = toYearFilterCondition(yearFilter, nm);
 
                 // Step 1: 대상 measure가 결과셋에 존재하는지 확인 & regDtm 조회
                 Tuple target = queryFactory
@@ -129,7 +132,7 @@ public class MySubmissionMeasureQuerydslRepository {
                                 .where(idCond, nm.nodeBusinessId.eq(businessId),
                                                 nm.measureStatusCode.eq(statusCode),
                                                 nm.measureLevelCode.in(levelCodes),
-                                                nm.isActive.isTrue(), ownerCond, searchCond)
+                                                nm.isActive.isTrue(), ownerCond, searchCond, yearFilterCond)
                                 .fetchOne();
 
                 if (target == null) return 0;
@@ -153,7 +156,7 @@ public class MySubmissionMeasureQuerydslRepository {
                                                                 nm.measureStatusCode.eq(statusCode),
                                                                 nm.measureLevelCode.in(levelCodes),
                                                                 nm.isActive.isTrue(), ownerCond, searchCond,
-                                                                precedesTarget)
+                                                                yearFilterCond, precedesTarget)
                                                 .fetchOne())
                                 .orElse(0L);
 
@@ -199,7 +202,7 @@ public class MySubmissionMeasureQuerydslRepository {
         }
 
         private long countByOwner(Long ownerId, Long businessId, String statusCode,
-                        List<String> levelCodes, BooleanExpression searchCond, QNodeMeasure nm) {
+                        List<String> levelCodes, BooleanExpression searchCond, Integer yearFilter, QNodeMeasure nm) {
                 return Optional.ofNullable(
                                 queryFactory.select(nm.count()).from(nm)
                                                 .where(
@@ -208,13 +211,14 @@ public class MySubmissionMeasureQuerydslRepository {
                                                         nm.measureStatusCode.eq(statusCode),
                                                         nm.measureLevelCode.in(levelCodes),
                                                         nm.isActive.isTrue(),
-                                                        searchCond)
+                                                        searchCond,
+                                                        toYearFilterCondition(yearFilter, nm))
                                                 .fetchOne())
                                 .orElse(0L);
         }
 
         private long countByBusiness(Long businessId, String statusCode,
-                        List<String> levelCodes, BooleanExpression searchCond, QNodeMeasure nm) {
+                        List<String> levelCodes, BooleanExpression searchCond, Integer yearFilter, QNodeMeasure nm) {
                 return Optional.ofNullable(
                                 queryFactory.select(nm.count()).from(nm)
                                                 .where(
@@ -222,8 +226,16 @@ public class MySubmissionMeasureQuerydslRepository {
                                                         nm.measureStatusCode.eq(statusCode),
                                                         nm.measureLevelCode.in(levelCodes),
                                                         nm.isActive.isTrue(),
-                                                        searchCond)
+                                                        searchCond,
+                                                        toYearFilterCondition(yearFilter, nm))
                                                 .fetchOne())
                                 .orElse(0L);
+        }
+
+        private BooleanExpression toYearFilterCondition(Integer year, QNodeMeasure nm) {
+                if (year == null) return null;
+                return nm.startYear.isNull()
+                                .or(nm.endYear.isNull())
+                                .or(nm.startYear.loe(year).and(nm.endYear.goe(year)));
         }
 }

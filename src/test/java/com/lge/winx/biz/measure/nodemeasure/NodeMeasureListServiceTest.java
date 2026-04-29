@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.mockito.ArgumentCaptor;
+
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInfoUseCase;
@@ -251,6 +253,57 @@ class NodeMeasureListServiceTest {
         Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(req);
 
         assertThat(result.getContent().get(0).getTasks()).isNull();
+    }
+
+    // ── year 필터 전달 ──────────────────────────────────────
+
+    @Test
+    @DisplayName("year가 있으면 findAll에 해당 year를 포함한 request가 전달된다")
+    void getMeasures_withYear_passesYearInRequestToPort() {
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(listItem(1L, "KRW")), PageRequest.of(0, 20), 1);
+        ArgumentCaptor<NodeMeasureListRequest> captor = ArgumentCaptor.forClass(NodeMeasureListRequest.class);
+        when(nodeMeasureQueryPort.findAll(any(), captor.capture(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2026), any()))
+                .thenReturn(Collections.emptyList());
+
+        nodeMeasureListService.getMeasures(request(1L, 2026));
+
+        assertThat(captor.getValue().getYear()).isEqualTo(2026);
+    }
+
+    @Test
+    @DisplayName("year가 null이면 findAll에 year=null인 request가 전달된다")
+    void getMeasures_withoutYear_passesNullYearInRequestToPort() {
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(listItem(1L, "KRW")), PageRequest.of(0, 20), 1);
+        ArgumentCaptor<NodeMeasureListRequest> captor = ArgumentCaptor.forClass(NodeMeasureListRequest.class);
+        when(nodeMeasureQueryPort.findAll(any(), captor.capture(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+
+        nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(captor.getValue().getYear()).isNull();
+    }
+
+    @Test
+    @DisplayName("year가 있으면 annualPotential 계산과 year 전달이 함께 동작한다")
+    void getMeasures_withYear_annualPotentialAndYearBothWork() {
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(listItem(1L, "KRW")), PageRequest.of(0, 20), 1);
+        ArgumentCaptor<NodeMeasureListRequest> captor = ArgumentCaptor.forClass(NodeMeasureListRequest.class);
+        when(nodeMeasureQueryPort.findAll(any(), captor.capture(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(measurePotentialDetailRepository.sumTotalAmountByNodeMeasureIdsAndYear(anyList(), eq(2025), any()))
+                .thenReturn(List.of(annualDto(1L,
+                        new BigDecimal("1000.00"), null, null, null,
+                        null, null, null, null, null, null, null, null)));
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, 2025));
+
+        assertThat(captor.getValue().getYear()).isEqualTo(2025);
+        assertThat(result.getContent().get(0).getAnnualPotential()).isEqualTo(1000L);
     }
 
     // ── keyword 검색 ──────────────────────────────────────
