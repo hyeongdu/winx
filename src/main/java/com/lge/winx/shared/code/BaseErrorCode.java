@@ -80,6 +80,9 @@ public enum BaseErrorCode {
 
     // 200 시스템 로그
     SYSLOG_INVALID_PARAM(220, "시스템 로그 에러", HttpStatus.BAD_REQUEST),
+    /** Measure 임시저장 등: 사업 기준 활성 Lookup·Legal Entity 코드가 아닐 때 */
+    MEASURE_SAVE_LOOKUP_CODE_INACTIVE_OR_DISALLOWED(221,
+            "비활성이거나 해당 사업에서 사용할 수 없는 코드입니다.", HttpStatus.BAD_REQUEST),
 
     // 300 수빈
     NODE_BUSINESS_NOT_FOUND(301, "BUSINESS 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

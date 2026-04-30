@@ -16,6 +16,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.dto.MeasureTemporarySave
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistoryChangeCommandMapper;
 import com.lge.winx.biz.measure.nodemeasure.application.component.MeasureIntermediateAccountValidator;
+import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTemporarySaveLookupActiveValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.component.PotentialPlanAccountCheckRow;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL1UseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialPlanUpdateUseCase;
@@ -79,6 +80,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private final PotentialPlanUpdateUseCase potentialPlanUpdateUseCase;
     private final MeasureUnifiedLogUseCase measureUnifiedLogUseCase;
     private final MeasureIntermediateAccountValidator measureIntermediateAccountValidator;
+    private final NodeMeasureTemporarySaveLookupActiveValidator nodeMeasureTemporarySaveLookupActiveValidator;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryIL1Request request) {
@@ -503,6 +505,7 @@ public class NodeMeasureTemporarySaveIL1Service implements NodeMeasureTemporaryS
     private void applyCommonTemporarySave(SaveNodeMeasureTemporaryIL1Request request, NodeMeasure measure, String regId) {
         Long measureId = measure.getId();
         log.info("applyCommonTemporarySave start: measureId={}, requesterId={}", measureId, regId);
+        nodeMeasureTemporarySaveLookupActiveValidator.validateIl1Request(measure.getNodeBusinessId(), request);
         // 계정 코드 검증은 Potential Plan 행에 대해서만 수행. potentialPlanList 가 null 이면 스킵(빈 리스트 [] 는 검증 대상)
         if (request.getPotentialPlanList() != null) {
             measureIntermediateAccountValidator.assertNoDuplicatePotentialPlanAccounts(
