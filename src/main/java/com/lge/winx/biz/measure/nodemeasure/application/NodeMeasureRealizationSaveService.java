@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.SaveRealizationRequest;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationSaveUseCase;
@@ -24,6 +25,7 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final NodeMeasureCommandPort nodeMeasureCommandPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public void saveRealization(SaveRealizationRequest request) {
@@ -48,20 +50,27 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
-//        Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
-//                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
-//
-//        if (role == Role.BOARD_COACH) {
-//            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
-//        }
-//
-//        if (userId != null && measure.getMeasureOwnerId() != null && !userId.equals(measure.getMeasureOwnerId())) {
-//            log.debug("validateTemporarySavePermissionByLevel pass: measure owner.");
-//            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
-//        }
+        Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
 
+        if (!checkPermission(role, userId, measure)) {
+            throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
+        }
 
 
         nodeMeasureCommandPort.updateRealizationComment(request.getNodeMeasureId(), request.getRealizationComment(), userId);
+    }
+
+
+    // IL3: Measure의 MeasureOwner, PMO, ADMIN 가능
+    // IL4: PMO, ADMIN 가능
+    private boolean checkPermission(Role role, Long userId, NodeMeasure measure) {
+        if (role == Role.PMO || role == Role.ADMIN) {
+            return true;
+        }
+        if (MeasureLevelCode.IL4.getCode().equals(measure.getMeasureLevelCode())) {
+            return false;
+        }
+        return measure.getMeasureOwnerId() != null && userId.equals(measure.getMeasureOwnerId());
     }
 }
