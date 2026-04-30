@@ -7,6 +7,7 @@ import com.lge.winx.common.application.port.DepartmentDailySyncUseCase;
 import com.lge.winx.common.application.port.LegalEntityDailySyncUseCase;
 import com.lge.winx.common.application.port.PositionDailySyncUseCase;
 import com.lge.winx.iam.application.port.IamUserSyncOrchestratorUseCase;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +41,16 @@ public class GlobalScheduler {
     private final LegalEntityDailySyncUseCase legalEntityDailySyncUseCase;
     private final PositionDailySyncUseCase positionDailySyncUseCase;
     private final IamUserSyncOrchestratorUseCase iamUserSyncOrchestratorUseCase;
+
+    @PostConstruct
+    public void globalSchedulerInit() {
+        log.info("[Scheduler] systemLogCleanupEnabled={}", systemLogCleanupEnabled);
+        log.info("[Scheduler] approvalDailyMailEnabled={}", approvalDailyMailEnabled);
+        log.info("[Scheduler] submissionDeadlineReminderEnabled={}", submissionDeadlineReminderEnabled);
+        log.info("[Scheduler] iamCommonCodeSyncEnabled={}", iamCommonCodeSyncEnabled);
+        log.info("[Scheduler] iamUserSyncEnabled={}", iamUserSyncEnabled);
+    }
+
 
     @Scheduled(cron = "${scheduler.global.jobs.systemLogCleanup.cron}", zone = "${scheduler.global.zone}")
     public void systemLogCleanup() {
