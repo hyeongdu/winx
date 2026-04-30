@@ -10,6 +10,7 @@ import com.lge.winx.biz.measure.nodemeasure.application.mapper.NodeMeasureHistor
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureHistoryChangeCommand;
 import com.lge.winx.biz.measure.nodemeasure.application.dto.NodeMeasureTemporarySaveCommand;
 import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.biz.measure.nodemeasure.application.component.NodeMeasureTemporarySaveLookupActiveValidator;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureTemporarySaveIL0UseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.syslog.application.enums.process.ProcessTemporarySaveDetailCode;
@@ -76,6 +77,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
     private final MeasurePotentialPlanQueryPort measurePotentialPlanQueryPort;
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasurePotentialPlanCommandPort measurePotentialPlanCommandPort;
+    private final NodeMeasureTemporarySaveLookupActiveValidator nodeMeasureTemporarySaveLookupActiveValidator;
 
     @Override
     public Long saveTemporary(SaveNodeMeasureTemporaryRequest request) {
@@ -162,6 +164,7 @@ public class NodeMeasureTemporarySaveIL0Service implements NodeMeasureTemporaryS
             Long initiativeId,
             PeriodPolicy periodPolicy,
             String updId) {
+        nodeMeasureTemporarySaveLookupActiveValidator.validateIl0Request(measure.getNodeBusinessId(), request);
         log.info(
                 "applyTemporarySave: measureId={}, initiativeId={}, periodPolicy={}, nameLength={}",
                 request.getMeasureId(),
