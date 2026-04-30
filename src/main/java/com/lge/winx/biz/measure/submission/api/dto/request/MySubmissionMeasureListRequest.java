@@ -34,4 +34,8 @@ public class MySubmissionMeasureListRequest {
 
     @Schema(description = "이동할 Tracking ID. measureId와 함께 지정 시 measureId 우선", example = "M-0001")
     private String targetTrackingId;
+
+    @Schema(description = "조회 연도", example = "2025")
+    private Integer year;
+
 }
