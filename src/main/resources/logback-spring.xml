@@ -167,5 +167,37 @@
         <logger name="com.lge.winx" level="INFO"/>
     </springProfile>
 
+    <springProfile name="prod-master">
+
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
+        </root>
+
+        <logger name="org.hibernate.SQL" level="WARN"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <logger name="com.lge.winx" level="INFO"/>
+    </springProfile>
+
+    <springProfile name="prod-slave">
+
+        <!-- 애플리케이션 기본 로그 레벨 -->
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
+        </root>
+
+        <logger name="org.hibernate.SQL" level="WARN"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
+        <logger name="org.hibernate.engine.transaction.internal.TransactionImpl" level="WARN"/>
+        <logger name="org.hibernate.stat" level="OFF"/>
+
+        <logger name="com.lge.winx" level="INFO"/>
+    </springProfile>
+
 
 </configuration>
