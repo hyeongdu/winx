@@ -1,5 +1,7 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
+import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
@@ -15,7 +17,9 @@ import com.lge.winx.content.notice.persistence.entity.Notice;
 import com.lge.winx.content.notice.persistence.entity.NoticeRolePermission;
 import com.lge.winx.content.notice.persistence.port.NoticeQueryPort;
 import com.lge.winx.content.notice.persistence.port.NoticeRolePermissionQueryPort;
+import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.contextinfo.ContextInfoUtil;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.shared.paging.PageSortUtil;
 import java.util.List;
 import java.util.Map;
@@ -46,11 +50,18 @@ public class NoticePageService implements NoticePageUseCase {
     private final UserExistenceUseCase userExistenceUseCase;
     private final UserQueryPort userQueryPort;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
     public Page<NoticeSummaryDto> getNoticesLegacy(int page, int size, String sort, Long businessId, String lang, String keyword) {
         Pageable pageable = PageRequest.of(page, size, parseSort(sort));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
+
+        Long userId = ContextInfoUtil.getContextMemberNoToLong();
+
+        Role role = userBusinessRoleResolver.findRole(userId, businessId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED));
+        boolean filterByDate = role != Role.PMO && role != Role.ADMIN;
 
         Page<Notice> notices;
         if (keyword != null && !keyword.isBlank()) {
@@ -61,10 +72,15 @@ public class NoticePageService implements NoticePageUseCase {
                     .businessId(businessId)
                     .keyword(keyword.trim())
                     .regIds(regIds)
+                    .filterByDate(filterByDate)
                     .build();
             notices = noticeQueryPort.findAll(condition, pageable);
         } else {
-            notices = noticeQueryPort.findAll(businessId, pageable);
+            NoticeSearchCondition condition = NoticeSearchCondition.builder()
+                    .businessId(businessId)
+                    .filterByDate(filterByDate)
+                    .build();
+            notices = noticeQueryPort.findAll(condition, pageable);
         }
         return mapWithRoles(notices, lang);
     }
@@ -88,7 +104,10 @@ public class NoticePageService implements NoticePageUseCase {
         String userRoleCode = userBusinessRoleQueryUseCase.findRoleCode(userId, businessId)
                 .orElse(null);
 
-        List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId, userRoleCode);
+        Role role = Role.fromCode(userRoleCode);
+        boolean filterByDate = role != Role.PMO && role != Role.ADMIN;
+
+        List<Notice> notices = noticeQueryPort.findTop3ByBusinessId(businessId, userRoleCode, filterByDate);
 
         if (notices.isEmpty()) {
             return Collections.emptyList();
