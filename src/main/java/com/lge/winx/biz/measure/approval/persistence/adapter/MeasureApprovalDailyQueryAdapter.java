@@ -78,13 +78,13 @@ public class MeasureApprovalDailyQueryAdapter implements MeasureApprovalDailyQue
         Map<Long, String> toLevelByApprovalId = measureLevelApprovalJpaRepository.findByMeasureApprovalIdIn(approvalIdsForLevel).stream()
                         .collect(Collectors.toMap(MeasureLevelApproval::getMeasureApprovalId, MeasureLevelApproval::getToMeasureLevelCode, (a, b) -> a));
 
-        // 3) 승인 건 + Measure + 현재 승인자로 PendingApprovalItem 조립 (Measure/승인자 없으면 제외)
+        // 3) 승인 건 + Measure + 현재 승인자로 PendingApprovalItem 조립 (Measure 미존재·비활성·승인자 없음이면 제외)
         return approvals.stream()
                 .map(a -> {
                     NodeMeasure measure = measureMap.get(a.getNodeMeasureId());
                     MeasureApprover approver = currentApproverByApprovalId.get(a.getId());
                     Long currentApproverUserId = approver != null ? approver.getApproverId() : null;
-                    if (measure == null || currentApproverUserId == null) {
+                    if (measure == null || !Boolean.TRUE.equals(measure.getIsActive()) || currentApproverUserId == null) {
                         return null;
                     }
                     String toMeasureLevelCode = toLevelByApprovalId.get(a.getId());
