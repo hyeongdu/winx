@@ -1,6 +1,5 @@
 package com.lge.winx.content.notice.api;
 
-import brave.Request;
 import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.common.enums.AttachmentTypeCode;
@@ -14,7 +13,6 @@ import com.lge.winx.shared.logging.LogTraceAop;
 import com.lge.winx.shared.res.BaseResDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import java.util.List;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;

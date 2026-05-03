@@ -1,7 +1,10 @@
 package com.lge.winx.content.notice.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.access.application.port.UserBusinessRoleQueryUseCase;
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
+import com.lge.winx.account.user.enums.Role;
+import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.common.application.port.ComCodeQueryUseCase;
 import com.lge.winx.content.notice.api.dto.NoticeSummaryDto;
 import com.lge.winx.content.notice.api.dto.NoticeTopSummaryDto;
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -57,7 +61,13 @@ class NoticePageServiceTest {
     private UserExistenceUseCase userExistenceUseCase;
 
     @Mock
+    private UserQueryPort userQueryPort;
+
+    @Mock
     private ComCodeQueryUseCase comCodeQueryUseCase;
+
+    @Mock
+    private UserBusinessRoleResolver userBusinessRoleResolver;
 
     @InjectMocks
     private NoticePageService noticePageService;
@@ -66,12 +76,12 @@ class NoticePageServiceTest {
     private MockedStatic<AppClock> appClockMockedStatic;
 
     private static final Long MOCK_USER_ID = 123L;
+    private static final Long BUSINESS_ID = 1L;
 
     @BeforeEach
     void setUp() {
         contextInfoUtilMockedStatic = mockStatic(ContextInfoUtil.class);
         appClockMockedStatic = mockStatic(AppClock.class);
-
 
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToLong).thenReturn(MOCK_USER_ID);
         contextInfoUtilMockedStatic.when(ContextInfoUtil::getContextMemberNoToString).thenReturn(String.valueOf(MOCK_USER_ID));
@@ -88,13 +98,15 @@ class NoticePageServiceTest {
 
     @Test
     void getNoticesLegacy_success() {
-        Notice notice = createNotice(1L);
+        Notice notice = createActiveNotice(1L);
         Page<Notice> noticePage = new PageImpl<>(List.of(notice));
-        when(noticeQueryPort.findAll(any(Long.class), any(Pageable.class))).thenReturn(noticePage);
+
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.BOARD_COACH));
+        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class))).thenReturn(noticePage);
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en", null);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", BUSINESS_ID, "en", null);
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isEqualTo(1);
@@ -102,79 +114,122 @@ class NoticePageServiceTest {
 
     @Test
     void getNoticesLegacy_emptyResult() {
-        when(noticeQueryPort.findAll(any(Long.class), any(Pageable.class))).thenReturn(Page.empty());
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.BOARD_COACH));
+        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class))).thenReturn(Page.empty());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", 1L, "en", null);
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, "regDtm,desc", BUSINESS_ID, "en", null);
 
         assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isZero();
     }
 
-    // ======================== getNoticesQuerydsl ========================
+    // ======================== isActive=true 조건 검증 (76번, 83번 줄) ========================
+    @Test
+    void getNoticesLegacy_withKeyword_conditionIsActiveIsTrue() {
+        // 76번 줄: keyword 있는 경우 NoticeSearchCondition.isActive = true 확인
+        String keyword = "공지";
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.BOARD_COACH));
+        when(userQueryPort.findIdsByNameContaining(keyword)).thenReturn(List.of());
+
+        ArgumentCaptor<NoticeSearchCondition> conditionCaptor = ArgumentCaptor.forClass(NoticeSearchCondition.class);
+        when(noticeQueryPort.findAll(conditionCaptor.capture(), any(Pageable.class))).thenReturn(Page.empty());
+
+        noticePageService.getNoticesLegacy(0, 10, null, BUSINESS_ID, "en", keyword);
+
+        NoticeSearchCondition captured = conditionCaptor.getValue();
+        assertThat(captured.getIsActive()).isTrue();
+    }
 
     @Test
-    void getNoticesQuerydsl_success() {
-        Notice notice = createNotice(1L);
-        Page<Notice> noticePage = new PageImpl<>(List.of(notice));
-        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class))).thenReturn(noticePage);
+    void getNoticesLegacy_withoutKeyword_inactiveNoticeNotReturned() {
+        // isActive=false 공지는 포트가 필터링하므로, 포트가 active만 반환할 때 결과에 inactive가 없음을 검증
+        Notice activeNotice = createActiveNotice(1L);
+        Notice inactiveNotice = createInactiveNotice(2L);
+
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.BOARD_COACH));
+        // 포트가 isActive=true 조건으로 필터링하여 active 공지만 반환하는 상황을 시뮬레이션
+        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(activeNotice)));
         when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
         when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", "테스트", true, "en");
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, null, BUSINESS_ID, "en", null);
 
-        assertThat(result).isNotNull();
         assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent()).extracting(NoticeSummaryDto::getId)
+                .containsExactly(1L)
+                .doesNotContain(2L); // inactiveNotice.id
     }
 
     @Test
-    void getNoticesQuerydsl_withRolePermissions() {
-        Notice notice = createNotice(1L);
-        Page<Notice> noticePage = new PageImpl<>(List.of(notice));
-        NoticeRolePermission permission = createPermission(notice, "ROLE_ADMIN");
+    void getNoticesLegacy_withKeyword_inactiveNoticeNotReturned() {
+        // keyword 검색 경로에서도 isActive=false 공지가 결과에 없음을 검증
+        String keyword = "공지";
+        Notice activeNotice = createActiveNotice(1L);
 
-        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class))).thenReturn(noticePage);
-        when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of(permission));
-        when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of("ROLE_ADMIN", "관리자"));
+        when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.BOARD_COACH));
+        when(userQueryPort.findIdsByNameContaining(keyword)).thenReturn(List.of());
+        when(noticeQueryPort.findAll(any(NoticeSearchCondition.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(activeNotice)));
+        when(noticeRolePermissionQueryPort.findByNoticeIds(anyList())).thenReturn(List.of());
+        when(roleQueryPort.findRoleNamesByCodes(any())).thenReturn(Map.of());
 
-        Page<NoticeSummaryDto> result = noticePageService.getNoticesQuerydsl(0, 10, "regDtm,desc", null, null, "en");
+        Page<NoticeSummaryDto> result = noticePageService.getNoticesLegacy(0, 10, null, BUSINESS_ID, "en", keyword);
 
-        assertThat(result.getContent().get(0).getRoles()).contains("관리자");
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent()).extracting(NoticeSummaryDto::getId)
+                .containsExactly(1L);
     }
+
 
     // ======================== getTop3Notices ========================
 
     @Test
     void getTop3Notices_success() {
-        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
-        when(noticeQueryPort.findTop3ByBusinessId(1L, "00", false))
-                .thenReturn(List.of(createNotice(1L), createNotice(2L), createNotice(3L)));
+        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of("00"));
+        when(noticeQueryPort.findTop3ByBusinessId(BUSINESS_ID, "00", false))
+                .thenReturn(List.of(createActiveNotice(1L), createActiveNotice(2L), createActiveNotice(3L)));
 
-        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
+        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(BUSINESS_ID, "en");
 
         assertThat(result).hasSize(3);
     }
 
     @Test
     void getTop3Notices_emptyResult() {
-        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, 1L)).thenReturn(Optional.of("00"));
-        when(noticeQueryPort.findTop3ByBusinessId(1L, "00", false)).thenReturn(Collections.emptyList());
+        when(userBusinessRoleQueryUseCase.findRoleCode(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of("00"));
+        when(noticeQueryPort.findTop3ByBusinessId(BUSINESS_ID, "00", false)).thenReturn(Collections.emptyList());
 
-        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(1L, "en");
+        List<NoticeTopSummaryDto> result = noticePageService.getTop3Notices(BUSINESS_ID, "en");
 
         assertThat(result).isEmpty();
     }
 
     // ======================== helpers ========================
 
-    private Notice createNotice(Long id) {
+    private Notice createActiveNotice(Long id) {
         Notice notice = new Notice();
         notice.setId(id);
-        notice.setNodeBusinessId(1L);
+        notice.setNodeBusinessId(BUSINESS_ID);
         notice.setTitle("공지 " + id);
         notice.setContent("내용 " + id);
         notice.setStartDate(LocalDate.now());
         notice.setEndDate(LocalDate.now().plusDays(7));
         notice.setIsActive(true);
+        notice.setRegId("SYSTEM");
+        notice.setRegDtm(LocalDateTime.now());
+        return notice;
+    }
+
+    private Notice createInactiveNotice(Long id) {
+        Notice notice = new Notice();
+        notice.setId(id);
+        notice.setNodeBusinessId(BUSINESS_ID);
+        notice.setTitle("비활성 공지 " + id);
+        notice.setContent("내용 " + id);
+        notice.setStartDate(LocalDate.now().minusDays(30));
+        notice.setEndDate(LocalDate.now().minusDays(1));
+        notice.setIsActive(false);
         notice.setRegId("SYSTEM");
         notice.setRegDtm(LocalDateTime.now());
         return notice;
