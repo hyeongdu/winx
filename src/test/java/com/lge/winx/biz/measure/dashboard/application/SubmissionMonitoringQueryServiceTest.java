@@ -130,7 +130,8 @@ class SubmissionMonitoringQueryServiceTest {
                                 "submitted",
                                 LocalDateTime.of(2026, 3, 11, 9, 0),
                                 LocalDateTime.of(2026, 3, 12, 9, 0),
-                                true),
+                                true,
+                                Boolean.FALSE),
                         new SubmissionMonitoringQueryPort.SubmissionRow(
                                 2L,
                                 "M0001",
@@ -148,7 +149,8 @@ class SubmissionMonitoringQueryServiceTest {
                                 null,
                                 null,
                                 null,
-                                false)));
+                                false,
+                                Boolean.TRUE)));
 
         // When
         SubmissionMonitoringSubmissionExcelResponse response =

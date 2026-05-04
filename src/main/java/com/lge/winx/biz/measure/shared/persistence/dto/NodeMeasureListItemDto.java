@@ -23,4 +23,6 @@ public class NodeMeasureListItemDto {
     private List<MeasureTaskBriefDto> tasks;
     private LocalDateTime regDtm;
     private LocalDateTime updDtm;
+    /** node_measure.is_secure */
+    private Boolean isSecure;
 }

@@ -23,6 +23,7 @@ public class NodeMeasureMapper {
         nodeMeasure.setModuleControllerId(command.getModuleControllerId());
         nodeMeasure.setBoardCoachId(command.getBoardCoachId());
         nodeMeasure.setIsAuthInheritanceDetached(Boolean.TRUE.equals(command.getIsAuthInheritanceDetached()));
+        nodeMeasure.setIsSecure(Boolean.FALSE);
         nodeMeasure.setDepartmentCode(command.getDepartmentCode());
         nodeMeasure.setMeasureLegalEntityCode(command.getLegalEntityCode());
         nodeMeasure.setMeasureStatusCode(command.getMeasureStatusCode());

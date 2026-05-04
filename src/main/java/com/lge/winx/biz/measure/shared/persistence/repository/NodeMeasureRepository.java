@@ -397,6 +397,15 @@ public interface NodeMeasureRepository extends JpaRepository<NodeMeasure, Long> 
                         @Param("updId") String updId,
                         @Param("updDtm") LocalDateTime updDtm);
 
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query("update NodeMeasure n set n.isSecure = :isSecure, n.updId = :updId, n.updDtm = :updDtm "
+                        + "where n.id = :id and n.nodeBusinessId = :businessId")
+        int updateIsSecure(@Param("businessId") Long businessId,
+                        @Param("id") Long id,
+                        @Param("isSecure") boolean isSecure,
+                        @Param("updId") String updId,
+                        @Param("updDtm") LocalDateTime updDtm);
+
         @Query("select n from NodeMeasure n where n.nodeBusinessId = :businessId " +
                         "and (:year is null or (n.startYear <= :year and (n.endYear is null or n.endYear >= :year))) " +
                         "and (:isActive is null or n.isActive = :isActive) " +

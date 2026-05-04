@@ -151,6 +151,8 @@ public class SubmissionMonitoringSubmissionPageResponse {
         private UpdateStatus updateStatus;
         @Schema(description = "승인 진행중 여부")
         private boolean isApprovalInProgress;
+        @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+        private Boolean isSecure;
     }
 
     @Getter

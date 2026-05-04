@@ -52,6 +52,9 @@ public class NodeMeasureListResponse {
     @Schema(description = "최근 수정일", example = "2026-02-20T10:30:00")
     private LocalDateTime updDtm;
 
+    @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+    private Boolean isSecure;
+
     @Getter
     @Setter
     @NoArgsConstructor

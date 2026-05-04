@@ -161,7 +161,8 @@ public class NodeTreeQueryService implements NodeTreeQueryUseCase {
                     NodeType.MEASURE.value(),
                     measure.getName(),
                     resolveMeasureLevel(measure.getMeasureLevelCode()),
-                    measure.getTrackingId());
+                    measure.getTrackingId(),
+                    Boolean.TRUE.equals(measure.getIsSecure()));
             NodeTreeNodeDto initiativeNode = initiativeNodeById.get(measure.getNodeInitiativeId());
             if (initiativeNode == null) {
                 throw new CustomApiException(BaseErrorCode.NODE_PARENT_NOT_FOUND,

@@ -236,6 +236,7 @@ public class MeasureApprovalListQueryAdapter implements MeasureApprovalListQuery
                 .pmoId(m != null ? m.getPmoId() : null)
                 .moduleControllerId(m != null ? m.getModuleControllerId() : null)
                 .moduleLeaderId(m != null ? m.getModuleLeaderId() : null)
+                .isSecure(m != null ? m.getIsSecure() : null)
                 .build();
     }
 

@@ -32,6 +32,10 @@ public class NodeTreeNodeDto {
     @Schema(description = "Measure trackingId(Measure 노드에서만 제공)", example = "M-0001")
     private String trackingId;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "보안 메저 여부(Measure 노드에서만 제공)", example = "false")
+    private Boolean isSecure;
+
     @Schema(description = "해당 노드 하위에 연결된 Measure 개수", example = "3")
     private Integer measureCount;
 
@@ -51,10 +55,12 @@ public class NodeTreeNodeDto {
             String nodeType,
             String name,
             Integer measureLevel,
-            String trackingId) {
+            String trackingId,
+            boolean isSecure) {
         NodeTreeNodeDto dto = of(id, nodeType, name);
         dto.setMeasureLevel(measureLevel);
         dto.setTrackingId(trackingId);
+        dto.setIsSecure(isSecure);
         dto.setMeasureCount(1);
         return dto;
     }

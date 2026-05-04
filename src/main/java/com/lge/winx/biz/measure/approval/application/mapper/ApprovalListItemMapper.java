@@ -97,6 +97,7 @@ public final class ApprovalListItemMapper {
                 .pmoId(raw.getPmoId())
                 .moduleControllerId(raw.getModuleControllerId())
                 .moduleLeaderId(raw.getModuleLeaderId())
+                .isSecure(raw.getIsSecure())
                 .build();
     }
 

@@ -185,6 +185,7 @@ public interface SubmissionMonitoringQueryPort {
         private final LocalDateTime taskLastUpdateDate;
         private final LocalDateTime potentialLastUpdateDate;
         private final boolean approvalInProgress;
+        private final Boolean isSecure;
 
         public SubmissionRow(
                 Long nodeMeasureId,
@@ -203,7 +204,8 @@ public interface SubmissionMonitoringQueryPort {
                 String comment,
                 LocalDateTime taskLastUpdateDate,
                 LocalDateTime potentialLastUpdateDate,
-                boolean approvalInProgress) {
+                boolean approvalInProgress,
+                Boolean isSecure) {
             this.nodeMeasureId = nodeMeasureId;
             this.trackingId = trackingId;
             this.moduleName = moduleName;
@@ -221,6 +223,7 @@ public interface SubmissionMonitoringQueryPort {
             this.taskLastUpdateDate = taskLastUpdateDate;
             this.potentialLastUpdateDate = potentialLastUpdateDate;
             this.approvalInProgress = approvalInProgress;
+            this.isSecure = isSecure;
         }
 
         public Long getNodeMeasureId() { return nodeMeasureId; }
@@ -256,5 +259,9 @@ public interface SubmissionMonitoringQueryPort {
         public LocalDateTime getPotentialLastUpdateDate() { return potentialLastUpdateDate; }
 
         public boolean isApprovalInProgress() { return approvalInProgress; }
+
+        public Boolean getIsSecure() {
+            return isSecure;
+        }
     }
 }

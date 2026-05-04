@@ -6,6 +6,8 @@ import com.lge.winx.biz.measure.shared.persistence.mapper.NodeMeasureMapper;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureCommandPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -118,6 +120,17 @@ public class NodeMeasureCommandAdapter implements NodeMeasureCommandPort {
                 updId,
                 AppClock.nowDateTime()
         );
+    }
+
+    @Override
+    public void updateIsSecure(Long businessId, Long measureId, boolean isSecure, String updId) {
+        int updated = nodeMeasureRepository.updateIsSecure(
+                businessId, measureId, isSecure, updId, AppClock.nowDateTime());
+        if (updated != 1) {
+            throw new CustomApiException(
+                    BaseErrorCode.MEASURE_NOT_FOUND,
+                    "Measure not found or business mismatch: measureId=" + measureId + ", businessId=" + businessId);
+        }
     }
 
     @Override

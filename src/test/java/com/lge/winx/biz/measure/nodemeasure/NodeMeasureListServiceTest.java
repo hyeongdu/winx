@@ -353,6 +353,7 @@ class NodeMeasureListServiceTest {
         item.setName("Measure " + id);
         item.setMeasureStatusCode("00");
         item.setCurrencyCode(currencyCode);
+        item.setIsSecure(Boolean.FALSE);
         item.setRegDtm(LocalDateTime.now());
         return item;
     }

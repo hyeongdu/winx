@@ -235,6 +235,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setSubmission(toSubmissionResponse(dto.getMeasureLevelCode(), dto.getMeasureStatusCode(), dto.getSubmission()));
         response.setAnnualPotential(annualPotentialMap.get(dto.getId()));
         response.setUpdDtm(dto.getUpdDtm());
+        response.setIsSecure(dto.getIsSecure());
         response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
                 ? null
                 : toTaskResponse(dto.getTasks().get(0)));
