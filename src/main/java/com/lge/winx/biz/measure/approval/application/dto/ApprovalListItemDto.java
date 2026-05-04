@@ -108,4 +108,6 @@ public class ApprovalListItemDto {
     private Long moduleControllerId;
     /** 해당 measure의 Module Leader 사용자 ID */
     private Long moduleLeaderId;
+    /** Measure 보안 여부 (node_measure.is_secure) */
+    private Boolean isSecure;
 }

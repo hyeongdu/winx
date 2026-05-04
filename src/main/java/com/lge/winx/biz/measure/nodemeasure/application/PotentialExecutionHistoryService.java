@@ -8,8 +8,15 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHist
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialDetailHistoryResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionHistoryUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
@@ -37,9 +44,18 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
     private final MeasurePotentialHistoryQueryPort measurePotentialHistoryQueryPort;
     private final UserExistenceUseCase userExistenceUseCase;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasurePotentialQueryPort measurePotentialQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public Page<PotentialHistoryItemResponse> getPotentialHistory(Long nodeMeasureId, Pageable pageable) {
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
+
         List<MeasurePotentialHistory> allHistory = measurePotentialHistoryQueryPort
                 .findAllHistoryByNodeMeasureId(nodeMeasureId);
 
@@ -103,12 +119,29 @@ public class PotentialExecutionHistoryService implements PotentialExecutionHisto
     public List<PotentialDetailHistoryResponse> getPotentialDetailHistory(Long potentialId) {
         List<MeasurePotentialHistory> histories = measurePotentialHistoryQueryPort
                 .findAllByMeasurePotentialId(potentialId);
+        Long nodeMeasureId = histories.isEmpty()
+                ? measurePotentialQueryPort
+                        .findById(potentialId)
+                        .map(MeasurePotential::getNodeMeasureId)
+                        .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND))
+                : histories.get(0).getNodeMeasureId();
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
         return mapHistoriesToDetailResponses(histories);
     }
 
     @Override
     public List<PotentialDetailHistoryResponse> getPotentialHistoryDetailByNodeMeasureAndVersion(
             Long nodeMeasureId, int version) {
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
+
         List<MeasurePotentialHistory> histories = measurePotentialHistoryQueryPort
                 .findAllByNodeMeasureIdAndVersion(nodeMeasureId, version);
         return mapHistoriesToDetailResponses(histories);

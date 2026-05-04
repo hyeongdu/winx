@@ -2,13 +2,17 @@ package com.lge.winx.biz.measure.submission.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureSubmissionQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.submission.api.dto.response.ImplementationStatusResponse;
@@ -41,11 +45,25 @@ class MySubmissionImplementationStatusServiceTest {
     @Mock
     private MeasureSubmissionQueryPort measureSubmissionQueryPort;
 
+    @Mock
+    private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
+    private void stubMeasure(Long measureId) {
+        NodeMeasure m = new NodeMeasure();
+        m.setId(measureId);
+        m.setNodeBusinessId(10L);
+        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.of(m));
+        doNothing()
+                .when(measureSecurityContentAccessEnsureUseCase)
+                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
+    }
+
     @Test
     @DisplayName("measureId로 tasks와 potentials를 조합한 ImplementationStatusResponse를 반환한다")
     void getImplementationStatus_returnsCombinedResponse() {
         // given
         Long measureId = 1L;
+        stubMeasure(measureId);
 
         List<TaskExecutionItemResponse> mockTasks = List.of(
                 TaskExecutionItemResponse.builder()
@@ -66,7 +84,6 @@ class MySubmissionImplementationStatusServiceTest {
                 PotentialStatusItemResponse.builder().category("vs Plan").details(List.of()).build(),
                 PotentialStatusItemResponse.builder().category("vs PM").details(List.of()).build());
 
-        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(mockTasks);
@@ -97,12 +114,12 @@ class MySubmissionImplementationStatusServiceTest {
     void getImplementationStatus_withComment() {
         // given
         Long measureId = 1L;
+        stubMeasure(measureId);
         String expectedComment = "이번 달 실적 반영 완료";
 
         MeasureSubmission submission = new MeasureSubmission();
         submission.setComment(expectedComment);
 
-        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.of(submission));
         when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
@@ -120,8 +137,8 @@ class MySubmissionImplementationStatusServiceTest {
     void getImplementationStatus_withoutComment() {
         // given
         Long measureId = 2L;
+        stubMeasure(measureId);
 
-        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
@@ -139,8 +156,8 @@ class MySubmissionImplementationStatusServiceTest {
     void getImplementationStatus_withEmptyTasks() {
         // given
         Long measureId = 2L;
+        stubMeasure(measureId);
 
-        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
@@ -159,8 +176,8 @@ class MySubmissionImplementationStatusServiceTest {
     void getImplementationStatus_callsEachUseCaseOnce() {
         // given
         Long measureId = 3L;
+        stubMeasure(measureId);
 
-        when(nodeMeasureQueryPort.findById(measureId)).thenReturn(Optional.empty());
         when(measureSubmissionQueryPort.findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any()))
                 .thenReturn(Optional.empty());
         when(taskExecutionQueryUseCase.getTasks(measureId).getTasks()).thenReturn(List.of());
@@ -173,5 +190,6 @@ class MySubmissionImplementationStatusServiceTest {
         verify(taskExecutionQueryUseCase).getTasks(measureId);
         verify(potentialStatusQueryUseCase).getPotentialStatus(measureId);
         verify(measureSubmissionQueryPort).findByNodeMeasureIdAndYearAndMonth(eq(measureId), any(), any());
+        verify(measureSecurityContentAccessEnsureUseCase).ensureCurrentUserMayViewMeasureData(10L, measureId);
     }
 }

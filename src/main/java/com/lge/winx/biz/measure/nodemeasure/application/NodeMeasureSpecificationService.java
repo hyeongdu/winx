@@ -13,6 +13,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasur
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationTaskResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 import com.lge.winx.common.enums.MeasureLevelCode;
@@ -50,10 +51,13 @@ public class NodeMeasureSpecificationService implements NodeMeasureSpecification
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public SpecificationSectionResponse getSpecification(Long id, String lang) {
         NodeMeasure measure = loadMeasure(id);
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
 
         SpecificationMeasureResponse measureResponse = toSpecificationMeasureResponse(measure, lang);
 

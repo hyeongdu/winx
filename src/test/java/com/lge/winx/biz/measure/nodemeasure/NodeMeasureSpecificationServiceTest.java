@@ -10,6 +10,7 @@ import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistoryQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureSpecificationService;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlanDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskPlan;
@@ -29,6 +30,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 @Slf4j
@@ -56,12 +59,18 @@ class NodeMeasureSpecificationServiceTest {
     @Mock
     private MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
 
+    @Mock
+    private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
     @InjectMocks
     private NodeMeasureSpecificationService nodeMeasureSpecificationService;
 
     @Test
     void getSpecification_logsResponse() throws Exception {
         NodeMeasure measure = createMeasure();
+        doNothing()
+                .when(measureSecurityContentAccessEnsureUseCase)
+                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
         MeasureTaskPlan task = createTaskPlan();
         MeasurePotentialPlan plan = createPotentialPlan();
         MeasurePotentialPlanDetail detail = createPotentialPlanDetail();
@@ -90,6 +99,7 @@ class NodeMeasureSpecificationServiceTest {
     private NodeMeasure createMeasure() {
         NodeMeasure measure = new NodeMeasure();
         measure.setId(1L);
+        measure.setNodeBusinessId(99L);
         measure.setTrackingId("M00001");
         measure.setModuleLeaderId(10L);
         measure.setModuleControllerId(11L);

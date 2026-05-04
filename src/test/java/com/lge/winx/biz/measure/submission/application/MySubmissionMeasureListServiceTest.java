@@ -101,8 +101,14 @@ class MySubmissionMeasureListServiceTest {
     private MySubmissionMeasureDto dto(Long id, String trackingId,
             ComMeasureStatusCode status, MeasureLevelCode level,
             Boolean isSubmitted, String comment) {
+        return dto(id, trackingId, status, level, isSubmitted, comment, false);
+    }
+
+    private MySubmissionMeasureDto dto(Long id, String trackingId,
+            ComMeasureStatusCode status, MeasureLevelCode level,
+            Boolean isSubmitted, String comment, boolean secure) {
         return new MySubmissionMeasureDto(id, trackingId, "Measure " + id,
-                status.getCode(), level.getCode(), isSubmitted,
+                status.getCode(), level.getCode(), secure, isSubmitted,
                 isSubmitted ? id * 100 : null, comment);
     }
 
@@ -119,7 +125,7 @@ class MySubmissionMeasureListServiceTest {
     @Test
     @DisplayName("MEASURE_OWNER 역할이면 owner 기준 포트를 사용하고 isSubmitted, comment가 응답에 반환된다")
     void getMySubmissionMeasures_measureOwnerRole_usesOwnerQuery() {
-        MySubmissionMeasureDto submitted = dto(10L, "M-0001", ComMeasureStatusCode.START, MeasureLevelCode.IL2, true, "완료");
+        MySubmissionMeasureDto submitted = dto(10L, "M-0001", ComMeasureStatusCode.START, MeasureLevelCode.IL2, true, "완료", true);
         MySubmissionMeasureDto notSubmitted = dto(20L, "M-0002", ComMeasureStatusCode.START, MeasureLevelCode.IL2, false, null);
 
         when(userBusinessRoleResolver.findRole(MOCK_USER_ID, BUSINESS_ID)).thenReturn(Optional.of(Role.MEASURE_OWNER));
@@ -134,8 +140,10 @@ class MySubmissionMeasureListServiceTest {
         assertThat(result.getContent()).hasSize(2);
         assertThat(result.getContent().get(0).getIsSubmitted()).isTrue();
         assertThat(result.getContent().get(0).getComment()).isEqualTo("완료");
+        assertThat(result.getContent().get(0).isSecure()).isTrue();
         assertThat(result.getContent().get(1).getIsSubmitted()).isFalse();
         assertThat(result.getContent().get(1).getComment()).isNull();
+        assertThat(result.getContent().get(1).isSecure()).isFalse();
     }
 
     @Test

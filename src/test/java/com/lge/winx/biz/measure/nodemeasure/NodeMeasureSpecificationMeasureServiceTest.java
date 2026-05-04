@@ -8,6 +8,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasureResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.NodeMeasureSpecificationMeasureService;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import java.util.List;
@@ -20,6 +21,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,12 +37,18 @@ class NodeMeasureSpecificationMeasureServiceTest {
     @Mock
     private LookUpCodeQueryPort lookUpCodeQueryPort;
 
+    @Mock
+    private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
     @InjectMocks
     private NodeMeasureSpecificationMeasureService nodeMeasureSpecificationMeasureService;
 
     @Test
     void getSpecificationMeasure_mapsFields() {
         NodeMeasure measure = createMeasure();
+        doNothing()
+                .when(measureSecurityContentAccessEnsureUseCase)
+                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
 
         when(nodeMeasureRepository.findById(1L)).thenReturn(Optional.of(measure));
         when(userQueryPort.findAllById(List.of(10L, 11L))).thenReturn(List.of(
@@ -77,6 +86,7 @@ class NodeMeasureSpecificationMeasureServiceTest {
     private NodeMeasure createMeasure() {
         NodeMeasure measure = new NodeMeasure();
         measure.setId(1L);
+        measure.setNodeBusinessId(99L);
         measure.setTrackingId("M00001");
         measure.setModuleLeaderId(10L);
         measure.setModuleControllerId(11L);

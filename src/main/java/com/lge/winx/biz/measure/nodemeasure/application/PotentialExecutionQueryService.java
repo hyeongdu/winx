@@ -9,6 +9,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmo
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionDetailItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.PotentialExecutionQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.domain.PotentialEditablePolicy;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
@@ -48,12 +49,15 @@ public class PotentialExecutionQueryService implements PotentialExecutionQueryUs
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final FreezingPotentialQueryPort freezingPotentialQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public PotentialExecutionSectionResponse getPotentials(Long nodeMeasureId, String lang) {
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST,
                         "NodeMeasure not found: " + nodeMeasureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                nodeMeasure.getNodeBusinessId(), nodeMeasure.getId());
 
         FreezingPotential freezing = freezingPotentialQueryPort
                 .findActiveByBusinessId(nodeMeasure.getNodeBusinessId())

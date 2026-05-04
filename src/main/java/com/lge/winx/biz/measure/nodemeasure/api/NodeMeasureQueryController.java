@@ -17,6 +17,8 @@ import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutio
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureListUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureYearRangeUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationHistoryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationUseCase;
@@ -41,6 +43,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureAssumpti
 import com.lge.winx.shared.res.BaseResDto;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.common.enums.ExcelUploadTemplate;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentQueryUseCase;
 import com.lge.winx.shared.code.BaseErrorCode;
 import com.lge.winx.shared.exception.CustomApiException;
@@ -92,6 +95,8 @@ public class NodeMeasureQueryController {
     private final MeasureOwnerInfoUseCase measureOwnerInfoUseCase;
     private final NodeMeasureAssumptionAttachmentQueryUseCase nodeMeasureAssumptionAttachmentQueryUseCase;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Operation(
             summary = "Measure Task 등록 엑셀 양식 다운로드",
@@ -247,6 +252,12 @@ public class NodeMeasureQueryController {
                 || !Objects.equals(metadata.attachTypeCode(), AttachmentTypeCode.ASSUMPTION_OF_MEASURE.getCode())) {
             throw new CustomApiException(BaseErrorCode.ATTACHMENT_FILE_NOT_FOUND);
         }
+
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(id)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
 
         Resource resource = attachmentQueryUseCase.loadActiveResourceById(attachmentId);
         return ResponseEntity.ok()

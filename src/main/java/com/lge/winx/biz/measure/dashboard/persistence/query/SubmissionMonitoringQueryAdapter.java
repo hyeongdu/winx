@@ -182,7 +182,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         commentExpr,
                         taskLastUpdateExpr,
                         potentialLastUpdateExpr,
-                        approvalInProgressExistsExpr)
+                        approvalInProgressExistsExpr,
+                        nodeMeasure.isSecure)
                 .where(where)
                 .orderBy(toOrderSpecifiers(pageable.getSort(), submissionStatusRankExpr, approvalProgressRankExpr,
                         ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, deptNameExpr))
@@ -220,7 +221,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(commentExpr),
                     row.get(taskLastUpdateExpr),
                     row.get(potentialLastUpdateExpr),
-                    Boolean.TRUE.equals(row.get(approvalInProgressExistsExpr))));
+                    Boolean.TRUE.equals(row.get(approvalInProgressExistsExpr)),
+                    row.get(nodeMeasure.isSecure)));
         }
 
         return new SubmissionPageResult(total == null ? 0L : total, rows);
@@ -284,7 +286,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                         commentExpr,
                         taskLastUpdateExpr,
                         potentialLastUpdateExpr,
-                        approvalInProgressExistsExpr)
+                        approvalInProgressExistsExpr,
+                        nodeMeasure.isSecure)
                 .where(where)
                 .orderBy(toOrderSpecifiers(sort, submissionStatusRankExpr, approvalProgressRankExpr,
                         ilApprovedDateExpr, submissionDateExpr, lastUpdateDateExpr, deptNameExpr))
@@ -309,7 +312,8 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                     row.get(commentExpr),
                     row.get(taskLastUpdateExpr),
                     row.get(potentialLastUpdateExpr),
-                    Boolean.TRUE.equals(row.get(approvalInProgressExistsExpr))));
+                    Boolean.TRUE.equals(row.get(approvalInProgressExistsExpr)),
+                    row.get(nodeMeasure.isSecure)));
         }
         return rows;
     }

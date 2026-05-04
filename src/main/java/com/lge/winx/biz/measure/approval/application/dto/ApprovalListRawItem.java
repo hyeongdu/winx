@@ -58,4 +58,6 @@ public class ApprovalListRawItem {
     private Long moduleControllerId;
     /** 해당 measure의 Module Leader 사용자 ID (node_measure.module_leader_id) */
     private Long moduleLeaderId;
+    /** node_measure.is_secure */
+    private Boolean isSecure;
 }

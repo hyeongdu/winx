@@ -4,20 +4,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.user.application.port.UserExistenceUseCase;
 import com.lge.winx.biz.lookup.persistence.entity.MeasureAccount;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetailHistory;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialHistory;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComPotentialChangeTypeCode;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,8 +48,28 @@ class PotentialExecutionHistoryServiceTest {
     @Mock
     private LookUpCodeQueryPort lookUpCodeQueryPort;
 
+    @Mock
+    private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+    @Mock
+    private MeasurePotentialQueryPort measurePotentialQueryPort;
+
+    @Mock
+    private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
     @InjectMocks
     private PotentialExecutionHistoryService potentialExecutionHistoryService;
+
+    @BeforeEach
+    void stubMeasureAccess() {
+        NodeMeasure m = new NodeMeasure();
+        m.setId(1L);
+        m.setNodeBusinessId(100L);
+        when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(m));
+        doNothing()
+                .when(measureSecurityContentAccessEnsureUseCase)
+                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
+    }
 
     @Test
     @DisplayName("이력이 없으면 빈 페이지를 반환한다")

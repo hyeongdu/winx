@@ -120,8 +120,8 @@ public class NodeMeasure {
     @Column(name = "realization_comment")
     private String realizationComment;
 
-    @Column(name = "is_secured", nullable = false)
-    private Boolean isSecured = false;
+    @Column(name = "is_secure", nullable = false)
+    private Boolean isSecure = false;
 
     @Column(name = "start_year")
     private Integer startYear;

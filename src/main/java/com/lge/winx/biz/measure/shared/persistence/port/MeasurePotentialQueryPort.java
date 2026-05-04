@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MeasurePotentialQueryPort {
+
+    Optional<MeasurePotential> findById(Long id);
+
     List<MeasurePotential> findActiveByNodeMeasureId(Long nodeMeasureId);
 
     /** 동일 Measure 내 동일 trackingId(No)인 활성 Potential 1건 조회 */

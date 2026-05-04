@@ -102,6 +102,8 @@ public class ApprovalListItemResponse {
     private Long moduleControllerId;
     @Schema(description = "해당 measure의 Module Leader 사용자 ID (node_measure.module_leader_id)", example = "3003")
     private Long moduleLeaderId;
+    @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+    private Boolean isSecure;
 
     /**
      * Application 계층 DTO를 API 응답 DTO로 변환.
@@ -149,6 +151,7 @@ public class ApprovalListItemResponse {
                 .pmoId(dto.getPmoId())
                 .moduleControllerId(dto.getModuleControllerId())
                 .moduleLeaderId(dto.getModuleLeaderId())
+                .isSecure(dto.getIsSecure())
                 .build();
     }
 }

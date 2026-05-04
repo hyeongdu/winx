@@ -3,6 +3,7 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
 import com.lge.winx.biz.measure.shared.persistence.repository.query.NodeMeasureSpecificationHistoryQueryRepository;
@@ -20,6 +21,8 @@ import org.springframework.data.domain.PageRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,6 +37,9 @@ class NodeMeasureSpecificationHistoryServiceTest {
     @Mock
     private UserQueryPort userQueryPort;
 
+    @Mock
+    private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
     @InjectMocks
     private NodeMeasureSpecificationHistoryService nodeMeasureSpecificationHistoryService;
 
@@ -41,6 +47,7 @@ class NodeMeasureSpecificationHistoryServiceTest {
     void getHistory_mapsMeasureFields() {
         NodeMeasure measure = new NodeMeasure();
         measure.setId(1L);
+        measure.setNodeBusinessId(99L);
         measure.setMeasureTypeCode("TYPE01");
         measure.setStartYear(2025);
         measure.setEndYear(2026);
@@ -62,6 +69,9 @@ class NodeMeasureSpecificationHistoryServiceTest {
         Page<SpecificationHistoryItemResponse> page =
                 new PageImpl<>(List.of(raw), PageRequest.of(0, 10), 1);
 
+        doNothing()
+                .when(measureSecurityContentAccessEnsureUseCase)
+                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
         when(nodeMeasureRepository.findById(1L)).thenReturn(Optional.of(measure));
         when(nodeMeasureSpecificationHistoryQueryRepository.findSpecificationHistory(1L, PageRequest.of(0, 10)))
                 .thenReturn(page);

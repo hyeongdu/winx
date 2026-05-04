@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import com.lge.winx.shared.contextinfo.ContextInfoUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +44,9 @@ public class ReportPreviewService implements ReportPreviewUseCase {
 
     @Override
     public ReportPreviewResponse getReportPreview(ReportPreviewRequest request) {
-        ReportPreviewQueryPort.ReportPreviewRawData rawData = reportPreviewQueryPort.findPreviewData(request);
+        Long viewerMemberId = ContextInfoUtil.getContextMemberNoToLong();
+        ReportPreviewQueryPort.ReportPreviewRawData rawData =
+                reportPreviewQueryPort.findPreviewData(request, viewerMemberId);
         if (rawData.measures().isEmpty()) {
             return new ReportPreviewResponse(Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
         }

@@ -226,6 +226,44 @@ class NodeTreeQueryServiceTest {
     }
 
     @Test
+    @DisplayName("Measure 노드에 isSecure가 반영된다")
+    void getTree_measureNode_includesIsSecure() {
+        NodeBusiness biz = business(BUSINESS_ID, "BIZ");
+        NodeModule module = module(20L, "Module A", BUSINESS_ID, null);
+        NodeWorkstream ws = workstream(30L, "WS A", BUSINESS_ID, 20L);
+        NodeInitiative init = initiative(50L, "Init A", BUSINESS_ID, 30L, null);
+        NodeMeasure secured = measure(60L, "Secured M", BUSINESS_ID, 50L, "IL1", "M-0001");
+        secured.setIsSecure(true);
+        NodeMeasure open = measure(61L, "Open M", BUSINESS_ID, 50L, "IL1", "M-0002");
+        open.setIsSecure(false);
+
+        given(nodeTreeQueryPort.findBusinessById(BUSINESS_ID)).willReturn(Optional.of(biz));
+        given(nodeTreeQueryPort.findFoldersByBusinessId(BUSINESS_ID)).willReturn(List.of());
+        given(nodeTreeQueryPort.findModulesByBusinessId(BUSINESS_ID)).willReturn(List.of(module));
+        given(nodeTreeQueryPort.findWorkstreamsByModuleIds(List.of(20L))).willReturn(List.of(ws));
+        given(nodeTreeQueryPort.findProjectsByWorkstreamIds(List.of(30L))).willReturn(List.of());
+        given(nodeTreeQueryPort.findInitiativesByBusinessId(BUSINESS_ID)).willReturn(List.of(init));
+        given(nodeTreeQueryPort.findMeasuresByBusinessIdAndYear(BUSINESS_ID, YEAR)).willReturn(List.of(secured, open));
+
+        NodeTreeResponse result = nodeTreeQueryService.getTree(BUSINESS_ID, YEAR);
+
+        List<NodeTreeNodeDto> measureNodes = result.getRoot()
+                .getChildren().get(0)
+                .getChildren().get(0)
+                .getChildren().get(0)
+                .getChildren();
+        assertThat(measureNodes).hasSize(2);
+        assertThat(measureNodes)
+                .filteredOn(n -> "Secured M".equals(n.getName()))
+                .singleElement()
+                .satisfies(n -> assertThat(n.getIsSecure()).isTrue());
+        assertThat(measureNodes)
+                .filteredOn(n -> "Open M".equals(n.getName()))
+                .singleElement()
+                .satisfies(n -> assertThat(n.getIsSecure()).isFalse());
+    }
+
+    @Test
     @DisplayName("initiative의 measureCount는 하위 measure 개수의 합이다")
     void getTree_initiative_measureCountSumsChildren() {
         NodeBusiness biz = business(BUSINESS_ID, "BIZ");

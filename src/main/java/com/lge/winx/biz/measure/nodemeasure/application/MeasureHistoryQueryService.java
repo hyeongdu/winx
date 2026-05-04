@@ -6,8 +6,12 @@ import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureHistoryQueryUseCase;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.port.*;
+
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 
 import com.lge.winx.biz.lookup.api.dto.LookupCodeResponse;
 import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
@@ -42,10 +46,18 @@ public class MeasureHistoryQueryService implements MeasureHistoryQueryUseCase {
     private final MeasureApprovalQueryPort measureApprovalQueryPort;
     private final UserQueryPort userQueryPort;
     private final LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
+    private final NodeMeasureQueryPort nodeMeasureQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public Page<MeasureHistoryItemResponse> getMeasureHistory(Long nodeMeasureId, MeasureHistorySearchRequest request,
             Pageable pageable) {
+
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(nodeMeasureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), nodeMeasureId);
 
         // 1. MeasureLog 페이징 조회
         Page<MeasureLog> logsPage = measureLogQueryPort.searchMeasureLogs(nodeMeasureId, request, pageable);

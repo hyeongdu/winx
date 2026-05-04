@@ -2,6 +2,8 @@ package com.lge.winx.biz.measure.nodemeasure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
@@ -10,6 +12,7 @@ import com.lge.winx.biz.freezing.persistence.port.FreezingPotentialQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionDetailItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.PotentialExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.PotentialExecutionQueryService;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotential;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialDetail;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasurePotentialPlan;
@@ -60,6 +63,9 @@ class PotentialExecutionQueryServiceTest {
         @Mock
         private FreezingPotentialQueryPort freezingPotentialQueryPort;
 
+        @Mock
+        private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
         private MockedStatic<AppClock> appClockMock;
 
         // 테스트 기준 날짜: 2026-03-12
@@ -76,6 +82,9 @@ class PotentialExecutionQueryServiceTest {
                 nodeMeasure.setId(NODE_MEASURE_ID);
                 nodeMeasure.setNodeBusinessId(BUSINESS_ID);
                 when(nodeMeasureQueryPort.findById(NODE_MEASURE_ID)).thenReturn(Optional.of(nodeMeasure));
+                doNothing()
+                                .when(measureSecurityContentAccessEnsureUseCase)
+                                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
         }
 
         @AfterEach

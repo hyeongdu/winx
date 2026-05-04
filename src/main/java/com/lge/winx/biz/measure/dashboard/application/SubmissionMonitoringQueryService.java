@@ -363,6 +363,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         item.setSubmission(submission);
         item.setUpdateStatus(updateStatus);
         item.setApprovalInProgress(row.isApprovalInProgress());
+        item.setIsSecure(row.getIsSecure());
         return item;
     }
 
