@@ -66,6 +66,10 @@ scheduler:
       iamUserSync:
         enabled: false
         cron: "0 10 3 * * *"
+      iamAuthorityApprovalSync:
+        enabled: false
+        delay: 60000
+        initialDelay: 10000
 
 
 sso:

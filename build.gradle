@@ -84,6 +84,10 @@ dependencies {
     // Apache POI (Mass Upload Excel)
     implementation 'org.apache.poi:poi-ooxml:5.2.5'
 
+    // ShedLock (분산 스케줄러 락)
+    implementation 'net.javacrumbs.shedlock:shedlock-spring:5.16.0'
+    implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0'
+
 }
 
 tasks.named('test') {
