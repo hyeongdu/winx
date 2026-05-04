@@ -3,7 +3,9 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.attachment.application.dto.AttachmentMetadataDto;
 import com.lge.winx.attachment.application.port.AttachmentQueryUseCase;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureAssumptionAttachmentResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureAssumptionAttachmentQueryUseCase;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.AttachmentTypeCode;
 import com.lge.winx.shared.code.BaseErrorCode;
@@ -20,14 +22,18 @@ public class NodeMeasureAssumptionAttachmentQueryService implements NodeMeasureA
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final AttachmentQueryUseCase attachmentQueryUseCase;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public List<NodeMeasureAssumptionAttachmentResponse> getAssumptionAttachments(Long measureId) {
         if (measureId == null) {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
-        nodeMeasureQueryPort.findById(measureId)
+        NodeMeasure measure = nodeMeasureQueryPort
+                .findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
 
         List<AttachmentMetadataDto> attachments = attachmentQueryUseCase.findAllActive(
                 AttachmentTypeCode.ASSUMPTION_OF_MEASURE.getCode(),

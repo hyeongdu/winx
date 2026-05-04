@@ -15,6 +15,11 @@ public class MeasurePotentialQueryAdapter implements MeasurePotentialQueryPort {
     private final MeasurePotentialRepository measurePotentialRepository;
 
     @Override
+    public Optional<MeasurePotential> findById(Long id) {
+        return measurePotentialRepository.findById(id);
+    }
+
+    @Override
     public List<MeasurePotential> findActiveByNodeMeasureId(Long nodeMeasureId) {
         return measurePotentialRepository.findByNodeMeasureIdAndIsActiveTrue(nodeMeasureId);
     }

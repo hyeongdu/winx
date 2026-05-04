@@ -8,6 +8,7 @@ import com.lge.winx.biz.lookup.persistence.entity.MeasureFrequency;
 import com.lge.winx.biz.lookup.persistence.port.LookUpCodeQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.SpecificationMeasureResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureSpecificationMeasureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
@@ -29,11 +30,14 @@ public class NodeMeasureSpecificationMeasureService implements NodeMeasureSpecif
     private final NodeMeasureRepository nodeMeasureRepository;
     private final UserQueryPort userQueryPort;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public SpecificationMeasureResponse getSpecificationMeasure(Long id, String lang) {
         NodeMeasure measure = nodeMeasureRepository.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
 
         var userIds = Stream.of(measure.getModuleLeaderId(), measure.getModuleControllerId())
                 .filter(Objects::nonNull)

@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.submission.api.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -19,6 +20,10 @@ public class MySubmissionMeasureItemResponse {
 
     @Schema(description = "Measure 이름", example = "Cost Reduction Initiative")
     private String measureName;
+
+    @Schema(description = "보안 Measure 여부 (node_measure.is_secure), JSON 키는 isSecure")
+    @JsonProperty("isSecure")
+    private boolean isSecure;
 
     @Schema(description = "진행 상태명 (ComMeasureStatusCode 활용)", example = "Started")
     private String measureStatus;

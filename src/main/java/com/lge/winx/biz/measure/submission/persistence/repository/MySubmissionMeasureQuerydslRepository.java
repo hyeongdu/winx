@@ -191,6 +191,7 @@ public class MySubmissionMeasureQuerydslRepository {
                                 nm.name,
                                 nm.measureStatusCode,
                                 nm.measureLevelCode,
+                                nm.isSecure.coalesce(false),
                                 ms.id.isNotNull(),
                                 ms.id,
                                 ms.comment);

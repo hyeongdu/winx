@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface ReportPreviewQueryPort {
 
-    ReportPreviewRawData findPreviewData(ReportPreviewRequest request);
+    ReportPreviewRawData findPreviewData(ReportPreviewRequest request, Long viewerMemberId);
 
     record ReportPreviewRawData(
             List<MeasureBaseRow> measures,

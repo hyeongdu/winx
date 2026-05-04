@@ -3,7 +3,10 @@ package com.lge.winx.biz.measure.shared.persistence.mapper;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSecurityUser;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** {@link MeasureSecurityUser} 신규 행 적재용 매핑. */
 public final class MeasureSecurityUserMapper {
@@ -17,8 +20,11 @@ public final class MeasureSecurityUserMapper {
      */
     public static List<MeasureSecurityUser> toNewRows(
             Long nodeMeasureId, List<Long> readerIds, String regId, LocalDateTime regDtm) {
-        List<MeasureSecurityUser> rows = new ArrayList<>(readerIds.size());
-        for (Long readerId : readerIds) {
+        List<Long> uniqueReaderIds =
+                readerIds.stream().filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new)).stream()
+                        .toList();
+        List<MeasureSecurityUser> rows = new ArrayList<>(uniqueReaderIds.size());
+        for (Long readerId : uniqueReaderIds) {
             MeasureSecurityUser row = new MeasureSecurityUser();
             row.setNodeMeasureId(nodeMeasureId);
             row.setReaderId(readerId);

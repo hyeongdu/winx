@@ -3,12 +3,17 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionHistoryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.api.dto.ComCodeResponse;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import com.lge.winx.common.enums.ComTaskStatusCode;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +34,17 @@ public class TaskExecutionHistoryService implements TaskExecutionHistoryUseCase 
         private final MeasureTaskQueryPort measureTaskQueryPort;
         private final MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
         private final UserQueryPort userQueryPort;
+        private final NodeMeasureQueryPort nodeMeasureQueryPort;
+        private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
         @Override
         public Page<TaskHistoryItemResponse> getTaskHistory(Long nodeMeasureId, Pageable pageable) {
+                NodeMeasure measure = nodeMeasureQueryPort
+                                .findById(nodeMeasureId)
+                                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
+                measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                                measure.getNodeBusinessId(), measure.getId());
+
                 List<Long> taskIds = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId)
                                 .stream()
                                 .map(MeasureTask::getId)

@@ -92,6 +92,7 @@ public class MeasureSecuritySetupService implements MeasureSecuritySetupUseCase 
         nodeMeasureCommandPort.updateIsSecure(businessId, measureId, true, updId);
         // 기존 열람 권한 행 전부 제거(치환 전 단계; 없으면 no-op)
         measureSecurityUserRepository.deleteByNodeMeasureId(measureId);
+        measureSecurityUserRepository.flush();
         // 열람자 없이 보안만 켠 경우 여기서 끝
         if (readerIds.isEmpty()) {
             return;

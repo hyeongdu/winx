@@ -4,10 +4,13 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemRe
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskHistoryItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionHistoryService;
 import com.lge.winx.biz.measure.nodemeasure.application.TaskExecutionQueryService;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTask;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,11 +25,14 @@ import org.springframework.data.domain.PageRequest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doNothing;
 
 @ExtendWith(MockitoExtension.class)
 class TaskExecutionQueryServiceTest {
@@ -40,14 +46,31 @@ class TaskExecutionQueryServiceTest {
                 @Mock
                 private MeasureTaskQueryPort measureTaskQueryPort;
 
+                @Mock
+                private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+                @Mock
+                private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
                 @InjectMocks
                 private TaskExecutionQueryService taskExecutionQueryService;
+
+                private void stubMeasureAccess(Long nodeMeasureId) {
+                        NodeMeasure m = new NodeMeasure();
+                        m.setId(nodeMeasureId);
+                        m.setNodeBusinessId(100L);
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(m));
+                        doNothing()
+                                .when(measureSecurityContentAccessEnsureUseCase)
+                                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
+                }
 
                 @Test
                 @DisplayName("Act/FC 날짜와 Plan 날짜가 task에서 정상 조합되어야 한다")
                 void getTasks_success() {
                         // given
                         Long nodeMeasureId = 1L;
+                        stubMeasureAccess(nodeMeasureId);
 
                         MeasureTask task1 = createTask(101L, 1, "Action Plan A", "01",
                                         LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), -5, "이슈 없음",
@@ -84,6 +107,7 @@ class TaskExecutionQueryServiceTest {
                 void getTasks_noPlan_returnsNullPlanDates() {
                         // given
                         Long nodeMeasureId = 1L;
+                        stubMeasureAccess(nodeMeasureId);
 
                         MeasureTask task = createTask(101L, 1, "Action Plan A", "02",
                                         LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31), null, null,
@@ -106,6 +130,7 @@ class TaskExecutionQueryServiceTest {
                 void getTasks_emptyTasks_returnsEmptyList() {
                         // given
                         Long nodeMeasureId = 99L;
+                        stubMeasureAccess(nodeMeasureId);
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))
                                         .willReturn(List.of());
@@ -130,14 +155,31 @@ class TaskExecutionQueryServiceTest {
                 @Mock
                 private MeasureTaskHistoryQueryPort measureTaskHistoryQueryPort;
 
+                @Mock
+                private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+                @Mock
+                private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
                 @InjectMocks
                 private TaskExecutionHistoryService taskExecutionHistoryService;
+
+                private void stubMeasureAccess(Long nodeMeasureId) {
+                        NodeMeasure m = new NodeMeasure();
+                        m.setId(nodeMeasureId);
+                        m.setNodeBusinessId(100L);
+                        given(nodeMeasureQueryPort.findById(nodeMeasureId)).willReturn(Optional.of(m));
+                        doNothing()
+                                .when(measureSecurityContentAccessEnsureUseCase)
+                                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
+                }
 
                 @Test
                 @DisplayName("이력 목록이 페이징으로 반환되고 Plan 날짜가 포함되어야 한다")
                 void getTaskHistory_success() {
                         // given
                         Long nodeMeasureId = 1L;
+                        stubMeasureAccess(nodeMeasureId);
                         PageRequest pageable = PageRequest.of(0, 10);
 
                         MeasureTask task1 = createTask(101L, 1, null, null, null, null, null, null, null, null);
@@ -181,6 +223,7 @@ class TaskExecutionQueryServiceTest {
                 void getTaskHistory_noTasks_returnsEmptyPage() {
                         // given
                         Long nodeMeasureId = 99L;
+                        stubMeasureAccess(nodeMeasureId);
                         PageRequest pageable = PageRequest.of(0, 10);
 
                         given(measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId))

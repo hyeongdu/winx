@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistory
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailQueryPort;
@@ -41,11 +42,14 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
     private final MeasurePotentialQueryPort measurePotentialQueryPort;
     private final MeasurePotentialDetailQueryPort measurePotentialDetailQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public RealizationSectionResponse getRealization(Long id, String lang) {
         NodeMeasure nodeMeasure = nodeMeasureRepository.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                nodeMeasure.getNodeBusinessId(), nodeMeasure.getId());
 
         List<MeasureTask> activeTasks = measureTaskQueryPort.findActiveByNodeMeasureId(id);
 

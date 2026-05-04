@@ -2,6 +2,7 @@ package com.lge.winx.biz.measure.submission.application;
 
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionItemResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.TaskExecutionSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.TaskExecutionQueryUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureSubmission;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
@@ -12,6 +13,8 @@ import com.lge.winx.biz.measure.submission.api.dto.response.PotentialStatusItemR
 import com.lge.winx.biz.measure.submission.application.port.MySubmissionImplementationStatusUseCase;
 import com.lge.winx.biz.measure.submission.application.port.PotentialStatusQueryUseCase;
 import com.lge.winx.shared.AppClock;
+import com.lge.winx.shared.code.BaseErrorCode;
+import com.lge.winx.shared.exception.CustomApiException;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -27,13 +30,17 @@ public class MySubmissionImplementationStatusService implements MySubmissionImpl
     private final PotentialStatusQueryUseCase potentialStatusQueryUseCase;
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final MeasureSubmissionQueryPort measureSubmissionQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public ImplementationStatusResponse getImplementationStatus(Long measureId) {
-        // NodeMeasure 조회 (통화 코드)
-        String currency = nodeMeasureQueryPort.findById(measureId)
-                .map(NodeMeasure::getCurrencyCode)
-                .orElse(null);
+        NodeMeasure nodeMeasure = nodeMeasureQueryPort
+                .findById(measureId)
+                .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + measureId));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                nodeMeasure.getNodeBusinessId(), nodeMeasure.getId());
+
+        String currency = nodeMeasure.getCurrencyCode();
 
         // 이번 달 제출 코멘트 조회
         LocalDate today = AppClock.today();

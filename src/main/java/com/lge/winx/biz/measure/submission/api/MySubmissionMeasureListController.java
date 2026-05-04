@@ -27,7 +27,7 @@ public class MySubmissionMeasureListController {
     private final MySubmissionMeasureListUseCase mySubmissionMeasureListUseCase;
     private final MySubmissionImplementationStatusUseCase mySubmissionImplementationStatusUseCase;
 
-    @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 페이징으로 응답합니다. search 파라미터로 MeasureId 또는 Measure명 검색 가능. 기본 정렬: trackingId 오름차순.")
+    @Operation(summary = "나의 Measure List (제출 현황) 조회", description = "접속한 사용자(Measure Owner)의 Measure 목록 및 제출 여부를 페이징으로 응답합니다. 각 항목에 보안 Measure 여부(isSecure)가 포함됩니다. search 파라미터로 MeasureId 또는 Measure명 검색 가능. 기본 정렬: trackingId 오름차순.")
     @GetMapping("/my-measures")
     public Page<MySubmissionMeasureItemResponse> getMySubmissionMeasures(
             @Valid @ModelAttribute MySubmissionMeasureListRequest request) {

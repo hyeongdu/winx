@@ -20,6 +20,7 @@ import static com.lge.winx.common.persistence.entity.QComCode.comCode;
 import static com.lge.winx.common.persistence.entity.QDepartment.department;
 import static com.lge.winx.common.persistence.entity.QLegalEntity.legalEntity;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.persistence.entity.QUser;
 import com.lge.winx.biz.lookup.persistence.entity.QMeasureAccount;
 import com.lge.winx.biz.measure.report.api.dto.ReportFilters;
@@ -32,6 +33,7 @@ import com.lge.winx.common.enums.ComApprovalTypeCode;
 import com.lge.winx.common.enums.ComCodeGroup;
 import com.lge.winx.common.enums.ComMeasureStatusCode;
 import com.lge.winx.common.persistence.entity.QComCode;
+import com.lge.winx.biz.measure.shared.persistence.entity.QMeasureSecurityUser;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Expression;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -52,10 +54,11 @@ import org.springframework.stereotype.Repository;
 public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
 
     private final JPAQueryFactory queryFactory;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     @Override
-    public ReportPreviewRawData findPreviewData(ReportPreviewRequest request) {
-        List<MeasureBaseRow> measures = fetchMeasures(request);
+    public ReportPreviewRawData findPreviewData(ReportPreviewRequest request, Long viewerMemberId) {
+        List<MeasureBaseRow> measures = fetchMeasures(request, viewerMemberId);
         if (measures.isEmpty()) {
             return new ReportPreviewRawData(Collections.emptyList(), Collections.emptyList(),
                     Collections.emptyList(), Collections.emptyList());
@@ -72,7 +75,11 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
                 fetchActFcAmounts(measureIds, request.getFilters()));
     }
 
-    private List<MeasureBaseRow> fetchMeasures(ReportPreviewRequest request) {
+    /**
+     * {@link com.lge.winx.biz.measure.nodemeasure.application.MeasureSecurityAccessEvaluator} 와 동일한 열람 규칙을
+     * measure 목록 단계 WHERE에 반영한다. (해당 measure는 task·potential 조회 대상에서도 제외됨)
+     */
+    private List<MeasureBaseRow> fetchMeasures(ReportPreviewRequest request, Long viewerMemberId) {
         QUser owner = new QUser("reportOwner");
         QUser leader = new QUser("reportLeader");
         QUser controller = new QUser("reportController");
@@ -170,7 +177,7 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
                         comCode.groupCode.eq(ComCodeGroup.MEASURE_STATUS_CODE.getGroupCode()),
                         comCode.code.eq(nodeMeasure.measureStatusCode),
                         comCode.isActive.isTrue())
-                .where(baseMeasurePredicate(request))
+                .where(measureFetchWhere(request, viewerMemberId))
                 .orderBy(nodeMeasure.trackingId.asc(), nodeMeasure.id.asc())
                 .fetch();
 
@@ -477,6 +484,41 @@ public class ReportPreviewQueryAdapter implements ReportPreviewQueryPort {
                     row.get(updDtmExpr)));
         }
         return result;
+    }
+
+    private BooleanExpression measureFetchWhere(ReportPreviewRequest request, Long viewerMemberId) {
+        BooleanExpression predicate = baseMeasurePredicate(request);
+        BooleanExpression visibility = measureSecurityVisibilityPredicate(request, viewerMemberId);
+        return visibility != null ? predicate.and(visibility) : predicate;
+    }
+
+    /** null 이면 (사업 PMO/Admin) 추가 제한 없음 */
+    private BooleanExpression measureSecurityVisibilityPredicate(ReportPreviewRequest request, Long viewerMemberId) {
+        Long businessId = request.getNodeBusinessId();
+        if (viewerMemberId != null && userBusinessRoleResolver.isPmoOrAdmin(viewerMemberId, businessId)) {
+            return null;
+        }
+
+        BooleanExpression notSecure = nodeMeasure.isSecure.isFalse().or(nodeMeasure.isSecure.isNull());
+        if (viewerMemberId == null) {
+            return notSecure;
+        }
+
+        BooleanExpression staffing = nodeMeasure.measureOwnerId.eq(viewerMemberId)
+                .or(nodeMeasure.pmoId.eq(viewerMemberId))
+                .or(nodeMeasure.moduleLeaderId.eq(viewerMemberId))
+                .or(nodeMeasure.moduleControllerId.eq(viewerMemberId))
+                .or(nodeMeasure.boardCoachId.eq(viewerMemberId));
+
+        QMeasureSecurityUser readerRow = new QMeasureSecurityUser("reportMeasureSecurityReader");
+        BooleanExpression reader = JPAExpressions.selectOne()
+                .from(readerRow)
+                .where(
+                        readerRow.nodeMeasureId.eq(nodeMeasure.id),
+                        readerRow.readerId.eq(viewerMemberId))
+                .exists();
+
+        return notSecure.or(staffing).or(reader);
     }
 
     private BooleanExpression baseMeasurePredicate(ReportPreviewRequest request) {

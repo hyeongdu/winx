@@ -33,7 +33,7 @@ public class MeasureSecurityQueryController {
 
     @Operation(
             summary = "Measure 보안 — 현재 사용자 열람 가능 여부",
-            description = "secure: 보안 Measure 여부. viewerHasReadPermission: 비보안이면 true, 보안이면 Staffing 역할 또는 reader 인 경우 true. "
+            description = "isSecure: 보안 Measure 여부. viewerHasReadPermission: 비보안이면 true, 보안이면 해당 사업 PMO/Admin 또는 Measure Staffing 또는 reader 인 경우 true. "
                     + "프론트는 이 값으로 UI·추가 호출 여부를 판단.")
     @GetMapping("/{measureId}/security/access")
     public BaseResDto<MeasureSecurityAccessResponse> getSecurityAccess(

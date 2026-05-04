@@ -8,6 +8,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionMonthlyAmo
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ExecutionSectionTaskResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureExecutionUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
@@ -45,11 +46,14 @@ public class NodeMeasureExecutionService implements NodeMeasureExecutionUseCase 
     private final MeasurePotentialPlanDetailQueryPort measurePotentialPlanDetailQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
     private final LookUpCodeQueryPort lookUpCodeQueryPort;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public ExecutionSectionResponse getExecution(Long id, String lang) {
         NodeMeasure nodeMeasure = nodeMeasureQueryPort.findById(id)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + id));
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                nodeMeasure.getNodeBusinessId(), nodeMeasure.getId());
 
         List<MeasurePotential> potentials = measurePotentialQueryPort.findActiveByNodeMeasureId(id);
         List<Long> allPotentialIds = potentials.stream().map(MeasurePotential::getId).toList();

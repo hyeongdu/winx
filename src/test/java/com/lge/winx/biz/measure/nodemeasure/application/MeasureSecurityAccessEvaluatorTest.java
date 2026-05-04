@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureSecurityUserRepository;
@@ -25,6 +26,9 @@ class MeasureSecurityAccessEvaluatorTest {
     @Mock
     private MeasureSecurityUserRepository measureSecurityUserRepository;
 
+    @Mock
+    private UserBusinessRoleResolver userBusinessRoleResolver;
+
     @InjectMocks
     private MeasureSecurityAccessEvaluator evaluator;
 
@@ -41,6 +45,7 @@ class MeasureSecurityAccessEvaluatorTest {
     @Test
     void whenSecureAndOwner_viewerHasReadPermissionTrue() {
         when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure(10L, 1L, true, 100L)));
+        when(userBusinessRoleResolver.isPmoOrAdmin(100L, 10L)).thenReturn(false);
 
         MeasureSecurityAccessSnapshot snap = evaluator.evaluate(10L, 1L, 100L);
 
@@ -51,6 +56,7 @@ class MeasureSecurityAccessEvaluatorTest {
     @Test
     void whenSecureAndReader_viewerHasReadPermissionTrue() {
         when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure(10L, 1L, true, 100L)));
+        when(userBusinessRoleResolver.isPmoOrAdmin(200L, 10L)).thenReturn(false);
         when(measureSecurityUserRepository.existsByNodeMeasureIdAndReaderId(1L, 200L)).thenReturn(true);
 
         MeasureSecurityAccessSnapshot snap = evaluator.evaluate(10L, 1L, 200L);
@@ -62,12 +68,25 @@ class MeasureSecurityAccessEvaluatorTest {
     @Test
     void whenSecureAndNoStaffingNorReader_viewerHasReadPermissionFalse() {
         when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure(10L, 1L, true, 100L)));
+        when(userBusinessRoleResolver.isPmoOrAdmin(999L, 10L)).thenReturn(false);
         when(measureSecurityUserRepository.existsByNodeMeasureIdAndReaderId(1L, 999L)).thenReturn(false);
 
         MeasureSecurityAccessSnapshot snap = evaluator.evaluate(10L, 1L, 999L);
 
         assertThat(snap.secure()).isTrue();
         assertThat(snap.viewerHasReadPermission()).isFalse();
+    }
+
+    @Test
+    void whenSecureAndBusinessPmoOrAdmin_viewerHasReadPermissionTrue() {
+        when(nodeMeasureQueryPort.findById(1L)).thenReturn(Optional.of(measure(10L, 1L, true, 100L)));
+        when(userBusinessRoleResolver.isPmoOrAdmin(300L, 10L)).thenReturn(true);
+        when(measureSecurityUserRepository.existsByNodeMeasureIdAndReaderId(1L, 300L)).thenReturn(false);
+
+        MeasureSecurityAccessSnapshot snap = evaluator.evaluate(10L, 1L, 300L);
+
+        assertThat(snap.secure()).isTrue();
+        assertThat(snap.viewerHasReadPermission()).isTrue();
     }
 
     @Test

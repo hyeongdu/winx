@@ -3,14 +3,18 @@ package com.lge.winx.biz.measure.nodemeasure.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
+import com.lge.winx.biz.lookup.application.port.LookUpCodeQueryUseCase;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalHistoryQueryPort;
 import com.lge.winx.biz.measure.approval.persistence.port.MeasureApprovalQueryPort;
 import com.lge.winx.biz.measure.measurelog.persistence.port.MeasureLogQueryPort;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.MeasureHistorySearchRequest;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.MeasureHistoryItemResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApproval;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureApprovalHistory;
 import com.lge.winx.biz.measure.shared.persistence.entity.MeasureLog;
@@ -20,7 +24,9 @@ import com.lge.winx.biz.measure.shared.persistence.entity.MeasureTaskHistory;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialDetailHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasurePotentialHistoryQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.port.MeasureTaskHistoryQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureHistoryQueryPort;
+import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.common.enums.ComApprovalLogTypeCode;
 import com.lge.winx.common.enums.ComMeasureLogTargetCode;
 import com.lge.winx.common.enums.ComMeasureLogTypeCode;
@@ -30,7 +36,10 @@ import com.lge.winx.common.enums.ComMeasureChangeTypeCode;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasureHistory;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,8 +71,30 @@ class MeasureHistoryQueryServiceTest {
         @Mock
         private UserQueryPort userQueryPort;
 
+        @Mock
+        private LookUpCodeQueryUseCase lookUpCodeQueryUseCase;
+
+        @Mock
+        private NodeMeasureQueryPort nodeMeasureQueryPort;
+
+        @Mock
+        private MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
+
         @InjectMocks
         private MeasureHistoryQueryService measureHistoryQueryService;
+
+        @BeforeEach
+        void stubMeasureAccess() {
+                NodeMeasure m = new NodeMeasure();
+                m.setId(10L);
+                m.setNodeBusinessId(1L);
+                when(nodeMeasureQueryPort.findById(10L)).thenReturn(Optional.of(m));
+                doNothing()
+                                .when(measureSecurityContentAccessEnsureUseCase)
+                                .ensureCurrentUserMayViewMeasureData(anyLong(), anyLong());
+                when(lookUpCodeQueryUseCase.getMeasureFrequency("ko")).thenReturn(Collections.emptyList());
+                when(lookUpCodeQueryUseCase.getMeasureCustomized("ko")).thenReturn(Collections.emptyList());
+        }
 
         @Test
         @DisplayName("ApprovalHistory가 포함된 MeasureLog 조회 시 description(Level + Type)과 comment가 정상 매핑된다")

@@ -16,6 +16,7 @@ import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeMeasureDetailRe
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.NodeRefResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RegistrationSectionResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.UserRefResponse;
+import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureDetailUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.repository.NodeMeasureRepository;
@@ -47,6 +48,7 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
     private final MeasureApprovalStatusQueryPort measureApprovalStatusQueryPort;
     private final MeasureApprovalHistoryQueryUseCase measureApprovalHistoryQueryUseCase;
     private final MeasureDropApprovalStatusQueryUseCase measureDropApprovalStatusQueryUseCase;
+    private final MeasureSecurityContentAccessEnsureUseCase measureSecurityContentAccessEnsureUseCase;
 
     @Override
     public NodeMeasureDetailResponse getMeasure(Long id, String lang) {
@@ -55,6 +57,8 @@ public class NodeMeasureDetailService implements NodeMeasureDetailUseCase {
 
 
         NodeMeasure measure = loadMeasure(id);
+        measureSecurityContentAccessEnsureUseCase.ensureCurrentUserMayViewMeasureData(
+                measure.getNodeBusinessId(), measure.getId());
 
         MeasureApprovalStatusResponse approvalStatus = toApprovalStatus(measure.getId(), measure.getMeasureLevelCode());
         DropApprovalStatusResponse dropApprovalStatus = toDropApprovalStatus(measure.getId());

@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.biz.measure.shared.persistence.entity.NodeMeasure;
 import com.lge.winx.biz.measure.shared.persistence.port.NodeMeasureQueryPort;
 import com.lge.winx.biz.measure.shared.persistence.repository.MeasureSecurityUserRepository;
@@ -20,6 +21,7 @@ public class MeasureSecurityAccessEvaluator {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final MeasureSecurityUserRepository measureSecurityUserRepository;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
 
     /**
      * Measure 존재·사업 소속 검증 후, 보안 여부 및 (보안일 때만) viewer 열람 가능 여부를 계산한다.
@@ -39,17 +41,21 @@ public class MeasureSecurityAccessEvaluator {
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
         }
         boolean secure = Boolean.TRUE.equals(measure.getIsSecure());
-        boolean viewerHasReadPermission = resolveViewerHasReadPermission(measure, measureId, viewerUserId, secure);
+        boolean viewerHasReadPermission =
+                resolveViewerHasReadPermission(measure, measureId, viewerUserId, secure, businessId);
         return new MeasureSecurityAccessSnapshot(secure, viewerHasReadPermission);
     }
 
     private boolean resolveViewerHasReadPermission(
-            NodeMeasure measure, Long measureId, Long viewerUserId, boolean secure) {
+            NodeMeasure measure, Long measureId, Long viewerUserId, boolean secure, Long businessId) {
         if (!secure) {
             return true;
         }
         if (viewerUserId == null) {
             return false;
+        }
+        if (userBusinessRoleResolver.isPmoOrAdmin(viewerUserId, businessId)) {
+            return true;
         }
         return isStaffingMember(measure, viewerUserId)
                 || measureSecurityUserRepository.existsByNodeMeasureIdAndReaderId(measureId, viewerUserId);

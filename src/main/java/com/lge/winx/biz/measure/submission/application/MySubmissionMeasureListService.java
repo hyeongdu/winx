@@ -105,6 +105,7 @@ public class MySubmissionMeasureListService implements MySubmissionMeasureListUs
                                 .measureId(dto.getMeasureId())
                                 .trackingId(dto.getTrackingId())
                                 .measureName(dto.getMeasureName())
+                                .isSecure(Boolean.TRUE.equals(dto.getSecure()))
                                 .measureStatus(ComMeasureStatusCode.fromCode(dto.getMeasureStatusCode()).getName())
                                 .isSubmitted(dto.getIsSubmitted())
                                 .submissionId(dto.getSubmissionId())
