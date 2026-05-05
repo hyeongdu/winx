@@ -73,28 +73,17 @@ public class NoticePageService implements NoticePageUseCase {
                     .keyword(keyword.trim())
                     .regIds(regIds)
                     .filterByDate(filterByDate)
+                    .isActive(true)
                     .build();
             notices = noticeQueryPort.findAll(condition, pageable);
         } else {
             NoticeSearchCondition condition = NoticeSearchCondition.builder()
                     .businessId(businessId)
                     .filterByDate(filterByDate)
+                    .isActive(true)
                     .build();
             notices = noticeQueryPort.findAll(condition, pageable);
         }
-        return mapWithRoles(notices, lang);
-    }
-
-    @Override
-    public Page<NoticeSummaryDto> getNoticesQuerydsl(int page, int size, String sort, String title, Boolean isActive, String lang) {
-        Pageable pageable = PageRequest.of(page, size, parseSort(sort));
-        PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
-
-        NoticeSearchCondition condition = NoticeSearchCondition.builder()
-                .title(title)
-                .isActive(isActive)
-                .build();
-        Page<Notice> notices = noticeQueryPort.findAll(condition, pageable);
         return mapWithRoles(notices, lang);
     }
 
