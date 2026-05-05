@@ -61,7 +61,9 @@ public class NoticePageService implements NoticePageUseCase {
 
         Role role = userBusinessRoleResolver.findRole(userId, businessId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.APPROVAL_BUSINESS_ACCESS_DENIED));
-        boolean filterByDate = role != Role.PMO && role != Role.ADMIN;
+        boolean isPmoOrAdmin = role == Role.PMO || role == Role.ADMIN;
+        boolean filterByDate = !isPmoOrAdmin;
+        Boolean isActiveFilter = isPmoOrAdmin ? null : Boolean.TRUE;
 
         Page<Notice> notices;
         if (keyword != null && !keyword.isBlank()) {
@@ -73,14 +75,14 @@ public class NoticePageService implements NoticePageUseCase {
                     .keyword(keyword.trim())
                     .regIds(regIds)
                     .filterByDate(filterByDate)
-                    .isActive(true)
+                    .isActive(isActiveFilter)
                     .build();
             notices = noticeQueryPort.findAll(condition, pageable);
         } else {
             NoticeSearchCondition condition = NoticeSearchCondition.builder()
                     .businessId(businessId)
                     .filterByDate(filterByDate)
-                    .isActive(true)
+                    .isActive(isActiveFilter)
                     .build();
             notices = noticeQueryPort.findAll(condition, pageable);
         }
