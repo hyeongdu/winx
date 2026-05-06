@@ -52,4 +52,7 @@ public class MeasureOwnerTransferRequestItemResponse {
 
     @Schema(description = "신청일")
     private LocalDateTime requestDate;
+
+    @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+    private Boolean isSecure;
 }

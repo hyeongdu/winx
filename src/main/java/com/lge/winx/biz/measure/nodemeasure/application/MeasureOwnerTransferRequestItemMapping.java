@@ -37,6 +37,7 @@ final class MeasureOwnerTransferRequestItemMapping {
         }
 
         res.setRequestDate(dto.getRequestDate());
+        res.setIsSecure(dto.getIsSecure());
         return res;
     }
 }

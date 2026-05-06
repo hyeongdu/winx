@@ -24,6 +24,8 @@ public class MeasureOwnerTransferListItemDto {
     private String measureStatusCode;
     private Long measureOwnerId;
     private Long nodeInitiativeId;
+    /** node_measure.is_secure */
+    private Boolean isSecure;
     private LocalDateTime regDtm;
     private LocalDateTime updDtm;
 }
