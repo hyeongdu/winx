@@ -69,4 +69,7 @@ public class MeasureOwnerTransferListResponse {
 
     @Schema(description = "권한이관 요청 중 여부 (요청중인지 확인 가능)")
     private Boolean ownerTransferRequest;
+
+    @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+    private Boolean isSecure;
 }

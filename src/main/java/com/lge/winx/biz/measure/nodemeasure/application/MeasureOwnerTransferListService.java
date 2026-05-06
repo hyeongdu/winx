@@ -248,6 +248,7 @@ public class MeasureOwnerTransferListService implements MeasureOwnerTransferList
         res.setMeasureStatusName(dto.getMeasureStatusCode() != null && !dto.getMeasureStatusCode().isBlank()
                 ? ComMeasureStatusCode.fromCode(dto.getMeasureStatusCode()).getName()
                 : null);
+        res.setIsSecure(dto.getIsSecure());
     }
 
     private void fillContextNames(MeasureOwnerTransferListResponse res, MeasureOwnerTransferListItemDto dto,

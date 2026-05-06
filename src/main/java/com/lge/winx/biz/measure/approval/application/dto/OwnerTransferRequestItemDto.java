@@ -25,4 +25,6 @@ public class OwnerTransferRequestItemDto {
     private LocalDateTime requestDate;
     /** 사업 ID (조회·권한 검증용) */
     private Long nodeBusinessId;
+    /** Measure 보안 여부 (node_measure.is_secure) */
+    private Boolean isSecure;
 }

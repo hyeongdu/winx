@@ -52,7 +52,7 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
                 "select new com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto(" +
                         "a.id, m.id, m.trackingId, m.name, m.measureOwnerId, " +
                         "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id), " +
-                        "a.requestDate, m.nodeBusinessId) " +
+                        "a.requestDate, m.nodeBusinessId, m.isSecure) " +
                         "from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where m.nodeBusinessId = :businessId " +
@@ -81,7 +81,7 @@ public class MeasureOwnerTransferApprovalQueryRepositoryImpl implements MeasureO
                 "select new com.lge.winx.biz.measure.approval.application.dto.OwnerTransferRequestItemDto(" +
                         "a.id, m.id, m.trackingId, m.name, m.measureOwnerId, " +
                         "(select ota.toOwnerId from MeasureOwnerTransferApproval ota where ota.measureApprovalId = a.id), " +
-                        "a.requestDate, m.nodeBusinessId) " +
+                        "a.requestDate, m.nodeBusinessId, m.isSecure) " +
                         "from MeasureApproval a " +
                         "inner join NodeMeasure m on a.nodeMeasureId = m.id " +
                         "where a.id = :approvalId " +

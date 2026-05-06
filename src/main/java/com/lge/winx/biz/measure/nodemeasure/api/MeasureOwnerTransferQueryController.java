@@ -31,21 +31,21 @@ public class MeasureOwnerTransferQueryController {
     private final MeasureOwnerTransferRequestListUseCase measureOwnerTransferRequestListUseCase;
     private final MeasureOwnerTransferRequestItemUseCase measureOwnerTransferRequestItemUseCase;
 
-    @Operation(summary = "Measure 소유자 이관 대상 목록 조회", description = "nodeBusinessId 필수. keyword(Tracking ID/Name/Owner Name), moduleId/workstreamId/projectId/initiativeId 선택. 정렬 허용 필드: regDtm, updDtm, trackingId, name, measureLevelCode")
+    @Operation(summary = "Measure 소유자 이관 대상 목록 조회", description = "nodeBusinessId 필수. keyword(Tracking ID/Name/Owner Name), moduleId/workstreamId/projectId/initiativeId 선택. 정렬 허용 필드: regDtm, updDtm, trackingId, name, measureLevelCode. 항목에 보안 Measure 여부(isSecure) 포함")
     @GetMapping("/list")
     public BaseResDto<Page<MeasureOwnerTransferListResponse>> getOwnerTransferList(
             @ParameterObject @Valid MeasureOwnerTransferListRequest request) {
         return BaseResDto.success(measureOwnerTransferListUseCase.getList(request));
     }
 
-    @Operation(summary = "이관 신청 요청 중 목록 조회", description = "nodeBusinessId 필수. PMO/ADMIN은 해당 사업 전체, 그 외는 본인(measureOwner) Measure만. 항목에 measure_approval.id(approvalId) 포함")
+    @Operation(summary = "이관 신청 요청 중 목록 조회", description = "nodeBusinessId 필수. PMO/ADMIN은 해당 사업 전체, 그 외는 본인(measureOwner) Measure만. 항목에 measure_approval.id(approvalId), isSecure 포함")
     @GetMapping("/request")
     public BaseResDto<List<MeasureOwnerTransferRequestItemResponse>> getRequestList(
             @ParameterObject @Valid MeasureOwnerTransferRequestListRequest request) {
         return BaseResDto.success(measureOwnerTransferRequestListUseCase.getRequestList(request.getNodeBusinessId(), request.getLang()));
     }
 
-    @Operation(summary = "이관 신청 정보 조회", description = "nodeBusinessId·approvalId(measure_approval.id) 필수(사업 ID는 승인 건의 사업과 일치해야 함). lang 선택(ko 기본)")
+    @Operation(summary = "이관 신청 정보 조회", description = "nodeBusinessId·approvalId(measure_approval.id) 필수(사업 ID는 승인 건의 사업과 일치해야 함). lang 선택(ko 기본). 응답에 isSecure 포함")
     @GetMapping("/request/{approvalId}")
     public BaseResDto<MeasureOwnerTransferRequestItemResponse> getRequestByApprovalId(
             @RequestParam Long nodeBusinessId,
