@@ -28,12 +28,12 @@ class DashboardShortfallCalculatorTest {
     }
 
     @Test
-    @DisplayName("Shortfall 계산 시 Potential - Plan 로직이 적용되고 필터 없이 상위 7개가 반환되어야 한다")
+    @DisplayName("Shortfall 계산 시 Potential-Plan 로직으로 부족만 남기고 내림차순 정렬된다")
     void calculateTopShortfalls_appliesCorrectLogicAndSorting() {
         // Given
-        // Measure 1: Plan 100, Potential 80 -> Diff -20 (Shortfall)
-        // Measure 2: Plan 100, Potential 120 -> Diff 20 (Surplus)
-        // Measure 3: Plan 100, Potential 70 -> Diff -30 (Bigger Shortfall)
+        // Measure 1: Plan 100, Potential 80 -> potential-plan = -20 (Shortfall)
+        // Measure 2: Plan 100, Potential 120 -> surplus (filtered out)
+        // Measure 3: Plan 100, Potential 70 -> potential-plan = -30 (Bigger shortfall)
         
         List<DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow> planRows = List.of(
                 monthlyRow(1L, "M1", new BigDecimal("100")),
@@ -50,22 +50,18 @@ class DashboardShortfallCalculatorTest {
         List<ShortfallResult> results = calculator.calculateTopShortfalls(planRows, potentialRows, fx, 7);
 
         // Then
-        assertThat(results).hasSize(3);
-        
-        // Sorting check (Most negative first): M3 (-30) -> M1 (-20) -> M2 (20)
+        assertThat(results).hasSize(2);
+
         assertThat(results.get(0).nodeMeasureId()).isEqualTo(3L);
         assertThat(results.get(0).annualDiff()).isEqualByComparingTo("-30");
-        
+
         assertThat(results.get(1).nodeMeasureId()).isEqualTo(1L);
         assertThat(results.get(1).annualDiff()).isEqualByComparingTo("-20");
-        
-        assertThat(results.get(2).nodeMeasureId()).isEqualTo(2L);
-        assertThat(results.get(2).annualDiff()).isEqualByComparingTo("20");
     }
 
     private DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow monthlyRow(Long id, String name, BigDecimal amount) {
         return new DashboardHighRiskMeasuresQueryPort.ShortfallMonthlyRawRow(
-                id, "T-"+id, "Mod", name, 100L, "KRW",
+                id, "T-"+id, "Mod", name, 100L, false, "KRW",
                 amount, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         );

@@ -42,5 +42,7 @@ public class HighRiskIdleResponse {
         private String ownerName;
         private String ownerPositionName;
         private OffsetDateTime lastUpdate;
+        @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+        private Boolean isSecure;
     }
 }

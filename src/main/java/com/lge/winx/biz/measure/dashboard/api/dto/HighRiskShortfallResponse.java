@@ -44,5 +44,7 @@ public class HighRiskShortfallResponse {
         private BigDecimal annualPlan;
         private BigDecimal annualPotential;
         private BigDecimal annualDiff;
+        @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+        private Boolean isSecure;
     }
 }

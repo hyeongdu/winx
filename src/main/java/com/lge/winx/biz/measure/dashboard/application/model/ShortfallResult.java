@@ -8,6 +8,7 @@ public record ShortfallResult(
         String moduleName,
         String measureName,
         Long ownerId,
+        Boolean isSecure,
         String ownerName,
         BigDecimal annualPlan,
         BigDecimal annualPotential) {

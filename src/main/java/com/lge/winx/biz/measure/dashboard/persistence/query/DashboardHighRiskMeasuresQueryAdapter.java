@@ -62,6 +62,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.name,
                         nodeMeasure.measureLevelCode,
                         nodeMeasure.measureOwnerId,
+                        nodeMeasure.isSecure,
                         lastUpdate))
                 .where(snapshotScope(businessId, year))
                 .groupBy(
@@ -70,7 +71,8 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureLevelCode,
-                        nodeMeasure.measureOwnerId)
+                        nodeMeasure.measureOwnerId,
+                        nodeMeasure.isSecure)
                 .orderBy(lastUpdate.asc(), nodeMeasure.id.asc())
                 .limit(size)
                 .fetch();
@@ -140,7 +142,8 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeMeasure.trackingId,
                         nodeModule.name,
                         nodeMeasure.name,
-                        nodeMeasure.measureOwnerId))
+                        nodeMeasure.measureOwnerId,
+                        nodeMeasure.isSecure))
                 .where(nodeMeasure.id.in(measureIds))
                 .fetch();
 
@@ -162,6 +165,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                     detail.moduleName(),
                     detail.measureName(),
                     detail.ownerId(),
+                    detail.isSecure(),
                     top.planEndDate(),
                     top.endDate(),
                     top.diffEndDay()));
@@ -241,6 +245,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
+                        nodeMeasure.isSecure,
                         nodeMeasure.currencyCode,
                         sumJan, sumFeb, sumMar, sumApr, sumMay, sumJun,
                         sumJul, sumAug, sumSep, sumOct, sumNov, sumDec)
@@ -253,6 +258,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                         nodeModule.name,
                         nodeMeasure.name,
                         nodeMeasure.measureOwnerId,
+                        nodeMeasure.isSecure,
                         nodeMeasure.currencyCode)
                 .fetch();
 
@@ -284,6 +290,7 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
                 row.get(nodeModule.name),
                 row.get(nodeMeasure.name),
                 row.get(nodeMeasure.measureOwnerId),
+                row.get(nodeMeasure.isSecure),
                 row.get(nodeMeasure.currencyCode),
                 nz(row.get(sumJan)),
                 nz(row.get(sumFeb)),
@@ -347,7 +354,8 @@ public class DashboardHighRiskMeasuresQueryAdapter implements DashboardHighRiskM
             String trackingId,
             String moduleName,
             String measureName,
-            Long ownerId) { }
+            Long ownerId,
+            Boolean isSecure) { }
 
     private enum ShortfallSource {
         PLAN,

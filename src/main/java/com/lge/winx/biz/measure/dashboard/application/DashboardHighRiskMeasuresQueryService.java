@@ -145,6 +145,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setOwnerName(ownerInfo != null ? ownerInfo.name() : null);
         item.setOwnerPositionName(ownerInfo != null ? ownerInfo.positionName() : null);
         item.setLastUpdate(toOffsetDateTime(row.getLastUpdate()));
+        item.setIsSecure(row.getIsSecure());
         return item;
     }
 
@@ -163,6 +164,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setAnnualPlan(result.annualPlan());
         item.setAnnualPotential(result.annualPotential());
         item.setAnnualDiff(result.annualDiff());
+        item.setIsSecure(result.isSecure());
         return item;
     }
 
@@ -181,6 +183,7 @@ public class DashboardHighRiskMeasuresQueryService implements DashboardHighRiskM
         item.setPlanEndDate(row.getPlanEndDate());
         item.setEndDate(row.getEndDate());
         item.setDiffEndDay(row.getDiffEndDay());
+        item.setIsSecure(row.getIsSecure());
         return item;
     }
 

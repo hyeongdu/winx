@@ -76,7 +76,8 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         when(dashboardHighRiskMeasuresQueryPort.findIdleTopMeasures(10L, currentYear, 7))
                 .thenReturn(List.of(
                         new DashboardHighRiskMeasuresQueryPort.IdleRow(
-                                1L, "M000001", "M1", "Measure A", "01", 100L, LocalDateTime.of(currentYear, 1, 5, 10, 0))));
+                                1L, "M000001", "M1", "Measure A", "01", 100L, false,
+                                LocalDateTime.of(currentYear, 1, 5, 10, 0))));
 
         // When
         HighRiskIdleResponse response = dashboardHighRiskMeasuresQueryService.getIdleMeasures(10L, currentYear, null, "ko");
@@ -115,6 +116,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         "M1",
                         "A",
                         100L,
+                        false,
                         "Alice",
                         new BigDecimal("120"),
                         new BigDecimal("96"))));
@@ -127,7 +129,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getNodeMeasureId()).isEqualTo(1L);
         assertThat(response.getItems().get(0).getOwnerPositionName()).isEqualTo("책임");
-        assertThat(response.getItems().get(0).getAnnualDiff()).isEqualByComparingTo("24");
+        assertThat(response.getItems().get(0).getAnnualDiff()).isEqualByComparingTo("-24");
     }
 
     @Test
@@ -146,6 +148,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                         "M1",
                         "Measure A",
                         100L,
+                        false,
                         LocalDate.of(currentYear, 2, 1),
                         LocalDate.of(currentYear, 2, 10),
                         9)));
@@ -182,6 +185,7 @@ class DashboardHighRiskMeasuresQueryServiceTest {
                 moduleName,
                 measureName,
                 ownerId,
+                false,
                 currency,
                 eachMonthAmount,
                 eachMonthAmount,
