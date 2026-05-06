@@ -43,5 +43,7 @@ public class HighRiskOverdueResponse {
         private LocalDate planEndDate;
         private LocalDate endDate;
         private Integer diffEndDay;
+        @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
+        private Boolean isSecure;
     }
 }
