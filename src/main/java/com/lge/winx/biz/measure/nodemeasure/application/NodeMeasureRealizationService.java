@@ -5,6 +5,7 @@ import com.lge.winx.biz.measure.approval.application.port.MeasureApprovalHistory
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.ApprovalHistoryDto;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationAggregateRowResponse;
 import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationSectionResponse;
+import com.lge.winx.biz.measure.nodemeasure.api.dto.response.RealizationYearDetailResponse;
 import com.lge.winx.biz.measure.nodemeasure.application.port.MeasureSecurityContentAccessEnsureUseCase;
 import com.lge.winx.biz.measure.nodemeasure.application.port.NodeMeasureRealizationUseCase;
 import com.lge.winx.biz.measure.shared.persistence.entity.*;
@@ -26,6 +27,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -56,25 +58,37 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         List<MeasurePotentialPlanDetail> planDetails = loadPlanDetails(id);
         List<MeasurePotentialDetail> realizationDetails = loadRealizationDetails(id);
 
-        Integer targetYear = resolveTargetYear(planDetails, realizationDetails);
+        List<Integer> allYears = resolveAllYears(planDetails, realizationDetails);
 
-        MonthlyValues planValues = sumPlanByYear(planDetails, targetYear);
-        MonthlyValues realizationValues = sumRealizationByYear(realizationDetails, targetYear);
-        MonthlyValues gapValues = realizationValues.subtract(planValues);
-        MonthlyValues rateValues = realizationValues.achievementRate(planValues);
-        BigDecimal yearTotalRate = MonthlyValues.rate(realizationValues.total(), planValues.total());
+        List<RealizationYearDetailResponse> planYearDetails = new ArrayList<>();
+        List<RealizationYearDetailResponse> realizationYearDetails = new ArrayList<>();
+        List<RealizationYearDetailResponse> gapYearDetails = new ArrayList<>();
+        List<RealizationYearDetailResponse> rateYearDetails = new ArrayList<>();
+
+        for (Integer year : allYears) {
+            MonthlyValues planValues = sumPlanByYear(planDetails, year);
+            MonthlyValues realizationValues = sumRealizationByYear(realizationDetails, year);
+            MonthlyValues gapValues = realizationValues.subtract(planValues);
+            MonthlyValues rateValues = realizationValues.achievementRate(planValues);
+            BigDecimal yearTotalRate = MonthlyValues.rate(realizationValues.total(), planValues.total());
+
+            planYearDetails.add(toYearDetail(year, planValues));
+            realizationYearDetails.add(toYearDetail(year, realizationValues));
+            gapYearDetails.add(toYearDetail(year, gapValues));
+            rateYearDetails.add(toRateYearDetail(year, rateValues, yearTotalRate));
+        }
 
         RealizationSectionResponse response = new RealizationSectionResponse();
         response.setRealizationStartPoint(resolveRealizationStartPoint(activeTasks));
-        response.setCumulativeMonths(sumCumulativeMonths(activeTasks));
-        response.setCumulativeProfitEffect(formatMoney(sumAllRealization(realizationDetails)));
+//        response.setCumulativeMonths(sumCumulativeMonths(activeTasks));
+//        response.setCumulativeProfitEffect(formatMoney(sumAllRealization(realizationDetails)));
         response.setCurrency(nodeMeasure.getCurrencyCode());
         response.setRealizationComment(nodeMeasure.getRealizationComment());
         response.setRows(List.of(
-                toRow(PotentialRowType.PLAN, planValues),
-                toRow(PotentialRowType.REALIZATION, realizationValues),
-                toRow(PotentialRowType.GAP, gapValues),
-                toRateRow(PotentialRowType.ACHIEVEMENT_RATE, rateValues, yearTotalRate)
+                toRow(PotentialRowType.PLAN, planYearDetails),
+                toRow(PotentialRowType.REALIZATION, realizationYearDetails),
+                toRow(PotentialRowType.GAP, gapYearDetails),
+                toRow(PotentialRowType.ACHIEVEMENT_RATE, rateYearDetails)
         ));
         response.setApprovalHistories(
                 measureApprovalHistoryQueryUseCase
@@ -126,25 +140,16 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
         return details;
     }
 
-    private Integer resolveTargetYear(List<MeasurePotentialPlanDetail> planDetails,
-                                      List<MeasurePotentialDetail> realizationDetails) {
-        Integer maxPlanYear = planDetails.stream()
-                .map(MeasurePotentialPlanDetail::getYear)
-                .filter(Objects::nonNull)
-                .max(Integer::compareTo)
-                .orElse(null);
-        Integer maxRealizationYear = realizationDetails.stream()
-                .map(MeasurePotentialDetail::getYear)
-                .filter(Objects::nonNull)
-                .max(Integer::compareTo)
-                .orElse(null);
-        if (maxPlanYear == null) {
-            return maxRealizationYear;
-        }
-        if (maxRealizationYear == null) {
-            return maxPlanYear;
-        }
-        return Math.max(maxPlanYear, maxRealizationYear);
+    private List<Integer> resolveAllYears(List<MeasurePotentialPlanDetail> planDetails,
+                                          List<MeasurePotentialDetail> realizationDetails) {
+        return Stream.concat(
+                planDetails.stream().map(MeasurePotentialPlanDetail::getYear),
+                realizationDetails.stream().map(MeasurePotentialDetail::getYear)
+        )
+        .filter(Objects::nonNull)
+        .distinct()
+        .sorted()
+        .toList();
     }
 
     private String resolveRealizationStartPoint(List<MeasureTask> tasks) {
@@ -233,42 +238,49 @@ public class NodeMeasureRealizationService implements NodeMeasureRealizationUseC
                 .add(nvl(detail.getAmountDec()));
     }
 
-    private RealizationAggregateRowResponse toRow(PotentialRowType type, MonthlyValues values) {
+    private RealizationAggregateRowResponse toRow(PotentialRowType type, List<RealizationYearDetailResponse> details) {
         RealizationAggregateRowResponse row = new RealizationAggregateRowResponse();
         row.setType(type.getValue());
-        row.setYearTotal(formatMoney(values.total()));
-        row.setJan(formatMoney(values.jan));
-        row.setFeb(formatMoney(values.feb));
-        row.setMar(formatMoney(values.mar));
-        row.setApr(formatMoney(values.apr));
-        row.setMay(formatMoney(values.may));
-        row.setJun(formatMoney(values.jun));
-        row.setJul(formatMoney(values.jul));
-        row.setAug(formatMoney(values.aug));
-        row.setSep(formatMoney(values.sep));
-        row.setOct(formatMoney(values.oct));
-        row.setNov(formatMoney(values.nov));
-        row.setDec(formatMoney(values.dec));
+        row.setDetails(details);
         return row;
     }
 
-    private RealizationAggregateRowResponse toRateRow(PotentialRowType type, MonthlyValues values, BigDecimal yearTotalRate) {
-        RealizationAggregateRowResponse row = new RealizationAggregateRowResponse();
-        row.setType(type.getValue());
-        row.setYearTotal(formatRate(yearTotalRate));
-        row.setJan(formatRate(values.jan));
-        row.setFeb(formatRate(values.feb));
-        row.setMar(formatRate(values.mar));
-        row.setApr(formatRate(values.apr));
-        row.setMay(formatRate(values.may));
-        row.setJun(formatRate(values.jun));
-        row.setJul(formatRate(values.jul));
-        row.setAug(formatRate(values.aug));
-        row.setSep(formatRate(values.sep));
-        row.setOct(formatRate(values.oct));
-        row.setNov(formatRate(values.nov));
-        row.setDec(formatRate(values.dec));
-        return row;
+    private RealizationYearDetailResponse toYearDetail(Integer year, MonthlyValues values) {
+        RealizationYearDetailResponse detail = new RealizationYearDetailResponse();
+        detail.setYear(year);
+        detail.setYearTotal(formatMoney(values.total()));
+        detail.setJan(formatMoney(values.jan));
+        detail.setFeb(formatMoney(values.feb));
+        detail.setMar(formatMoney(values.mar));
+        detail.setApr(formatMoney(values.apr));
+        detail.setMay(formatMoney(values.may));
+        detail.setJun(formatMoney(values.jun));
+        detail.setJul(formatMoney(values.jul));
+        detail.setAug(formatMoney(values.aug));
+        detail.setSep(formatMoney(values.sep));
+        detail.setOct(formatMoney(values.oct));
+        detail.setNov(formatMoney(values.nov));
+        detail.setDec(formatMoney(values.dec));
+        return detail;
+    }
+
+    private RealizationYearDetailResponse toRateYearDetail(Integer year, MonthlyValues values, BigDecimal yearTotalRate) {
+        RealizationYearDetailResponse detail = new RealizationYearDetailResponse();
+        detail.setYear(year);
+        detail.setYearTotal(formatRate(yearTotalRate));
+        detail.setJan(formatRate(values.jan));
+        detail.setFeb(formatRate(values.feb));
+        detail.setMar(formatRate(values.mar));
+        detail.setApr(formatRate(values.apr));
+        detail.setMay(formatRate(values.may));
+        detail.setJun(formatRate(values.jun));
+        detail.setJul(formatRate(values.jul));
+        detail.setAug(formatRate(values.aug));
+        detail.setSep(formatRate(values.sep));
+        detail.setOct(formatRate(values.oct));
+        detail.setNov(formatRate(values.nov));
+        detail.setDec(formatRate(values.dec));
+        return detail;
     }
 
     private String formatMoney(BigDecimal value) {
