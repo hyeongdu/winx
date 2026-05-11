@@ -159,6 +159,8 @@ public class ApprovalRequestMailSender {
                 .myApprovalsLink(myApprovalsLink)
                 .trackingId(measure.getTrackingId())
                 .build();
+        log.info("[Mail][LEVEL_UP_REQUEST] sending nodeMeasureId={} trackingId={} approverUserId={} toLevelCode={} requesterId={}",
+                measure.getId(), measure.getTrackingId(), currentApproverUserId, process.getLevelCode(), requesterId);
         sendTemplateMailUseCase.sendToUserIds(toUserIds, null, subject, MailTemplate.LEVEL_UP_APPROVAL_REQUEST, dto);
     }
 
@@ -211,6 +213,8 @@ public class ApprovalRequestMailSender {
                 .processScreenLink(processLink)
                 .build();
 
+        log.info("[Mail][LEVEL_UP_COMPLETE] sending nodeMeasureId={} trackingId={} ownerId={} toLevelCode={}",
+                measure.getId(), measure.getTrackingId(), ownerId, toMeasureLevelCode);
         sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), null, subject, MailTemplate.LEVEL_UP_APPROVAL_COMPLETE, dto);
     }
 
@@ -249,6 +253,8 @@ public class ApprovalRequestMailSender {
                 .processScreenLink(processLink)
                 .build();
 
+        log.info("[Mail][LEVEL_UP_RE_REVIEW] sending nodeMeasureId={} trackingId={} ownerId={} toLevelCode={}",
+                measure.getId(), measure.getTrackingId(), ownerId, toMeasureLevelCode);
         sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), null, subject, MailTemplate.LEVEL_UP_RE_REVIEW_REQUEST, dto);
     }
 
@@ -282,6 +288,8 @@ public class ApprovalRequestMailSender {
                 .reasonComment(reason)
                 .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
+        log.info("[Mail][LEVEL_UP_APPROVAL_CANCELED] sending nodeMeasureId={} trackingId={} ownerId={} toLevelCode={}",
+                measure.getId(), measure.getTrackingId(), ownerId, toMeasureLevelCode);
         sendTemplateMailUseCase.sendToUserIds(List.of(ownerId), null, subject, MailTemplate.LEVEL_UP_APPROVAL_CANCELED, dto);
     }
 
@@ -307,6 +315,8 @@ public class ApprovalRequestMailSender {
                 .dropReasonComment(reason)
                 .myApprovalsLink(myApprovalsLink)
                 .build();
+        log.info("[Mail][DROP_REQUEST] sending nodeMeasureId={} trackingId={} approverPmoId={}",
+                measure.getId(), trackingId, pmoId);
         sendTemplateMailUseCase.sendToUserIds(List.of(pmoId), null, subject, MailTemplate.DROP_REQUEST, dto);
     }
 
@@ -342,6 +352,8 @@ public class ApprovalRequestMailSender {
                 .transferReasonComment(reason)
                 .myApprovalsLink(myApprovalsLink)
                 .build();
+        log.info("[Mail][AUTHORITY_TRANSFER_REQUEST] sending nodeMeasureId={} trackingId={} approverPmoId={} toOwnerUserId={}",
+                measure.getId(), trackingId, pmoId, toOwnerUserId);
         sendTemplateMailUseCase.sendToUserIds(List.of(pmoId), null, subject, MailTemplate.AUTHORITY_TRANSFER_REQUEST, dto);
     }
 
@@ -380,6 +392,8 @@ public class ApprovalRequestMailSender {
                 .newOwnerName(newOwnerName)
                 .processScreenLink(buildMeasureProcessLink(measure.getNodeBusinessId(), measure.getId()))
                 .build();
+        log.info("[Mail][AUTHORITY_TRANSFER_COMPLETE] sending nodeMeasureId={} trackingId={} fromOwnerUserId={} toOwnerUserId={} recipients={}",
+                measure.getId(), trackingId, fromOwnerUserId, toOwnerUserId, toIds);
         sendTemplateMailUseCase.sendToUserIds(new ArrayList<>(toIds), null, subject,
                 MailTemplate.AUTHORITY_TRANSFER_APPROVAL_COMPLETE, dto);
     }
@@ -412,6 +426,8 @@ public class ApprovalRequestMailSender {
                 .measureIdListText(measureIdListText)
                 .myApprovalsLink(buildMyApprovalsLink(null))
                 .build();
+        log.info("[Mail][APPROVAL_REMINDER] sending approverUserId={} trackingIds={}",
+                approverUserId, measureTrackingIds);
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL_REMINDER, mailData);
     }
 
@@ -441,6 +457,8 @@ public class ApprovalRequestMailSender {
                 .requestDate(requestDate)
                 .myApprovalsLink(buildMyApprovalsLink(nodeBusinessId))
                 .build();
+        log.info("[Mail][APPROVAL] sending approverUserId={} requestType={} nodeBusinessId={} measureTitle={}",
+                approverUserId, requestType, nodeBusinessId, measureTitle);
         sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL, mailData);
     }
 
