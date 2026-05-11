@@ -156,6 +156,7 @@ public interface DashboardTargetViewQueryPort {
         private final String trackingId;
         private final String name;
         private final Long measureOwnerId;
+        private final Boolean isSecure;
         private final String measureStatusCode;
         private final String currencyCode;
         private final BigDecimal amountJan;
@@ -176,6 +177,7 @@ public interface DashboardTargetViewQueryPort {
                 String trackingId,
                 String name,
                 Long measureOwnerId,
+                Boolean isSecure,
                 String measureStatusCode,
                 String currencyCode,
                 BigDecimal amountJan,
@@ -194,6 +196,7 @@ public interface DashboardTargetViewQueryPort {
             this.trackingId = trackingId;
             this.name = name;
             this.measureOwnerId = measureOwnerId;
+            this.isSecure = isSecure;
             this.measureStatusCode = measureStatusCode;
             this.currencyCode = currencyCode;
             this.amountJan = amountJan;
@@ -214,6 +217,7 @@ public interface DashboardTargetViewQueryPort {
         public String getTrackingId() { return trackingId; }
         public String getName() { return name; }
         public Long getMeasureOwnerId() { return measureOwnerId; }
+        public Boolean getIsSecure() { return isSecure; }
         public String getMeasureStatusCode() { return measureStatusCode; }
         public String getCurrencyCode() { return currencyCode; }
         public BigDecimal getAmountJan() { return amountJan; }

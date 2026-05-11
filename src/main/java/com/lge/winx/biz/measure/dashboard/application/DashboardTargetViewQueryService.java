@@ -17,7 +17,6 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -206,6 +205,7 @@ public class DashboardTargetViewQueryService implements DashboardTargetViewQuery
             item.setMeasureOwnerId(row.getMeasureOwnerId());
             item.setMeasureOwnerName(row.getMeasureOwnerId() == null ? "-"
                     : ownerNameMap.getOrDefault(row.getMeasureOwnerId(), "-"));
+            item.setIsSecure(row.getIsSecure());
             item.setMeasureStatusCode(row.getMeasureStatusCode());
             item.setMeasureStatusName(ComMeasureStatusCode.fromCode(row.getMeasureStatusCode()).getName());
             item.setPeriodPotential(convertPeriodPotential(fx, row, fromMonth, toMonth));

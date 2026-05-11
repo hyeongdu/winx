@@ -77,5 +77,7 @@ public class TargetViewMeasureListResponse {
         private String measureStatusName;
         @Schema(description = "선택 기간 Potential 합계")
         private BigDecimal periodPotential = BigDecimal.ZERO;
+        @Schema(description = "보안 Measure 여부 (node_measure.is_secure)")
+        private Boolean isSecure;
     }
 }

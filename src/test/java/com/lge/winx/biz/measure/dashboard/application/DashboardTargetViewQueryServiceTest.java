@@ -137,7 +137,7 @@ class DashboardTargetViewQueryServiceTest {
                         false,
                         null,
                         List.of(new DashboardTargetViewQueryPort.MeasureListItemRow(
-                                1L, "M-0001", "A", 7L, "00", "KRW",
+                                1L, "M-0001", "A", 7L, true, "00", "KRW",
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10")))));
@@ -154,6 +154,7 @@ class DashboardTargetViewQueryServiceTest {
         assertThat(response.getItems()).hasSize(1);
         assertThat(response.getItems().get(0).getTrackingId()).isEqualTo("M-0001");
         assertThat(response.getItems().get(0).getMeasureOwnerName()).isEqualTo("Alice");
+        assertThat(response.getItems().get(0).getIsSecure()).isTrue();
         assertThat(response.getItems().get(0).getMeasureStatusName()).isEqualTo("Started");
         assertThat(response.getSlice().isHasNext()).isFalse();
     }
