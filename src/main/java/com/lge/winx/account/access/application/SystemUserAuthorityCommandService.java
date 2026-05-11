@@ -191,6 +191,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
         String responsibilityCode = business.getCode() + role.getCode();
 
         authority.setResponsibilityCode(responsibilityCode);
+        authority.setEmployeeNumber(user.getEmployeeNumber());
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
         authority.setLastUpdateDate(AppClock.nowDateTime());
@@ -226,6 +227,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
         SystemUserAuthority authority = getSingleAuthorityOrThrow(user.getUserCode(), business.getCode());
 
         authority.setUseFlag(FLAG_N);
+        authority.setEmployeeNumber(user.getEmployeeNumber());
         authority.setLastUpdateDate(AppClock.nowDateTime());
         authority.setLastUpdatedByCode(resolveActorId());
 
@@ -475,6 +477,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
         }
 
         authority.setResponsibilityCode(responsibilityCode);
+        authority.setEmployeeNumber(user.getEmployeeNumber());
         authority.setRemarks(remarks);
         authority.setUseFlag(FLAG_Y);
         authority.setLastUpdateDate(now);
