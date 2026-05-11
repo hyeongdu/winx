@@ -67,7 +67,7 @@ public class BusinessUserAuthorityCommandController {
         UserAuthorityDetailDto result = userAuthorityCommandUseCase.updateUserAuthority(
                 businessId,
                 userId,
-                new UpdateUserAuthorityCommand(request.roleCode(), request.remarks()));
+                new UpdateUserAuthorityCommand(request.roleCode(), request.remarks(), request.secondaryEmail()));
         return BaseResDto.success(UserAuthorityDetailResponse.from(result));
     }
 

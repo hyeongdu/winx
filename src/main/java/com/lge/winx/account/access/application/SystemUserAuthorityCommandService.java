@@ -15,6 +15,7 @@ import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.application.port.SystemUserProvisioningUseCase;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
@@ -36,6 +37,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -51,6 +54,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
 
     private static final String FLAG_Y = "Y";
     private static final String FLAG_N = "N";
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final BusinessCardQueryPort businessCardQueryPort;
     private final UserQueryUseCase userQueryUseCase;
@@ -59,6 +63,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
     private final SystemUserAuthorityCommandPort userAuthorityCommandPort;
     private final UserAuthorityExcelParser userAuthorityExcelParser;
     private final com.lge.winx.iam.application.port.UserAuthorityCommandUseCase userAuthorityCommandUseCase;
+    private final UserCommandPort userCommandPort;
     private final DepartmentQueryPort departmentQueryPort;
     private final LegalEntityQueryPort legalEntityQueryPort;
     private final PositionQueryPort positionQueryPort;
@@ -188,30 +193,42 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
 
         Role role = validateRoleCode(command.roleCode());
         String remarks = trimToNull(command.remarks());
+        String actorId = resolveActorId();
         String responsibilityCode = business.getCode() + role.getCode();
 
-        authority.setResponsibilityCode(responsibilityCode);
-        authority.setEmployeeNumber(user.getEmployeeNumber());
-        authority.setRemarks(remarks);
-        authority.setUseFlag(FLAG_Y);
-        authority.setLastUpdateDate(AppClock.nowDateTime());
-        authority.setLastUpdatedByCode(resolveActorId());
+        // secondaryEmail은 요청에 포함된 경우에만 갱신한다. 미전송 시 기존 값을 유지한다.
+        boolean secondaryEmailChanged = updateSecondaryEmailIfRequested(user, command.secondaryEmail(), actorId);
+        boolean authorityChanged = hasAuthorityChanges(authority, user, responsibilityCode, remarks);
 
-        userAuthorityCommandPort.save(authority);
-        saveIamUserAuthority(user, authority);
+        if (authorityChanged) {
+            authority.setResponsibilityCode(responsibilityCode);
+            authority.setEmployeeNumber(user.getEmployeeNumber());
+            authority.setRemarks(remarks);
+            authority.setUseFlag(FLAG_Y);
+            authority.setLastUpdateDate(AppClock.nowDateTime());
+            authority.setLastUpdatedByCode(actorId);
+
+            userAuthorityCommandPort.save(authority);
+            saveIamUserAuthority(user, authority);
+        }
 
         UserAuthorityDetailDto result = toDetailDto(user, authority, business, role);
 
-        userInformationCrudSystemLogUseCase.save(
-                businessId,
-                SystemLogActionTypeCode.UPDATE,
-                result.getUserName(),
-                result.getPositionName(),
-                result.getPositionNameEn()
-        );
+        if (authorityChanged || secondaryEmailChanged) {
+            userInformationCrudSystemLogUseCase.save(
+                    businessId,
+                    SystemLogActionTypeCode.UPDATE,
+                    result.getUserName(),
+                    result.getPositionName(),
+                    result.getPositionNameEn()
+            );
 
-        log.info("===> [SystemUserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}, positionNameEn={}",
-                businessId, userId, role.getCode(), result.getPositionNameEn());
+            log.info("===> [SystemUserAuthorityCommandService] update done. businessId={}, userId={}, roleCode={}, positionNameEn={}, authorityChanged={}, secondaryEmailChanged={}, hasSecondaryEmail={}",
+                    businessId, userId, role.getCode(), result.getPositionNameEn(), authorityChanged, secondaryEmailChanged, result.getSecondaryEmail() != null);
+        } else {
+            log.info("===> [SystemUserAuthorityCommandService] update skipped. no changes. businessId={}, userId={}, roleCode={}",
+                    businessId, userId, role.getCode());
+        }
 
         return result;
     }
@@ -369,12 +386,12 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
             throw new CustomApiException(BaseErrorCode.INVALID_REQUEST, "roleCode must not be blank.");
         }
 
-        int atIndex = email.indexOf('@');
-        if (atIndex <= 0) {
+        if (!isValidEmail(email)) {
             log.warn("===> [SystemUserAuthorityCommandService] invalid email format. email={}", email);
             throw new CustomApiException(BaseErrorCode.USER_INFORMATION_INVALID_EMAIL_FORMAT);
         }
 
+        int atIndex = email.indexOf('@');
         String userCode = email.substring(0, atIndex).trim();
         if (userCode.isEmpty()) {
             log.warn("===> [SystemUserAuthorityCommandService] invalid email format. missing userCode. email={}", email);
@@ -382,6 +399,43 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
         }
 
         return new NormalizedRequest(email, userCode, roleCode, remarks);
+    }
+
+    private boolean updateSecondaryEmailIfRequested(User user, String requestedSecondaryEmail, String actorId) {
+        if (requestedSecondaryEmail == null) {
+            return false;
+        }
+
+        String secondaryEmail = trimToNull(requestedSecondaryEmail);
+        if (Objects.equals(user.getSecondaryEmail(), secondaryEmail)) {
+            return false;
+        }
+
+        user.setSecondaryEmail(secondaryEmail);
+        user.setUpdId(actorId);
+        user.setUpdDtm(AppClock.nowDateTime());
+        userCommandPort.save(user);
+
+        log.info("===> [SystemUserAuthorityCommandService] secondaryEmail updated. userId={}, hasSecondaryEmail={}",
+                user.getId(), secondaryEmail != null);
+        return true;
+    }
+
+    private boolean hasAuthorityChanges(
+            SystemUserAuthority authority,
+            User user,
+            String responsibilityCode,
+            String remarks
+    ) {
+        return !Objects.equals(authority.getResponsibilityCode(), responsibilityCode)
+                || !Objects.equals(authority.getEmployeeNumber(), user.getEmployeeNumber())
+                || !Objects.equals(authority.getRemarks(), remarks)
+                || !FLAG_Y.equals(authority.getUseFlag());
+    }
+
+
+    private boolean isValidEmail(String email) {
+        return email != null && EMAIL_PATTERN.matcher(email).matches();
     }
 
     private NodeBusiness findBusinessOrThrow(Long businessId) {
@@ -494,6 +548,7 @@ public class SystemUserAuthorityCommandService implements SystemUserAuthorityCom
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
+                user.getSecondaryEmail(),
                 legalEntity != null ? legalEntity.getName() : null,
                 department != null ? department.getName() : null,
                 position != null ? position.getName() : null,
