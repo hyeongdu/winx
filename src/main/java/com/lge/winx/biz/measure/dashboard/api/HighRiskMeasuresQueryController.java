@@ -46,7 +46,7 @@ public class HighRiskMeasuresQueryController {
             description = "Plan 대비 Act/FC 부족 과제를 조회합니다. "
                     + "measure_level_code >= '02'인 과제만 대상이며, "
                     + "월별 plan/potential 합산 후 사용자 선택 통화 기준 환율을 월별 적용하여 연간 합계를 계산합니다. "
-                    + "annualDiff(plan - potential) > 0 인 과제만 대상이며, annualDiff 내림차순으로 상위 건을 조회합니다. 각 항목에 isSecure 포함.")
+                    + "annualDiff(potential - plan) < 0 인 과제만 대상이며, annualDiff 내림차순으로 상위 건을 조회합니다. 각 항목에 isSecure 포함.")
     public HighRiskShortfallResponse getShortfallMeasures(
             @Parameter(description = "Business ID", example = "1") @NotNull @RequestParam Long businessId,
             @Parameter(description = "Year (optional, current year only)", example = "2026") @RequestParam(required = false) Integer year,
