@@ -9,6 +9,7 @@ public class UserAuthorityListItemDto {
     private final Long userId;
     private final String userName;
     private final String email;
+    private final String secondaryEmail;
     private final String legalEntityName;
     private final String departmentName;
     private final String positionName;
@@ -23,6 +24,7 @@ public class UserAuthorityListItemDto {
             Long userId,
             String userName,
             String email,
+            String secondaryEmail,
             String legalEntityName,
             String departmentName,
             String positionName,
@@ -36,6 +38,7 @@ public class UserAuthorityListItemDto {
         this.userId = userId;
         this.userName = userName;
         this.email = email;
+        this.secondaryEmail = secondaryEmail;
         this.legalEntityName = legalEntityName;
         this.departmentName = departmentName;
         this.positionName = positionName;

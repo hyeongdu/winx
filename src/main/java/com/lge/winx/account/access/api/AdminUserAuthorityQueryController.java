@@ -1,6 +1,7 @@
 package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.AdminUserAuthorityListQueryRequest;
+import com.lge.winx.account.access.api.dto.UserAuthorityExcelListItemResponse;
 import com.lge.winx.account.access.api.dto.UserAuthorityListItemResponse;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListQuery;
@@ -57,13 +58,13 @@ public class AdminUserAuthorityQueryController {
                     + "허용되지 않은 sort property는 적용하지 않으며, 정렬 미지정 시 기본 정렬은 regDtm 내림차순입니다. "
                     + "응답은 FE에서 그대로 엑셀 파일 생성에 사용할 수 있는 전체 리스트입니다.")
     @GetMapping("/excel")
-    public BaseResDto<List<UserAuthorityListItemResponse>> getUserAuthoritiesForExcel(
+    public BaseResDto<List<UserAuthorityExcelListItemResponse>> getUserAuthoritiesForExcel(
             @ParameterObject AdminUserAuthorityListQueryRequest request,
             @ParameterObject @PageableDefault(sort = "regDtm", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         List<UserAuthorityListItemDto> list =
                 userAuthorityQueryUseCase.getAdminUserAuthoritiesForExcel(toQuery(request), pageable);
-        return BaseResDto.success(list.stream().map(UserAuthorityListItemResponse::from).toList());
+        return BaseResDto.success(list.stream().map(UserAuthorityExcelListItemResponse::from).toList());
     }
 
     private UserAuthorityListQuery toQuery(AdminUserAuthorityListQueryRequest request) {
