@@ -2,6 +2,7 @@ package com.lge.winx.account.access.api;
 
 import com.lge.winx.account.access.api.dto.BusinessUserAuthorityListQueryRequest;
 import com.lge.winx.account.access.api.dto.BusinessUserSimpleResponse;
+import com.lge.winx.account.access.api.dto.UserAuthorityExcelListItemResponse;
 import com.lge.winx.account.access.api.dto.UserAuthorityListItemResponse;
 import com.lge.winx.account.access.application.dto.BusinessUserSimpleDto;
 import com.lge.winx.account.access.application.dto.UserAuthorityListItemDto;
@@ -65,15 +66,15 @@ public class BusinessUserAuthorityQueryController {
                     + "허용되지 않은 sort property는 적용하지 않으며, 정렬 미지정 시 기본 정렬은 regDtm 내림차순입니다. "
                     + "응답은 FE에서 그대로 엑셀 파일 생성에 사용할 수 있는 전체 리스트입니다.")
     @GetMapping("/excel")
-    public BaseResDto<List<UserAuthorityListItemResponse>> getUserAuthoritiesForExcel(
-            @Parameter(description = "?사업 ID", example = "1")
+    public BaseResDto<List<UserAuthorityExcelListItemResponse>> getUserAuthoritiesForExcel(
+            @Parameter(description = "사업 ID", example = "1")
             @NotNull @Positive @PathVariable("businessId") Long businessId,
             @ParameterObject BusinessUserAuthorityListQueryRequest request,
             @ParameterObject @PageableDefault(sort = "regDtm", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         List<UserAuthorityListItemDto> list =
                 userAuthorityQueryUseCase.getBusinessUserAuthoritiesForExcel(businessId, toQuery(businessId, request), pageable);
-        return BaseResDto.success(list.stream().map(UserAuthorityListItemResponse::from).toList());
+        return BaseResDto.success(list.stream().map(UserAuthorityExcelListItemResponse::from).toList());
     }
 
     @Operation(

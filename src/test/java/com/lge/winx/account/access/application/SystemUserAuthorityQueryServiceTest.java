@@ -155,6 +155,7 @@ class SystemUserAuthorityQueryServiceTest {
                 userId,
                 userName,
                 userName.toLowerCase() + "@lge.com",
+                userName.toLowerCase() + ".sub@lge.com",
                 "LGE",
                 "HQ",
                 "Manager",

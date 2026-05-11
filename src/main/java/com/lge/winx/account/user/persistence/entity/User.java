@@ -36,6 +36,9 @@ public class User {
     @Column(name = "email", length = 100)
     private String email;
 
+    @Column(name = "secondary_email", length = 100)
+    private String secondaryEmail;
+
     @Column(name = "department_code", length = 10)
     private String departmentCode;
 

@@ -22,6 +22,7 @@ import com.lge.winx.account.user.application.port.UserCommandUseCase;
 import com.lge.winx.account.user.application.port.UserQueryUseCase;
 import com.lge.winx.account.user.enums.Role;
 import com.lge.winx.account.user.persistence.entity.User;
+import com.lge.winx.account.user.persistence.port.UserCommandPort;
 import com.lge.winx.biz.biznodes.persistence.entity.NodeBusiness;
 import com.lge.winx.biz.biznodes.persistence.port.BusinessCardQueryPort;
 import com.lge.winx.biz.syslog.application.port.UserInformationCrudSystemLogUseCase;
@@ -99,6 +100,8 @@ class SystemUserAuthorityCommandServiceTest {
     private UserInformationCrudSystemLogUseCase userInformationCrudSystemLogUseCase;
     @Mock
     private UserInformationExcelSystemLogUseCase userInformationExcelSystemLogUseCase;
+    @Mock
+    private UserCommandPort userCommandPort;
 
     @InjectMocks
     private SystemUserAuthorityCommandService userAuthorityCommandService;
@@ -488,7 +491,7 @@ class SystemUserAuthorityCommandServiceTest {
         mockCurrentUser();
         Long businessId = 1L;
         Long userId = 101L;
-        UpdateUserAuthorityCommand command = new UpdateUserAuthorityCommand("02", "updated remark");
+        UpdateUserAuthorityCommand command = new UpdateUserAuthorityCommand("02", "updated remark", "user1.secondary@lge.com");
         NodeBusiness business = createBusiness(businessId, "B001", "Business A");
         User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
 
@@ -521,9 +524,53 @@ class SystemUserAuthorityCommandServiceTest {
 
         assertThat(result.getRoleCode()).isEqualTo("02");
         assertThat(result.getRemarks()).isEqualTo("updated remark");
+        assertThat(result.getSecondaryEmail()).isEqualTo("user1.secondary@lge.com");
+        verify(userCommandPort).save(user);
 
         verify(userInformationCrudSystemLogUseCase)
                 .save(1L, SystemLogActionTypeCode.UPDATE, "User One", "Manager", "Manager");
+    }
+
+    @Test
+    @DisplayName("updateUserAuthority 변경 사항이 없으면 저장과 시스템 로그를 생략한다")
+    void updateUserAuthority_skipsSaveAndSystemLogWhenNothingChanged() {
+        // given
+        mockCurrentUser();
+        Long businessId = 1L;
+        Long userId = 101L;
+        UpdateUserAuthorityCommand command = new UpdateUserAuthorityCommand("05", "same remark", "user1.secondary@lge.com");
+        NodeBusiness business = createBusiness(businessId, "B001", "Business A");
+        User user = createUser(userId, "user1", "User One", "user1@lge.com", "D001", "LE001", "P001");
+        user.setSecondaryEmail("user1.secondary@lge.com");
+
+        SystemUserAuthority authority = new SystemUserAuthority();
+        authority.setUserCode("user1");
+        authority.setResponsibilityOptionCode("B001");
+        authority.setResponsibilityCode("B00105");
+        authority.setEmployeeNumber("EMP-user1");
+        authority.setRemarks("same remark");
+        authority.setUseFlag("Y");
+
+        when(businessCardQueryPort.findBusinessById(businessId)).thenReturn(Optional.of(business));
+        when(userQueryUseCase.findById(userId)).thenReturn(Optional.of(user));
+        when(userAuthorityQueryPort.findByUserCodeAndResponsibilityOptionCode("user1", "B001"))
+                .thenReturn(List.of(authority));
+        when(departmentQueryPort.findByCode("D001")).thenReturn(Optional.of(createDepartment("D001", "Dept A")));
+        when(legalEntityQueryPort.findByCode("LE001")).thenReturn(Optional.of(createLegalEntity("LE001", "Legal A")));
+        when(positionQueryPort.findByCode("P001")).thenReturn(Optional.of(createPosition("P001", "Manager", "Manager")));
+
+        // when
+        UserAuthorityDetailDto result = userAuthorityCommandService.updateUserAuthority(businessId, userId, command);
+
+        // then
+        assertThat(result.getRoleCode()).isEqualTo("05");
+        assertThat(result.getRemarks()).isEqualTo("same remark");
+        assertThat(result.getSecondaryEmail()).isEqualTo("user1.secondary@lge.com");
+
+        verify(userAuthorityCommandPort, never()).save(any());
+        verify(userCommandPort, never()).save(any());
+        verify(iamUserAuthorityCommandUseCase, never()).save(any());
+        verify(userInformationCrudSystemLogUseCase, never()).save(any(), any(), any(), any(), any());
     }
 
     @Test

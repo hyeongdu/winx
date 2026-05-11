@@ -89,6 +89,7 @@ public class UserAuthorityListQueryAdapter implements UserAuthorityListQueryPort
                         user.id,
                         user.name,
                         user.email,
+                        user.secondaryEmail,
                         legalEntity.name,
                         department.name,
                         position.name,

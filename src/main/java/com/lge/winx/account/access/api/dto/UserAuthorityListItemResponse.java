@@ -20,6 +20,9 @@ public class UserAuthorityListItemResponse {
     @Schema(description = "이메일", example = "hong@lg.com")
     private final String email;
 
+    @Schema(description = "추가 이메일", example = "hong.secondary@lg.com")
+    private final String secondaryEmail;
+
     @Schema(description = "법인명", example = "LG전자")
     private final String legalEntityName;
 
@@ -52,6 +55,7 @@ public class UserAuthorityListItemResponse {
                 .userId(dto.getUserId())
                 .userName(dto.getUserName())
                 .email(dto.getEmail())
+                .secondaryEmail(dto.getSecondaryEmail())
                 .legalEntityName(dto.getLegalEntityName())
                 .departmentName(dto.getDepartmentName())
                 .positionName(dto.getPositionName())
