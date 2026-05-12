@@ -123,7 +123,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
 
             // 기존 쿼리의 owner.isActive = true 규칙을 유지하면서,
             // 실패 원인은 "미존재 / 비활성 / 이메일 없음"으로 구분해 응답한다.
-            OwnerEmailResolution ownerEmailResolution = resolveOwnerEmail(row, userById);
+            OwnerEmailResolution ownerEmailResolution = resolveOwnerEmails(row, userById);
             if (ownerEmailResolution.reasonCode() != null) {
                 excludedMeasures.add(toExcludedMeasure(
                         row.getNodeMeasureId(),
@@ -131,15 +131,15 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                         ownerEmailResolution.reasonCode()));
                 continue;
             }
-            String ownerEmail = ownerEmailResolution.email();
+            List<String> ownerEmails = ownerEmailResolution.emails();
 
             eligibleMeasureCount++;
-            List<String> ccList = buildCcList(ownerEmail, row, userById);
+            List<String> ccList = buildCcList(ownerEmails, row, userById);
             String link = buildSubmissionMonitoringLink(request.getBusinessId());
             SubmissionMonitoringMailTemplateData templateData =
                     new SubmissionMonitoringMailTemplateData(subject, content, link);
             boolean sent = sendTemplateMailUseCase.send(
-                    List.of(ownerEmail),
+                    ownerEmails,
                     ccList.isEmpty() ? null : ccList,
                     subject,
                     MailTemplate.SUBMISSION_UNSUBMITTED,
@@ -211,7 +211,7 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                 .replace("\n", "<br>");
     }
 
-    private OwnerEmailResolution resolveOwnerEmail(
+    private OwnerEmailResolution resolveOwnerEmails(
             SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row,
             Map<Long, User> userById) {
         User owner = userById.get(row.getOwnerUserId());
@@ -222,39 +222,37 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
             return new OwnerEmailResolution(null, OWNER_USER_INACTIVE, "Measure Owner 사용자가 비활성 상태입니다.");
         }
 
-        String ownerEmail = normalizeEmail(owner.getEmail());
-        if (!StringUtils.hasText(ownerEmail)) {
+        List<String> ownerEmails = resolveUserEmails(owner);
+        if (ownerEmails.isEmpty()) {
             return new OwnerEmailResolution(null, OWNER_EMAIL_NOT_FOUND, "Measure Owner 이메일이 없습니다.");
         }
-        return new OwnerEmailResolution(ownerEmail, null, null);
+        return new OwnerEmailResolution(ownerEmails, null, null);
     }
 
     private List<String> buildCcList(
-            String ownerEmail,
+            List<String> ownerEmails,
             SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row,
             Map<Long, User> userById) {
         Map<String, String> uniqueEmails = new LinkedHashMap<>();
         // CC는 기존 left join + isActive = true 와 같은 의미가 되도록
         // 활성 사용자이면서 이메일이 있는 경우만 추가한다.
-        addCcEmail(uniqueEmails, userById.get(row.getPmoUserId()), ownerEmail);
-        addCcEmail(uniqueEmails, userById.get(row.getModuleLeaderUserId()), ownerEmail);
-        addCcEmail(uniqueEmails, userById.get(row.getModuleControllerUserId()), ownerEmail);
+        addCcEmails(uniqueEmails, userById.get(row.getPmoUserId()), ownerEmails);
+        addCcEmails(uniqueEmails, userById.get(row.getModuleLeaderUserId()), ownerEmails);
+        addCcEmails(uniqueEmails, userById.get(row.getModuleControllerUserId()), ownerEmails);
         return new ArrayList<>(uniqueEmails.values());
     }
 
-    private void addCcEmail(Map<String, String> uniqueEmails, User user, String ownerEmail) {
+    private void addCcEmails(Map<String, String> uniqueEmails, User user, List<String> ownerEmails) {
         if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
             return;
         }
 
-        String normalizedEmail = normalizeEmail(user.getEmail());
-        if (!StringUtils.hasText(normalizedEmail)) {
-            return;
+        for (String normalizedEmail : resolveUserEmails(user)) {
+            if (containsEmailIgnoreCase(ownerEmails, normalizedEmail)) {
+                continue;
+            }
+            uniqueEmails.putIfAbsent(normalizedEmail.toLowerCase(Locale.ROOT), normalizedEmail);
         }
-        if (normalizedEmail.equalsIgnoreCase(ownerEmail)) {
-            return;
-        }
-        uniqueEmails.putIfAbsent(normalizedEmail.toLowerCase(Locale.ROOT), normalizedEmail);
     }
 
     private String normalizeEmail(String email) {
@@ -263,6 +261,29 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
         }
         String trimmed = email.trim();
         return trimmed.isBlank() ? null : trimmed;
+    }
+
+    private List<String> resolveUserEmails(User user) {
+        if (user == null) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of(user.getEmail(), user.getSecondaryEmail())
+                .map(this::normalizeEmail)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .toList();
+    }
+
+    private boolean containsEmailIgnoreCase(List<String> emails, String target) {
+        if (emails == null || target == null) {
+            return false;
+        }
+        for (String email : emails) {
+            if (target.equalsIgnoreCase(email)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String buildSubmissionMonitoringLink(Long businessId) {
@@ -307,9 +328,9 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
             default -> "발송 대상에서 제외되었습니다.";
         };
     }
-    private record OwnerEmailResolution(String email, String reasonCode, String reasonMessage) {
-        private OwnerEmailResolution(String email, String reasonCode) {
-            this(email, reasonCode, null);
+    private record OwnerEmailResolution(List<String> emails, String reasonCode, String reasonMessage) {
+        private OwnerEmailResolution(List<String> emails, String reasonCode) {
+            this(emails, reasonCode, null);
         }
     }
 }

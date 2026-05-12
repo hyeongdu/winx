@@ -57,15 +57,14 @@ public class MailService implements SendTemplateMailUseCase {
 
     @Override
     public boolean send(Long userId, MailTemplate template, Object data) {
-        String to = userQueryPort.findById(userId)
-                .map(User::getEmail)
-                .filter(email -> email != null && !email.isBlank())
-                .orElse(null);
-        if (to == null) {
+        List<String> toList = userQueryPort.findById(userId)
+                .map(this::resolveUserEmails)
+                .orElse(List.of());
+        if (toList.isEmpty()) {
             log.error("[Mail] 수신자 이메일을 찾을 수 없어 발송 생략. userId={}, template={}", userId, template.getTemplateName());
             return false;
         }
-        return send(to, template, data);
+        return send(toList, null, template, data);
     }
 
     @Override
@@ -77,6 +76,9 @@ public class MailService implements SendTemplateMailUseCase {
     public boolean send(String to, String subject, MailTemplate template, Object data) {
         if (!mailEnabled) {
             log.debug("[Mail] 메일 발송 비활성화(mail.enabled=false). to={}, template={}", to, template.getTemplateName());
+            // QA 확인용: 실제 발송 비활성화 상태에서 발송 예정 수신자를 로그로 확인한다.
+            log.info("[Mail][QA] 메일 발송 비활성화(mail.enabled=false). to={}, template={}, subject={}",
+                    to, template.getTemplateName(), subject);
             return false;
         }
         String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
@@ -106,6 +108,9 @@ public class MailService implements SendTemplateMailUseCase {
     public boolean send(List<String> toList, List<String> ccList, String subject, MailTemplate template, Object data) {
         if (!mailEnabled) {
             log.debug("[Mail] 메일 발송 비활성화(mail.enabled=false). toList={}, template={}", toList, template.getTemplateName());
+            // QA 확인용: 실제 발송 비활성화 상태에서 발송 예정 수신자를 로그로 확인한다.
+            log.info("[Mail][QA] 메일 발송 비활성화(mail.enabled=false). toList={}, ccList={}, template={}, subject={}",
+                    toList, ccList, template.getTemplateName(), subject);
             return false;
         }
         String resolvedSubject = subject != null && !subject.isBlank() ? subject : template.getSubject();
@@ -136,30 +141,43 @@ public class MailService implements SendTemplateMailUseCase {
                         (ccUserIdList != null ? ccUserIdList.stream() : Stream.empty()))
                 .distinct()
                 .toList();
-        Map<Long, String> userIdToEmail = resolveUserIdToEmailMap(allIds);
-        List<String> toEmails = mapUserIdsToEmails(toUserIdList, userIdToEmail);
-        List<String> ccEmails = ccUserIdList != null ? mapUserIdsToEmails(ccUserIdList, userIdToEmail) : null;
+        Map<Long, List<String>> userIdToEmails = resolveUserIdToEmailsMap(allIds);
+        List<String> toEmails = mapUserIdsToEmails(toUserIdList, userIdToEmails);
+        List<String> ccEmails = ccUserIdList != null ? mapUserIdsToEmails(ccUserIdList, userIdToEmails) : null;
         return send(toEmails, ccEmails, subject, template, data);
     }
 
     /** 사용자 ID 목록 1회 조회 → userId → 이메일 맵 (이메일 없는 사용자 제외) */
-    private Map<Long, String> resolveUserIdToEmailMap(List<Long> userIdList) {
+    private Map<Long, List<String>> resolveUserIdToEmailsMap(List<Long> userIdList) {
         if (userIdList == null || userIdList.isEmpty()) {
             return Map.of();
         }
         return userQueryPort.findAllById(userIdList).stream()
-                .filter(u -> u.getEmail() != null && !u.getEmail().isBlank())
-                .collect(Collectors.toMap(User::getId, User::getEmail, (a, b) -> a));
+                .map(user -> Map.entry(user.getId(), resolveUserEmails(user)))
+                .filter(entry -> !entry.getValue().isEmpty())
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a));
     }
 
     /** userId 목록 순서대로 맵에서 이메일 추출 */
-    private List<String> mapUserIdsToEmails(List<Long> userIdList, Map<Long, String> userIdToEmail) {
+    private List<String> mapUserIdsToEmails(List<Long> userIdList, Map<Long, List<String>> userIdToEmails) {
         if (userIdList == null || userIdList.isEmpty()) {
             return List.of();
         }
         return userIdList.stream()
-                .map(userIdToEmail::get)
+                .flatMap(userId -> userIdToEmails.getOrDefault(userId, List.of()).stream())
                 .filter(email -> email != null && !email.isBlank())
+                .distinct()
+                .toList();
+    }
+
+    private List<String> resolveUserEmails(User user) {
+        if (user == null) {
+            return List.of();
+        }
+        return Stream.of(user.getEmail(), user.getSecondaryEmail())
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::trim)
+                .distinct()
                 .toList();
     }
 

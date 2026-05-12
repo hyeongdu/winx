@@ -108,7 +108,8 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
         int sent = 0;
         for (OwnerBusinessKey key : targets) {
             User user = userMap.get(key.ownerId());
-            if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+            List<String> toEmails = resolveUserEmails(user);
+            if (toEmails.isEmpty()) {
                 continue;
             }
             String businessName = businessMap.containsKey(key.businessId())
@@ -123,7 +124,7 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
                     .deadlineText(deadlineText)
                     .link(buildSubmissionMonitoringLink(key.businessId()))
                     .build();
-            sendTemplateMailUseCase.send(user.getEmail(), MailTemplate.SUBMISSION_DEADLINE_REMINDER, dto);
+            sendTemplateMailUseCase.send(toEmails, null, MailTemplate.SUBMISSION_DEADLINE_REMINDER, dto);
             sent++;
         }
 
@@ -177,6 +178,17 @@ public class SubmissionDeadlineReminderMailService implements SubmissionDeadline
             base = base.substring(0, base.length() - 1);
         }
         return base + targetUrl;
+    }
+
+    private List<String> resolveUserEmails(User user) {
+        if (user == null) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of(user.getEmail(), user.getSecondaryEmail())
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
     }
 
     private record OwnerBusinessKey(Long ownerId, Long businessId) {}

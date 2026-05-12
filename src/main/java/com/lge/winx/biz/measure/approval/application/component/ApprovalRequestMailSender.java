@@ -415,7 +415,8 @@ public class ApprovalRequestMailSender {
             return;
         }
         User approver = userQueryPort.findById(approverUserId).orElse(null);
-        if (approver == null || approver.getEmail() == null || approver.getEmail().isBlank()) {
+        List<String> toEmails = resolveUserEmails(approver);
+        if (toEmails.isEmpty()) {
             log.warn("[Mail] 승인 독촉 메일 발송 생략: 결재자 미존재 또는 이메일 없음. approverUserId={}", approverUserId);
             return;
         }
@@ -428,7 +429,7 @@ public class ApprovalRequestMailSender {
                 .build();
         log.info("[Mail][APPROVAL_REMINDER] sending approverUserId={} trackingIds={}",
                 approverUserId, measureTrackingIds);
-        sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL_REMINDER, mailData);
+        sendTemplateMailUseCase.send(toEmails, null, MailTemplate.APPROVAL_REMINDER, mailData);
     }
 
     private void sendInternal(Long approverUserId,
@@ -438,7 +439,8 @@ public class ApprovalRequestMailSender {
                               ComApprovalTypeCode requestType,
                               Map<Long, User> userMap) {
         User approver = userMap.get(approverUserId);
-        if (approver == null || approver.getEmail() == null || approver.getEmail().isBlank()) {
+        List<String> toEmails = resolveUserEmails(approver);
+        if (toEmails.isEmpty()) {
             log.warn("[Mail] 승인 요청 메일 발송 생략: 결재자 미존재 또는 이메일 없음. approverUserId={}, requestType={}",
                     approverUserId, requestType);
             return;
@@ -459,7 +461,7 @@ public class ApprovalRequestMailSender {
                 .build();
         log.info("[Mail][APPROVAL] sending approverUserId={} requestType={} nodeBusinessId={} measureTitle={}",
                 approverUserId, requestType, nodeBusinessId, measureTitle);
-        sendTemplateMailUseCase.send(approver.getEmail(), MailTemplate.APPROVAL, mailData);
+        sendTemplateMailUseCase.send(toEmails, null, MailTemplate.APPROVAL, mailData);
     }
 
     private String buildMyApprovalsLink(Long nodeBusinessId) {
@@ -492,6 +494,17 @@ public class ApprovalRequestMailSender {
             return base + "/" + targetUrl;
         }
         return base + targetUrl;
+    }
+
+    private List<String> resolveUserEmails(User user) {
+        if (user == null) {
+            return List.of();
+        }
+        return java.util.stream.Stream.of(user.getEmail(), user.getSecondaryEmail())
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
     }
 }
 
