@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import org.mockito.ArgumentCaptor;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.measure.approval.application.port.MeasureListApprovalInfoUseCase;
@@ -50,6 +51,7 @@ class NodeMeasureListServiceTest {
 
     @Mock private NodeMeasureQueryPort nodeMeasureQueryPort;
     @Mock private UserQueryPort userQueryPort;
+    @Mock private UserBusinessRoleResolver userBusinessRoleResolver;
     @Mock private MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     @Mock private ComCodeQueryUseCase comCodeQueryUseCase;
     @Mock private MeasurePotentialDetailRepository measurePotentialDetailRepository;
@@ -304,6 +306,59 @@ class NodeMeasureListServiceTest {
 
         assertThat(captor.getValue().getYear()).isEqualTo(2025);
         assertThat(result.getContent().get(0).getAnnualPotential()).isEqualTo(1000L);
+    }
+
+    // ── canSubmit ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("PMO/ADMIN 역할이면 measureOwner가 아니어도 canSubmit이 true이다")
+    void getMeasures_pmoOrAdmin_canSubmitIsTrue() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureOwnerId(99999L); // 현재 유저(1L)와 다른 owner
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(userBusinessRoleResolver.isPmoOrAdmin(1L, 1L)).thenReturn(true);
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(result.getContent().get(0).getCanSubmit()).isTrue();
+    }
+
+    @Test
+    @DisplayName("현재 유저가 measureOwner이면 canSubmit이 true이다")
+    void getMeasures_currentUserIsOwner_canSubmitIsTrue() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureOwnerId(1L); // 현재 유저(1L)와 동일
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(userBusinessRoleResolver.isPmoOrAdmin(1L, 1L)).thenReturn(false);
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(result.getContent().get(0).getCanSubmit()).isTrue();
+    }
+
+    @Test
+    @DisplayName("PMO/ADMIN도 아니고 measureOwner도 아니면 canSubmit이 false이다")
+    void getMeasures_notPmoAdminNotOwner_canSubmitIsFalse() {
+        NodeMeasureListItemDto item = listItem(1L, "KRW");
+        item.setMeasureOwnerId(99999L); // 현재 유저(1L)와 다른 owner
+
+        Page<NodeMeasureListItemDto> page = new PageImpl<>(List.of(item), PageRequest.of(0, 20), 1);
+        when(nodeMeasureQueryPort.findAll(any(), any(), any(), any())).thenReturn(page);
+        when(measureListApprovalInfoUseCase.getApprovalInfo(any())).thenReturn(List.of());
+        when(userQueryPort.findAllById(any())).thenReturn(Collections.emptyList());
+        when(userBusinessRoleResolver.isPmoOrAdmin(1L, 1L)).thenReturn(false);
+
+        Page<NodeMeasureListResponse> result = nodeMeasureListService.getMeasures(request(1L, null));
+
+        assertThat(result.getContent().get(0).getCanSubmit()).isFalse();
     }
 
     // ── keyword 검색 ──────────────────────────────────────

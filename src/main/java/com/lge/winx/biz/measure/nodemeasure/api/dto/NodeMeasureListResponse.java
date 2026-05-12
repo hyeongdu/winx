@@ -55,6 +55,9 @@ public class NodeMeasureListResponse {
     @Schema(description = "Measure 보안 여부 (node_measure.is_secure)")
     private Boolean isSecure;
 
+    @Schema(description = "Submission 제출 가능 여부 (PMO/ADMIN이면 true, 그 외 measureOwner 본인이면 true)", example = "true")
+    private Boolean canSubmit;
+
     @Getter
     @Setter
     @NoArgsConstructor
