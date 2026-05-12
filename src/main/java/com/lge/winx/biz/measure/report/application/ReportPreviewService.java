@@ -65,7 +65,7 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         boolean expandByAccount = shouldExpandByAccount(request, includePotentialMatrix);
         boolean expandByTask = shouldExpandByTask(request.getRowFields());
         Map<DynamicPotentialKey, MonthlyAmounts> potentialAmounts = aggregatePotential(rawData, request, options, fxContextByYear, activeDimensions, expandByAccount);
-        List<RowSeed> rowSeeds = buildRowSeeds(measureById, rawData, expandByAccount);
+        List<RowSeed> rowSeeds = buildRowSeeds(measureById, rawData, expandByAccount, options.selectedViews());
         List<StaticColumnDef> staticColumns = resolveStaticColumns(request.getRowFields());
         List<ReportPreviewColumn> columns = buildColumns(staticColumns, options, includePotentialMatrix, activeDimensions);
         List<Map<String, Object>> rows = buildRows(rowSeeds, measureById, tasksByMeasure, expandByTask, staticColumns, columns, potentialAmounts, activeDimensions);
@@ -248,7 +248,8 @@ public class ReportPreviewService implements ReportPreviewUseCase {
     private List<RowSeed> buildRowSeeds(
             Map<Long, ReportPreviewQueryPort.MeasureBaseRow> measureById,
             ReportPreviewQueryPort.ReportPreviewRawData rawData,
-            boolean expandByAccount) {
+            boolean expandByAccount,
+            List<String> selectedViews) {
         if (!expandByAccount) {
             return measureById.values().stream()
                     .map(measure -> new RowSeed(measure.nodeMeasureId(), null, null, null, measure.inputCurrencyCode()))
@@ -256,8 +257,8 @@ public class ReportPreviewService implements ReportPreviewUseCase {
         }
 
         Map<RowSeedKey, RowSeed> rowSeedMap = new LinkedHashMap<>();
-        addPotentialSeeds(rowSeedMap, rawData.planAmounts());
-        addPotentialSeeds(rowSeedMap, rawData.actFcAmounts());
+        addPotentialSeeds(rowSeedMap, rawData.planAmounts(), selectedViews);
+        addPotentialSeeds(rowSeedMap, rawData.actFcAmounts(), selectedViews);
 
         List<RowSeed> result = new ArrayList<>();
         for (ReportPreviewQueryPort.MeasureBaseRow measure : measureById.values()) {
@@ -278,8 +279,12 @@ public class ReportPreviewService implements ReportPreviewUseCase {
 
     private void addPotentialSeeds(
             Map<RowSeedKey, RowSeed> rowSeedMap,
-            List<ReportPreviewQueryPort.PotentialAmountRow> rows) {
+            List<ReportPreviewQueryPort.PotentialAmountRow> rows,
+            List<String> selectedViews) {
         for (ReportPreviewQueryPort.PotentialAmountRow row : rows) {
+            if (!selectedViews.contains(classifyView(row))) {
+                continue;
+            }
             RowSeedKey key = new RowSeedKey(row.nodeMeasureId(), row.accountKey());
             rowSeedMap.putIfAbsent(key, new RowSeed(
                     row.nodeMeasureId(),
