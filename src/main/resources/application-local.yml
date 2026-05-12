@@ -71,6 +71,10 @@ scheduler:
       iamUserSync:
         enabled: false
         cron: "0 10 3 * * *"
+      iamAuthorityApprovalSync:
+        enabled: false
+        delay: 30000        # 30초 마다 반복 (이전 실행 완료 후 30초 뒤)
+        initialDelay: 10000 # 서버 시작 후 10초 뒤 첫 실행
 
 sso:
   bypass: true
