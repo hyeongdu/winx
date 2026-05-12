@@ -11,7 +11,6 @@ import com.lge.winx.iam.application.port.IamUserSyncOrchestratorUseCase;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -111,7 +110,6 @@ public class GlobalScheduler {
             fixedDelayString = "${scheduler.global.jobs.iamAuthorityApprovalSync.delay:30000}",
             initialDelayString = "${scheduler.global.jobs.iamAuthorityApprovalSync.initialDelay:10000}"
     )
-    @SchedulerLock(name = "iamAuthorityApprovalSync", lockAtMostFor = "3m", lockAtLeastFor = "5s")
     public void iamAuthorityApprovalSync() {
         if (!iamAuthorityApprovalSyncEnabled) {
             return;
