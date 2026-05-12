@@ -67,7 +67,7 @@ scheduler:
         enabled: false
         cron: "0 10 3 * * *"
       iamAuthorityApprovalSync:
-        enabled: true
+        enabled: false
         delay: 60000
         initialDelay: 10000
 
