@@ -21,7 +21,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -134,13 +133,12 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
             List<String> ownerEmails = ownerEmailResolution.emails();
 
             eligibleMeasureCount++;
-            List<String> ccList = buildCcList(ownerEmails, row, userById);
             String link = buildSubmissionMonitoringLink(request.getBusinessId());
             SubmissionMonitoringMailTemplateData templateData =
                     new SubmissionMonitoringMailTemplateData(subject, content, link);
             boolean sent = sendTemplateMailUseCase.send(
                     ownerEmails,
-                    ccList.isEmpty() ? null : ccList,
+                    null,
                     subject,
                     MailTemplate.SUBMISSION_UNSUBMITTED,
                     templateData);
@@ -177,9 +175,6 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
         Set<Long> userIds = new HashSet<>();
         for (SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row : rows) {
             addIfNotNull(userIds, row.getOwnerUserId());
-            addIfNotNull(userIds, row.getPmoUserId());
-            addIfNotNull(userIds, row.getModuleLeaderUserId());
-            addIfNotNull(userIds, row.getModuleControllerUserId());
         }
 
         Map<Long, User> userById = new LinkedHashMap<>();
@@ -229,32 +224,6 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
         return new OwnerEmailResolution(ownerEmails, null, null);
     }
 
-    private List<String> buildCcList(
-            List<String> ownerEmails,
-            SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow row,
-            Map<Long, User> userById) {
-        Map<String, String> uniqueEmails = new LinkedHashMap<>();
-        // CC는 기존 left join + isActive = true 와 같은 의미가 되도록
-        // 활성 사용자이면서 이메일이 있는 경우만 추가한다.
-        addCcEmails(uniqueEmails, userById.get(row.getPmoUserId()), ownerEmails);
-        addCcEmails(uniqueEmails, userById.get(row.getModuleLeaderUserId()), ownerEmails);
-        addCcEmails(uniqueEmails, userById.get(row.getModuleControllerUserId()), ownerEmails);
-        return new ArrayList<>(uniqueEmails.values());
-    }
-
-    private void addCcEmails(Map<String, String> uniqueEmails, User user, List<String> ownerEmails) {
-        if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
-            return;
-        }
-
-        for (String normalizedEmail : resolveUserEmails(user)) {
-            if (containsEmailIgnoreCase(ownerEmails, normalizedEmail)) {
-                continue;
-            }
-            uniqueEmails.putIfAbsent(normalizedEmail.toLowerCase(Locale.ROOT), normalizedEmail);
-        }
-    }
-
     private String normalizeEmail(String email) {
         if (email == null) {
             return null;
@@ -272,18 +241,6 @@ public class SubmissionMonitoringMailCommandService implements SubmissionMonitor
                 .filter(StringUtils::hasText)
                 .distinct()
                 .toList();
-    }
-
-    private boolean containsEmailIgnoreCase(List<String> emails, String target) {
-        if (emails == null || target == null) {
-            return false;
-        }
-        for (String email : emails) {
-            if (target.equalsIgnoreCase(email)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private String buildSubmissionMonitoringLink(Long businessId) {

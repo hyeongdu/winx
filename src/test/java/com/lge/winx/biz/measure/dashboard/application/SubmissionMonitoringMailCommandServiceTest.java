@@ -90,8 +90,8 @@ class SubmissionMonitoringMailCommandServiceTest {
     }
 
     @Test
-    @DisplayName("Owner와 CC 대상자의 추가 이메일도 발송 대상에 포함한다")
-    void sendMailReminders_includesSecondaryEmailsForOwnerAndCcUsers() {
+    @DisplayName("Measure Owner의 추가 이메일만 To에 포함하고 CC는 사용하지 않는다")
+    void sendMailReminders_includesOwnerSecondaryEmailWithoutCc() {
         // Given
         SubmissionMonitoringMailReminderRequest request = createRequest(List.of(12L));
         when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
@@ -125,12 +125,7 @@ class SubmissionMonitoringMailCommandServiceTest {
         verify(sendTemplateMailUseCase).send(toCaptor.capture(), ccCaptor.capture(), eq("제출 독촉"), any(), any());
 
         assertThat(toCaptor.getValue()).containsExactly("owner@lge.com", "owner.secondary@lge.com");
-        assertThat(ccCaptor.getValue()).containsExactly(
-                "pmo@lge.com",
-                "pmo.secondary@lge.com",
-                "leader@lge.com",
-                "leader.secondary@lge.com",
-                "controller@lge.com");
+        assertThat(ccCaptor.getValue()).isNull();
         assertThat(response.getSentMailCount()).isEqualTo(1);
         verify(submissionMonitoringUpdateSystemLogUseCase).save(10L, 1);
     }
