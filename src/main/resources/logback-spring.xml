@@ -27,7 +27,9 @@
             <!-- 날짜별 + 사이즈 분할 -->
             <fileNamePattern>${LOG_PATH}/backup/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
             <maxFileSize>50MB</maxFileSize>
-            <maxHistory>30</maxHistory>
+            <!--  해당 설정값만큼 기간이 지난 로그는 삭제한다. -->
+            <maxHistory>120</maxHistory>
+            <!--  로그 파일 총합이 5GB가 넘지 않도록 한다. 넘는 경우 오래된 것부터 삭제 -->
             <totalSizeCap>5GB</totalSizeCap>
         </rollingPolicy>
     </appender>
