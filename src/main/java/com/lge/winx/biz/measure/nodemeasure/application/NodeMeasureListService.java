@@ -1,5 +1,6 @@
 package com.lge.winx.biz.measure.nodemeasure.application;
 
+import com.lge.winx.account.access.application.UserBusinessRoleResolver;
 import com.lge.winx.account.user.persistence.entity.User;
 import com.lge.winx.account.user.persistence.port.UserQueryPort;
 import com.lge.winx.biz.lookup.enums.MeasureAccountExcludedFromManagement;
@@ -54,6 +55,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
     private final NodeMeasureQueryPort nodeMeasureQueryPort;
     private final UserQueryPort userQueryPort;
+    private final UserBusinessRoleResolver userBusinessRoleResolver;
     private final MeasureListApprovalInfoUseCase measureListApprovalInfoUseCase;
     private final ComCodeQueryUseCase comCodeQueryUseCase;
     private final MeasurePotentialDetailRepository measurePotentialDetailRepository;
@@ -68,6 +70,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
     public Page<NodeMeasureListResponse> getMeasures(NodeMeasureListRequest request) {
 
         String userId = ContextInfoUtil.getContextUser().id();
+        Long userIdLong = Long.parseLong(userId);
         log.info("USER: {}, REQ:{}", userId, request);
 
         if (request.getStatus() != null) {
@@ -114,7 +117,9 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
 
         Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear(), request.getBusinessId());
 
-        return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, ownerDepartmentCodeMap, measureApprovalInfo, annualPotentialMap, request.getLang()));
+        boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(userIdLong, request.getBusinessId());
+
+        return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, ownerDepartmentCodeMap, measureApprovalInfo, annualPotentialMap, request.getLang(), isPmoOrAdmin, userIdLong));
     }
 
     private void validateFilters(NodeMeasureListRequest request) {
@@ -214,7 +219,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .build();
     }
 
-    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, String> ownerPositionNameMap, Map<Long, String> ownerDepartmentCodeMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang) {
+    private NodeMeasureListResponse toResponse(NodeMeasureListItemDto dto, Map<Long, String> ownerNameMap, Map<Long, String> ownerPositionNameMap, Map<Long, String> ownerDepartmentCodeMap, Map<Long, MeasureListApprovalInfoDto> approvalInfo, Map<Long, Long> annualPotentialMap, String lang, boolean isPmoOrAdmin, Long currentUserId) {
         NodeMeasureListResponse response = new NodeMeasureListResponse();
         response.setId(dto.getId());
         response.setTrackingId(dto.getTrackingId());
@@ -235,6 +240,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         response.setSubmission(toSubmissionResponse(dto.getMeasureLevelCode(), dto.getMeasureStatusCode(), dto.getSubmission()));
         response.setAnnualPotential(annualPotentialMap.get(dto.getId()));
         response.setUpdDtm(dto.getUpdDtm());
+        response.setCanSubmit(isPmoOrAdmin || currentUserId.equals(dto.getMeasureOwnerId()));
         response.setIsSecure(dto.getIsSecure());
         response.setTasks(dto.getTasks() == null || dto.getTasks().isEmpty()
                 ? null
