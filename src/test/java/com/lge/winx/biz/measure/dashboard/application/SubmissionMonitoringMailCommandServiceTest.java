@@ -24,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -86,6 +87,47 @@ class SubmissionMonitoringMailCommandServiceTest {
         assertThat(response.getExcludedMeasures().get(0).getNodeMeasureId()).isEqualTo(11L);
         assertThat(response.getExcludedMeasures().get(0).getReasonCode()).isEqualTo("MAIL_SEND_FAILED");
         verify(submissionMonitoringUpdateSystemLogUseCase).save(10L, 0);
+    }
+
+    @Test
+    @DisplayName("Measure Owner의 추가 이메일만 To에 포함하고 CC는 사용하지 않는다")
+    void sendMailReminders_includesOwnerSecondaryEmailWithoutCc() {
+        // Given
+        SubmissionMonitoringMailReminderRequest request = createRequest(List.of(12L));
+        when(submissionEffectiveDeadlineQueryUseCase.getEffectiveDeadline(10L))
+                .thenReturn(new SubmissionEffectiveDeadlineResult(LocalDateTime.of(2026, 3, 25, 18, 0), true));
+        when(submissionMonitoringMailTargetQueryPort.findMailTargets(eq(10L), eq(List.of(12L)), any(Integer.class), any(Integer.class)))
+                .thenReturn(List.of(new SubmissionMonitoringMailTargetQueryPort.SubmissionMonitoringMailTargetRow(
+                        12L,
+                        "M0012",
+                        true,
+                        101L,
+                        102L,
+                        103L,
+                        104L,
+                        false)));
+        when(userExistenceUseCase.findAllById(any()))
+                .thenReturn(List.of(
+                        activeUser(101L, "owner@lge.com", "owner.secondary@lge.com"),
+                        activeUser(102L, "pmo@lge.com", "pmo.secondary@lge.com"),
+                        activeUser(103L, "leader@lge.com", "leader.secondary@lge.com"),
+                        activeUser(104L, "controller@lge.com", "owner.secondary@lge.com")));
+        when(sendTemplateMailUseCase.send(org.mockito.ArgumentMatchers.<List<String>>any(), any(), eq("제출 독촉"), any(), any()))
+                .thenReturn(true);
+
+        // When
+        SubmissionMonitoringMailReminderResponse response =
+                submissionMonitoringMailCommandService.sendMailReminders(request);
+
+        // Then
+        ArgumentCaptor<List<String>> toCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<String>> ccCaptor = ArgumentCaptor.forClass(List.class);
+        verify(sendTemplateMailUseCase).send(toCaptor.capture(), ccCaptor.capture(), eq("제출 독촉"), any(), any());
+
+        assertThat(toCaptor.getValue()).containsExactly("owner@lge.com", "owner.secondary@lge.com");
+        assertThat(ccCaptor.getValue()).isNull();
+        assertThat(response.getSentMailCount()).isEqualTo(1);
+        verify(submissionMonitoringUpdateSystemLogUseCase).save(10L, 1);
     }
 
     @Test
@@ -242,9 +284,14 @@ class SubmissionMonitoringMailCommandServiceTest {
         return request;
     }
     private User activeUser(Long id, String email) {
+        return activeUser(id, email, null);
+    }
+
+    private User activeUser(Long id, String email, String secondaryEmail) {
         User user = new User();
         user.setId(id);
         user.setEmail(email);
+        user.setSecondaryEmail(secondaryEmail);
         user.setIsActive(true);
         return user;
     }
