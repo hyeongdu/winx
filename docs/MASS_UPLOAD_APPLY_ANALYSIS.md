@@ -16,7 +16,7 @@ massupload/application/apply/
 
 ---
 
-## 2. 기존(Existing) vs 신규(New) Measure 분기
+## 2. 기존(Existing.) vs 신규(New.) Measure 분기
 
 `MassUploadMeasureGroupApplyCoordinator`에서 분기 결정
 
