@@ -179,3 +179,93 @@ shedlock 테이블 조회
 |---|---|
 | local | 30,000ms (30초) |
 | prod | 60,000ms (60초) |
+
+---
+
+## 현재 상태 (비활성화)
+
+`[BE] shedLock 비활성화` 커밋에서 아래 3곳을 변경하여 ShedLock을 비활성화 상태입니다.
+
+| 위치 | 변경 내용 |
+|---|---|
+| `build.gradle` | 의존성 2개 주석 처리 |
+| `ShedLockConfig.java` | `@Configuration`, `@EnableSchedulerLock`, import, `@Bean` 메서드 전체 주석 처리 |
+| `GlobalScheduler.java` | `@SchedulerLock` 어노테이션 완전 제거 (주석이 아닌 삭제 상태) |
+
+---
+
+## ShedLock 재활성화 방법
+
+### 1단계 — `build.gradle` 의존성 주석 해제
+
+`build.gradle`에서 아래 두 줄의 `//` 를 제거한다.
+
+```gradle
+// 변경 전
+// implementation 'net.javacrumbs.shedlock:shedlock-spring:5.16.0'
+// implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0'
+
+// 변경 후
+implementation 'net.javacrumbs.shedlock:shedlock-spring:5.16.0'
+implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0'
+```
+
+### 2단계 — `ShedLockConfig.java` 주석 해제
+
+`src/main/java/com/lge/winx/config/scheduler/ShedLockConfig.java`
+
+모든 `//` 를 제거하여 아래와 같이 복원한다.
+
+```java
+import javax.sql.DataSource;
+import net.javacrumbs.shedlock.core.LockProvider;
+import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
+import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+@Configuration
+@EnableSchedulerLock(defaultLockAtMostFor = "5m")
+public class ShedLockConfig {
+
+    @Bean
+    public LockProvider lockProvider(DataSource dataSource) {
+        return new JdbcTemplateLockProvider(
+                JdbcTemplateLockProvider.Configuration.builder()
+                        .withJdbcTemplate(new JdbcTemplate(dataSource))
+                        .usingDbTime()
+                        .build()
+        );
+    }
+}
+```
+
+> `System.out.println("dataSource = " + dataSource.getClass());` 는 디버그용이므로 제거해도 된다.
+
+### 3단계 — `GlobalScheduler.java` 에 `@SchedulerLock` 어노테이션 추가
+
+`@SchedulerLock` 은 주석이 아닌 **완전히 삭제된 상태**이므로 직접 추가해야 한다.
+
+`src/main/java/com/lge/winx/scheduler/GlobalScheduler.java`
+
+**import 추가** (기존 import 목록 하단에 추가):
+```java
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+```
+
+**`iamAuthorityApprovalSync()` 메서드에 어노테이션 추가**:
+```java
+@Scheduled(
+    fixedDelayString = "${scheduler.global.jobs.iamAuthorityApprovalSync.delay:30000}",
+    initialDelayString = "${scheduler.global.jobs.iamAuthorityApprovalSync.initialDelay:10000}"
+)
+@SchedulerLock(name = "iamAuthorityApprovalSync", lockAtMostFor = "10m", lockAtLeastFor = "5s")
+public void iamAuthorityApprovalSync() {
+```
+
+### 4단계 — DB `shedlock` 테이블 확인
+
+```sql
+SELECT * FROM shedlock;
+```
