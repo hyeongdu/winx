@@ -63,6 +63,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
 
         LocalDateTime now = AppClock.nowDateTime();
 
+        // 1. Measure 조회 + 레벨(IL2 이상) / 상태(START) 검증
         NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + nodeMeasureId));
 
@@ -75,7 +76,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
-        // before 스냅샷: 업데이트 전 전체 활성 task 상태 캡처 (엔티티 참조 공유 방지)
+        // 3. 저장 전 활성 Task 스냅샷 캡처 (Before)
         List<MeasureTask> activeBefore = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
         Map<Integer, MeasureTask> oldByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeBefore);
         Map<Long, MeasureTask> taskMap = activeBefore.stream()
@@ -89,6 +90,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 oldByTrackingId.size(),
                 sortedTrackingKeyString(oldByTrackingId.keySet().stream()));
 
+        // 2. 권한 검증 (BOARD_COACH 불가 / IL3 이상은 ADMIN·PMO만 INSERT·DELETE 가능)
         Role role = userBusinessRoleResolver.findRole(Long.parseLong(userId), measure.getNodeBusinessId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
 
@@ -118,6 +120,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
         int expectedNextTrackingId = MeasureTaskTrackingPolicy.nextTrackingId(
                 measureTaskQueryPort.findMaxTrackingIdByNodeMeasureId(nodeMeasureId));
 
+        // 4. 요청 항목 처리
         for (SaveTaskExecutionItemRequest item : request.getTasks()) {
             ComTaskStatusCode.fromCode(item.getTaskStatusCode());
             MeasureTask task;
@@ -147,7 +150,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                     measureTaskCommandPort.save(task);
                 });
 
-        // after 스냅샷: 업데이트 후 전체 활성 task 상태 캡처 (soft-delete된 task 제외)
+        // 5. 저장 후 활성 Task 스냅샷 캡처 (After)
         List<MeasureTask> activeAfter = measureTaskQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
         Map<Integer, MeasureTask> newByTrackingId = MeasureTaskSnapshotUtil.mapByTrackingId(activeAfter);
 
@@ -166,6 +169,7 @@ public class TaskExecutionSaveService implements TaskExecutionSaveUseCase {
                 sortedTrackingKeyString(newByTrackingId.keySet().stream()),
                 snapshots.hasTaskChanges());
 
+        // 6. NodeMeasureTaskHistoryRecorder.recordHistory() → Before/After 비교 후 변경분만 이력 저장
         taskHistoryRecorder.recordHistory(snapshots, measure, userId, now);
     }
 

@@ -41,6 +41,7 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
 
     @Override
     public CostStructureResponse getCostStructure(CostStructureSearchRequest request) {
+        // 1. initiativeContextQueryPort.findInitiativeIdsByNode() → Initiative ID 목록 확정
         List<Long> initiativeIds = initiativeContextQueryPort.findInitiativeIdsByNode(
                 request.getBusinessId(),
                 request.getModuleId(),
@@ -56,28 +57,24 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
                 ? request.getDisplayType()
                 : DisplayType.PLAN;
 
-        // 1. raw 데이터 조회 (환율 미적용, 집계 없음, account1 정보 미포함)
+        // 2. resolveRows() → CostStructureQuerydslRepository.find{Plan|ActFc|Both}Rows() → DisplayType에 따라 raw 데이터 조회
         List<CostStructureMeasureData> measureDataList = resolveRows(request, initiativeIds);
 
-        // 2. MeasureAccount 테이블 조회하여 account2Name, account1Code, account1Name enrichment
+        // 3. accountInfoEnrichHelper.enrich() → account2Code로 MeasureAccount 조회, account1 정보(부모 코드/명칭) enrichment
         List<CostStructureMeasureData> enrichedList = accountInfoEnrichHelper.enrich(measureDataList, request.getLang());
 
-        // 3. 고유 currencyCode 추출 (KRW 제외하여 환율 조회 대상 식별)
+        // 4. exchangeRateMapHelper.build() → data.applyExchangeRate() → 외화 환율 적용
         Set<String> foreignCurrencies = enrichedList.stream()
                 .map(CostStructureMeasureData::getCurrencyCode)
                 .filter(c -> c != null && !CurrencyCode.KRW.getCode().equalsIgnoreCase(c))
                 .collect(Collectors.toSet());
-
-        // 4. currency별 환율 조회 → Map<currencyCode, ExchangeRateByMonth> 구성
         Map<String, ExchangeRateByMonth> exchangeRateMap = exchangeRateMapHelper.build(
                 request.getBusinessId(), request.getYear(), foreignCurrencies);
-
-        // 5. 각 CostStructureMeasureData에 환율 적용
         List<CostStructureMeasureData> convertedList = enrichedList.stream()
                 .map(data -> data.applyExchangeRate(exchangeRateMap))
                 .toList();
 
-        // 6. 데이터 분리: Operating Income 제외 계정(NON_OPERATING_CHILD 영업외이익, OTHERS_KPIS_CHILD 기타KPIs) vs 나머지
+        // 5. buildFlatRows() → account1 소계 행 + account2 행 순서로 flat 리스트 구성
         List<CostStructureMeasureData> regularData = convertedList.stream()
                 .filter(d -> !MeasureAccountExcludedFromManagement.OPERATING_INCOME_EXCLUDED_CODES
                         .contains(d.getAccount2Code()))
@@ -85,20 +82,14 @@ public class CostStructureQueryService implements CostStructureQueryUseCase {
         List<CostStructureMeasureData> ac0051Data = convertedList.stream()
                 .filter(d -> MeasureSystemAccount.NON_OPERATING_CHILD.getCode().equals(d.getAccount2Code()))
                 .toList();
-
-        // 7. 일반 flat 리스트 구성 (NON_OPERATING_CHILD 제외)
         List<CostStructureAccount1RowResponse> regularRows = buildFlatRows(regularData, effectiveDisplayType);
 
-        // 8. Operating Income: NON_OPERATING_CHILD 제외 account2 합산
+        // 6. buildNamedSummaryRow("Operating Income", ...) / buildNamedSummaryRow("Ordinary Profit", ...) → 합계 행 생성
         List<CostStructureAccount1RowResponse> regularAccount2Rows = getAccount2Rows(regularRows);
         CostStructureAccount1RowResponse operatingIncomeRow =
                 buildNamedSummaryRow("Operating Income", regularAccount2Rows, effectiveDisplayType);
-
-        // 9. Non-Operating 섹션 (MeasureSystemAccount.NON_OPERATING_CHILD): 다른 account와 동일하게 부모-자식 구조로 flat 리스트 구성
         List<CostStructureAccount1RowResponse> nonOpRows =
                 ac0051Data.isEmpty() ? List.of() : buildFlatRows(ac0051Data, effectiveDisplayType);
-
-        // 10. Ordinary Profit: Operating Income + Non-Operating 합산
         List<CostStructureAccount1RowResponse> nonOpAccount2Rows = getAccount2Rows(nonOpRows);
         List<CostStructureAccount1RowResponse> allAccount2Rows = new ArrayList<>(regularAccount2Rows);
         allAccount2Rows.addAll(nonOpAccount2Rows);
