@@ -73,6 +73,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         Long userIdLong = Long.parseLong(userId);
         log.info("USER: {}, REQ:{}", userId, request);
 
+        // 1. status 코드 유효성 검증
         if (request.getStatus() != null) {
             ComMeasureStatusCode.fromCode(request.getStatus());
         }
@@ -80,6 +81,7 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
         var pageable = PageRequest.of(request.getPage(), request.getSize(), parseSort(request.getSort()));
         PageSortUtil.validateSort(pageable, ALLOWED_SORT_FIELDS);
 
+        // 2. keyword 있으면 owner 이름 / 부서명으로 사전 ID 조회
         List<Long> ownerKeywordIds = null;
         List<String> departmentKeywordCodes = null;
         if (request.getKeyword() != null && !request.getKeyword().isBlank()) {
@@ -88,9 +90,11 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
             departmentKeywordCodes = comCodeQueryUseCase.findDepartmentCodesByNameContaining(keyword);
         }
 
+        // 3. NodeMeasureQueryPort.findAll() → 필터·페이징 적용 목록 조회
         Page<NodeMeasureListItemDto> page = nodeMeasureQueryPort.findAll(pageable, request, ownerKeywordIds, departmentKeywordCodes);
         log.debug("page:{}", page.getContent().toString());
 
+        // 4. Owner 정보 일괄 조회 (이름, 직급, 부서)
         List<Long> ownerIds = page.getContent().stream()
                 .map(NodeMeasureListItemDto::getMeasureOwnerId)
                 .filter(Objects::nonNull)
@@ -111,14 +115,18 @@ public class NodeMeasureListService implements NodeMeasureListUseCase {
                 .filter(u -> u.getDepartmentCode() != null)
                 .collect(Collectors.toMap(User::getId, User::getDepartmentCode, (a, b) -> a));
 
+        // 5. MeasureListApprovalInfoUseCase.getApprovalInfo() → 승인 정보 Map 구성
         Map<Long, MeasureListApprovalInfoDto> measureApprovalInfo = measureListApprovalInfoUseCase.getApprovalInfo(
                         page.getContent()).stream()
                 .collect(Collectors.toMap(MeasureListApprovalInfoDto::getMeasureId, dto -> dto));
 
+        // 6. year 파라미터 있으면 연간 Potential 합산 (non-KRW는 환율 적용 후 KRW 변환)
         Map<Long, Long> annualPotentialMap = buildAnnualPotentialMap(page.getContent(), request.getYear(), request.getBusinessId());
 
+        // 7. UserBusinessRoleResolver.isPmoOrAdmin() → canSubmit 권한 판단
         boolean isPmoOrAdmin = userBusinessRoleResolver.isPmoOrAdmin(userIdLong, request.getBusinessId());
 
+        // 8. NodeMeasureListResponse 매핑 후 Page 반환
         return page.map(dto -> toResponse(dto, ownerNameMap, ownerPositionNameMap, ownerDepartmentCodeMap, measureApprovalInfo, annualPotentialMap, request.getLang(), isPmoOrAdmin, userIdLong));
     }
 

@@ -81,6 +81,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
 
                 LocalDateTime now = AppClock.nowDateTime();
 
+                // 1. Measure 조회 + 레벨 검증 (IL2 이상)
                 NodeMeasure measure = nodeMeasureQueryPort.findById(nodeMeasureId)
                                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND,
                                                 "id: " + nodeMeasureId));
@@ -90,6 +91,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
                 }
 
+                // 2. 권한 검증 (IL3 이상은 PMO·ADMIN·ModuleController·ModuleLeader·MeasureOwner만 허용)
                 if (levelCode.getCode().compareTo(MeasureLevelCode.IL3.getCode()) >= 0) {
                         Role role = userBusinessRoleResolver.findRole(Long.parseLong(userId), measure.getNodeBusinessId())
                                         .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
@@ -98,7 +100,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         }
                 }
 
-                // currency 변경 시 plan potential detail에 환율 적용
+                // 3. Currency 변경 시 Plan Potential Detail에 환율 재적용
                 String requestCurrency = request.getCurrency();
                 if (requestCurrency != null && !requestCurrency.equals(measure.getCurrencyCode())) {
                         potentialPlanCurrencyChangeUseCase.applyPlanCurrencyChange(
@@ -108,6 +110,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 CurrencyCode.fromCode(requestCurrency));
                 }
                 
+                // 4. 계정 코드 검증 (중간 계정 코드 불가, 요청 내 중복 불가)
                 measureIntermediateAccountValidator.validate(
                                 measure.getNodeBusinessId(),
                                 request.getPotentials().stream()
@@ -116,7 +119,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                 measureIntermediateAccountValidator.assertNoDuplicatePotentialExecutionRowsPerYear(
                                 request.getPotentials());
 
-                // before 스냅샷: 업데이트 전 전체 활성 potential 상태 캡처
+                // 5. 저장 전 활성 Potential·Detail 스냅샷 캡처 (Before)
                 List<MeasurePotential> activeBefore = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
                 Map<Long, MeasurePotential> oldPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeBefore);
                 Map<Long, List<MeasurePotentialDetail>> oldDetailsByPotentialId =
@@ -139,6 +142,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                         accountKeyToPotential.put(accountDedupeKey(p), p);
                 }
 
+                // 6. 요청 항목 처리
                 for (SavePotentialExecutionItemRequest item : request.getPotentials()) {
                         if (item.getId() == null) {
                                 String key = accountDedupeKey(item);
@@ -174,7 +178,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                         measurePotentialQueryPort.save(p);
                                 });
 
-                // after 스냅샷: 업데이트 후 전체 활성 potential 상태 캡처 (soft-delete된 항목 제외)
+                // 7. 저장 후 스냅샷 캡처 + 중복 계정 코드 최종 검증 (After)
                 List<MeasurePotential> activeAfter = measurePotentialQueryPort.findActiveByNodeMeasureId(nodeMeasureId);
                 validateNoDuplicateAccountCodes(activeAfter);
                 Map<Long, MeasurePotential> newPotentialById = MeasurePotentialSnapshotUtil.mapPotentialById(activeAfter);
@@ -199,6 +203,7 @@ public class PotentialExecutionSaveService implements PotentialExecutionSaveUseC
                                 detailRowCount(newDetailsByPotentialId),
                                 snapshots.hasPotentialOrDetailChanges());
 
+                // 8. NodeMeasurePotentialHistoryRecorder.recordHistory() → Before/After 비교 후 변경분만 이력 저장
                 potentialHistoryRecorder.recordHistory(snapshots, userId, now);
         }
 

@@ -51,26 +51,23 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
 
     @Override
     public Long create(CreateNodeMeasureRequest request) {
+        // 1. 현재 로그인 사용자 ID 추출 (ContextInfoUtil)
         String creatorId = ContextInfoUtil.getContextMemberNoToString();
 
-        //필수값 검증
+        // 2. 필수값 검증 (name, businessId, measureOwnerId)
         validateRequiredFields(request);
 
-        // Initiative 하위에서는 Measure Name 중복이 안됨
+        // 3. 동일 Initiative 내 Measure 이름 중복 검증 → 중복 시 MEASURE_EXIST 예외
         validateDuplicateMeasureName(request);
 
-        // 클라이언트가 initiativeId를 보낸 경우(TMP 보정 아님)에만 Initiative staffing을 Measure로 이관
+        // 4. Initiative 컨텍스트 결정 (없으면 TMP Initiative로 배치, 있으면 트리 검증 + staffing 이관)
         boolean initiativeIdFromClient = request.getInitiativeId() != null;
-
-        // Initiative ID가 없으면 TMP 이동
-        // 있으면 해당  트리 구조 검증
         resolveInitiativeContext(request);
-
-        // 있다면, 권한 상속
         if (initiativeIdFromClient) {
             applyInitiativeStaffingToRequest(request);
         }
 
+        // 5. TrackingIdGenerator.generate() → 고유 trackingId 생성
         String trackingId = trackingIdGenerator.generate();
 
         NodeMeasureCreateCommand command = NodeMeasureCreateCommand.of(
@@ -80,22 +77,22 @@ public class NodeMeasureCommandService implements NodeMeasureCommandUseCase {
                 INIT_MEASURE_STATUS_CODE.getCode()
         );
 
-        // measureOwner의 User 정보에서 departmentCode, legalEntityCode를 조회해 command에 반영
+        // 6. UserExistenceUseCase.findById() → Owner의 departmentCode, legalEntityCode 조회
         var measureOwner = userExistenceUseCase.findById(request.getMeasureOwnerId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
         command.setDepartmentCode(measureOwner.getDepartmentCode());
         command.setLegalEntityCode(measureOwner.getLegalEntityCode());
 
+        // 7. NodeMeasureCommandPort.save() → Measure 저장 (초기 level=IL0, status=Ready)
         Long nodeMeasureId = nodeMeasureCommandPort.save(command, creatorId);
 
-        // create 시 initiative 기준 module id로 from/to 동일 설정
+        // 8. MeasureUnifiedLogUseCase.createMeasureLog() → 생성 이력 + 통합 로그 적재
         InitiativeContextDto initiativeContext = initiativeContextQueryPort.findContextByInitiativeId(request.getInitiativeId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.INVALID_REQUEST));
         Long moduleId = initiativeContext.getModuleId();
-        // Measure 생성 직후 이력(version=null)과 통합 로그(01: MEASURE_CREATE)를 같은 트랜잭션에서 함께 적재.
         measureUnifiedLogUseCase.createMeasureLog(nodeMeasureId, moduleId, creatorId);
 
-        // Measure 생성(IL0/Ready) 직후: Measure Owner에게 상태 변경 알림 적재
+        // 9. MeasureCreatedStatusChangeAlarmNotifyUseCase.notify() → Measure Owner 알림 적재
         measureCreatedStatusChangeAlarmNotifyUseCase.notify(
                 MeasureCreatedStatusChangeAlarmNotifyCommand.builder()
                         .nodeBusinessId(request.getBusinessId())

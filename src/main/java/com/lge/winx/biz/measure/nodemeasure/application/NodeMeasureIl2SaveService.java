@@ -33,6 +33,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
         public void save(SaveNodeMeasureIl2Request request) {
                 String requestId = ContextInfoUtil.getContextMemberNoToString();
 
+                // 1. 필수값 검증 (businessId, measureId) + Measure 조회 + businessId 일치 검증
                 if (request == null || request.getBusinessId() == null || request.getMeasureId() == null) {
                         log.warn("saveExecution invalid request: requesterId={}, request={}", requestId, request);
                         throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
@@ -49,6 +50,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                         throw new CustomApiException(BaseErrorCode.INVALID_REQUEST);
                 }
 
+                // 2. 레벨 검증 (IL2 미만 불가)
                 MeasureLevelCode levelCode = MeasureLevelCode.fromCode(measure.getMeasureLevelCode());
                 if (levelCode.getCode().compareTo(MeasureLevelCode.IL2.getCode()) < 0) {
                         log.warn("saveExecution invalid level: requesterId={}, measureId={}, expectedMinLevel={}, actualLevel={}",
@@ -57,6 +59,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                         throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
                 }
 
+                // 3. 권한 검증 (BOARD_COACH 불가 / IL3 이상은 ADMIN·PMO만 가능)
                 Long userId = ContextInfoUtil.getContextMemberNoToLong();
                 Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
                                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
@@ -74,6 +77,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                 log.info("saveExecution request: requesterId={}, businessId={}, measureId={}",
                                 requestId, request.getBusinessId(), request.getMeasureId());
 
+                // 4. NodeMeasureCommandPort.updateForIL2() → frequencyCode, customizedCode, description, assumptionOfMeasure 갱신
                 nodeMeasureCommandPort.updateForIL2(
                                 request.getBusinessId(),
                                 request.getMeasureId(),
@@ -83,6 +87,7 @@ public class NodeMeasureIl2SaveService implements NodeMeasureIl2SaveUseCase {
                                 request.getAssumptionOfMeasure(),
                                 requestId);
 
+                // 5. MeasureHistoryLogSaveUseCase.saveMeasureHistory() → 변경 이력 저장
                 measureHistoryLogSaveUseCase.saveMeasureHistory(measure, request, requestId);
         }
 }

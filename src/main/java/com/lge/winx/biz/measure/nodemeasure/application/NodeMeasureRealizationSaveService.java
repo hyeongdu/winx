@@ -33,6 +33,7 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
 
         log.info("[NodeMeasureRealizationSaveService] saveRealization - requester: {}, request: {}", userId, request);
 
+        // 1. Measure 조회 + 활성 여부 확인
         NodeMeasure measure = nodeMeasureQueryPort.findById(request.getNodeMeasureId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND,
                         "id: " + request.getNodeMeasureId()));
@@ -41,15 +42,18 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
             throw new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND, "id: " + request.getNodeMeasureId());
         }
 
+        // 2. 레벨 검증 (IL3·IL4만 허용)
         if (!MeasureLevelCode.IL4.getCode().equals(measure.getMeasureLevelCode()) &&
                 !MeasureLevelCode.IL3.getCode().equals(measure.getMeasureLevelCode())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_LEVEL_INVALID);
         }
 
+        // 3. 상태 검증 (START만 허용)
         if (!ComMeasureStatusCode.START.getCode().equals(measure.getMeasureStatusCode())) {
             throw new CustomApiException(BaseErrorCode.MEASURE_STATUS_INVALID);
         }
 
+        // 4. 권한 검증
         Role role = userBusinessRoleResolver.findRole(userId, measure.getNodeBusinessId())
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED));
 
@@ -57,7 +61,7 @@ public class NodeMeasureRealizationSaveService implements NodeMeasureRealization
             throw new CustomApiException(BaseErrorCode.MEASURE_EDIT_ACCESS_DENIED);
         }
 
-
+        // 5. NodeMeasureCommandPort.updateRealizationComment() → realizationComment 갱신
         nodeMeasureCommandPort.updateRealizationComment(request.getNodeMeasureId(), request.getRealizationComment(), userId);
     }
 

@@ -34,6 +34,7 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
 
     @Override
     public CostStructureAccountResponse getCostStructureByAccount(CostStructureAccountRequest request) {
+        // 1. initiativeContextQueryPort.findInitiativeIdsByNode() → Initiative ID 목록 확정
         List<Long> initiativeIds = initiativeContextQueryPort.findInitiativeIdsByNode(
                 request.getBusinessId(),
                 request.getModuleId(),
@@ -45,27 +46,25 @@ public class CostStructureAccountQueryService implements CostStructureAccountQue
             return CostStructureAccountResponse.builder().totalCount(0L).rows(List.of()).build();
         }
 
-        // 1. 전체 건수 조회
+        // 2. CostStructureQuerydslRepository.countAccountItems() → 페이지네이션용 전체 건수 조회
         long totalCount = costStructureQuerydslRepository.countAccountItems(request, initiativeIds);
         if (totalCount == 0) {
             return CostStructureAccountResponse.builder().totalCount(0L).rows(List.of()).build();
         }
 
-        // 2. 페이지 데이터 조회 (환율 미적용 raw 데이터, account1 정보 미포함)
+        // 3. CostStructureQuerydslRepository.findAccountItems() → accountCode 기준 필터 + 페이징 적용, raw 데이터 조회
         List<CostStructureMeasureData> measureDataList =
                 costStructureQuerydslRepository.findAccountItems(request, initiativeIds);
 
-        // 3. 고유 foreignCurrencies 추출 (KRW 제외)
+        // 4. exchangeRateMapHelper.build() → 환율 적용
         Set<String> foreignCurrencies = measureDataList.stream()
                 .map(CostStructureMeasureData::getCurrencyCode)
                 .filter(c -> c != null && !CurrencyCode.KRW.getCode().equalsIgnoreCase(c))
                 .collect(Collectors.toSet());
-
-        // 4. currency별 환율 조회 → Map<currencyCode, ExchangeRateByMonth> 구성
         Map<String, ExchangeRateByMonth> exchangeRateMap = exchangeRateMapHelper.build(
                 request.getBusinessId(), request.getYear(), foreignCurrencies);
 
-        // 5. 환율 적용 후 DisplayType에 따라 CostStructureAccountItemResponse로 조립
+        // 5. DisplayType에 따라 응답 조립 → PLAN/ACTFC: totalAmount + amountJan~Dec / BOTH: plan/actfc 각각 포함
         DisplayType effectiveDisplayType = request.getDisplayType() != null
                 ? request.getDisplayType()
                 : DisplayType.PLAN;

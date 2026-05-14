@@ -26,15 +26,18 @@ public class NodeMeasureAssumptionAttachmentUploadService implements NodeMeasure
 
     @Override
     public List<Long> upload(Long measureId, List<MultipartFile> files) {
+        // 1. 필수값 검증 (measureId, files 비어있지 않음)
         validateRequest(measureId, files);
         String regId = ContextInfoUtil.getContextMemberNoToString();
         if (!StringUtils.hasText(regId)) {
             throw new CustomApiException(BaseErrorCode.UNAUTHORIZED);
         }
 
+        // 2. NodeMeasureQueryPort.findById() → Measure 존재 확인
         nodeMeasureQueryPort.findById(measureId)
                 .orElseThrow(() -> new CustomApiException(BaseErrorCode.MEASURE_NOT_FOUND));
 
+        // 3. 파일별 AttachmentCommandUseCase.saveUpload() → attachment_type_code=02(ASSUMPTION_OF_MEASURE)로 저장
         return files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .map(file -> attachmentCommandUseCase.saveUpload(
