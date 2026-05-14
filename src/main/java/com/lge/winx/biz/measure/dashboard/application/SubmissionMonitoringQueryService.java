@@ -150,7 +150,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                         resolvedPageable,
                         lang);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(pageResult.getRows(), lang);
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
+                toItems(pageResult.getRows(), lang, context.year(), context.month());
 
         SubmissionMonitoringSubmissionPageResponse.Scope scope = SubmissionMonitoringSubmissionPageResponse.Scope.of(
                 context.businessId(),
@@ -196,7 +197,8 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                 resolvedSort,
                 lang);
 
-        List<SubmissionMonitoringSubmissionPageResponse.Item> items = toItems(rows, lang);
+        List<SubmissionMonitoringSubmissionPageResponse.Item> items =
+                toItems(rows, lang, context.year(), context.month());
 
         SubmissionMonitoringSubmissionExcelResponse.Scope scope = SubmissionMonitoringSubmissionExcelResponse.Scope.of(
                 context.businessId(),
@@ -237,7 +239,7 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         List<SubmissionMonitoringQueryPort.SubmissionRow> rows =
                 submissionMonitoringQueryPort.findSubmissionList(searchQuery, year, month, sort, lang);
 
-        return toItems(rows, lang);
+        return toItems(rows, lang, year, month);
     }
 
     @Override
@@ -301,7 +303,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
 
     private List<SubmissionMonitoringSubmissionPageResponse.Item> toItems(
             List<SubmissionMonitoringQueryPort.SubmissionRow> rows,
-            String lang) {
+            String lang,
+            int year,
+            int month) {
         Map<String, String> positionNameByCode = comCodeQueryUseCase.getPositions(lang).stream()
                 .collect(Collectors.toMap(
                         com.lge.winx.common.api.dto.ComCodeResponse::getCode,
@@ -321,14 +325,16 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
                                                 user.getPositionCode() == null ? null : positionNameByCode.get(user.getPositionCode())),
                                         (a, b) -> a))));
         return rows.stream()
-                .map(row -> toItem(row, ownerInfoMap, lang))
+                .map(row -> toItem(row, ownerInfoMap, lang, year, month))
                 .toList();
     }
 
     private SubmissionMonitoringSubmissionPageResponse.Item toItem(
             SubmissionMonitoringQueryPort.SubmissionRow row,
             Map<Long, OwnerInfo> ownerInfoMap,
-            String lang) {
+            String lang,
+            int year,
+            int month) {
         SubmissionStatus status = resolveStatus(row.isSubmitted());
         LocalDateTime lastUpdateDate = maxDateTime(row.getTaskLastUpdateDate(), row.getPotentialLastUpdateDate());
 
@@ -343,8 +349,9 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
 
         SubmissionMonitoringSubmissionPageResponse.UpdateStatus updateStatus =
                 new SubmissionMonitoringSubmissionPageResponse.UpdateStatus();
-        updateStatus.setTaskUpdatedYn(resolveUpdatedAfterSubmissionYn(row.getTaskLastUpdateDate(), row.getSubmissionRegDtm()));
-        updateStatus.setPotentialUpdatedYn(resolveUpdatedAfterSubmissionYn(row.getPotentialLastUpdateDate(), row.getSubmissionRegDtm()));
+        // lastUpdateDate는 전체 최신 이력을 유지하고, Y/N은 기준월 포함 여부로 판단한다.
+        updateStatus.setTaskUpdatedYn(resolveUpdatedThisMonthYn(row.getTaskLastUpdateDate(), year, month));
+        updateStatus.setPotentialUpdatedYn(resolveUpdatedThisMonthYn(row.getPotentialLastUpdateDate(), year, month));
         updateStatus.setLastUpdateDate(lastUpdateDate);
         updateStatus.setComment(row.getComment());
 
@@ -396,14 +403,11 @@ public class SubmissionMonitoringQueryService implements SubmissionMonitoringQue
         return submitted ? SubmissionStatus.SUBMITTED : SubmissionStatus.NOT_SUBMITTED;
     }
 
-    private String resolveUpdatedAfterSubmissionYn(LocalDateTime lastUpdateDate, LocalDateTime submissionRegDtm) {
+    private String resolveUpdatedThisMonthYn(LocalDateTime lastUpdateDate, int year, int month) {
         if (lastUpdateDate == null) {
             return "N";
         }
-        if (submissionRegDtm == null) {
-            return "Y";
-        }
-        return lastUpdateDate.isAfter(submissionRegDtm) ? "Y" : "N";
+        return lastUpdateDate.getYear() == year && lastUpdateDate.getMonthValue() == month ? "Y" : "N";
     }
 
     private LocalDateTime maxDateTime(LocalDateTime a, LocalDateTime b) {

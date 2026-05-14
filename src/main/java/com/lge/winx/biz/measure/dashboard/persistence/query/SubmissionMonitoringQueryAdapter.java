@@ -139,7 +139,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
 
         BooleanExpression submittedExists = msCurrent.id.isNotNull();
         Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
-        Expression<LocalDateTime> submissionRegDtmExpr = lastSubmissionSubmittedDateExpr();
+        Expression<LocalDateTime> submissionRegDtmExpr = msCurrent.regDtm;
         Expression<String> commentExpr = msCurrent.comment;
         Expression<LocalDateTime> ilApprovedDateExpr = ilApprovedDateExpr();
         Expression<LocalDateTime> taskLastUpdateExpr = taskLastUpdateExpr();
@@ -243,7 +243,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
 
         BooleanExpression submittedExists = msCurrent.id.isNotNull();
         Expression<LocalDateTime> submissionDateExpr = msCurrent.submittedDate;
-        Expression<LocalDateTime> submissionRegDtmExpr = lastSubmissionSubmittedDateExpr();
+        Expression<LocalDateTime> submissionRegDtmExpr = msCurrent.regDtm;
         Expression<String> commentExpr = msCurrent.comment;
         Expression<LocalDateTime> ilApprovedDateExpr = ilApprovedDateExpr();
         Expression<LocalDateTime> taskLastUpdateExpr = taskLastUpdateExpr();
@@ -369,13 +369,6 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
                 .where(measurePotential.nodeMeasureId.eq(nodeMeasure.id));
     }
 
-    private Expression<LocalDateTime> lastSubmissionSubmittedDateExpr() {
-        QMeasureSubmission msLastSubmission = new QMeasureSubmission("msLastSubmission");
-        return JPAExpressions.select(msLastSubmission.submittedDate.max())
-                .from(msLastSubmission)
-                .where(msLastSubmission.nodeMeasureId.eq(nodeMeasure.id));
-    }
-
     private Expression<LocalDateTime> lastUpdateDateExpr(
             Expression<LocalDateTime> taskLastUpdateExpr,
             Expression<LocalDateTime> potentialLastUpdateExpr) {
@@ -423,6 +416,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         }
         String likeKeyword = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
         BooleanExpression condition = nodeMeasure.name.lower().like(likeKeyword)
+                .or(nodeMeasure.trackingId.lower().like(likeKeyword))
                 .or(deptNameExpr.lower().like(likeKeyword));
         BooleanExpression ownerCondition = ownerKeywordCondition(keywordOwnerIds);
         return ownerCondition == null ? condition : condition.or(ownerCondition);
