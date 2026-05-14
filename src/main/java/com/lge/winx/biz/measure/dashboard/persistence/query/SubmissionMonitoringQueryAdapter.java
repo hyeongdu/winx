@@ -416,6 +416,7 @@ public class SubmissionMonitoringQueryAdapter implements SubmissionMonitoringQue
         }
         String likeKeyword = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
         BooleanExpression condition = nodeMeasure.name.lower().like(likeKeyword)
+                .or(nodeMeasure.trackingId.lower().like(likeKeyword))
                 .or(deptNameExpr.lower().like(likeKeyword));
         BooleanExpression ownerCondition = ownerKeywordCondition(keywordOwnerIds);
         return ownerCondition == null ? condition : condition.or(ownerCondition);
